@@ -70,26 +70,28 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
         <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
             <BrandLogo size="sm" />
-            <div className="inline-flex items-center p-1 rounded-full bg-[#F5F5F7] border border-neutral-200/70">
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600'
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('ar')}
-                className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                  lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600'
-                }`}
-              >
-                AR
-              </button>
-            </div>
+            {storeConfig.allowLanguageSwitch !== false && (
+              <div className="inline-flex items-center p-1 rounded-full bg-[#F5F5F7] border border-neutral-200/70">
+                <button
+                  type="button"
+                  onClick={() => setLang('en')}
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                    lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang('ar')}
+                  className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                    lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600'
+                  }`}
+                >
+                  AR
+                </button>
+              </div>
+            )}
           </div>
         </header>
         <main className="flex-1">{children}</main>
@@ -208,14 +210,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
           {/* Zone 3: Action Cluster */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
-              aria-label="Switch Language"
-              className="px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {lang === 'en' ? 'AR' : 'EN'}
-            </button>
+            {storeConfig.allowLanguageSwitch !== false && (
+              <button
+                type="button"
+                onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
+                aria-label="Switch Language"
+                className="px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {lang === 'en' ? 'AR' : 'EN'}
+              </button>
+            )}
 
             <button
               type="button"
@@ -453,26 +457,28 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               </div>
 
               {/* Mobile Language Switch */}
-              <div className="grid grid-cols-2 p-1 rounded-full bg-[#F5F5F7]">
-                <button
-                  type="button"
-                  onClick={() => setLang('en')}
-                  className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
-                    lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600'
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang('ar')}
-                  className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
-                    lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600'
-                  }`}
-                >
-                  العربية
-                </button>
-              </div>
+              {storeConfig.allowLanguageSwitch !== false && (
+                <div className="grid grid-cols-2 p-1 rounded-full bg-[#F5F5F7]">
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
+                      lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600'
+                    }`}
+                  >
+                    English
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('ar')}
+                    className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
+                      lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600'
+                    }`}
+                  >
+                    العربية
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="pt-4 border-t border-neutral-100">

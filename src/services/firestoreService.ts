@@ -179,25 +179,37 @@ export async function seedInitialCatalog(force = false): Promise<void> {
     contactPhone: existingConfig?.contactPhone ?? '+20 100 000 0000',
     contactAddress: existingConfig?.contactAddress ?? 'Cairo · Riyadh · Dubai',
     socialLinks: existingConfig?.socialLinks ?? {},
-    homeSections: (existingConfig?.homeSections ?? DEFAULT_HOME_SECTIONS).map((sec) =>
-      sec.id === 'categories'
-        ? {
-            ...sec,
-            buttonLabelEn:
-              sec.buttonLabelEn ||
-              existingConfig?.categoriesBtnLabelEn ||
-              'Safqa Categories',
-            buttonLabelAr:
-              sec.buttonLabelAr ||
-              existingConfig?.categoriesBtnLabelAr ||
-              'أقسام صفقة',
-            buttonColor:
-              sec.buttonColor || existingConfig?.categoriesBtnColor || '#DF1B33',
-            buttonStyle:
-              sec.buttonStyle || existingConfig?.categoriesBtnStyle || 'accent',
-          }
-        : sec
-    ),
+    homeSections: (existingConfig?.homeSections ?? DEFAULT_HOME_SECTIONS).map((sec) => {
+      if (sec.id === 'categories') {
+        return {
+          ...sec,
+          buttonLabelEn:
+            sec.buttonLabelEn ||
+            existingConfig?.categoriesBtnLabelEn ||
+            'Safqa Categories',
+          buttonLabelAr:
+            sec.buttonLabelAr ||
+            existingConfig?.categoriesBtnLabelAr ||
+            'أقسام صفقة',
+          buttonColor:
+            sec.buttonColor || existingConfig?.categoriesBtnColor || '#DF1B33',
+          buttonStyle:
+            sec.buttonStyle || existingConfig?.categoriesBtnStyle || 'accent',
+        };
+      }
+      if (sec.id === 'hero_offers') {
+        return {
+          ...sec,
+          defaultLanguage:
+            sec.defaultLanguage || existingConfig?.defaultLanguage || 'en',
+          allowLanguageSwitch:
+            typeof sec.allowLanguageSwitch === 'boolean'
+              ? sec.allowLanguageSwitch
+              : existingConfig?.allowLanguageSwitch ?? true,
+        };
+      }
+      return sec;
+    }),
     defaultCountryCode: existingConfig?.defaultCountryCode ?? 'EG',
     arabicFontName: existingConfig?.arabicFontName ?? 'Cairo',
     arabicFontUrl: existingConfig?.arabicFontUrl ?? '',
@@ -953,17 +965,29 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
         ? config.categoriesBtnStyle
         : 'accent';
 
-    const mergedSections = baseSections.slice(0, 20).map((sec) =>
-      sec.id === 'categories'
-        ? {
-            ...sec,
-            buttonLabelEn: btnLabelEn,
-            buttonLabelAr: btnLabelAr,
-            buttonColor: btnColor,
-            buttonStyle: btnStyle,
-          }
-        : sec
-    );
+    const defaultLang = config.defaultLanguage === 'ar' ? 'ar' : 'en';
+    const allowSwitch =
+      typeof config.allowLanguageSwitch === 'boolean' ? config.allowLanguageSwitch : true;
+
+    const mergedSections = baseSections.slice(0, 20).map((sec) => {
+      if (sec.id === 'categories') {
+        return {
+          ...sec,
+          buttonLabelEn: btnLabelEn,
+          buttonLabelAr: btnLabelAr,
+          buttonColor: btnColor,
+          buttonStyle: btnStyle,
+        };
+      }
+      if (sec.id === 'hero_offers') {
+        return {
+          ...sec,
+          defaultLanguage: defaultLang,
+          allowLanguageSwitch: allowSwitch,
+        };
+      }
+      return sec;
+    });
 
     await setDoc(doc(db, 'storeConfig', 'general'), {
       shippingFee: Number(config.shippingFee),

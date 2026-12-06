@@ -378,32 +378,34 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
             </h1>
 
             {/* Store Language Switcher */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
-                <Languages className="w-3.5 h-3.5" />
-                <span>{t.profile.language}</span>
-              </label>
-              <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F5F5F7]">
-                <button
-                  type="button"
-                  onClick={() => setLang('en')}
-                  className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    lang === 'en' ? 'bg-white text-[#111114] shadow-xs' : 'text-neutral-500'
-                  }`}
-                >
-                  English (LTR)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang('ar')}
-                  className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                    lang === 'ar' ? 'bg-white text-[#111114] shadow-xs' : 'text-neutral-500'
-                  }`}
-                >
-                  العربية (RTL)
-                </button>
+            {storeConfig.allowLanguageSwitch !== false && (
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                  <Languages className="w-3.5 h-3.5" />
+                  <span>{t.profile.language}</span>
+                </label>
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F5F5F7]">
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      lang === 'en' ? 'bg-white text-[#111114] shadow-xs' : 'text-neutral-500'
+                    }`}
+                  >
+                    English (LTR)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('ar')}
+                    className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      lang === 'ar' ? 'bg-white text-[#111114] shadow-xs' : 'text-neutral-500'
+                    }`}
+                  >
+                    العربية (RTL)
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Active Country & Delivery Region Switcher */}
             <div className="space-y-3">

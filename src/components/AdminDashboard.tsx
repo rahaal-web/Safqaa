@@ -154,6 +154,7 @@ export const AdminDashboard: React.FC = () => {
     showToast,
     navigate,
     lang,
+    setLang,
     t,
   } = useStore();
 
@@ -409,6 +410,13 @@ export const AdminDashboard: React.FC = () => {
   const [categoriesBtnStyle, setCategoriesBtnStyle] = useState<CategoriesButtonStyle>(
     storeConfig.categoriesBtnStyle || 'accent'
   );
+  const [defaultLanguageInput, setDefaultLanguageInput] = useState<'en' | 'ar'>(
+    storeConfig.defaultLanguage === 'ar' ? 'ar' : 'en'
+  );
+  const [allowLanguageSwitchInput, setAllowLanguageSwitchInput] = useState<boolean>(
+    storeConfig.allowLanguageSwitch !== false
+  );
+  const [savingLangSettings, setSavingLangSettings] = useState(false);
   const [savingCatBtn, setSavingCatBtn] = useState(false);
   const [homeSections, setHomeSections] = useState<HomeSectionConfig[]>(
     storeConfig.homeSections && storeConfig.homeSections.length > 0
@@ -479,6 +487,8 @@ export const AdminDashboard: React.FC = () => {
     setCategoriesBtnLabelAr(storeConfig.categoriesBtnLabelAr || 'أقسام صفقة');
     setCategoriesBtnColor(storeConfig.categoriesBtnColor || '#DF1B33');
     setCategoriesBtnStyle(storeConfig.categoriesBtnStyle || 'accent');
+    setDefaultLanguageInput(storeConfig.defaultLanguage === 'ar' ? 'ar' : 'en');
+    setAllowLanguageSwitchInput(storeConfig.allowLanguageSwitch !== false);
     setHomeSections(
       storeConfig.homeSections && storeConfig.homeSections.length > 0
         ? [...storeConfig.homeSections].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -2279,6 +2289,8 @@ export const AdminDashboard: React.FC = () => {
                         categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
                         categoriesBtnColor: categoriesBtnColor.trim() || '#DF1B33',
                         categoriesBtnStyle,
+                        defaultLanguage: storeConfig.defaultLanguage || 'en',
+                        allowLanguageSwitch: storeConfig.allowLanguageSwitch !== false,
                       });
                       await refreshCatalog();
                       showToast(
@@ -3942,8 +3954,167 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Column: Typography, Homepage Sections Order & Save */}
+          {/* Right Column: Language Settings, Typography, Homepage Sections Order & Save */}
           <div className="lg:col-span-6 space-y-6">
+            {/* Website Default Language & Switcher Control */}
+            <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
+                    <Globe className="w-5 h-5 text-[#DF1B33]" />
+                    <span>
+                      {isAr ? 'لغة الموقع وتفعيل التبديل' : 'Site Language & Switcher Control'}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {isAr
+                      ? 'تحكم في اللغة الافتراضية للمتجر وإمكانية تغيير اللغة للزوار.'
+                      : 'Choose the default store language and whether visitors can switch languages.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[#F5F5F7] flex items-center justify-between gap-4">
+                <div className="space-y-0.5">
+                  <span className="text-xs sm:text-sm font-bold text-[#111114] block">
+                    {isAr ? 'تفعيل زر تغيير لغة الموقع' : 'Enable Language Switching'}
+                  </span>
+                  <span className="text-[11px] text-neutral-500 block">
+                    {allowLanguageSwitchInput
+                      ? isAr
+                        ? 'مفعّل: يظهر زر AR/EN للعملاء ويمكنهم التبديل بين اللغتين.'
+                        : 'Enabled: AR/EN switcher is visible to all visitors.'
+                      : isAr
+                      ? 'معطّل: يختفي زر تغيير اللغة ويعمل المتجر باللغة الافتراضية فقط.'
+                      : 'Disabled: Language switchers are hidden and only the default language is used.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={allowLanguageSwitchInput}
+                  onClick={() => setAllowLanguageSwitchInput((v) => !v)}
+                  className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
+                    allowLanguageSwitchInput ? 'bg-[#DF1B33]' : 'bg-neutral-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow-xs transition-all ${
+                      allowLanguageSwitchInput
+                        ? isAr
+                          ? 'left-1'
+                          : 'right-1'
+                        : isAr
+                        ? 'right-1'
+                        : 'left-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-600 block">
+                  {isAr ? 'اللغة الافتراضية للموقع' : 'Default Website Language'}
+                </label>
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F5F5F7]">
+                  <button
+                    type="button"
+                    onClick={() => setDefaultLanguageInput('ar')}
+                    className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      defaultLanguageInput === 'ar'
+                        ? 'bg-[#DF1B33] text-white shadow-xs'
+                        : 'text-neutral-600 hover:text-[#111114]'
+                    }`}
+                  >
+                    العربية (AR · RTL)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDefaultLanguageInput('en')}
+                    className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                      defaultLanguageInput === 'en'
+                        ? 'bg-[#111114] text-white shadow-xs'
+                        : 'text-neutral-600 hover:text-[#111114]'
+                    }`}
+                  >
+                    English (EN · LTR)
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={savingLangSettings}
+                onClick={async () => {
+                  setSavingLangSettings(true);
+                  const prevDefault = storeConfig.defaultLanguage || 'en';
+                  try {
+                    await updateStoreConfigAdmin({
+                      shippingFee: Number(shippingFeeInput) || 20,
+                      freeShippingThreshold: Number(freeThresholdInput) || 350,
+                      seeded: catalogSeeded,
+                      brandNameEn: brandNameEn.trim() || 'Safqa',
+                      brandNameAr: brandNameAr.trim() || 'صفقة',
+                      browserTitleEn: browserTitleEn.trim() || 'Safqa',
+                      browserTitleAr: browserTitleAr.trim() || 'صفقة',
+                      defaultPageTitleEn: defaultPageTitleEn.trim() || 'Shop Smart Deals',
+                      defaultPageTitleAr: defaultPageTitleAr.trim() || 'تسوق أفضل العروض',
+                      siteDescriptionEn: siteDescriptionEn.trim(),
+                      siteDescriptionAr: siteDescriptionAr.trim(),
+                      logoUrl: logoUrl.trim(),
+                      faviconUrl: faviconUrl.trim(),
+                      contactEmail: contactEmail.trim(),
+                      contactPhone: contactPhone.trim(),
+                      contactAddress: contactAddress.trim(),
+                      socialLinks: {
+                        instagram: socialInstagram.trim(),
+                        whatsapp: socialWhatsapp.trim(),
+                        facebook: socialFacebook.trim(),
+                      },
+                      homeSections,
+                      defaultCountryCode: defaultCountryInput,
+                      arabicFontName: arabicFontName.trim() || 'Cairo',
+                      arabicFontUrl: arabicFontUrl.trim(),
+                      englishFontName: englishFontName.trim() || 'Outfit',
+                      englishFontUrl: englishFontUrl.trim(),
+                      categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqa Categories',
+                      categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
+                      categoriesBtnColor: categoriesBtnColor.trim() || '#DF1B33',
+                      categoriesBtnStyle,
+                      defaultLanguage: defaultLanguageInput,
+                      allowLanguageSwitch: allowLanguageSwitchInput,
+                    });
+                    await refreshCatalog();
+                    if (allowLanguageSwitchInput && defaultLanguageInput !== prevDefault) {
+                      setLang(defaultLanguageInput);
+                    }
+                    showToast(
+                      isAr
+                        ? 'تم حفظ إعدادات اللغة الافتراضية والتبديل بنجاح.'
+                        : 'Website language settings saved!',
+                      'success'
+                    );
+                  } catch {
+                    showToast(
+                      isAr ? 'فشل حفظ إعدادات اللغة.' : 'Failed to save language settings.',
+                      'error'
+                    );
+                  } finally {
+                    setSavingLangSettings(false);
+                  }
+                }}
+                className="w-full py-2.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {savingLangSettings
+                  ? isAr
+                    ? 'جاري الحفظ...'
+                    : 'Saving...'
+                  : isAr
+                  ? 'حفظ إعدادات اللغة'
+                  : 'Save Language Settings'}
+              </button>
+            </div>
+
             {/* Custom AR/EN Typography */}
             <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
               <h2 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
@@ -4183,8 +4354,14 @@ export const AdminDashboard: React.FC = () => {
                       categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
                       categoriesBtnColor: categoriesBtnColor.trim() || '#DF1B33',
                       categoriesBtnStyle,
+                      defaultLanguage: defaultLanguageInput,
+                      allowLanguageSwitch: allowLanguageSwitchInput,
                     });
+                    const prevDefault = storeConfig.defaultLanguage || 'en';
                     await refreshCatalog();
+                    if (allowLanguageSwitchInput && defaultLanguageInput !== prevDefault) {
+                      setLang(defaultLanguageInput);
+                    }
                     showToast(
                       isAr
                         ? 'تم حفظ كافة إعدادات الموقع والخطوط والأقسام بنجاح.'

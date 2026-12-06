@@ -6,8 +6,18 @@ import { BrandLogo } from './BrandLogo';
 import { SneakerImage } from './SneakerImage';
 
 export const SplashScreen: React.FC = () => {
-  const { navigate, products, lang, setLang, formatPrice, user, needsRegionSelection, isRtl, t } =
-    useStore();
+  const {
+    navigate,
+    products,
+    lang,
+    setLang,
+    formatPrice,
+    user,
+    needsRegionSelection,
+    storeConfig,
+    isRtl,
+    t,
+  } = useStore();
   const [slideIdx, setSlideIdx] = useState(0);
   const [direction, setDirection] = useState(1);
 
@@ -81,26 +91,28 @@ export const SplashScreen: React.FC = () => {
           {canEnterStore ? t.splash.browseCollections : t.nav.signIn}
         </button>
 
-        <div className="inline-flex items-center p-1 rounded-full bg-[#F5F5F7] border border-neutral-200/70">
-          <button
-            type="button"
-            onClick={() => setLang('en')}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-              lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600 hover:text-[#11114]'
-            }`}
-          >
-            EN
-          </button>
-          <button
-            type="button"
-            onClick={() => setLang('ar')}
-            className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-              lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600 hover:text-[#11114]'
-            }`}
-          >
-            AR
-          </button>
-        </div>
+        {storeConfig.allowLanguageSwitch !== false && (
+          <div className="inline-flex items-center p-1 rounded-full bg-[#F5F5F7] border border-neutral-200/70">
+            <button
+              type="button"
+              onClick={() => setLang('en')}
+              className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600 hover:text-[#111114]'
+              }`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang('ar')}
+              className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600 hover:text-[#111114]'
+              }`}
+            >
+              AR
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Subtle Animated Wing Backdrop */}

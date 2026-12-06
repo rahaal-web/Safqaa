@@ -298,6 +298,8 @@ const DEFAULT_CONFIG: StoreConfig = {
   categoriesBtnLabelAr: 'أقسام صفقة',
   categoriesBtnColor: '#DF1B33',
   categoriesBtnStyle: 'accent',
+  defaultLanguage: 'en',
+  allowLanguageSwitch: true,
 };
 
 const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
@@ -372,6 +374,17 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initialUrl = useMemo(() => parseInitialUrl(), []);
 
+  const hasSavedLangRef = useRef<boolean>((() => {
+    try {
+      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      return saved === 'ar' || saved === 'en';
+    } catch {
+      return false;
+    }
+  })());
+
+  const allowLanguageSwitchRef = useRef<boolean>(true);
+
   const [lang, setLangState] = useState<AppLanguage>(() => {
     try {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
@@ -382,7 +395,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   const setLang = useCallback((nextLang: AppLanguage) => {
+    if (!allowLanguageSwitchRef.current) return;
     setLangState(nextLang);
+    hasSavedLangRef.current = true;
     try {
       localStorage.setItem(LANG_STORAGE_KEY, nextLang);
     } catch {
@@ -868,6 +883,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ? remoteConfig.homeSections
             : DEFAULT_HOME_SECTIONS;
         const catSec = remoteSections.find((s) => s.id === 'categories');
+        const langSec =
+          remoteSections.find((s) => s.defaultLanguage !== undefined || s.allowLanguageSwitch !== undefined) ||
+          remoteSections.find((s) => s.id === 'hero_offers');
+
+        const resolvedDefaultLang: AppLanguage =
+          langSec?.defaultLanguage === 'ar' || remoteConfig.defaultLanguage === 'ar'
+            ? 'ar'
+            : 'en';
+        const resolvedAllowSwitch =
+          typeof langSec?.allowLanguageSwitch === 'boolean'
+            ? langSec.allowLanguageSwitch
+            : typeof remoteConfig.allowLanguageSwitch === 'boolean'
+            ? remoteConfig.allowLanguageSwitch
+            : true;
+
+        allowLanguageSwitchRef.current = resolvedAllowSwitch;
+        if (!resolvedAllowSwitch || !hasSavedLangRef.current) {
+          setLangState(resolvedDefaultLang);
+        }
+
         setStoreConfig({
           ...DEFAULT_CONFIG,
           ...remoteConfig,
@@ -888,6 +923,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             catSec?.buttonStyle ||
             remoteConfig.categoriesBtnStyle ||
             DEFAULT_CONFIG.categoriesBtnStyle,
+          defaultLanguage: resolvedDefaultLang,
+          allowLanguageSwitch: resolvedAllowSwitch,
         });
       }
     } catch (err) {

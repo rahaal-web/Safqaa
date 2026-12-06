@@ -269,6 +269,8 @@ export interface HomeSectionConfig {
   buttonLabelAr?: string;
   buttonColor?: string;
   buttonStyle?: CategoriesButtonStyle;
+  defaultLanguage?: AppLanguage;
+  allowLanguageSwitch?: boolean;
 }
 
 export interface SocialLinks {
@@ -309,6 +311,8 @@ export interface StoreConfig {
   categoriesBtnLabelAr?: string;
   categoriesBtnColor?: string;
   categoriesBtnStyle?: CategoriesButtonStyle;
+  defaultLanguage?: AppLanguage;
+  allowLanguageSwitch?: boolean;
   updatedAt?: unknown;
 }
 
