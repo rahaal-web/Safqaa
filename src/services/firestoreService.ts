@@ -684,13 +684,22 @@ export async function saveProductAdmin(
       updatedAt: serverTimestamp(),
     };
 
+    const prodRef = doc(db, 'products', product.id);
     if (isNew) {
-      await setDoc(doc(db, 'products', product.id), {
+      await setDoc(prodRef, {
         ...cleanData,
         createdAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'products', product.id), cleanData);
+      const existingSnap = await getDoc(prodRef);
+      if (existingSnap.exists()) {
+        await updateDoc(prodRef, cleanData);
+      } else {
+        await setDoc(prodRef, {
+          ...cleanData,
+          createdAt: serverTimestamp(),
+        });
+      }
     }
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
@@ -724,18 +733,27 @@ export async function saveCategoryAdmin(
       accentColor: clampString(cat.accentColor || '#DF1B33', 20),
       productType: cat.productType || 'general',
       subcategories: (cat.subcategories || []).slice(0, 30).map((s) => clampString(s, 60)).filter(Boolean),
-      sortOrder: Math.max(0, Math.floor(Number(cat.sortOrder ?? 1))),
+      sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(cat.sortOrder ?? 1)))),
       active: Boolean(cat.active),
       showOnHome: Boolean(cat.showOnHome),
       updatedAt: serverTimestamp(),
     };
+    const catRef = doc(db, 'categories', cat.id);
     if (isNew) {
-      await setDoc(doc(db, 'categories', cat.id), {
+      await setDoc(catRef, {
         ...cleanData,
         createdAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'categories', cat.id), cleanData);
+      const existingSnap = await getDoc(catRef);
+      if (existingSnap.exists()) {
+        await updateDoc(catRef, cleanData);
+      } else {
+        await setDoc(catRef, {
+          ...cleanData,
+          createdAt: serverTimestamp(),
+        });
+      }
     }
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
@@ -757,35 +775,60 @@ export async function saveCountryAdmin(
 ): Promise<void> {
   const path = `countries/${country.id}`;
   try {
+    const parsedLat = Number(country.centerLat);
+    const parsedLng = Number(country.centerLng);
+    const rawDial = clampString(country.dialCode, 10);
+    const normalizedDial =
+      rawDial && rawDial !== '+'
+        ? rawDial.startsWith('+')
+          ? rawDial
+          : `+${rawDial}`
+        : '+1';
+
     const cleanData = {
       id: country.id,
       code: clampString(country.code.toUpperCase(), 5),
       nameEn: clampString(country.nameEn, 80),
       nameAr: clampString(country.nameAr, 80),
-      flag: clampString(country.flag || '🌍', 16),
-      dialCode: clampString(country.dialCode, 10),
+      flag: clampString(country.flag || '🌍', 16) || '🌍',
+      dialCode: clampString(normalizedDial, 10),
       currencyCode: clampString(country.currencyCode.toUpperCase(), 10),
-      currencySymbol: clampString(country.currencySymbol, 16),
-      shippingFee: Math.max(0, Number(country.shippingFee)),
-      freeShippingThreshold: Math.max(0, Number(country.freeShippingThreshold)),
-      minOrderAmount: Math.max(0, Number(country.minOrderAmount)),
-      centerLat: Number(country.centerLat),
-      centerLng: Number(country.centerLng),
-      deliveryRadiusKm: Math.max(1, Number(country.deliveryRadiusKm)),
-      deliveryZones: (country.deliveryZones || []).slice(0, 100).map((z) => clampString(z, 60)).filter(Boolean),
+      currencySymbol: clampString(country.currencySymbol, 16) || '$',
+      shippingFee: Math.min(100000, Math.max(0, Number(country.shippingFee) || 0)),
+      freeShippingThreshold: Math.min(
+        10000000,
+        Math.max(0, Number(country.freeShippingThreshold) || 0)
+      ),
+      minOrderAmount: Math.min(10000000, Math.max(0, Number(country.minOrderAmount) || 0)),
+      centerLat: Math.min(90, Math.max(-90, Number.isFinite(parsedLat) ? parsedLat : 30.0444)),
+      centerLng: Math.min(180, Math.max(-180, Number.isFinite(parsedLng) ? parsedLng : 31.2357)),
+      deliveryRadiusKm: Math.min(25000, Math.max(1, Number(country.deliveryRadiusKm) || 400)),
+      deliveryZones: (country.deliveryZones || [])
+        .slice(0, 100)
+        .map((z) => clampString(z, 60))
+        .filter(Boolean),
       allowRegistration: Boolean(country.allowRegistration),
       allowOrders: Boolean(country.allowOrders),
       active: Boolean(country.active),
-      sortOrder: Math.max(0, Math.floor(Number(country.sortOrder ?? 1))),
+      sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(country.sortOrder ?? 1)) || 1)),
       updatedAt: serverTimestamp(),
     };
+    const countryRef = doc(db, 'countries', country.id);
     if (isNew) {
-      await setDoc(doc(db, 'countries', country.id), {
+      await setDoc(countryRef, {
         ...cleanData,
         createdAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'countries', country.id), cleanData);
+      const existingSnap = await getDoc(countryRef);
+      if (existingSnap.exists()) {
+        await updateDoc(countryRef, cleanData);
+      } else {
+        await setDoc(countryRef, {
+          ...cleanData,
+          createdAt: serverTimestamp(),
+        });
+      }
     }
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
@@ -835,17 +878,26 @@ export async function saveOfferAdmin(
       category: clampString(offer.category || 'All', 60) || 'All',
       startDate: clampString(offer.startDate || '', 40),
       endDate: clampString(offer.endDate || '', 40),
-      sortOrder: Math.max(0, Math.floor(Number(offer.sortOrder ?? 1))),
+      sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(offer.sortOrder ?? 1)))),
       active: Boolean(offer.active),
       updatedAt: serverTimestamp(),
     };
+    const offerRef = doc(db, 'offers', offer.id);
     if (isNew) {
-      await setDoc(doc(db, 'offers', offer.id), {
+      await setDoc(offerRef, {
         ...cleanData,
         createdAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(doc(db, 'offers', offer.id), cleanData);
+      const existingSnap = await getDoc(offerRef);
+      if (existingSnap.exists()) {
+        await updateDoc(offerRef, cleanData);
+      } else {
+        await setDoc(offerRef, {
+          ...cleanData,
+          createdAt: serverTimestamp(),
+        });
+      }
     }
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);

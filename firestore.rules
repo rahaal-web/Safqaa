@@ -158,15 +158,15 @@ service cloud.firestore {
         && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
         && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80
         && data.flag is string && data.flag.size() >= 1 && data.flag.size() <= 16
-        && data.dialCode is string && data.dialCode.size() >= 2 && data.dialCode.size() <= 10
+        && data.dialCode is string && data.dialCode.size() >= 1 && data.dialCode.size() <= 10
         && data.currencyCode is string && data.currencyCode.size() >= 2 && data.currencyCode.size() <= 10
         && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 16
-        && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000
-        && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 100000
-        && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 100000
+        && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 100000
+        && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 10000000
+        && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 10000000
         && data.centerLat is number && data.centerLat >= -90 && data.centerLat <= 90
         && data.centerLng is number && data.centerLng >= -180 && data.centerLng <= 180
-        && data.deliveryRadiusKm is number && data.deliveryRadiusKm >= 1 && data.deliveryRadiusKm <= 5000
+        && data.deliveryRadiusKm is number && data.deliveryRadiusKm >= 1 && data.deliveryRadiusKm <= 25000
         && (!('deliveryZones' in data) || (data.deliveryZones is list && data.deliveryZones.size() <= 100))
         && data.allowRegistration is bool
         && data.allowOrders is bool

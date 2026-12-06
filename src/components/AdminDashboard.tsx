@@ -927,27 +927,70 @@ export const AdminDashboard: React.FC = () => {
 
   const handleSaveCountry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ctCode.trim() || !ctNameEn.trim() || !ctNameAr.trim()) return;
+    const cleanCode = ctCode.trim().toUpperCase();
+    const cleanNameEn = ctNameEn.trim();
+    const cleanNameAr = ctNameAr.trim();
+
+    if (!cleanCode || !cleanNameEn || !cleanNameAr) {
+      showToast(
+        isAr
+          ? 'يرجى إدخال رمز الدولة والاسم بالعربية والإنجليزية.'
+          : 'Please enter country ISO code and both Arabic & English names.',
+        'error'
+      );
+      return;
+    }
+
+    if (!/^[A-Z0-9]{2,5}$/.test(cleanCode)) {
+      showToast(
+        isAr
+          ? 'رمز الدولة (ISO) يجب أن يكون من 2 إلى 5 أحرف إنجليزية مثل EG أو SA أو JO.'
+          : 'Country ISO code must be 2–5 Latin letters/digits (e.g., EG, SA, JO).',
+        'error'
+      );
+      return;
+    }
+
+    const cleanDial = ctDialCode.trim();
+    if (!cleanDial || cleanDial === '+') {
+      showToast(
+        isAr
+          ? 'يرجى إدخال كود الهاتف الدولي مثل +20 أو +966.'
+          : 'Please enter the international dial code (e.g., +20 or +966).',
+        'error'
+      );
+      return;
+    }
+
     setSavingCountry(true);
     const isNew = !editingCountryId;
-    const id = editingCountryId || `country-${ctCode.trim().toLowerCase()}`;
+    const baseId = `country-${cleanCode.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
+    const id =
+      editingCountryId ||
+      (countries.some((c) => c.id === baseId)
+        ? `${baseId}-${Date.now().toString(36)}`
+        : baseId);
+
+    const parsedLat = Number(ctLat);
+    const parsedLng = Number(ctLng);
+
     try {
       await saveCountryAdmin(
         {
           id,
-          code: ctCode.trim().toUpperCase(),
-          nameEn: ctNameEn.trim(),
-          nameAr: ctNameAr.trim(),
+          code: cleanCode,
+          nameEn: cleanNameEn,
+          nameAr: cleanNameAr,
           flag: ctFlag.trim() || '🌍',
-          dialCode: ctDialCode.trim() || '+1',
+          dialCode: cleanDial.startsWith('+') ? cleanDial : `+${cleanDial}`,
           currencyCode: ctCurrCode.trim().toUpperCase() || 'USD',
           currencySymbol: ctCurrSymbol.trim() || '$',
           shippingFee: Math.max(0, Number(ctShippingFee) || 0),
           freeShippingThreshold: Math.max(0, Number(ctFreeThreshold) || 0),
           minOrderAmount: Math.max(0, Number(ctMinOrder) || 0),
-          centerLat: Number(ctLat) || 30.0444,
-          centerLng: Number(ctLng) || 31.2357,
-          deliveryRadiusKm: Math.max(10, Number(ctRadiusKm) || 400),
+          centerLat: Number.isFinite(parsedLat) ? parsedLat : 30.0444,
+          centerLng: Number.isFinite(parsedLng) ? parsedLng : 31.2357,
+          deliveryRadiusKm: Math.max(1, Number(ctRadiusKm) || 400),
           deliveryZones: ctZonesText
             .split(',')
             .map((z) => z.trim())
@@ -955,15 +998,27 @@ export const AdminDashboard: React.FC = () => {
           allowRegistration: ctAllowReg,
           allowOrders: ctAllowOrders,
           active: ctActive,
-          sortOrder: Math.max(0, Number(ctSortOrder) || 1),
+          sortOrder: Math.max(0, Math.floor(Number(ctSortOrder) || 1)),
         },
         isNew
       );
       await refreshCatalog();
       setShowCountryForm(false);
       showToast(isAr ? 'تم حفظ إعدادات الدولة.' : 'Country settings saved.', 'success');
-    } catch {
-      showToast(isAr ? 'تعذر حفظ الدولة.' : 'Failed to save country.', 'error');
+    } catch (err) {
+      console.error('Save country error:', err);
+      const rawMsg = err instanceof Error ? err.message : '';
+      const isPerm = rawMsg.includes('Missing or insufficient permissions') || rawMsg.includes('permission-denied');
+      showToast(
+        isPerm
+          ? isAr
+            ? 'تعذر حفظ الدولة بسبب صلاحيات قاعدة البيانات أو عدم تطابق الحقول. تأكد من إدخال كافة الحقول بشكل صحيح.'
+            : 'Permission or validation error while saving country. Verify your admin access and field values.'
+          : isAr
+          ? 'تعذر حفظ الدولة. يرجى مراجعة البيانات والمحاولة مرة أخرى.'
+          : 'Failed to save country. Please check the fields and try again.',
+        'error'
+      );
     } finally {
       setSavingCountry(false);
     }
@@ -3038,9 +3093,16 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={async () => {
-                        await deleteCountryAdmin(c.id);
-                        await refreshCatalog();
-                        showToast(isAr ? 'تم حذف الدولة.' : 'Country deleted.', 'info');
+                        try {
+                          await deleteCountryAdmin(c.id);
+                          await refreshCatalog();
+                          showToast(isAr ? 'تم حذف الدولة.' : 'Country deleted.', 'info');
+                        } catch {
+                          showToast(
+                            isAr ? 'تعذر حذف الدولة.' : 'Failed to delete country.',
+                            'error'
+                          );
+                        }
                       }}
                       className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
                       aria-label="Delete country"

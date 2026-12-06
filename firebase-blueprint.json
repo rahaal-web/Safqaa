@@ -216,7 +216,7 @@
         },
         "dialCode": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 1,
           "maxLength": 10
         },
         "currencyCode": {
