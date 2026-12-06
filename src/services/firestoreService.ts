@@ -1081,7 +1081,14 @@ async function saveAssetToFirestore(
 export async function resolveStoreAssetUrl(rawUrl: string | undefined): Promise<string> {
   const url = (rawUrl ?? '').trim();
   if (!url) return '';
-  if (!url.startsWith(FIRESTORE_ASSET_PREFIX)) return url;
+  if (!url.startsWith(FIRESTORE_ASSET_PREFIX)) {
+    if (url.startsWith('/src/assets/') || url.startsWith('/assets/')) {
+      const base = import.meta.env.BASE_URL || '/';
+      const cleanBase = base.endsWith('/') ? base : `${base}/`;
+      return `${cleanBase}${url.slice(1)}`;
+    }
+    return url;
+  }
 
   const cached = resolvedAssetCache.get(url);
   if (cached) return cached;
