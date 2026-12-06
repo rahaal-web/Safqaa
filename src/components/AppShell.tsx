@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Heart,
   Home,
+  Info,
   LayoutGrid,
+  MapPin,
   Menu,
   Package,
   Search,
@@ -15,8 +18,6 @@ import {
   Trash2,
   User,
   X,
-  AlertCircle,
-  Info,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BrandLogo } from './BrandLogo';
@@ -38,7 +39,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     cartCount,
     wishlistIds,
     user,
+    userProfile,
     isAdmin,
+    selectedCountry,
+    activeCategories,
+    storeConfig,
     toast,
     dismissToast,
   } = useStore();
@@ -56,6 +61,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
   const pageTitles: Record<string, string> = {
     collections: t.nav.collections,
+    product: t.product.specs,
+    offer: t.home.featuredDrop,
+    location: t.nav.selectLocation,
     search: t.nav.search,
     wishlist: t.nav.wishlist,
     cart: t.nav.cart,
@@ -68,24 +76,40 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
   const isHome = currentPage === 'home';
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const activeBrand = isRtl
+    ? storeConfig.brandNameAr || 'صفقة'
+    : storeConfig.brandNameEn || 'Safqa';
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#111114]">
-      {/* Desktop Header (3-zone Top Bar Contract) */}
+      {/* Desktop Header */}
       <header className="hidden md:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Brand Wordmark */}
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#DF1B33] rounded-md"
-            aria-label="Safqa · صفقة Home"
-          >
-            <BrandLogo size="sm" />
-          </button>
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+          {/* Zone 1: Brand Wordmark + Location Pill */}
+          <div className="flex items-center gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#DF1B33] rounded-md"
+              aria-label="Safqa · صفقة Home"
+            >
+              <BrandLogo size="sm" />
+            </button>
 
-          {/* Zone 2: Concise single-line navigation links */}
-          <nav className="flex items-center gap-7 text-sm font-medium text-neutral-600">
+            <button
+              type="button"
+              onClick={() => navigate('location')}
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200/70 text-xs font-semibold text-[#111114] transition-colors cursor-pointer"
+              title={t.nav.selectLocation}
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#DF1B33]" />
+              <span>{selectedCountry.flag}</span>
+              <span>{isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}</span>
+            </button>
+          </div>
+
+          {/* Zone 2: Navigation links */}
+          <nav className="flex items-center gap-6 text-sm font-medium text-neutral-600">
             <button
               type="button"
               onClick={() => navigate('home')}
@@ -145,8 +169,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             )}
           </nav>
 
-          {/* Zone 3: Primary Action Cluster */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Zone 3: Action Cluster */}
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
@@ -192,13 +216,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               className="px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-semibold hover:bg-neutral-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2"
             >
               <User className="w-3.5 h-3.5" />
-              <span>{user ? user.displayName?.split(' ')[0] || t.nav.profile : t.nav.signIn}</span>
+              <span>
+                {user
+                  ? userProfile?.displayName?.split(' ')[0] ||
+                    user.displayName?.split(' ')[0] ||
+                    t.nav.profile
+                  : t.nav.signIn}
+              </span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Header matching JMDA Reference Mockup */}
+      {/* Mobile Header */}
       <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
         <div className="px-4 h-14 flex items-center justify-between">
           {isHome ? (
@@ -226,7 +256,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               <BrandLogo size="sm" />
             ) : (
               <h1 className="font-display font-bold text-base text-[#111114] truncate max-w-[200px]">
-                {pageTitles[currentPage] || 'Safqa · صفقة'}
+                {pageTitles[currentPage] || activeBrand}
               </h1>
             )}
           </div>
@@ -237,7 +267,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 type="button"
                 onClick={() => navigate('search')}
                 className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
-                aria-label="Search sneakers"
+                aria-label="Search products"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -285,8 +315,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             className="absolute inset-0 bg-black/40 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative w-72 max-w-[82vw] h-full bg-white p-6 flex flex-col justify-between shadow-2xl">
-            <div className="space-y-6">
+          <aside className="relative w-72 max-w-[82vw] h-full bg-white p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
+            <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <BrandLogo size="sm" />
                 <button
@@ -298,6 +328,24 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   <X className="w-5 h-5" />
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  navigate('location');
+                }}
+                className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] text-xs font-semibold text-[#111114] flex items-center justify-between cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-[#DF1B33]" />
+                  <span>{t.nav.deliverTo}</span>
+                </span>
+                <span>
+                  {selectedCountry.flag}{' '}
+                  {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
+                </span>
+              </button>
 
               <div className="space-y-1">
                 {[
@@ -376,7 +424,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               {user ? (
                 <div className="text-xs text-neutral-500">
                   {t.nav.signedInAs}{' '}
-                  <span className="font-semibold text-neutral-900">{user.email}</span>
+                  <span className="font-semibold text-neutral-900">
+                    {user.email || user.phoneNumber}
+                  </span>
                 </div>
               ) : (
                 <button
@@ -400,33 +450,32 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
       {/* Clean Desktop Footer */}
       <footer className="hidden md:block border-t border-neutral-100 bg-[#FAFAFB] mt-auto">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-10 flex flex-col lg:flex-row items-center justify-between gap-6">
+          <div className="flex flex-col sm:flex-row items-center gap-4">
             <BrandLogo size="sm" />
-            <span className="text-xs text-neutral-500">{t.nav.footerTagline}</span>
+            <div className="text-xs text-neutral-500 space-y-0.5 text-center sm:text-start">
+              <p>{t.nav.footerTagline}</p>
+              {(storeConfig.contactEmail || storeConfig.contactPhone) && (
+                <p className="text-[11px] text-neutral-400">
+                  {[storeConfig.contactEmail, storeConfig.contactPhone, storeConfig.contactAddress]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-6 text-xs text-neutral-600">
-            <button
-              type="button"
-              onClick={() => navigate('collections', { category: 'Running' })}
-              className="hover:text-[#111114] cursor-pointer"
-            >
-              {t.categories.Running}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('collections', { category: 'Lifestyle' })}
-              className="hover:text-[#111114] cursor-pointer"
-            >
-              {t.categories.Lifestyle}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('collections', { category: 'Gym' })}
-              className="hover:text-[#111114] cursor-pointer"
-            >
-              {t.categories.Gym}
-            </button>
+
+          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-neutral-600">
+            {activeCategories.slice(0, 4).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => navigate('collections', { category: cat.id })}
+                className="hover:text-[#111114] cursor-pointer"
+              >
+                {isRtl ? cat.nameAr : cat.nameEn}
+              </button>
+            ))}
             <button
               type="button"
               onClick={() => navigate('orders')}
@@ -442,13 +491,36 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               {t.nav.support}
             </button>
           </div>
-          <p className="text-xs text-neutral-400">
-            © {new Date().getFullYear()} Safqa · صفقة
-          </p>
+
+          <div className="flex items-center gap-4 text-xs text-neutral-400">
+            {storeConfig.socialLinks?.instagram && (
+              <a
+                href={storeConfig.socialLinks.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#DF1B33]"
+              >
+                Instagram
+              </a>
+            )}
+            {storeConfig.socialLinks?.whatsapp && (
+              <a
+                href={storeConfig.socialLinks.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#DF1B33]"
+              >
+                WhatsApp
+              </a>
+            )}
+            <span>
+              © {new Date().getFullYear()} {activeBrand}
+            </span>
+          </div>
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation Bar matching Reference Mockup */}
+      {/* Mobile Bottom Navigation Bar */}
       {currentPage !== 'product' && currentPage !== 'checkout' && (
         <nav
           aria-label="Mobile navigation"
@@ -486,9 +558,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             }`}
             aria-label="Wishlist"
           >
-            <Heart
-              className={`w-6 h-6 ${currentPage === 'wishlist' ? 'fill-[#DF1B33]' : ''}`}
-            />
+            <Heart className={`w-6 h-6 ${currentPage === 'wishlist' ? 'fill-[#DF1B33]' : ''}`} />
           </button>
 
           <button

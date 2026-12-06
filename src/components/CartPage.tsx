@@ -1,5 +1,13 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, Heart, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Heart,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { SneakerImage } from './SneakerImage';
 
@@ -7,29 +15,44 @@ export const CartPage: React.FC = () => {
   const {
     cart,
     cartSubtotal,
-    storeConfig,
+    effectiveShippingFee,
+    effectiveFreeShippingThreshold,
+    formatPrice,
     wishlistIds,
     toggleWishlist,
     updateCartQuantity,
     removeFromCart,
     clearCart,
     navigate,
+    goBack,
     user,
     t,
     isRtl,
   } = useStore();
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
   const shippingFee =
     cart.length === 0
       ? 0
-      : cartSubtotal >= storeConfig.freeShippingThreshold
+      : cartSubtotal >= effectiveFreeShippingThreshold
       ? 0
-      : storeConfig.shippingFee;
+      : effectiveShippingFee;
   const total = cartSubtotal + shippingFee;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <div className="hidden md:flex items-center">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+        >
+          <BackIcon className="w-3.5 h-3.5" />
+          <span>{t.product.back}</span>
+        </button>
+      </div>
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
@@ -59,9 +82,7 @@ export const CartPage: React.FC = () => {
           <h2 className="font-display font-bold text-xl text-[#111114]">
             {t.cart.emptyTitle}
           </h2>
-          <p className="text-sm text-neutral-500 max-w-sm mx-auto">
-            {t.cart.emptyDesc}
-          </p>
+          <p className="text-sm text-neutral-500 max-w-sm mx-auto">{t.cart.emptyDesc}</p>
           <button
             type="button"
             onClick={() => navigate('collections')}
@@ -105,7 +126,8 @@ export const CartPage: React.FC = () => {
                           {item.name}
                         </button>
                         <p className="text-xs text-neutral-500 mt-0.5">
-                          {t.cart.size}: {item.size} <span aria-hidden="true">|</span> {t.cart.color}: {item.colorName}
+                          {t.cart.size}: {item.size} <span aria-hidden="true">|</span>{' '}
+                          {t.cart.color}: {item.colorName}
                         </p>
                       </div>
 
@@ -135,7 +157,7 @@ export const CartPage: React.FC = () => {
 
                     <div className="flex items-center justify-between pt-1">
                       <span className="font-display font-extrabold text-base sm:text-lg text-[#111114] tabular-nums">
-                        $ {item.price * item.quantity}
+                        {formatPrice(item.price * item.quantity)}
                       </span>
 
                       <div className="inline-flex items-center gap-3 px-2 py-1 rounded-full border border-neutral-200 bg-white">
@@ -176,18 +198,18 @@ export const CartPage: React.FC = () => {
               <div className="flex items-center justify-between text-neutral-600">
                 <span>{t.cart.subtotal}</span>
                 <span className="font-semibold text-[#111114] tabular-nums">
-                  $ {cartSubtotal}
+                  {formatPrice(cartSubtotal)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-neutral-600">
                 <span>{t.cart.shipping}</span>
                 <span className="font-semibold text-[#111114] tabular-nums">
-                  {shippingFee === 0 ? t.cart.free : `$ ${shippingFee}`}
+                  {shippingFee === 0 ? t.cart.free : formatPrice(shippingFee)}
                 </span>
               </div>
-              {cartSubtotal < storeConfig.freeShippingThreshold && (
+              {cartSubtotal < effectiveFreeShippingThreshold && (
                 <p className="text-xs text-neutral-400">
-                  {t.cart.freeShippingHint} $ {storeConfig.freeShippingThreshold}
+                  {t.cart.freeShippingHint} {formatPrice(effectiveFreeShippingThreshold)}
                 </p>
               )}
               <div className="border-t border-neutral-100 pt-3 flex items-center justify-between">
@@ -195,7 +217,7 @@ export const CartPage: React.FC = () => {
                   {t.cart.total}
                 </span>
                 <span className="font-display font-extrabold text-xl text-[#DF1B33] tabular-nums">
-                  $ {total}
+                  {formatPrice(total)}
                 </span>
               </div>
             </div>

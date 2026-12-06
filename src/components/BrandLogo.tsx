@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useStore } from '../context/StoreContext';
+import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
@@ -23,7 +24,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   const brandEn = storeConfig.brandNameEn?.trim() || 'Safqa';
   const brandAr = storeConfig.brandNameAr?.trim() || 'صفقة';
-  const customLogo = storeConfig.logoUrl?.trim();
+  const customLogo = useResolvedAssetUrl(storeConfig.logoUrl);
+
+  useEffect(() => {
+    setLogoImgFailed(false);
+  }, [customLogo]);
 
   return (
     <div className={`inline-flex flex-col items-center select-none ${className}`}>

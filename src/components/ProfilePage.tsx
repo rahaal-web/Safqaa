@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  Globe,
   Heart,
   HelpCircle,
   Languages,
@@ -19,15 +20,24 @@ import {
 import { useStore } from '../context/StoreContext';
 import { createSupportTicket } from '../services/firestoreService';
 import { Address, PaymentMethod } from '../types/store';
+import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
 
-export const ProfilePage: React.FC = () => {
+interface ProfilePageProps {
+  quotaExceeded?: boolean;
+}
+
+export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false }) => {
   const {
     user,
     userProfile,
     isAdmin,
+    activeCountries,
+    selectedCountry,
+    selectCountry,
     profileSubView,
     setProfileSubView,
     navigate,
+    goBack,
     signOutUser,
     saveProfileChanges,
     showToast,
@@ -44,11 +54,10 @@ export const ProfilePage: React.FC = () => {
 
   const [addrLabel, setAddrLabel] = useState('Home');
   const [addrName, setAddrName] = useState(userProfile?.displayName || '');
-  const [addrPhone, setAddrPhone] = useState('');
-  const [addrStreet, setAddrStreet] = useState('');
-  const [addrCity, setAddrCity] = useState('');
-  const [addrPostal, setAddrPostal] = useState('');
-  const [addrCountry, setAddrCountry] = useState('United States');
+  const [addrPhone, setAddrPhone] = useState(
+    userProfile?.phone || user?.phoneNumber || ''
+  );
+  const [pickedLocation, setPickedLocation] = useState<PickedLocationData | null>(null);
 
   const [displayNameInput, setDisplayNameInput] = useState(
     userProfile?.displayName || user?.displayName || ''
@@ -71,9 +80,7 @@ export const ProfilePage: React.FC = () => {
         <h1 className="font-display font-extrabold text-2xl text-[#111114]">
           {t.profile.accountTitle} · {activeBrand}
         </h1>
-        <p className="text-sm text-neutral-500">
-          {t.profile.accountDesc}
-        </p>
+        <p className="text-sm text-neutral-500">{t.profile.accountDesc}</p>
         <button
           type="button"
           onClick={() => navigate('auth')}
@@ -89,30 +96,55 @@ export const ProfilePage: React.FC = () => {
     e.preventDefault();
     const current = userProfile?.addresses || [];
     if (current.length >= 10) {
-      showToast(isRtl ? 'الحد الأقصى 10 عناوين محفوظة.' : 'Maximum of 10 saved addresses reached.', 'error');
+      showToast(
+        isRtl ? 'الحد الأقصى 10 عناوين محفوظة.' : 'Maximum of 10 saved addresses reached.',
+        'error'
+      );
       return;
     }
+    if (!pickedLocation || !pickedLocation.street.trim() || !pickedLocation.city.trim()) {
+      showToast(
+        isRtl ? 'يرجى تحديد الشارع والمدينة على الخريطة.' : 'Please select street and city on the map.',
+        'error'
+      );
+      return;
+    }
+    if (!pickedLocation.withinZone) {
+      showToast(t.checkout.outsideZoneWarning, 'error');
+      return;
+    }
+
     const newAddr: Address = {
       id: `addr-${Date.now()}`,
       label: addrLabel.trim() || 'Home',
-      fullName: addrName.trim(),
-      phone: addrPhone.trim(),
-      street: addrStreet.trim(),
-      city: addrCity.trim(),
-      postalCode: addrPostal.trim(),
-      country: addrCountry.trim() || 'United States',
+      fullName: addrName.trim() || userProfile?.displayName || 'Customer',
+      phone: addrPhone.trim() || userProfile?.phone || selectedCountry.dialCode,
+      street: pickedLocation.street.trim(),
+      building: pickedLocation.building.trim(),
+      apartment: pickedLocation.apartment.trim(),
+      landmark: pickedLocation.landmark.trim(),
+      city: pickedLocation.city.trim(),
+      postalCode: pickedLocation.postalCode.trim(),
+      country: pickedLocation.country,
+      countryCode: pickedLocation.countryCode,
+      lat: pickedLocation.lat,
+      lng: pickedLocation.lng,
       isDefault: current.length === 0,
     };
     await saveProfileChanges({ addresses: [...current, newAddr] });
-    setAddrStreet('');
-    setAddrCity('');
-    setAddrPostal('');
-    setAddrPhone('');
   };
 
   const handleDeleteAddress = async (id: string) => {
     const filtered = (userProfile?.addresses || []).filter((a) => a.id !== id);
     await saveProfileChanges({ addresses: filtered });
+  };
+
+  const handleSetDefaultAddress = async (id: string) => {
+    const updated = (userProfile?.addresses || []).map((a) => ({
+      ...a,
+      isDefault: a.id === id,
+    }));
+    await saveProfileChanges({ addresses: updated });
   };
 
   const handleSendTicket = async (e: React.FormEvent) => {
@@ -122,7 +154,7 @@ export const ProfilePage: React.FC = () => {
     try {
       await createSupportTicket({
         userId: user.uid,
-        email: user.email || '',
+        email: user.email || user.phoneNumber || '',
         subject: ticketSubject.trim(),
         message: ticketMessage.trim(),
       });
@@ -130,8 +162,8 @@ export const ProfilePage: React.FC = () => {
       setTicketMessage('');
       showToast(
         isRtl
-          ? 'تم إرسال تذكرة الدعم بنجاح وسنرد عبر البريد.'
-          : 'Support ticket submitted. Our team will respond via email.',
+          ? 'تم إرسال تذكرة الدعم بنجاح وسنرد قريباً.'
+          : 'Support ticket submitted. Our team will respond soon.',
         'success'
       );
       setProfileSubView('menu');
@@ -144,7 +176,7 @@ export const ProfilePage: React.FC = () => {
 
   if (profileSubView !== 'menu') {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         <button
           type="button"
           onClick={() => setProfileSubView('menu')}
@@ -164,102 +196,114 @@ export const ProfilePage: React.FC = () => {
               {(userProfile?.addresses || []).map((addr) => (
                 <div
                   key={addr.id}
-                  className="bg-white rounded-2xl p-4 border border-neutral-200 flex items-start justify-between gap-4"
+                  className={`bg-white rounded-2xl p-4 border flex items-start justify-between gap-4 ${
+                    addr.isDefault ? 'border-[#DF1B33]' : 'border-neutral-200'
+                  }`}
                 >
-                  <div>
-                    <p className="font-semibold text-sm text-[#111114]">
-                      {addr.label} · {addr.fullName}
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-sm text-[#111114]">
+                        {addr.label} · {addr.fullName}
+                      </p>
+                      {addr.isDefault && (
+                        <span className="px-2 py-0.5 rounded-md bg-red-50 text-[#DF1B33] text-[10px] font-bold">
+                          {isRtl ? 'الافتراضي' : 'Default'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-neutral-500">
+                      {addr.street}
+                      {addr.building ? `, ${addr.building}` : ''}
+                      {addr.apartment ? `, ${addr.apartment}` : ''}
+                      , {addr.city}, {addr.country}
                     </p>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                      {addr.street}, {addr.city}, {addr.postalCode}, {addr.country}
-                    </p>
-                    <p className="text-xs text-neutral-400 mt-0.5">{addr.phone}</p>
+                    {addr.landmark && (
+                      <p className="text-[11px] text-neutral-400">{addr.landmark}</p>
+                    )}
+                    <p className="text-xs text-neutral-400">{addr.phone}</p>
+                    {typeof addr.lat === 'number' && typeof addr.lng === 'number' && (
+                      <p className="text-[11px] font-mono text-neutral-400">
+                        {addr.lat.toFixed(4)}, {addr.lng.toFixed(4)}
+                      </p>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteAddress(addr.id)}
-                    aria-label="Delete address"
-                    className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {!addr.isDefault && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSetDefaultAddress(addr.id)}
+                        className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold text-[#111114] cursor-pointer"
+                      >
+                        {t.checkout.useAddr}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteAddress(addr.id)}
+                      aria-label="Delete address"
+                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
 
             <form
               onSubmit={handleAddAddress}
-              className="bg-[#F5F5F7] rounded-3xl p-5 space-y-3"
+              className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-200 space-y-4"
             >
               <h2 className="font-display font-bold text-base text-[#111114] flex items-center gap-2">
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 text-[#DF1B33]" />
                 <span>{t.profile.addNewAddress}</span>
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  required
-                  value={addrLabel}
-                  onChange={(e) => setAddrLabel(e.target.value)}
-                  placeholder={isRtl ? 'التسمية (المنزل، العمل)' : 'Label (Home, Office)'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex items-center gap-1.5">
+                  {['Home', 'Work', 'Other'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setAddrLabel(preset)}
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                        addrLabel === preset
+                          ? 'bg-[#111114] text-white'
+                          : 'bg-[#F5F5F7] text-neutral-700'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
                 <input
                   type="text"
                   required
                   value={addrName}
                   onChange={(e) => setAddrName(e.target.value)}
                   placeholder={t.checkout.fullName}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
                 />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   type="tel"
                   required
                   value={addrPhone}
                   onChange={(e) => setAddrPhone(e.target.value)}
                   placeholder={t.checkout.phone}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  value={addrStreet}
-                  onChange={(e) => setAddrStreet(e.target.value)}
-                  placeholder={t.checkout.street}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  required
-                  value={addrCity}
-                  onChange={(e) => setAddrCity(e.target.value)}
-                  placeholder={t.checkout.city}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  value={addrPostal}
-                  onChange={(e) => setAddrPostal(e.target.value)}
-                  placeholder={t.checkout.postalCode}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  value={addrCountry}
-                  onChange={(e) => setAddrCountry(e.target.value)}
-                  placeholder={t.checkout.country}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
-                />
-              </div>
+
+              <LocationMapPicker
+                country={selectedCountry}
+                onChange={setPickedLocation}
+                quotaExceeded={quotaExceeded}
+              />
+
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-full bg-[#111114] text-white text-sm font-semibold cursor-pointer"
+                className="px-6 py-3 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold cursor-pointer"
               >
                 {t.profile.saveAddress}
               </button>
@@ -353,6 +397,25 @@ export const ProfilePage: React.FC = () => {
               </div>
             </div>
 
+            {/* Active Country Switcher */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5" />
+                <span>{t.profile.country}</span>
+              </label>
+              <select
+                value={selectedCountry.code}
+                onChange={(e) => void selectCountry(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+              >
+                {activeCountries.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.flag} {isRtl ? c.nameAr : c.nameEn} ({c.currencySymbol})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="space-y-2">
               <label className="text-xs font-semibold text-neutral-500 block">
                 {t.profile.displayName}
@@ -364,6 +427,7 @@ export const ProfilePage: React.FC = () => {
                 className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
               />
             </div>
+
             <label className="flex items-center justify-between p-4 rounded-2xl bg-[#F5F5F7] cursor-pointer">
               <span className="text-sm font-medium text-[#111114]">
                 {t.profile.notifications}
@@ -375,6 +439,7 @@ export const ProfilePage: React.FC = () => {
                 className="accent-[#DF1B33] w-4 h-4"
               />
             </label>
+
             <button
               type="button"
               onClick={() =>
@@ -398,9 +463,7 @@ export const ProfilePage: React.FC = () => {
             <h1 className="font-display font-bold text-2xl text-[#111114]">
               {t.profile.helpSupport}
             </h1>
-            <p className="text-sm text-neutral-500">
-              {t.profile.supportDesc}
-            </p>
+            <p className="text-sm text-neutral-500">{t.profile.supportDesc}</p>
             <input
               type="text"
               required
@@ -437,7 +500,18 @@ export const ProfilePage: React.FC = () => {
     .toUpperCase();
 
   return (
-    <div className="max-w-xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <div className="max-w-xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+      <div className="hidden md:flex items-center">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+        >
+          <BackArrow className="w-3.5 h-3.5" />
+          <span>{t.product.back}</span>
+        </button>
+      </div>
+
       {/* Avatar & Identity Header */}
       <div className="flex flex-col items-center text-center space-y-3">
         {user.photoURL ? (
@@ -456,7 +530,13 @@ export const ProfilePage: React.FC = () => {
           <h1 className="font-display font-bold text-xl text-[#111114]">
             {userProfile?.displayName || user.displayName || activeBrand}
           </h1>
-          <p className="text-xs text-neutral-500 mt-0.5">{user.email}</p>
+          <p className="text-xs text-neutral-500 mt-0.5">
+            {user.email || userProfile?.phone || user.phoneNumber}
+          </p>
+          <span className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-[#111114]">
+            <span>{selectedCountry.flag}</span>
+            <span>{isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}</span>
+          </span>
         </div>
       </div>
 

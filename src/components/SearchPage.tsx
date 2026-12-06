@@ -1,54 +1,108 @@
 import React, { useMemo, useState } from 'react';
-import { Search as SearchIcon, SlidersHorizontal, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Search as SearchIcon,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { SneakerCategory } from '../types/store';
 import { ProductCard } from './ProductCard';
 
-const CATEGORIES: ('All' | SneakerCategory)[] = ['All', 'Running', 'Lifestyle', 'Gym'];
-const ALL_SIZES = ['All', '8', '8.5', '9', '9.5', '10', '10.5', '11', '11.5', '12'];
+const ALL_SIZES = ['All', '8', '8.5', '9', '9.5', '10', '10.5', '11', '11.5', '12', 'S', 'M', 'L', 'XL'];
 
 export const SearchPage: React.FC = () => {
-  const { products, searchQuery, setSearchQuery, t } = useStore();
-  const [category, setCategory] = useState<'All' | SneakerCategory>('All');
-  const [sizeFilter, setSizeFilter] = useState('All');
-  const [maxPrice, setMaxPrice] = useState(350);
-  const [sortBy, setSortBy] = useState<'relevance' | 'price-asc' | 'price-desc'>('relevance');
+  const {
+    products,
+    activeCategories,
+    searchQuery,
+    setSearchQuery,
+    searchCategory,
+    setSearchCategory,
+    searchSizeFilter,
+    setSearchSizeFilter,
+    searchMaxPrice,
+    setSearchMaxPrice,
+    searchSortBy,
+    setSearchSortBy,
+    productMatchesCategory,
+    formatPrice,
+    goBack,
+    t,
+    isRtl,
+  } = useStore();
+
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+
+  const priceCeiling = useMemo(
+    () =>
+      Math.max(
+        500,
+        ...products.map((p) => Math.ceil((p.price || 0) / 50) * 50)
+      ),
+    [products]
+  );
+
+  const effectiveMaxLimit =
+    searchMaxPrice === 500 && priceCeiling > 500 ? priceCeiling : searchMaxPrice;
 
   const results = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = products.filter((p) => {
-      if (!p.active) return false;
-      if (category !== 'All' && p.category !== category) return false;
-      if (sizeFilter !== 'All' && !p.sizes.includes(sizeFilter)) return false;
-      if (p.price > maxPrice) return false;
+      if (!p.active || p.status === 'draft') return false;
+      if (searchCategory !== 'All' && !productMatchesCategory(p, searchCategory)) return false;
+      if (searchSizeFilter !== 'All' && !p.sizes.includes(searchSizeFilter)) return false;
+      if (p.price > effectiveMaxLimit) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
         p.subtitle.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
+        (p.brand || '').toLowerCase().includes(q) ||
+        (p.sku || '').toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
+        (p.subcategory || '').toLowerCase().includes(q) ||
         p.colors.some((c) => c.name.toLowerCase().includes(q))
       );
     });
 
     return [...list].sort((a, b) => {
-      if (sortBy === 'price-asc') return a.price - b.price;
-      if (sortBy === 'price-desc') return b.price - a.price;
+      if (searchSortBy === 'price-asc') return a.price - b.price;
+      if (searchSortBy === 'price-desc') return b.price - a.price;
       return (b.soldCount || 0) - (a.soldCount || 0);
     });
-  }, [category, maxPrice, products, searchQuery, sizeFilter, sortBy]);
+  }, [
+    effectiveMaxLimit,
+    productMatchesCategory,
+    products,
+    searchCategory,
+    searchQuery,
+    searchSizeFilter,
+    searchSortBy,
+  ]);
 
   const resetFilters = () => {
     setSearchQuery('');
-    setCategory('All');
-    setSizeFilter('All');
-    setMaxPrice(350);
-    setSortBy('relevance');
+    setSearchCategory('All');
+    setSearchSizeFilter('All');
+    setSearchMaxPrice(priceCeiling);
+    setSearchSortBy('relevance');
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <div className="hidden md:flex items-center">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+        >
+          <BackIcon className="w-3.5 h-3.5" />
+          <span>{t.product.back}</span>
+        </button>
+      </div>
+
       <div className="flex items-center gap-3">
         <div className="relative flex-1">
           <SearchIcon className="w-5 h-5 text-neutral-400 absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -87,26 +141,43 @@ export const SearchPage: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2 overflow-x-auto">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                category === cat
-                  ? 'bg-[#DF1B33] text-white'
-                  : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
-              }`}
-            >
-              {t.categories[cat]}
-            </button>
-          ))}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setSearchCategory('All')}
+            className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+              searchCategory === 'All'
+                ? 'bg-[#DF1B33] text-white'
+                : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+            }`}
+          >
+            {t.categories.All}
+          </button>
+
+          {activeCategories.map((cat) => {
+            const active = searchCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSearchCategory(cat.id)}
+                className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-[#DF1B33] text-white'
+                    : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                }`}
+              >
+                {isRtl ? cat.nameAr : cat.nameEn}
+              </button>
+            );
+          })}
         </div>
 
         <select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as 'relevance' | 'price-asc' | 'price-desc')}
+          value={searchSortBy}
+          onChange={(e) =>
+            setSearchSortBy(e.target.value as 'relevance' | 'price-asc' | 'price-desc')
+          }
           aria-label="Sort results"
           className="text-xs sm:text-sm font-medium bg-[#F5F5F7] rounded-full px-4 py-2 text-[#111114] focus:outline-none cursor-pointer"
         >
@@ -121,15 +192,17 @@ export const SearchPage: React.FC = () => {
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs font-semibold text-neutral-600">
               <span>{t.search.maxPrice}</span>
-              <span className="tabular-nums text-[#111114]">$ {maxPrice}</span>
+              <span className="tabular-nums text-[#111114]">
+                {formatPrice(effectiveMaxLimit)}
+              </span>
             </div>
             <input
               type="range"
-              min={100}
-              max={400}
+              min={50}
+              max={priceCeiling}
               step={10}
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(Number(e.target.value))}
+              value={effectiveMaxLimit}
+              onChange={(e) => setSearchMaxPrice(Number(e.target.value))}
               className="w-full accent-[#DF1B33] cursor-pointer"
             />
           </div>
@@ -143,9 +216,9 @@ export const SearchPage: React.FC = () => {
                 <button
                   key={sz}
                   type="button"
-                  onClick={() => setSizeFilter(sz)}
+                  onClick={() => setSearchSizeFilter(sz)}
                   className={`px-3 py-1 rounded-xl text-xs font-semibold tabular-nums cursor-pointer ${
-                    sizeFilter === sz
+                    searchSizeFilter === sz
                       ? 'bg-[#111114] text-white'
                       : 'bg-white text-neutral-700 border border-neutral-200'
                   }`}
@@ -162,7 +235,10 @@ export const SearchPage: React.FC = () => {
         <span className="tabular-nums">
           {results.length} {t.search.matching}
         </span>
-        {(searchQuery || category !== 'All' || sizeFilter !== 'All' || maxPrice < 350) && (
+        {(searchQuery ||
+          searchCategory !== 'All' ||
+          searchSizeFilter !== 'All' ||
+          effectiveMaxLimit < priceCeiling) && (
           <button
             type="button"
             onClick={resetFilters}

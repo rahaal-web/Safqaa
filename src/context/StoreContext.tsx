@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -16,20 +17,30 @@ import {
   updateProfile,
   User,
 } from 'firebase/auth';
-import { LAUNCH_OFFERS, LAUNCH_PRODUCTS } from '../data/catalogSeed';
+import {
+  DEFAULT_HOME_SECTIONS,
+  LAUNCH_CATEGORIES,
+  LAUNCH_COUNTRIES,
+  LAUNCH_OFFERS,
+  LAUNCH_PRODUCTS,
+} from '../data/catalogSeed';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL, googleProvider } from '../lib/firebase';
 import {
+  ALL_ADMIN_PERMISSIONS,
   cancelPendingOrder,
-  checkIsAdmin,
   clearUserCart,
   createOrderWithStockUpdate,
+  fetchCategories,
+  fetchCountries,
   fetchOffers,
   fetchProducts,
   fetchStoreConfig,
   fetchUserCart,
   fetchUserOrders,
   fetchUserWishlist,
+  getAdminAccess,
   removeCartItem,
+  resolveStoreAssetUrl,
   saveCartItem,
   seedInitialCatalog,
   toggleWishlistDoc,
@@ -39,9 +50,12 @@ import {
 import { getTranslations, TranslationBundle } from '../i18n/translations';
 import {
   Address,
+  AdminPermissionKey,
   AppLanguage,
   AppPage,
   CartItem,
+  Category,
+  CountrySetting,
   Offer,
   Order,
   PaymentMethod,
@@ -59,6 +73,35 @@ interface ToastMessage {
   text: string;
 }
 
+type CollectionsSort = 'featured' | 'price-asc' | 'price-desc' | 'popular';
+type SearchSort = 'relevance' | 'price-asc' | 'price-desc';
+
+interface NavSnapshot {
+  page: AppPage;
+  productId: string | null;
+  offerId: string | null;
+  category: string;
+  subcategory: string;
+  collectionsSort: CollectionsSort;
+  searchQuery: string;
+  searchCategory: string;
+  searchSizeFilter: string;
+  searchMaxPrice: number;
+  searchSortBy: SearchSort;
+  profileSubView: ProfileSubView;
+  scrollY: number;
+}
+
+interface NavigateOptions {
+  productId?: string;
+  offerId?: string;
+  category?: 'All' | SneakerCategory;
+  subcategory?: string;
+  search?: string;
+  profileSubView?: ProfileSubView;
+  replace?: boolean;
+}
+
 interface StoreContextValue {
   // Language & i18n
   lang: AppLanguage;
@@ -66,31 +109,40 @@ interface StoreContextValue {
   isRtl: boolean;
   t: TranslationBundle;
 
-  // Navigation
+  // Navigation & Filter Persistence
   currentPage: AppPage;
   selectedProductId: string | null;
+  selectedOfferId: string | null;
   selectedCategory: 'All' | SneakerCategory;
+  selectedSubcategory: string;
+  collectionsSort: CollectionsSort;
   searchQuery: string;
+  searchCategory: string;
+  searchSizeFilter: string;
+  searchMaxPrice: number;
+  searchSortBy: SearchSort;
   profileSubView: ProfileSubView;
-  navigate: (
-    page: AppPage,
-    opts?: {
-      productId?: string;
-      category?: 'All' | SneakerCategory;
-      search?: string;
-      profileSubView?: ProfileSubView;
-    }
-  ) => void;
+  navigate: (page: AppPage, opts?: NavigateOptions) => void;
   setSelectedCategory: (cat: 'All' | SneakerCategory) => void;
+  setSelectedSubcategory: (sub: string) => void;
+  setCollectionsSort: (sort: CollectionsSort) => void;
   setSearchQuery: (q: string) => void;
+  setSearchCategory: (cat: string) => void;
+  setSearchSizeFilter: (sz: string) => void;
+  setSearchMaxPrice: (p: number) => void;
+  setSearchSortBy: (s: SearchSort) => void;
   setProfileSubView: (view: ProfileSubView) => void;
   goBack: () => void;
 
-  // Auth & Profile
+  // Auth, Profile & RBAC
   authReady: boolean;
   user: User | null;
   userProfile: UserProfile | null;
+  isUserVerified: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
+  adminPermissions: AdminPermissionKey[];
+  hasPermission: (perm: AdminPermissionKey) => boolean;
   authLoading: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
@@ -103,13 +155,32 @@ interface StoreContextValue {
   signOutUser: () => Promise<void>;
   saveProfileChanges: (updates: {
     displayName?: string;
+    email?: string;
+    phone?: string;
+    countryCode?: string;
+    countryName?: string;
     preferredPayment?: PaymentMethod;
     savedCardHint?: string;
     notificationsEnabled?: boolean;
     addresses?: Address[];
   }) => Promise<void>;
 
-  // Catalog & Storefront
+  // Countries & Delivery Location
+  countries: CountrySetting[];
+  activeCountries: CountrySetting[];
+  selectedCountryCode: string;
+  selectedCountry: CountrySetting;
+  selectCountry: (countryCode: string) => Promise<void>;
+  formatPrice: (amount: number) => string;
+  effectiveShippingFee: number;
+  effectiveFreeShippingThreshold: number;
+  effectiveMinOrderAmount: number;
+
+  // Categories, Catalog & Storefront
+  categories: Category[];
+  activeCategories: Category[];
+  getCategoryLabel: (catKeyOrId: string) => string;
+  productMatchesCategory: (product: Product, categoryFilter: string) => boolean;
   catalogLoading: boolean;
   catalogError: string | null;
   catalogSeeded: boolean;
@@ -156,6 +227,24 @@ interface StoreContextValue {
 const GUEST_CART_KEY = 'jmda_guest_cart_v1';
 const GUEST_WISHLIST_KEY = 'jmda_guest_wishlist_v1';
 const LANG_STORAGE_KEY = 'safqa_lang_v1';
+const COUNTRY_STORAGE_KEY = 'safqa_country_v1';
+
+const VALID_PAGES: AppPage[] = [
+  'splash',
+  'home',
+  'collections',
+  'product',
+  'offer',
+  'search',
+  'wishlist',
+  'cart',
+  'checkout',
+  'orders',
+  'profile',
+  'location',
+  'admin',
+  'auth',
+];
 
 const DEFAULT_CONFIG: StoreConfig = {
   shippingFee: 20,
@@ -163,16 +252,88 @@ const DEFAULT_CONFIG: StoreConfig = {
   seeded: false,
   brandNameEn: 'Safqa',
   brandNameAr: 'صفقة',
+  browserTitleEn: 'Safqa · Multi-Category Store',
+  browserTitleAr: 'صفقة · متجر صفقة الشامل',
+  defaultPageTitleEn: 'Shop Smart Deals',
+  defaultPageTitleAr: 'تسوق أفضل العروض',
+  siteDescriptionEn:
+    'Safqa (صفقة) — Multi-category shopping across Footwear, Fashion, Electronics, Supermarket & Daily Deals.',
+  siteDescriptionAr:
+    'صفقة — متجر شامل للأحذية والملابس والإلكترونيات والسوبر ماركت مع توصيل سريع.',
   logoUrl: '',
+  faviconUrl: '',
+  contactEmail: 'support@safqa.store',
+  contactPhone: '+20 100 000 0000',
+  contactAddress: 'Cairo · Riyadh · Dubai',
+  socialLinks: {},
+  homeSections: DEFAULT_HOME_SECTIONS,
+  defaultCountryCode: 'EG',
   arabicFontName: 'Cairo',
   arabicFontUrl: '',
   englishFontName: 'Outfit',
   englishFontUrl: '',
 };
 
+const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
+
+function parseInitialUrl(): Partial<NavSnapshot> {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawPage = params.get('p') as AppPage | null;
+    if (rawPage && VALID_PAGES.includes(rawPage) && rawPage !== 'splash') {
+      return {
+        page: rawPage,
+        productId: params.get('id') || null,
+        offerId: params.get('offer') || null,
+        category: params.get('cat') || 'All',
+        subcategory: params.get('sub') || 'All',
+        searchQuery: params.get('q') || '',
+        profileSubView: (params.get('view') as ProfileSubView) || 'menu',
+      };
+    }
+  } catch {
+    // ignore URL parse errors
+  }
+  return { page: 'splash' };
+}
+
+function buildUrlForSnapshot(snap: Pick<NavSnapshot, 'page' | 'productId' | 'offerId' | 'category' | 'subcategory' | 'searchQuery' | 'profileSubView'>): string {
+  const url = new URL(window.location.href);
+  url.search = '';
+  if (snap.page && snap.page !== 'splash') {
+    url.searchParams.set('p', snap.page);
+    if (snap.page === 'product' && snap.productId) {
+      url.searchParams.set('id', snap.productId);
+    }
+    if (snap.page === 'offer' && snap.offerId) {
+      url.searchParams.set('offer', snap.offerId);
+    }
+    if (snap.page === 'collections' && snap.category && snap.category !== 'All') {
+      url.searchParams.set('cat', snap.category);
+    }
+    if (snap.page === 'collections' && snap.subcategory && snap.subcategory !== 'All') {
+      url.searchParams.set('sub', snap.subcategory);
+    }
+    if (snap.page === 'search' && snap.searchQuery) {
+      url.searchParams.set('q', snap.searchQuery);
+    }
+    if (snap.page === 'profile' && snap.profileSubView && snap.profileSubView !== 'menu') {
+      url.searchParams.set('view', snap.profileSubView);
+    }
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+export function isAccountVerified(fbUser: User | null): boolean {
+  if (!fbUser) return false;
+  return Boolean(fbUser.emailVerified || fbUser.phoneNumber);
+}
+
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const initialUrl = useMemo(() => parseInitialUrl(), []);
+
   const [lang, setLangState] = useState<AppLanguage>(() => {
     try {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
@@ -194,26 +355,62 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const isRtl = lang === 'ar';
   const t = useMemo(() => getTranslations(lang), [lang]);
 
-  const [currentPage, setCurrentPage] = useState<AppPage>('splash');
-  const [pageHistory, setPageHistory] = useState<AppPage[]>(['home']);
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<'All' | SneakerCategory>('All');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [profileSubView, setProfileSubView] = useState<ProfileSubView>('menu');
+  // Navigation & preserved filter state
+  const [currentPage, setCurrentPage] = useState<AppPage>(initialUrl.page || 'splash');
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(
+    initialUrl.productId || null
+  );
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(
+    initialUrl.offerId || null
+  );
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialUrl.category || 'All');
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>(
+    initialUrl.subcategory || 'All'
+  );
+  const [collectionsSort, setCollectionsSort] = useState<CollectionsSort>('featured');
+  const [searchQuery, setSearchQuery] = useState(initialUrl.searchQuery || '');
+  const [searchCategory, setSearchCategory] = useState<string>('All');
+  const [searchSizeFilter, setSearchSizeFilter] = useState<string>('All');
+  const [searchMaxPrice, setSearchMaxPrice] = useState<number>(500);
+  const [searchSortBy, setSearchSortBy] = useState<SearchSort>('relevance');
+  const [profileSubView, setProfileSubView] = useState<ProfileSubView>(
+    initialUrl.profileSubView || 'menu'
+  );
 
+  // History management refs
+  const snapshotsRef = useRef<Record<number, NavSnapshot>>({});
+  const currentNavKeyRef = useRef<number>(0);
+  const navKeyCounterRef = useRef<number>(1);
+  const inAppDepthRef = useRef<number>(0);
+
+  // Auth & RBAC state
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [adminPermissions, setAdminPermissions] = useState<AdminPermissionKey[]>([]);
   const [authLoading, setAuthLoading] = useState(false);
 
+  // Catalog, Categories, Countries & Config
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogSeeded, setCatalogSeeded] = useState(false);
   const [products, setProducts] = useState<Product[]>(LAUNCH_PRODUCTS);
+  const [categories, setCategories] = useState<Category[]>(LAUNCH_CATEGORIES);
+  const [countries, setCountries] = useState<CountrySetting[]>(LAUNCH_COUNTRIES);
   const [offers, setOffers] = useState<Offer[]>(LAUNCH_OFFERS);
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(DEFAULT_CONFIG);
 
+  const [selectedCountryCode, setSelectedCountryCode] = useState<string>(() => {
+    try {
+      return localStorage.getItem(COUNTRY_STORAGE_KEY) || 'EG';
+    } catch {
+      return 'EG';
+    }
+  });
+
+  // Cart, Wishlist, Orders, Toast
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -235,125 +432,355 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Apply RTL/LTR direction, page title, and custom uploaded EN/AR fonts
+  // Keep snapshot ref synced with latest state for popstate / scroll restoration
+  const currentSnapshotObj = useMemo<NavSnapshot>(
+    () => ({
+      page: currentPage,
+      productId: selectedProductId,
+      offerId: selectedOfferId,
+      category: selectedCategory,
+      subcategory: selectedSubcategory,
+      collectionsSort,
+      searchQuery,
+      searchCategory,
+      searchSizeFilter,
+      searchMaxPrice,
+      searchSortBy,
+      profileSubView,
+      scrollY: typeof window !== 'undefined' ? window.scrollY : 0,
+    }),
+    [
+      collectionsSort,
+      currentPage,
+      profileSubView,
+      searchCategory,
+      searchMaxPrice,
+      searchQuery,
+      searchSizeFilter,
+      searchSortBy,
+      selectedCategory,
+      selectedOfferId,
+      selectedProductId,
+      selectedSubcategory,
+    ]
+  );
+
+  const latestSnapRef = useRef<NavSnapshot>(currentSnapshotObj);
+  latestSnapRef.current = currentSnapshotObj;
+
+  // Initialize browser history state & popstate listener
   useEffect(() => {
+    const initialSnap: NavSnapshot = {
+      ...latestSnapRef.current,
+      scrollY: 0,
+    };
+    snapshotsRef.current[0] = initialSnap;
+    try {
+      window.history.replaceState(
+        { navKey: 0, page: initialSnap.page },
+        '',
+        buildUrlForSnapshot(initialSnap)
+      );
+    } catch {
+      // ignore if history replace fails
+    }
+
+    const onPopState = (event: PopStateEvent) => {
+      const navKey = typeof event.state?.navKey === 'number' ? event.state.navKey : null;
+      const saved = navKey !== null ? snapshotsRef.current[navKey] : undefined;
+      inAppDepthRef.current = Math.max(0, inAppDepthRef.current - 1);
+
+      if (saved) {
+        currentNavKeyRef.current = navKey!;
+        setCurrentPage(saved.page === 'splash' ? 'home' : saved.page);
+        setSelectedProductId(saved.productId);
+        setSelectedOfferId(saved.offerId);
+        setSelectedCategory(saved.category);
+        setSelectedSubcategory(saved.subcategory);
+        setCollectionsSort(saved.collectionsSort);
+        setSearchQuery(saved.searchQuery);
+        setSearchCategory(saved.searchCategory);
+        setSearchSizeFilter(saved.searchSizeFilter);
+        setSearchMaxPrice(saved.searchMaxPrice);
+        setSearchSortBy(saved.searchSortBy);
+        setProfileSubView(saved.profileSubView);
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: saved.scrollY || 0, behavior: 'auto' });
+          });
+        });
+      } else {
+        const parsed = parseInitialUrl();
+        const fallbackPage = parsed.page && parsed.page !== 'splash' ? parsed.page : 'home';
+        setCurrentPage(fallbackPage);
+        if (parsed.productId !== undefined) setSelectedProductId(parsed.productId);
+        if (parsed.offerId !== undefined) setSelectedOfferId(parsed.offerId);
+        if (parsed.category !== undefined) setSelectedCategory(parsed.category);
+        if (parsed.subcategory !== undefined) setSelectedSubcategory(parsed.subcategory);
+        if (parsed.searchQuery !== undefined) setSearchQuery(parsed.searchQuery);
+        if (parsed.profileSubView !== undefined) setProfileSubView(parsed.profileSubView);
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        });
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((page: AppPage, opts?: NavigateOptions) => {
+    const outgoingSnap: NavSnapshot = {
+      ...latestSnapRef.current,
+      scrollY: window.scrollY,
+    };
+    snapshotsRef.current[currentNavKeyRef.current] = outgoingSnap;
+
+    const nextProductId =
+      opts?.productId !== undefined ? opts.productId : latestSnapRef.current.productId;
+    const nextOfferId =
+      opts?.offerId !== undefined ? opts.offerId : latestSnapRef.current.offerId;
+    const nextCategory =
+      opts?.category !== undefined ? opts.category : latestSnapRef.current.category;
+    const nextSubcategory =
+      opts?.subcategory !== undefined
+        ? opts.subcategory
+        : opts?.category !== undefined
+        ? 'All'
+        : latestSnapRef.current.subcategory;
+    const nextSearch =
+      opts?.search !== undefined ? opts.search : latestSnapRef.current.searchQuery;
+    const nextProfileSub =
+      opts?.profileSubView !== undefined
+        ? opts.profileSubView
+        : page === 'profile'
+        ? 'menu'
+        : latestSnapRef.current.profileSubView;
+
+    if (opts?.productId !== undefined) setSelectedProductId(opts.productId);
+    if (opts?.offerId !== undefined) setSelectedOfferId(opts.offerId);
+    if (opts?.category !== undefined) setSelectedCategory(opts.category);
+    if (opts?.subcategory !== undefined) {
+      setSelectedSubcategory(opts.subcategory);
+    } else if (opts?.category !== undefined) {
+      setSelectedSubcategory('All');
+    }
+    if (opts?.search !== undefined) setSearchQuery(opts.search);
+    if (opts?.profileSubView !== undefined) {
+      setProfileSubView(opts.profileSubView);
+    } else if (page === 'profile') {
+      setProfileSubView('menu');
+    }
+
+    const nextSnap: NavSnapshot = {
+      ...outgoingSnap,
+      page,
+      productId: nextProductId,
+      offerId: nextOfferId,
+      category: nextCategory,
+      subcategory: nextSubcategory,
+      searchQuery: nextSearch,
+      profileSubView: nextProfileSub,
+      scrollY: 0,
+    };
+
+    const nextUrl = buildUrlForSnapshot(nextSnap);
+    if (opts?.replace || outgoingSnap.page === 'splash') {
+      snapshotsRef.current[currentNavKeyRef.current] = nextSnap;
+      try {
+        window.history.replaceState({ navKey: currentNavKeyRef.current, page }, '', nextUrl);
+      } catch {
+        // ignore
+      }
+    } else {
+      const nextKey = navKeyCounterRef.current++;
+      snapshotsRef.current[nextKey] = nextSnap;
+      currentNavKeyRef.current = nextKey;
+      inAppDepthRef.current += 1;
+      try {
+        window.history.pushState({ navKey: nextKey, page }, '', nextUrl);
+      } catch {
+        // ignore
+      }
+    }
+
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const goBack = useCallback(() => {
+    if (inAppDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
+
+    // Fallback when entered directly via deep link with no in-app history
+    const page = latestSnapRef.current.page;
+    if (page === 'profile' && latestSnapRef.current.profileSubView !== 'menu') {
+      navigate('profile', { profileSubView: 'menu', replace: true });
+      return;
+    }
+    const parentMap: Partial<Record<AppPage, AppPage>> = {
+      product: 'collections',
+      offer: 'home',
+      checkout: 'cart',
+      cart: 'collections',
+      orders: auth.currentUser ? 'profile' : 'home',
+      wishlist: 'home',
+      search: 'home',
+      collections: 'home',
+      location: 'home',
+      admin: 'home',
+      auth: 'home',
+      profile: 'home',
+    };
+    navigate(parentMap[page] || 'home', { replace: true });
+  }, [navigate]);
+
+  // Apply RTL/LTR direction, dynamic <head> title/meta/favicon, and custom uploaded EN/AR fonts
+  useEffect(() => {
+    let cancelled = false;
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
 
     const brandEn = storeConfig.brandNameEn || 'Safqa';
     const brandAr = storeConfig.brandNameAr || 'صفقة';
-    document.title = `${brandEn} · ${brandAr} — ${t.nav.footerTagline}`;
+    const baseTitle = isRtl
+      ? storeConfig.browserTitleAr || `${brandAr} · ${brandEn}`
+      : storeConfig.browserTitleEn || `${brandEn} · ${brandAr}`;
+    const defaultSubTitle = isRtl
+      ? storeConfig.defaultPageTitleAr || t.nav.footerTagline
+      : storeConfig.defaultPageTitleEn || t.nav.footerTagline;
+
+    const viewedProduct =
+      currentPage === 'product' && selectedProductId
+        ? products.find((p) => p.id === selectedProductId)
+        : undefined;
+    const viewedOffer =
+      currentPage === 'offer' && selectedOfferId
+        ? offers.find((o) => o.id === selectedOfferId)
+        : undefined;
+
+    if (viewedProduct) {
+      document.title = viewedProduct.seoTitle || `${viewedProduct.name} | ${baseTitle}`;
+    } else if (viewedOffer) {
+      document.title = `${viewedOffer.title} | ${baseTitle}`;
+    } else {
+      document.title = `${baseTitle} — ${defaultSubTitle}`;
+    }
+
+    const descriptionText =
+      viewedProduct?.seoDescription ||
+      (isRtl ? storeConfig.siteDescriptionAr : storeConfig.siteDescriptionEn) ||
+      t.nav.footerTagline;
+
+    const updateMeta = (selector: string, content: string) => {
+      const el = document.querySelector(selector);
+      if (el && content) el.setAttribute('content', content);
+    };
+    updateMeta('meta[name="description"]', descriptionText);
+    updateMeta('meta[property="og:title"]', document.title);
+    updateMeta('meta[property="og:description"]', descriptionText);
 
     const arFontName = storeConfig.arabicFontName?.trim() || 'Cairo';
     const enFontName = storeConfig.englishFontName?.trim() || 'Outfit';
 
-    const rules: string[] = [];
-    if (storeConfig.arabicFontUrl?.trim()) {
+    const applyHeadAssets = async () => {
+      const [resolvedArUrl, resolvedEnUrl, resolvedFavicon] = await Promise.all([
+        resolveStoreAssetUrl(storeConfig.arabicFontUrl),
+        resolveStoreAssetUrl(storeConfig.englishFontUrl),
+        resolveStoreAssetUrl(storeConfig.faviconUrl),
+      ]);
+      if (cancelled) return;
+
+      if (resolvedFavicon) {
+        let iconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
+        if (!iconLink) {
+          iconLink = document.createElement('link');
+          iconLink.rel = 'icon';
+          document.head.appendChild(iconLink);
+        }
+        iconLink.href = resolvedFavicon;
+      }
+
+      const rules: string[] = [];
+      if (resolvedArUrl) {
+        rules.push(`
+          @font-face {
+            font-family: 'SafqaCustomArabic';
+            src: url('${resolvedArUrl}');
+            font-display: swap;
+          }
+        `);
+      }
+      if (resolvedEnUrl) {
+        rules.push(`
+          @font-face {
+            font-family: 'SafqaCustomEnglish';
+            src: url('${resolvedEnUrl}');
+            font-display: swap;
+          }
+        `);
+      }
+
+      const activeArFamily = resolvedArUrl
+        ? `'SafqaCustomArabic', '${arFontName}', 'Cairo', system-ui, sans-serif`
+        : `'${arFontName}', 'Cairo', system-ui, sans-serif`;
+
+      const activeEnFamily = resolvedEnUrl
+        ? `'SafqaCustomEnglish', '${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`
+        : `'${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`;
+
+      const chosenFamily = isRtl ? activeArFamily : activeEnFamily;
+
       rules.push(`
-        @font-face {
-          font-family: 'SafqaCustomArabic';
-          src: url('${storeConfig.arabicFontUrl.trim()}');
-          font-display: swap;
+        :root {
+          --font-display: ${chosenFamily};
+          --font-sans: ${chosenFamily};
+        }
+        body {
+          font-family: ${chosenFamily};
         }
       `);
-    }
-    if (storeConfig.englishFontUrl?.trim()) {
-      rules.push(`
-        @font-face {
-          font-family: 'SafqaCustomEnglish';
-          src: url('${storeConfig.englishFontUrl.trim()}');
-          font-display: swap;
-        }
-      `);
-    }
 
-    const activeArFamily = storeConfig.arabicFontUrl?.trim()
-      ? `'SafqaCustomArabic', '${arFontName}', 'Cairo', system-ui, sans-serif`
-      : `'${arFontName}', 'Cairo', system-ui, sans-serif`;
-
-    const activeEnFamily = storeConfig.englishFontUrl?.trim()
-      ? `'SafqaCustomEnglish', '${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`
-      : `'${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`;
-
-    const chosenFamily = isRtl ? activeArFamily : activeEnFamily;
-
-    rules.push(`
-      :root {
-        --font-display: ${chosenFamily};
-        --font-sans: ${chosenFamily};
+      let styleEl = document.getElementById('safqa-dynamic-fonts') as HTMLStyleElement | null;
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'safqa-dynamic-fonts';
+        document.head.appendChild(styleEl);
       }
-      body {
-        font-family: ${chosenFamily};
-      }
-    `);
+      styleEl.textContent = rules.join('\n');
+    };
 
-    let styleEl = document.getElementById('safqa-dynamic-fonts') as HTMLStyleElement | null;
-    if (!styleEl) {
-      styleEl = document.createElement('style');
-      styleEl.id = 'safqa-dynamic-fonts';
-      document.head.appendChild(styleEl);
-    }
-    styleEl.textContent = rules.join('\n');
+    void applyHeadAssets();
+    return () => {
+      cancelled = true;
+    };
   }, [
+    currentPage,
     isRtl,
     lang,
-    storeConfig.arabicFontName,
-    storeConfig.arabicFontUrl,
-    storeConfig.brandNameAr,
-    storeConfig.brandNameEn,
-    storeConfig.englishFontName,
-    storeConfig.englishFontUrl,
+    offers,
+    products,
+    selectedOfferId,
+    selectedProductId,
+    storeConfig,
     t.nav.footerTagline,
   ]);
-
-  const navigate = useCallback(
-    (
-      page: AppPage,
-      opts?: {
-        productId?: string;
-        category?: 'All' | SneakerCategory;
-        search?: string;
-        profileSubView?: ProfileSubView;
-      }
-    ) => {
-      if (opts?.productId !== undefined) setSelectedProductId(opts.productId);
-      if (opts?.category !== undefined) setSelectedCategory(opts.category);
-      if (opts?.search !== undefined) setSearchQuery(opts.search);
-      if (opts?.profileSubView !== undefined) {
-        setProfileSubView(opts.profileSubView);
-      } else if (page === 'profile') {
-        setProfileSubView('menu');
-      }
-
-      setCurrentPage((prev) => {
-        if (prev !== page && prev !== 'splash') {
-          setPageHistory((hist) => [...hist.slice(-12), prev]);
-        }
-        return page;
-      });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-    []
-  );
-
-  const goBack = useCallback(() => {
-    setPageHistory((hist) => {
-      const next = [...hist];
-      const last = next.pop() || 'home';
-      setCurrentPage(last);
-      return next;
-    });
-  }, []);
 
   const refreshCatalog = useCallback(async () => {
     setCatalogLoading(true);
     setCatalogError(null);
     try {
-      const [remoteProducts, remoteOffers, remoteConfig] = await Promise.all([
-        fetchProducts(),
-        fetchOffers(),
-        fetchStoreConfig(),
-      ]);
+      const [remoteProducts, remoteOffers, remoteConfig, remoteCategories, remoteCountries] =
+        await Promise.all([
+          fetchProducts(),
+          fetchOffers(),
+          fetchStoreConfig(),
+          fetchCategories(),
+          fetchCountries(),
+        ]);
 
       if (remoteProducts.length > 0) {
         setProducts(remoteProducts);
@@ -363,19 +790,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setCatalogSeeded(Boolean(remoteConfig?.seeded));
       }
 
-      if (remoteOffers.length > 0) {
-        setOffers(remoteOffers);
-      } else {
-        setOffers(LAUNCH_OFFERS);
-      }
+      setCategories(remoteCategories.length > 0 ? remoteCategories : LAUNCH_CATEGORIES);
+      setCountries(remoteCountries.length > 0 ? remoteCountries : LAUNCH_COUNTRIES);
+      setOffers(remoteOffers.length > 0 ? remoteOffers : LAUNCH_OFFERS);
 
       if (remoteConfig) {
-        setStoreConfig(remoteConfig);
+        setStoreConfig({
+          ...DEFAULT_CONFIG,
+          ...remoteConfig,
+          homeSections:
+            remoteConfig.homeSections && remoteConfig.homeSections.length > 0
+              ? remoteConfig.homeSections
+              : DEFAULT_HOME_SECTIONS,
+        });
       }
     } catch (err) {
       console.error('Failed to load catalog:', err);
       setCatalogError('Unable to load live catalog. Showing launch collection.');
       setProducts(LAUNCH_PRODUCTS);
+      setCategories(LAUNCH_CATEGORIES);
+      setCountries(LAUNCH_COUNTRIES);
       setOffers(LAUNCH_OFFERS);
     } finally {
       setCatalogLoading(false);
@@ -390,12 +824,126 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       await seedInitialCatalog(true);
       await refreshCatalog();
-      showToast('Safqa Launch Catalog published to Firestore.', 'success');
+      showToast(
+        isRtl
+          ? 'تم نشر الكتالوج والأقسام والدول إلى Firestore بنجاح.'
+          : 'Safqa catalog, categories & countries published to Firestore.',
+        'success'
+      );
     } catch (err) {
       console.error(err);
-      showToast('Failed to publish catalog to Firestore.', 'error');
+      showToast(
+        isRtl ? 'تعذر نشر الكتالوج إلى Firestore.' : 'Failed to publish catalog to Firestore.',
+        'error'
+      );
     }
-  }, [refreshCatalog, showToast]);
+  }, [isRtl, refreshCatalog, showToast]);
+
+  // Active Categories & Dynamic Matching Helpers
+  const activeCategories = useMemo(
+    () => categories.filter((c) => c.active).sort((a, b) => a.sortOrder - b.sortOrder),
+    [categories]
+  );
+
+  const getCategoryLabel = useCallback(
+    (catKeyOrId: string): string => {
+      if (!catKeyOrId || catKeyOrId === 'All') return t.categories.All;
+      if (t.categories[catKeyOrId]) return t.categories[catKeyOrId];
+      const match = categories.find(
+        (c) =>
+          c.id === catKeyOrId ||
+          c.nameEn.toLowerCase() === catKeyOrId.toLowerCase() ||
+          c.nameAr === catKeyOrId
+      );
+      if (match) return isRtl ? match.nameAr : match.nameEn;
+      return catKeyOrId;
+    },
+    [categories, isRtl, t.categories]
+  );
+
+  const productMatchesCategory = useCallback(
+    (product: Product, categoryFilter: string): boolean => {
+      if (!categoryFilter || categoryFilter === 'All') return true;
+      if (
+        product.category === categoryFilter ||
+        product.categoryId === categoryFilter ||
+        product.subcategory === categoryFilter
+      ) {
+        return true;
+      }
+      const matchedCat = categories.find(
+        (c) =>
+          c.id === categoryFilter ||
+          c.nameEn.toLowerCase() === categoryFilter.toLowerCase() ||
+          c.nameAr === categoryFilter
+      );
+      if (!matchedCat) return false;
+      if (product.categoryId === matchedCat.id) return true;
+      if (product.category === matchedCat.nameEn || product.category === matchedCat.nameAr) return true;
+      if (matchedCat.subcategories?.includes(product.category)) return true;
+      return false;
+    },
+    [categories]
+  );
+
+  // Countries & Pricing Helpers
+  const activeCountries = useMemo(
+    () => countries.filter((c) => c.active).sort((a, b) => a.sortOrder - b.sortOrder),
+    [countries]
+  );
+
+  const selectedCountry = useMemo(() => {
+    const byCode =
+      activeCountries.find((c) => c.code === selectedCountryCode) ||
+      countries.find((c) => c.code === selectedCountryCode);
+    if (byCode) return byCode;
+    return (
+      activeCountries.find((c) => c.code === storeConfig.defaultCountryCode) ||
+      activeCountries[0] ||
+      countries[0] ||
+      DEFAULT_COUNTRY_FALLBACK
+    );
+  }, [activeCountries, countries, selectedCountryCode, storeConfig.defaultCountryCode]);
+
+  const selectCountry = useCallback(
+    async (countryCode: string) => {
+      const upper = countryCode.toUpperCase();
+      setSelectedCountryCode(upper);
+      try {
+        localStorage.setItem(COUNTRY_STORAGE_KEY, upper);
+      } catch {
+        // ignore
+      }
+      const target = countries.find((c) => c.code === upper);
+      if (user && isAccountVerified(user) && target) {
+        try {
+          await updateUserProfile(user.uid, {
+            countryCode: target.code,
+            countryName: target.nameEn,
+          });
+          setUserProfile((prev) =>
+            prev ? { ...prev, countryCode: target.code, countryName: target.nameEn } : prev
+          );
+        } catch {
+          // non-blocking
+        }
+      }
+    },
+    [countries, user]
+  );
+
+  const formatPrice = useCallback(
+    (amount: number) => {
+      const symbol = selectedCountry?.currencySymbol || '$';
+      return `${symbol} ${Number(amount || 0).toLocaleString(isRtl ? 'ar-EG' : 'en-US')}`;
+    },
+    [isRtl, selectedCountry?.currencySymbol]
+  );
+
+  const effectiveShippingFee = selectedCountry?.shippingFee ?? storeConfig.shippingFee;
+  const effectiveFreeShippingThreshold =
+    selectedCountry?.freeShippingThreshold ?? storeConfig.freeShippingThreshold;
+  const effectiveMinOrderAmount = selectedCountry?.minOrderAmount ?? 0;
 
   // Load guest cart/wishlist initially
   useEffect(() => {
@@ -426,32 +974,52 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  // Auth listener & Firestore user sync
+  // Auth listener & Firestore user sync (supports Email, Google, and Phone OTP!)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       setUser(fbUser);
       if (!fbUser) {
         setUserProfile(null);
         setIsAdmin(false);
+        setIsSuperAdmin(false);
+        setAdminPermissions([]);
         setOrders([]);
         setAuthReady(true);
         return;
       }
 
+      const verified = isAccountVerified(fbUser);
       try {
-        const adminFlag = await checkIsAdmin(fbUser.uid, fbUser.email);
-        setIsAdmin(adminFlag && fbUser.emailVerified);
+        const access = await getAdminAccess(fbUser.uid, fbUser.email);
+        const verifiedForAdmin = verified && access.isAdmin;
+        setIsAdmin(verifiedForAdmin);
+        setIsSuperAdmin(verified && access.isSuperAdmin);
+        setAdminPermissions(verifiedForAdmin ? access.permissions : []);
 
-        if (fbUser.emailVerified) {
+        if (verified) {
+          const fallbackName =
+            fbUser.displayName ||
+            fbUser.email?.split('@')[0] ||
+            fbUser.phoneNumber ||
+            'Safqa Member';
           const profile = await upsertUserProfile({
             uid: fbUser.uid,
-            displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Safqa Member',
+            displayName: fallbackName,
             email: fbUser.email || '',
+            phone: fbUser.phoneNumber || '',
+            countryCode: selectedCountryCode,
             photoURL: fbUser.photoURL || '',
           });
           setUserProfile(profile);
+          if (profile.countryCode) {
+            setSelectedCountryCode(profile.countryCode);
+            try {
+              localStorage.setItem(COUNTRY_STORAGE_KEY, profile.countryCode);
+            } catch {
+              // ignore
+            }
+          }
 
-          // Merge guest cart & wishlist
           let guestCart: CartItem[] = [];
           let guestWish: string[] = [];
           try {
@@ -475,9 +1043,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           }
 
           if (guestWish.length > 0) {
-            await Promise.all(
-              guestWish.map((pid) => toggleWishlistDoc(fbUser.uid, pid, true))
-            );
+            await Promise.all(guestWish.map((pid) => toggleWishlistDoc(fbUser.uid, pid, true)));
             localStorage.removeItem(GUEST_WISHLIST_KEY);
           }
 
@@ -500,21 +1066,37 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => unsub();
   }, []);
 
+  const hasPermission = useCallback(
+    (perm: AdminPermissionKey): boolean => {
+      if (
+        user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL &&
+        Boolean(user?.emailVerified)
+      ) {
+        return true;
+      }
+      if (isSuperAdmin) return true;
+      return isAdmin && adminPermissions.includes(perm);
+    },
+    [adminPermissions, isAdmin, isSuperAdmin, user]
+  );
+
   const signInWithGoogle = useCallback(async () => {
     setAuthLoading(true);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      showToast(`Welcome back, ${cred.user.displayName || 'Sneakerhead'}!`, 'success');
-      if (currentPage === 'auth') {
-        navigate('home');
-      }
+      showToast(
+        isRtl
+          ? `أهلاً بك، ${cred.user.displayName || 'عضو صفقة'}!`
+          : `Welcome back, ${cred.user.displayName || 'Member'}!`,
+        'success'
+      );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
       showToast(msg, 'error');
     } finally {
       setAuthLoading(false);
     }
-  }, [currentPage, navigate, showToast]);
+  }, [isRtl, showToast]);
 
   const signInWithEmail = useCallback(
     async (email: string, pass: string) => {
@@ -522,10 +1104,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         const cred = await signInWithEmailAndPassword(auth, email.trim(), pass);
         if (!cred.user.emailVerified) {
-          showToast('Please verify your email address before placing orders.', 'info');
+          showToast(
+            isRtl
+              ? 'يرجى تأكيد بريدك الإلكتروني قبل إتمام الطلبات.'
+              : 'Please verify your email address before placing orders.',
+            'info'
+          );
         } else {
-          showToast('Signed in successfully.', 'success');
-          if (currentPage === 'auth') navigate('home');
+          showToast(isRtl ? 'تم تسجيل الدخول بنجاح.' : 'Signed in successfully.', 'success');
         }
         return { ok: true };
       } catch (err: unknown) {
@@ -533,8 +1119,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (code === 'auth/operation-not-allowed') {
           return {
             ok: false,
-            error:
-              'Email/Password sign-in is not enabled in Firebase Console yet. Use Google Sign-In above, or enable Email/Password under Firebase Console → Authentication → Sign-in method.',
+            error: isRtl
+              ? 'تسجيل الدخول بالبريد الإلكتروني غير مفعّل في Firebase Console. استخدم Google أو فعّل Email/Password.'
+              : 'Email/Password sign-in is not enabled in Firebase Console yet. Use Google Sign-In above, or enable Email/Password under Firebase Console → Authentication → Sign-in method.',
           };
         }
         return {
@@ -545,7 +1132,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthLoading(false);
       }
     },
-    [currentPage, navigate, showToast]
+    [isRtl, showToast]
   );
 
   const signUpWithEmail = useCallback(
@@ -555,15 +1142,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
         await updateProfile(cred.user, { displayName: name.trim() });
         await sendEmailVerification(cred.user);
-        showToast('Account created! Verification email sent.', 'success');
+        showToast(
+          isRtl
+            ? 'تم إنشاء الحساب! تم إرسال رابط التفعيل إلى بريدك.'
+            : 'Account created! Verification email sent.',
+          'success'
+        );
         return { ok: true, needsVerification: true };
       } catch (err: unknown) {
         const code = (err as { code?: string })?.code || '';
         if (code === 'auth/operation-not-allowed') {
           return {
             ok: false,
-            error:
-              'Email/Password sign-up is not enabled in Firebase Console yet. Please sign in with Google, or enable Email/Password in Firebase Console → Authentication → Sign-in method.',
+            error: isRtl
+              ? 'التسجيل بالبريد الإلكتروني غير مفعّل في Firebase Console. استخدم Google أو فعّل Email/Password.'
+              : 'Email/Password sign-up is not enabled in Firebase Console yet. Please sign in with Google, or enable Email/Password in Firebase Console → Authentication → Sign-in method.',
           };
         }
         return {
@@ -574,18 +1167,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthLoading(false);
       }
     },
-    [showToast]
+    [isRtl, showToast]
   );
 
   const resendVerification = useCallback(async () => {
     if (!auth.currentUser) return;
     try {
       await sendEmailVerification(auth.currentUser);
-      showToast('Verification email resent. Check your inbox.', 'success');
+      showToast(
+        isRtl ? 'تم إعادة إرسال رابط التفعيل.' : 'Verification email resent. Check your inbox.',
+        'success'
+      );
     } catch (err: unknown) {
       showToast(err instanceof Error ? err.message : 'Failed to send verification email.', 'error');
     }
-  }, [showToast]);
+  }, [isRtl, showToast]);
 
   const signOutUser = useCallback(async () => {
     try {
@@ -595,23 +1191,32 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setOrders([]);
       localStorage.removeItem(GUEST_CART_KEY);
       localStorage.removeItem(GUEST_WISHLIST_KEY);
-      showToast('Signed out.', 'info');
+      showToast(isRtl ? 'تم تسجيل الخروج.' : 'Signed out.', 'info');
       navigate('home');
     } catch {
-      showToast('Failed to sign out.', 'error');
+      showToast(isRtl ? 'تعذر تسجيل الخروج.' : 'Failed to sign out.', 'error');
     }
-  }, [navigate, showToast]);
+  }, [isRtl, navigate, showToast]);
 
   const saveProfileChanges = useCallback(
     async (updates: {
       displayName?: string;
+      email?: string;
+      phone?: string;
+      countryCode?: string;
+      countryName?: string;
       preferredPayment?: PaymentMethod;
       savedCardHint?: string;
       notificationsEnabled?: boolean;
       addresses?: Address[];
     }) => {
-      if (!user || !user.emailVerified) {
-        showToast('Please sign in with a verified account to save profile changes.', 'error');
+      if (!user || !isAccountVerified(user)) {
+        showToast(
+          isRtl
+            ? 'يرجى تسجيل الدخول بحساب موثق لحفظ الإعدادات.'
+            : 'Please sign in with a verified account to save profile changes.',
+          'error'
+        );
         return;
       }
       await updateUserProfile(user.uid, updates);
@@ -623,20 +1228,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             }
           : prev
       );
-      showToast('Profile settings saved.', 'success');
+      showToast(isRtl ? 'تم حفظ التغييرات.' : 'Profile settings saved.', 'success');
     },
-    [showToast, user]
+    [isRtl, showToast, user]
   );
 
-  // Cart Actions
   const addToCart = useCallback(
     async (product: Product, size: string, color: ProductColor, quantity = 1) => {
       if (product.stock <= 0) {
-        showToast('This sneaker is currently out of stock.', 'error');
+        showToast(isRtl ? 'هذا المنتج غير متوفر حالياً.' : 'This product is currently out of stock.', 'error');
         return;
       }
-      const cleanColorId = color.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const cleanSizeId = size.replace(/[^a-zA-Z0-9]/g, '_');
+      const cleanColorId = color.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'default';
+      const cleanSizeId = (size || 'STD').replace(/[^a-zA-Z0-9]/g, '_');
       const itemId = `${product.id}_${cleanSizeId}_${cleanColorId}`;
 
       const existing = cart.find((c) => c.id === itemId);
@@ -649,7 +1253,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         name: product.name,
         image: product.images[0] || '',
         price: product.price,
-        size,
+        size: size || 'Standard',
         colorName: color.name,
         colorHex: color.hex,
         quantity: nextQty,
@@ -660,15 +1264,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         : [...cart, nextItem];
       setCart(updatedCart);
 
-      if (user && user.emailVerified) {
+      if (user && isAccountVerified(user)) {
         await saveCartItem(user.uid, nextItem);
       } else {
         localStorage.setItem(GUEST_CART_KEY, JSON.stringify(updatedCart));
       }
 
-      showToast(`${product.name} (Size ${size}) added to cart.`, 'success');
+      showToast(
+        isRtl
+          ? `تمت إضافة ${product.name} إلى السلة.`
+          : `${product.name} (${size || 'Standard'}) added to cart.`,
+        'success'
+      );
     },
-    [cart, showToast, user]
+    [cart, isRtl, showToast, user]
   );
 
   const updateCartQuantity = useCallback(
@@ -680,7 +1289,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (nextQty <= 0) {
         const filtered = cart.filter((c) => c.id !== itemId);
         setCart(filtered);
-        if (user && user.emailVerified) {
+        if (user && isAccountVerified(user)) {
           await removeCartItem(user.uid, itemId);
         } else {
           localStorage.setItem(GUEST_CART_KEY, JSON.stringify(filtered));
@@ -695,7 +1304,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const updatedCart = cart.map((c) => (c.id === itemId ? updatedItem : c));
       setCart(updatedCart);
 
-      if (user && user.emailVerified) {
+      if (user && isAccountVerified(user)) {
         await saveCartItem(user.uid, updatedItem);
       } else {
         localStorage.setItem(GUEST_CART_KEY, JSON.stringify(updatedCart));
@@ -708,20 +1317,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (itemId: string) => {
       const filtered = cart.filter((c) => c.id !== itemId);
       setCart(filtered);
-      if (user && user.emailVerified) {
+      if (user && isAccountVerified(user)) {
         await removeCartItem(user.uid, itemId);
       } else {
         localStorage.setItem(GUEST_CART_KEY, JSON.stringify(filtered));
       }
-      showToast('Item removed from cart.', 'info');
+      showToast(isRtl ? 'تمت إزالة المنتج من السلة.' : 'Item removed from cart.', 'info');
     },
-    [cart, showToast, user]
+    [cart, isRtl, showToast, user]
   );
 
   const clearCart = useCallback(async () => {
     const ids = cart.map((c) => c.id);
     setCart([]);
-    if (user && user.emailVerified) {
+    if (user && isAccountVerified(user)) {
       await clearUserCart(user.uid, ids);
     } else {
       localStorage.removeItem(GUEST_CART_KEY);
@@ -736,15 +1345,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         : [...wishlistIds, productId];
       setWishlistIds(next);
 
-      if (user && user.emailVerified) {
+      if (user && isAccountVerified(user)) {
         await toggleWishlistDoc(user.uid, productId, !exists);
       } else {
         localStorage.setItem(GUEST_WISHLIST_KEY, JSON.stringify(next));
       }
 
-      showToast(exists ? 'Removed from wishlist.' : 'Saved to wishlist.', exists ? 'info' : 'success');
+      showToast(
+        exists
+          ? isRtl
+            ? 'تمت الإزالة من المفضلة.'
+            : 'Removed from wishlist.'
+          : isRtl
+          ? 'تم الحفظ في المفضلة.'
+          : 'Saved to wishlist.',
+        exists ? 'info' : 'success'
+      );
     },
-    [showToast, user, wishlistIds]
+    [isRtl, showToast, user, wishlistIds]
   );
 
   const cartCount = useMemo(
@@ -764,19 +1382,41 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       paymentSummary: string;
       promoCode?: string;
     }) => {
-      if (!user || !user.emailVerified) {
-        throw new Error('Please sign in with a verified account to place your order.');
+      if (!user || !isAccountVerified(user)) {
+        throw new Error(
+          isRtl
+            ? 'يرجى تسجيل الدخول بحساب موثق لإتمام الطلب.'
+            : 'Please sign in with a verified account to place your order.'
+        );
       }
       if (cart.length === 0) {
-        throw new Error('Your shopping cart is empty.');
+        throw new Error(isRtl ? 'سلة التسوق فارغة.' : 'Your shopping cart is empty.');
       }
       if (!catalogSeeded) {
         throw new Error(
-          'The store catalog has not been published to Firestore yet. An Admin must publish the catalog in the Admin Dashboard first.'
+          isRtl
+            ? 'لم يتم نشر الكتالوج في قاعدة البيانات بعد. يجب على المدير نشر الكتالوج من لوحة التحكم.'
+            : 'The store catalog has not been published to Firestore yet. An Admin must publish the catalog in the Admin Dashboard first.'
+        );
+      }
+
+      if (selectedCountry && (!selectedCountry.active || !selectedCountry.allowOrders)) {
+        throw new Error(
+          isRtl
+            ? `استقبال الطلبات متوقف حالياً في ${selectedCountry.nameAr}.`
+            : `Orders are currently paused for ${selectedCountry.nameEn}.`
         );
       }
 
       const subtotal = cartSubtotal;
+      if (effectiveMinOrderAmount > 0 && subtotal < effectiveMinOrderAmount) {
+        throw new Error(
+          isRtl
+            ? `الحد الأدنى للطلب هو ${formatPrice(effectiveMinOrderAmount)}`
+            : `Minimum order amount is ${formatPrice(effectiveMinOrderAmount)}`
+        );
+      }
+
       let discount = 0;
       const cleanPromo = (params.promoCode || '').trim().toUpperCase();
       if (cleanPromo) {
@@ -790,7 +1430,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const afterDiscount = Math.max(0, subtotal - discount);
       const shippingFee =
-        afterDiscount >= storeConfig.freeShippingThreshold ? 0 : storeConfig.shippingFee;
+        afterDiscount >= effectiveFreeShippingThreshold ? 0 : effectiveShippingFee;
       const total = Math.max(1, afterDiscount + shippingFee);
 
       const created = await createOrderWithStockUpdate(
@@ -798,6 +1438,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           userId: user.uid,
           customerName: params.shippingAddress.fullName || userProfile?.displayName || 'Customer',
           customerEmail: user.email || '',
+          customerPhone: params.shippingAddress.phone || user.phoneNumber || '',
+          countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
+          currencySymbol: selectedCountry?.currencySymbol || '$',
           shippingAddress: params.shippingAddress,
           paymentMethod: params.paymentMethod,
           paymentSummary: params.paymentSummary,
@@ -823,20 +1466,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       setCart([]);
       await Promise.all([refreshOrders(), refreshCatalog()]);
-      showToast(`Order ${created.orderNumber} confirmed!`, 'success');
+      showToast(
+        isRtl
+          ? `تم تأكيد الطلب رقم ${created.orderNumber}!`
+          : `Order ${created.orderNumber} confirmed!`,
+        'success'
+      );
       return created;
     },
     [
       cart,
       cartSubtotal,
       catalogSeeded,
+      effectiveFreeShippingThreshold,
+      effectiveMinOrderAmount,
+      effectiveShippingFee,
+      formatPrice,
+      isRtl,
       offers,
       products,
       refreshCatalog,
       refreshOrders,
+      selectedCountry,
       showToast,
-      storeConfig.freeShippingThreshold,
-      storeConfig.shippingFee,
       user,
       userProfile?.displayName,
     ]
@@ -846,10 +1498,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (orderId: string) => {
       await cancelPendingOrder(orderId);
       await refreshOrders();
-      showToast('Order cancelled.', 'info');
+      showToast(isRtl ? 'تم إلغاء الطلب.' : 'Order cancelled.', 'info');
     },
-    [refreshOrders, showToast]
+    [isRtl, refreshOrders, showToast]
   );
+
+  const bootstrappedAdmin =
+    user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL && Boolean(user?.emailVerified);
 
   const value: StoreContextValue = {
     lang,
@@ -858,18 +1513,35 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     t,
     currentPage,
     selectedProductId,
+    selectedOfferId,
     selectedCategory,
+    selectedSubcategory,
+    collectionsSort,
     searchQuery,
+    searchCategory,
+    searchSizeFilter,
+    searchMaxPrice,
+    searchSortBy,
     profileSubView,
     navigate,
     setSelectedCategory,
+    setSelectedSubcategory,
+    setCollectionsSort,
     setSearchQuery,
+    setSearchCategory,
+    setSearchSizeFilter,
+    setSearchMaxPrice,
+    setSearchSortBy,
     setProfileSubView,
     goBack,
     authReady,
     user,
     userProfile,
-    isAdmin: isAdmin || (user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL && Boolean(user?.emailVerified)),
+    isUserVerified: isAccountVerified(user),
+    isAdmin: isAdmin || bootstrappedAdmin,
+    isSuperAdmin: isSuperAdmin || bootstrappedAdmin,
+    adminPermissions: bootstrappedAdmin ? ALL_ADMIN_PERMISSIONS : adminPermissions,
+    hasPermission,
     authLoading,
     signInWithGoogle,
     signInWithEmail,
@@ -877,6 +1549,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     resendVerification,
     signOutUser,
     saveProfileChanges,
+    countries,
+    activeCountries,
+    selectedCountryCode: selectedCountry.code,
+    selectedCountry,
+    selectCountry,
+    formatPrice,
+    effectiveShippingFee,
+    effectiveFreeShippingThreshold,
+    effectiveMinOrderAmount,
+    categories,
+    activeCategories,
+    getCategoryLabel,
+    productMatchesCategory,
     catalogLoading,
     catalogError,
     catalogSeeded,

@@ -8,7 +8,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Global Primitives & Hardened Helpers
+    // Global Primitives & Hardened RBAC Helpers
     // -------------------------------------------------------------------------
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
@@ -27,7 +27,10 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        (request.auth.token.phone_number != null && request.auth.token.phone_number is string && request.auth.token.phone_number.size() >= 4)
+      );
     }
 
     function isOwner(userId) {
@@ -35,13 +38,37 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'mfeshmeny2@gmail.com';
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'mfeshmeny2@gmail.com';
+    }
+
+    function hasAdminDoc() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminGrantData() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        (hasAdminDoc() && adminGrantData().get('role', 'admin') == 'super_admin')
+      );
     }
 
     function isAdmin() {
       return isVerifiedUser() && (
         isBootstrappedAdmin() ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        hasAdminDoc()
+      );
+    }
+
+    function hasPermission(perm) {
+      return isSuperAdmin() || (
+        isAdmin() &&
+        (!('permissions' in adminGrantData()) || adminGrantData().permissions.hasAny([perm]))
       );
     }
 
@@ -49,35 +76,104 @@ service cloud.firestore {
     // Validation Blueprints
     // -------------------------------------------------------------------------
     function isValidUserProfile(data) {
-      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'uid', 'displayName', 'email', 'photoURL', 'role',
-          'preferredPayment', 'savedCardHint', 'notificationsEnabled',
-          'addresses', 'createdAt', 'updatedAt'
+          'uid', 'displayName', 'email', 'phone', 'countryCode', 'countryName',
+          'photoURL', 'role', 'permissions', 'preferredPayment', 'savedCardHint',
+          'notificationsEnabled', 'addresses', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 10))
+        && (!('countryName' in data) || (data.countryName is string && data.countryName.size() <= 80))
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
-        && data.role in ['customer', 'admin']
+        && data.role in ['customer', 'admin', 'super_admin']
+        && (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 20))
         && (!('preferredPayment' in data) || data.preferredPayment in ['card', 'paypal', 'cod'])
         && (!('savedCardHint' in data) || (data.savedCardHint is string && data.savedCardHint.size() <= 40))
         && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
         && (!('addresses' in data) || (
           data.addresses is list &&
           data.addresses.size() <= 10 &&
-          (data.addresses.size() == 0 || (data.addresses[0] is map && data.addresses[0].keys().hasAll(['id', 'label', 'fullName', 'phone', 'street', 'city', 'postalCode', 'country'])))
+          (data.addresses.size() == 0 || (data.addresses[0] is map && data.addresses[0].keys().hasAll(['id', 'label', 'fullName', 'phone', 'street', 'city', 'country'])))
         ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidAdminGrant(data) {
-      return data.keys().hasAll(['uid', 'email', 'createdAt'])
-        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'permissions', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
-        && data.createdAt is timestamp;
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && data.role in ['admin', 'super_admin']
+        && (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 20))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'nameEn', 'nameAr', 'iconName', 'accentColor', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
+          'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
+          'subcategories', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
+        && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80
+        && (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 300))
+        && (!('descriptionAr' in data) || (data.descriptionAr is string && data.descriptionAr.size() <= 300))
+        && data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 50
+        && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 1000))
+        && (!('bannerImage' in data) || (data.bannerImage is string && data.bannerImage.size() <= 1000))
+        && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 20
+        && (!('productType' in data) || data.productType in ['shoes', 'clothing', 'supermarket', 'electronics', 'home', 'beauty', 'accessories', 'general'])
+        && (!('subcategories' in data) || (data.subcategories is list && data.subcategories.size() <= 30))
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.active is bool
+        && data.showOnHome is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCountrySetting(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'nameEn', 'nameAr', 'flag', 'dialCode', 'currencyCode', 'currencySymbol',
+          'shippingFee', 'freeShippingThreshold', 'minOrderAmount',
+          'centerLat', 'centerLng', 'deliveryRadiusKm',
+          'allowRegistration', 'allowOrders', 'active', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'code', 'nameEn', 'nameAr', 'flag', 'dialCode', 'currencyCode', 'currencySymbol',
+          'shippingFee', 'freeShippingThreshold', 'minOrderAmount',
+          'centerLat', 'centerLng', 'deliveryRadiusKm', 'deliveryZones',
+          'allowRegistration', 'allowOrders', 'active', 'sortOrder', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 5
+        && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
+        && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80
+        && data.flag is string && data.flag.size() >= 1 && data.flag.size() <= 16
+        && data.dialCode is string && data.dialCode.size() >= 2 && data.dialCode.size() <= 10
+        && data.currencyCode is string && data.currencyCode.size() >= 2 && data.currencyCode.size() <= 10
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 16
+        && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000
+        && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 100000
+        && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 100000
+        && data.centerLat is number && data.centerLat >= -90 && data.centerLat <= 90
+        && data.centerLng is number && data.centerLng >= -180 && data.centerLng <= 180
+        && data.deliveryRadiusKm is number && data.deliveryRadiusKm >= 1 && data.deliveryRadiusKm <= 5000
+        && (!('deliveryZones' in data) || (data.deliveryZones is list && data.deliveryZones.size() <= 100))
+        && data.allowRegistration is bool
+        && data.allowOrders is bool
+        && data.active is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     function isValidProduct(data) {
@@ -87,25 +183,39 @@ service cloud.firestore {
           'active', 'soldCount', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'name', 'subtitle', 'description', 'category', 'price',
-          'compareAtPrice', 'stock', 'images', 'colors', 'sizes',
+          'id', 'name', 'subtitle', 'description', 'category', 'categoryId',
+          'subcategory', 'brand', 'sku', 'productType', 'attributes',
+          'status', 'availability', 'sortOrder', 'seoTitle', 'seoDescription', 'seoKeywords',
+          'price', 'compareAtPrice', 'stock', 'images', 'colors', 'sizes',
           'featured', 'bestSeller', 'active', 'rating', 'soldCount',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
-        && data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 120
-        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
-        && data.category in ['Running', 'Lifestyle', 'Gym']
-        && data.price is number && data.price > 0 && data.price <= 100000
-        && (!('compareAtPrice' in data) || (data.compareAtPrice is number && data.compareAtPrice >= 0 && data.compareAtPrice <= 100000))
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 160
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 3000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128))
+        && (!('subcategory' in data) || (data.subcategory is string && data.subcategory.size() <= 80))
+        && (!('brand' in data) || (data.brand is string && data.brand.size() <= 80))
+        && (!('sku' in data) || (data.sku is string && data.sku.size() <= 64))
+        && (!('productType' in data) || data.productType in ['shoes', 'clothing', 'supermarket', 'electronics', 'home', 'beauty', 'accessories', 'general'])
+        && (!('attributes' in data) || (data.attributes is map && data.attributes.size() <= 20))
+        && (!('status' in data) || data.status in ['published', 'draft'])
+        && (!('availability' in data) || data.availability in ['in_stock', 'out_of_stock', 'preorder'])
+        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000))
+        && (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 160))
+        && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 320))
+        && (!('seoKeywords' in data) || (data.seoKeywords is string && data.seoKeywords.size() <= 240))
+        && data.price is number && data.price > 0 && data.price <= 1000000
+        && (!('compareAtPrice' in data) || (data.compareAtPrice is number && data.compareAtPrice >= 0 && data.compareAtPrice <= 1000000))
         && data.stock is int && data.stock >= 0 && data.stock <= 100000
         && data.images is list && data.images.size() >= 1 && data.images.size() <= 8
         && data.images[0] is string && data.images[0].size() >= 1 && data.images[0].size() <= 1000
-        && data.colors is list && data.colors.size() >= 1 && data.colors.size() <= 10
-        && data.colors[0] is map && data.colors[0].keys().hasAll(['name', 'hex']) && data.colors[0].name is string && data.colors[0].hex is string
-        && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 16
-        && data.sizes[0] is string && data.sizes[0].size() >= 1 && data.sizes[0].size() <= 20
+        && data.colors is list && data.colors.size() <= 10
+        && (data.colors.size() == 0 || (data.colors[0] is map && data.colors[0].keys().hasAll(['name', 'hex']) && data.colors[0].name is string && data.colors[0].hex is string))
+        && data.sizes is list && data.sizes.size() <= 20
+        && (data.sizes.size() == 0 || (data.sizes[0] is string && data.sizes[0].size() >= 1 && data.sizes[0].size() <= 40))
         && data.featured is bool
         && data.bestSeller is bool
         && data.active is bool
@@ -118,18 +228,24 @@ service cloud.firestore {
     function isValidOffer(data) {
       return data.keys().hasAll(['id', 'title', 'subtitle', 'discountPercent', 'category', 'active', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'id', 'title', 'subtitle', 'code', 'discountPercent',
-          'productId', 'bannerImage', 'category', 'active',
-          'createdAt', 'updatedAt'
+          'id', 'title', 'subtitle', 'offerType', 'code', 'discountPercent',
+          'specialPrice', 'productId', 'productIds', 'bannerImage', 'category',
+          'startDate', 'endDate', 'sortOrder', 'active', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
-        && data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 160
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 240
+        && (!('offerType' in data) || data.offerType in ['product', 'standalone'])
         && (!('code' in data) || (data.code is string && data.code.size() <= 40))
-        && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 90
+        && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 95
+        && (!('specialPrice' in data) || (data.specialPrice is number && data.specialPrice >= 0 && data.specialPrice <= 1000000))
         && (!('productId' in data) || (data.productId is string && data.productId.size() <= 128))
+        && (!('productIds' in data) || (data.productIds is list && data.productIds.size() <= 30))
         && (!('bannerImage' in data) || (data.bannerImage is string && data.bannerImage.size() <= 1000))
-        && data.category in ['All', 'Running', 'Lifestyle', 'Gym']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 40))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 40))
+        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000))
         && data.active is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -148,10 +264,10 @@ service cloud.firestore {
         && isValidId(data.userId)
         && isValidId(data.productId)
         && data.userId == request.auth.uid
-        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
         && data.image is string && data.image.size() >= 1 && data.image.size() <= 1000
-        && data.price is number && data.price > 0 && data.price <= 100000
-        && data.size is string && data.size.size() >= 1 && data.size.size() <= 20
+        && data.price is number && data.price > 0 && data.price <= 1000000
+        && data.size is string && data.size.size() >= 1 && data.size.size() <= 40
         && data.colorName is string && data.colorName.size() >= 1 && data.colorName.size() <= 40
         && data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 20
         && data.quantity is int && data.quantity >= 1 && data.quantity <= 20
@@ -169,13 +285,14 @@ service cloud.firestore {
 
     function isValidOrder(data) {
       return data.keys().hasAll([
-          'id', 'orderNumber', 'userId', 'customerName', 'customerEmail',
+          'id', 'orderNumber', 'userId', 'customerName',
           'shippingAddress', 'paymentMethod', 'paymentSummary', 'items',
           'subtotal', 'discount', 'shippingFee', 'total', 'status',
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'orderNumber', 'userId', 'customerName', 'customerEmail',
+          'id', 'orderNumber', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'countryCode', 'currencySymbol',
           'shippingAddress', 'paymentMethod', 'paymentSummary', 'items',
           'subtotal', 'discount', 'shippingFee', 'total', 'promoCode',
           'status', 'createdAt', 'updatedAt'
@@ -184,19 +301,22 @@ service cloud.firestore {
         && data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 32
         && isValidId(data.userId)
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
-        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 200
+        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 200))
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 40))
+        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 10))
+        && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 16))
         && data.shippingAddress is map
-        && data.shippingAddress.keys().hasAll(['fullName', 'phone', 'street', 'city', 'postalCode', 'country'])
+        && data.shippingAddress.keys().hasAll(['fullName', 'phone', 'street', 'city', 'country'])
         && data.shippingAddress.fullName is string && data.shippingAddress.fullName.size() >= 1 && data.shippingAddress.fullName.size() <= 120
         && data.shippingAddress.street is string && data.shippingAddress.street.size() >= 1 && data.shippingAddress.street.size() <= 240
         && data.paymentMethod in ['card', 'paypal', 'cod']
         && data.paymentSummary is string && data.paymentSummary.size() >= 1 && data.paymentSummary.size() <= 120
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
         && data.items[0] is map && data.items[0].keys().hasAll(['productId', 'name', 'image', 'size', 'colorName', 'colorHex', 'price', 'quantity'])
-        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000
-        && data.discount is number && data.discount >= 0 && data.discount <= 1000000
-        && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000
-        && data.total is number && data.total > 0 && data.total <= 1000000
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000
+        && data.discount is number && data.discount >= 0 && data.discount <= 10000000
+        && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 100000
+        && data.total is number && data.total > 0 && data.total <= 10000000
         && (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 40))
         && data.status in ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']
         && data.createdAt is timestamp
@@ -208,7 +328,7 @@ service cloud.firestore {
         && data.keys().hasOnly(['id', 'userId', 'email', 'subject', 'message', 'status', 'createdAt', 'updatedAt'])
         && isValidId(data.id)
         && isValidId(data.userId)
-        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.email is string && data.email.size() <= 200
         && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 150
         && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
         && data.status in ['Open', 'Resolved']
@@ -220,21 +340,59 @@ service cloud.firestore {
       return data.keys().hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
         && data.keys().hasOnly([
           'shippingFee', 'freeShippingThreshold', 'seeded',
-          'brandNameEn', 'brandNameAr', 'logoUrl',
+          'brandNameEn', 'brandNameAr',
+          'browserTitleEn', 'browserTitleAr',
+          'defaultPageTitleEn', 'defaultPageTitleAr',
+          'siteDescriptionEn', 'siteDescriptionAr',
+          'logoUrl', 'faviconUrl',
+          'contactEmail', 'contactPhone', 'contactAddress',
+          'socialLinks', 'homeSections', 'defaultCountryCode',
           'arabicFontName', 'arabicFontUrl', 'englishFontName', 'englishFontUrl',
           'updatedAt'
         ])
-        && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 1000
-        && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 10000
+        && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000
+        && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 100000
         && data.seeded is bool
         && (!('brandNameEn' in data) || (data.brandNameEn is string && data.brandNameEn.size() <= 60))
         && (!('brandNameAr' in data) || (data.brandNameAr is string && data.brandNameAr.size() <= 60))
+        && (!('browserTitleEn' in data) || (data.browserTitleEn is string && data.browserTitleEn.size() <= 120))
+        && (!('browserTitleAr' in data) || (data.browserTitleAr is string && data.browserTitleAr.size() <= 120))
+        && (!('defaultPageTitleEn' in data) || (data.defaultPageTitleEn is string && data.defaultPageTitleEn.size() <= 120))
+        && (!('defaultPageTitleAr' in data) || (data.defaultPageTitleAr is string && data.defaultPageTitleAr.size() <= 120))
+        && (!('siteDescriptionEn' in data) || (data.siteDescriptionEn is string && data.siteDescriptionEn.size() <= 320))
+        && (!('siteDescriptionAr' in data) || (data.siteDescriptionAr is string && data.siteDescriptionAr.size() <= 320))
         && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 1000))
+        && (!('faviconUrl' in data) || (data.faviconUrl is string && data.faviconUrl.size() <= 1000))
+        && (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 200))
+        && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 40))
+        && (!('contactAddress' in data) || (data.contactAddress is string && data.contactAddress.size() <= 240))
+        && (!('socialLinks' in data) || (data.socialLinks is map && data.socialLinks.size() <= 10))
+        && (!('homeSections' in data) || (data.homeSections is list && data.homeSections.size() <= 20))
+        && (!('defaultCountryCode' in data) || (data.defaultCountryCode is string && data.defaultCountryCode.size() <= 10))
         && (!('arabicFontName' in data) || (data.arabicFontName is string && data.arabicFontName.size() <= 80))
         && (!('arabicFontUrl' in data) || (data.arabicFontUrl is string && data.arabicFontUrl.size() <= 1000))
         && (!('englishFontName' in data) || (data.englishFontName is string && data.englishFontName.size() <= 80))
         && (!('englishFontUrl' in data) || (data.englishFontUrl is string && data.englishFontUrl.size() <= 1000))
         && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreAsset(data) {
+      return data.keys().hasAll([
+          'id', 'folder', 'fileName', 'mimeType',
+          'chunkIndex', 'chunkCount', 'data', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'folder', 'fileName', 'mimeType',
+          'chunkIndex', 'chunkCount', 'data', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.folder in ['branding', 'fonts', 'products', 'categories', 'offers']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 20
+        && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 20
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 700000
+        && data.createdAt is timestamp;
     }
 
     // -------------------------------------------------------------------------
@@ -246,8 +404,8 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin();
+      allow get: if isValidId(userId) && (isOwner(userId) || hasPermission('manageCustomers') || isSuperAdmin());
+      allow list: if hasPermission('manageCustomers') || isSuperAdmin();
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && isOwner(userId)
@@ -255,7 +413,10 @@ service cloud.firestore {
         && incoming().uid == userId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && (incoming().role == 'customer' || isAdmin());
+        && (
+          (incoming().role == 'customer' && !('permissions' in incoming())) ||
+          isSuperAdmin()
+        );
       allow update: if isVerifiedUser()
         && isValidId(userId)
         && isValidUserProfile(incoming())
@@ -263,17 +424,24 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin() ||
+          isSuperAdmin() ||
+          (
+            hasPermission('manageCustomers') &&
+            incoming().role == existing().role &&
+            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions'])
+          ) ||
           (
             isOwner(userId) &&
             incoming().role == existing().role &&
+            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions']) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'photoURL', 'preferredPayment',
-              'savedCardHint', 'notificationsEnabled', 'addresses', 'updatedAt'
+              'displayName', 'email', 'phone', 'countryCode', 'countryName',
+              'photoURL', 'preferredPayment', 'savedCardHint',
+              'notificationsEnabled', 'addresses', 'updatedAt'
             ])
           )
         );
-      allow delete: if isValidId(userId) && isAdmin();
+      allow delete: if isValidId(userId) && isSuperAdmin();
 
       match /cartItems/{itemId} {
         allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
@@ -313,16 +481,61 @@ service cloud.firestore {
     }
 
     match /admins/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(userId) && isValidAdminGrant(incoming()) && incoming().uid == userId && incoming().createdAt == request.time;
-      allow delete: if isAdmin() && isValidId(userId);
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin() || hasPermission('manageAdmins'));
+      allow list: if isSuperAdmin() || hasPermission('manageAdmins');
+      allow create: if isSuperAdmin()
+        && isValidId(userId)
+        && isValidAdminGrant(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow update: if isSuperAdmin()
+        && isValidId(userId)
+        && isValidAdminGrant(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isSuperAdmin() && isValidId(userId);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if hasPermission('manageCategories')
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().id == categoryId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if hasPermission('manageCategories')
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if hasPermission('manageCategories') && isValidId(categoryId);
+    }
+
+    match /countries/{countryId} {
+      allow get: if isValidId(countryId);
+      allow list: if true;
+      allow create: if hasPermission('manageCountries')
+        && isValidId(countryId)
+        && isValidCountrySetting(incoming())
+        && incoming().id == countryId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if hasPermission('manageCountries')
+        && isValidId(countryId)
+        && isValidCountrySetting(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if hasPermission('manageCountries') && isValidId(countryId);
     }
 
     match /products/{productId} {
       allow get: if isValidId(productId);
       allow list: if true;
-      allow create: if isAdmin()
+      allow create: if hasPermission('manageProducts')
         && isValidId(productId)
         && isValidProduct(incoming())
         && incoming().id == productId
@@ -335,38 +548,38 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin() ||
+          hasPermission('manageProducts') ||
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'soldCount', 'updatedAt']) &&
             incoming().stock < existing().stock &&
-            (existing().stock - incoming().stock) <= 10 &&
+            (existing().stock - incoming().stock) <= 20 &&
             incoming().soldCount == existing().soldCount + (existing().stock - incoming().stock)
           )
         );
-      allow delete: if isAdmin() && isValidId(productId);
+      allow delete: if hasPermission('manageProducts') && isValidId(productId);
     }
 
     match /offers/{offerId} {
       allow get: if isValidId(offerId);
       allow list: if true;
-      allow create: if isAdmin()
+      allow create: if hasPermission('manageOffers')
         && isValidId(offerId)
         && isValidOffer(incoming())
         && incoming().id == offerId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
+      allow update: if hasPermission('manageOffers')
         && isValidId(offerId)
         && isValidOffer(incoming())
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(offerId);
+      allow delete: if hasPermission('manageOffers') && isValidId(offerId);
     }
 
     match /orders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || hasPermission('manageOrders'));
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || hasPermission('manageOrders'));
       allow create: if isVerifiedUser()
         && isValidId(orderId)
         && isValidOrder(incoming())
@@ -384,7 +597,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin() ||
+          hasPermission('manageOrders') ||
           (
             existing().userId == request.auth.uid &&
             existing().status == 'Pending' &&
@@ -392,12 +605,12 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
         );
-      allow delete: if isAdmin() && isValidId(orderId);
+      allow delete: if hasPermission('manageOrders') && isValidId(orderId);
     }
 
     match /supportTickets/{ticketId} {
-      allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || hasPermission('manageCustomers'));
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || hasPermission('manageCustomers'));
       allow create: if isVerifiedUser()
         && isValidId(ticketId)
         && isValidSupportTicket(incoming())
@@ -406,24 +619,36 @@ service cloud.firestore {
         && incoming().status == 'Open'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isAdmin()
+      allow update: if hasPermission('manageCustomers')
         && isValidId(ticketId)
         && isValidSupportTicket(incoming())
         && incoming().id == existing().id
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(ticketId);
+      allow delete: if hasPermission('manageCustomers') && isValidId(ticketId);
     }
 
     match /storeConfig/{configId} {
       allow get: if isValidId(configId);
       allow list: if true;
-      allow create, update: if isAdmin()
+      allow create, update: if hasPermission('manageWebsiteSettings')
         && isValidId(configId)
         && isValidStoreConfig(incoming())
         && incoming().updatedAt == request.time;
-      allow delete: if isAdmin() && isValidId(configId);
+      allow delete: if isSuperAdmin() && isValidId(configId);
+    }
+
+    match /storeAssets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(assetId)
+        && isValidStoreAsset(incoming())
+        && incoming().id == assetId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(assetId);
     }
   }
 }

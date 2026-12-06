@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -9,37 +10,73 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Order, PaymentMethod } from '../types/store';
+import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
+import { SwipeToOrder } from './SwipeToOrder';
 
-export const CheckoutPage: React.FC = () => {
+interface CheckoutPageProps {
+  quotaExceeded?: boolean;
+}
+
+export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = false }) => {
   const {
     user,
     userProfile,
     cart,
     cartSubtotal,
     offers,
-    storeConfig,
+    selectedCountry,
+    activeCountries,
+    selectCountry,
+    formatPrice,
+    effectiveShippingFee,
+    effectiveFreeShippingThreshold,
+    effectiveMinOrderAmount,
     placeOrder,
     saveProfileChanges,
     navigate,
+    goBack,
     showToast,
     t,
     isRtl,
   } = useStore();
-  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
-  const defaultAddr =
-    userProfile?.addresses?.find((a) => a.isDefault) ||
-    userProfile?.addresses?.[0];
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+
+  const defaultAddr = useMemo(() => {
+    if (userProfile?.addresses && userProfile.addresses.length > 0) {
+      return userProfile.addresses.find((a) => a.isDefault) || userProfile.addresses[0];
+    }
+    try {
+      const savedGuest = localStorage.getItem('safqa_guest_address_v1');
+      if (savedGuest) return JSON.parse(savedGuest);
+    } catch {
+      // ignore
+    }
+    return undefined;
+  }, [userProfile?.addresses]);
 
   const [editingAddress, setEditingAddress] = useState(!defaultAddr);
+  const [showMapPicker, setShowMapPicker] = useState(!defaultAddr);
   const [fullName, setFullName] = useState(
     defaultAddr?.fullName || userProfile?.displayName || user?.displayName || ''
   );
-  const [phone, setPhone] = useState(defaultAddr?.phone || '');
+  const [phone, setPhone] = useState(
+    defaultAddr?.phone || userProfile?.phone || user?.phoneNumber || ''
+  );
   const [street, setStreet] = useState(defaultAddr?.street || '');
-  const [city, setCity] = useState(defaultAddr?.city || '');
+  const [building, setBuilding] = useState(defaultAddr?.building || '');
+  const [apartment, setApartment] = useState(defaultAddr?.apartment || '');
+  const [landmark, setLandmark] = useState(defaultAddr?.landmark || '');
+  const [city, setCity] = useState(
+    defaultAddr?.city || selectedCountry.deliveryZones?.[0] || ''
+  );
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || '');
-  const [country, setCountry] = useState(defaultAddr?.country || 'United States');
+  const [countryName, setCountryName] = useState(
+    defaultAddr?.country || (isRtl ? selectedCountry.nameAr : selectedCountry.nameEn)
+  );
+  const [lat, setLat] = useState<number | undefined>(defaultAddr?.lat);
+  const [lng, setLng] = useState<number | undefined>(defaultAddr?.lng);
+  const [withinZone, setWithinZone] = useState(true);
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
     userProfile?.preferredPayment || 'card'
@@ -87,7 +124,8 @@ export const CheckoutPage: React.FC = () => {
             <div className="flex justify-between border-t border-neutral-200 pt-2">
               <span className="font-bold text-[#111114]">{t.checkout.totalPaid}</span>
               <span className="font-extrabold text-[#DF1B33] tabular-nums">
-                $ {confirmedOrder.total}
+                {confirmedOrder.currencySymbol || selectedCountry.currencySymbol}{' '}
+                {confirmedOrder.total}
               </span>
             </div>
           </div>
@@ -116,12 +154,18 @@ export const CheckoutPage: React.FC = () => {
   if (!user) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <h1 className="font-display font-bold text-2xl text-[#111114]">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
+        >
+          <BackIcon className="w-4 h-4" />
+          <span>{t.product.back}</span>
+        </button>
+        <h1 className="font-display font-bold text-2xl text-[#11114]">
           {t.checkout.signInRequired}
         </h1>
-        <p className="text-sm text-neutral-500">
-          {t.checkout.signInDesc}
-        </p>
+        <p className="text-sm text-neutral-500">{t.checkout.signInDesc}</p>
         <button
           type="button"
           onClick={() => navigate('auth')}
@@ -136,7 +180,15 @@ export const CheckoutPage: React.FC = () => {
   if (cart.length === 0) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <h1 className="font-display font-bold text-2xl text-[#111114]">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
+        >
+          <BackIcon className="w-4 h-4" />
+          <span>{t.product.back}</span>
+        </button>
+        <h1 className="font-display font-bold text-2xl text-[#11114]">
           {t.cart.emptyTitle}
         </h1>
         <button
@@ -159,8 +211,11 @@ export const CheckoutPage: React.FC = () => {
       : 0;
   const afterDiscount = Math.max(0, cartSubtotal - discount);
   const shippingFee =
-    afterDiscount >= storeConfig.freeShippingThreshold ? 0 : storeConfig.shippingFee;
+    afterDiscount >= effectiveFreeShippingThreshold ? 0 : effectiveShippingFee;
   const total = Math.max(1, afterDiscount + shippingFee);
+
+  const countryOrdersDisabled = !selectedCountry.active || !selectedCountry.allowOrders;
+  const belowMinimum = effectiveMinOrderAmount > 0 && cartSubtotal < effectiveMinOrderAmount;
 
   const handleApplyPromo = () => {
     const code = promoInput.trim().toUpperCase();
@@ -170,7 +225,10 @@ export const CheckoutPage: React.FC = () => {
     }
     const found = offers.find((o) => o.active && o.code?.toUpperCase() === code);
     if (!found) {
-      showToast(isRtl ? 'كود الخصم غير صحيح أو منتهي.' : 'Invalid or expired promo code.', 'error');
+      showToast(
+        isRtl ? 'كود الخصم غير صحيح أو منتهي.' : 'Invalid or expired promo code.',
+        'error'
+      );
       return;
     }
     setAppliedPromo(code);
@@ -182,17 +240,52 @@ export const CheckoutPage: React.FC = () => {
     );
   };
 
-  const handlePlaceOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
+  const handleMapPicked = (data: PickedLocationData) => {
+    setStreet(data.street);
+    setBuilding(data.building);
+    setApartment(data.apartment);
+    setLandmark(data.landmark);
+    setCity(data.city);
+    setPostalCode(data.postalCode);
+    setCountryName(data.country);
+    setLat(data.lat);
+    setLng(data.lng);
+    setWithinZone(data.withinZone);
+  };
 
-    if (!fullName.trim() || !phone.trim() || !street.trim() || !city.trim() || !postalCode.trim()) {
-      setEditingAddress(true);
-      setErrorMsg(
-        isRtl ? 'يرجى استكمال جميع حقول عنوان التوصيل.' : 'Please complete all shipping address fields.'
-      );
-      return;
+  const validateBeforeSwipe = (): boolean => {
+    setErrorMsg(null);
+    if (countryOrdersDisabled) {
+      setErrorMsg(t.checkout.countryDisabled);
+      showToast(t.checkout.countryDisabled, 'error');
+      return false;
     }
+    if (belowMinimum) {
+      const msg = `${t.checkout.minOrderWarning} ${formatPrice(effectiveMinOrderAmount)}`;
+      setErrorMsg(msg);
+      showToast(msg, 'error');
+      return false;
+    }
+    if (!withinZone) {
+      setErrorMsg(t.checkout.outsideZoneWarning);
+      showToast(t.checkout.outsideZoneWarning, 'error');
+      return false;
+    }
+    if (!fullName.trim() || !phone.trim() || !street.trim() || !city.trim()) {
+      setEditingAddress(true);
+      const msg = isRtl
+        ? 'يرجى استكمال الاسم ورقم الهاتف والشارع والمدينة قبل تأكيد الطلب.'
+        : 'Please complete Full Name, Phone, Street, and City before ordering.';
+      setErrorMsg(msg);
+      showToast(msg, 'error');
+      return false;
+    }
+    return true;
+  };
+
+  const executeOrderConfirmation = async (): Promise<boolean> => {
+    if (submitting) return false;
+    if (!validateBeforeSwipe()) return false;
 
     let paymentSummary = t.checkout.cod;
     if (paymentMethod === 'card') {
@@ -213,9 +306,15 @@ export const CheckoutPage: React.FC = () => {
               fullName: fullName.trim(),
               phone: phone.trim(),
               street: street.trim(),
+              building: building.trim(),
+              apartment: apartment.trim(),
+              landmark: landmark.trim(),
               city: city.trim(),
               postalCode: postalCode.trim(),
-              country: country.trim() || 'United States',
+              country: countryName.trim() || selectedCountry.nameEn,
+              countryCode: selectedCountry.code,
+              lat,
+              lng,
               isDefault: true,
             },
           ],
@@ -227,9 +326,15 @@ export const CheckoutPage: React.FC = () => {
           fullName: fullName.trim(),
           phone: phone.trim(),
           street: street.trim(),
+          building: building.trim(),
+          apartment: apartment.trim(),
+          landmark: landmark.trim(),
           city: city.trim(),
           postalCode: postalCode.trim(),
-          country: country.trim() || 'United States',
+          country: countryName.trim() || selectedCountry.nameEn,
+          countryCode: selectedCountry.code,
+          lat,
+          lng,
         },
         paymentMethod,
         paymentSummary,
@@ -237,345 +342,459 @@ export const CheckoutPage: React.FC = () => {
       });
 
       setConfirmedOrder(order);
+      return true;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Unable to place order.';
       setErrorMsg(msg);
       showToast(msg, 'error');
+      return false;
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <form
-      onSubmit={handlePlaceOrder}
-      className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
-    >
-      <div className="lg:col-span-7 space-y-6">
-        <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
-          {t.checkout.title}
-        </h1>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
+        >
+          <BackIcon className="w-4 h-4" />
+          <span>{t.product.back}</span>
+        </button>
 
-        {errorMsg && (
-          <div className="bg-red-50 border border-red-200 text-[#DF1B33] text-sm font-medium rounded-2xl px-4 py-3">
-            {errorMsg}
-          </div>
-        )}
+        <select
+          value={selectedCountry.code}
+          onChange={(e) => {
+            const next = activeCountries.find((c) => c.code === e.target.value);
+            if (next) {
+              void selectCountry(next.code);
+              setCountryName(isRtl ? next.nameAr : next.nameEn);
+              setCity(next.deliveryZones?.[0] || '');
+            }
+          }}
+          aria-label={t.checkout.country}
+          className="px-3.5 py-1.5 rounded-full bg-[#F5F5F7] text-xs font-bold text-[#111114] cursor-pointer"
+        >
+          {activeCountries.map((c) => (
+            <option key={c.id} value={c.code}>
+              {c.flag} {isRtl ? c.nameAr : c.nameEn} ({c.currencySymbol})
+            </option>
+          ))}
+        </select>
+      </div>
 
-        {/* Section 1: Shipping Address */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display font-bold text-base text-[#111114] flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-[#111114]" />
-              <span>{t.checkout.shippingAddress}</span>
-            </h2>
-            {!editingAddress && (
-              <button
-                type="button"
-                onClick={() => setEditingAddress(true)}
-                className="text-xs font-semibold text-[#DF1B33] hover:underline cursor-pointer"
-              >
-                {t.checkout.change}
-              </button>
-            )}
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-7 space-y-6">
+          <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
+            {t.checkout.title}
+          </h1>
 
-          {!editingAddress ? (
-            <div className="bg-white rounded-2xl p-4 border border-neutral-200/80 shadow-xs space-y-1">
-              <div className="flex items-center justify-between">
-                <p className="font-semibold text-sm text-[#111114]">{fullName}</p>
-                <span className="text-xs text-neutral-500">{phone}</span>
-              </div>
-              <p className="text-xs text-neutral-500">
-                {street}, {city}, {postalCode}, {country}
-              </p>
+          {(errorMsg || countryOrdersDisabled || belowMinimum || !withinZone) && (
+            <div className="bg-red-50 border border-red-200 text-[#DF1B33] text-xs sm:text-sm font-medium rounded-2xl px-4 py-3 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                {errorMsg ||
+                  (countryOrdersDisabled
+                    ? t.checkout.countryDisabled
+                    : belowMinimum
+                    ? `${t.checkout.minOrderWarning} ${formatPrice(effectiveMinOrderAmount)}`
+                    : t.checkout.outsideZoneWarning)}
+              </span>
             </div>
-          ) : (
-            <div className="bg-white rounded-3xl p-5 border border-neutral-200 space-y-3.5">
-              {userProfile?.addresses && userProfile.addresses.length > 0 && (
-                <div className="flex flex-wrap gap-2 pb-1">
-                  {userProfile.addresses.map((addr) => (
-                    <button
-                      key={addr.id}
-                      type="button"
-                      onClick={() => {
-                        setFullName(addr.fullName);
-                        setPhone(addr.phone);
-                        setStreet(addr.street);
-                        setCity(addr.city);
-                        setPostalCode(addr.postalCode);
-                        setCountry(addr.country);
-                        setEditingAddress(false);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114] hover:bg-neutral-200 cursor-pointer"
-                    >
-                      {t.checkout.useAddr} {addr.label}: {addr.street}
-                    </button>
-                  ))}
-                </div>
-              )}
+          )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder={t.checkout.fullName}
-                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                />
-                <input
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder={t.checkout.phone}
-                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                />
-              </div>
-              <input
-                type="text"
-                required
-                value={street}
-                onChange={(e) => setStreet(e.target.value)}
-                placeholder={t.checkout.street}
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder={t.checkout.city}
-                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                />
-                <input
-                  type="text"
-                  required
-                  value={postalCode}
-                  onChange={(e) => setPostalCode(e.target.value)}
-                  placeholder={t.checkout.postalCode}
-                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                />
-                <input
-                  type="text"
-                  required
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                  placeholder={t.checkout.country}
-                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                />
-              </div>
-              {street && city && (
+          {/* Section 1: Shipping Address & Map */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display font-bold text-base text-[#111114] flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-[#111114]" />
+                <span>{t.checkout.shippingAddress}</span>
+              </h2>
+              {!editingAddress && (
                 <button
                   type="button"
-                  onClick={() => setEditingAddress(false)}
-                  className="text-xs font-semibold text-[#111114] underline cursor-pointer"
+                  onClick={() => setEditingAddress(true)}
+                  className="text-xs font-semibold text-[#DF1B33] hover:underline cursor-pointer"
                 >
-                  {t.checkout.doneEditing}
+                  {t.checkout.change}
                 </button>
               )}
             </div>
-          )}
-        </section>
 
-        {/* Section 2: Payment Method */}
-        <section className="space-y-3">
-          <h2 className="font-display font-bold text-base text-[#111114] flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-[#111114]" />
-            <span>{t.checkout.paymentMethod}</span>
-          </h2>
-
-          <div className="space-y-3">
-            {/* Credit / Debit Card */}
-            <div
-              onClick={() => setPaymentMethod('card')}
-              className={`rounded-2xl p-4 border transition-all cursor-pointer ${
-                paymentMethod === 'card'
-                  ? 'border-[#DF1B33] bg-white shadow-xs'
-                  : 'border-neutral-200 bg-white'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'card'}
-                    onChange={() => setPaymentMethod('card')}
-                    className="accent-[#DF1B33] w-4 h-4"
-                  />
-                  <span className="font-semibold text-sm text-[#111114]">
-                    {t.checkout.creditCard}
-                  </span>
-                </label>
-                <span className="text-xs font-bold tracking-wider text-neutral-500">
-                  VISA · MC
-                </span>
+            {!editingAddress ? (
+              <div className="bg-white rounded-2xl p-4 border border-neutral-200/80 shadow-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold text-sm text-[#111114]">{fullName}</p>
+                  <span className="text-xs text-neutral-500">{phone}</span>
+                </div>
+                <p className="text-xs text-neutral-500">
+                  {street}
+                  {building ? `, ${building}` : ''}
+                  {apartment ? ` / ${apartment}` : ''}, {city}, {countryName}
+                </p>
+                {landmark && (
+                  <p className="text-[11px] text-neutral-400">
+                    {t.checkout.landmark}: {landmark}
+                  </p>
+                )}
               </div>
+            ) : (
+              <div className="bg-white rounded-3xl p-5 border border-neutral-200 space-y-4">
+                {userProfile?.addresses && userProfile.addresses.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pb-1">
+                    {userProfile.addresses.map((addr) => (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() => {
+                          setFullName(addr.fullName);
+                          setPhone(addr.phone);
+                          setStreet(addr.street);
+                          setBuilding(addr.building || '');
+                          setApartment(addr.apartment || '');
+                          setLandmark(addr.landmark || '');
+                          setCity(addr.city);
+                          setPostalCode(addr.postalCode || '');
+                          setCountryName(addr.country);
+                          setLat(addr.lat);
+                          setLng(addr.lng);
+                          setWithinZone(true);
+                          setEditingAddress(false);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114] hover:bg-neutral-200 cursor-pointer"
+                      >
+                        {t.checkout.useAddr} {addr.label}: {addr.street}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
-              {paymentMethod === 'card' && (
-                <div className="mt-3 pt-3 border-t border-neutral-100 grid grid-cols-2 gap-3">
-                  <select
-                    value={cardBrand}
-                    onChange={(e) => setCardBrand(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114]"
-                  >
-                    <option value="Visa">Visa</option>
-                    <option value="Mastercard">Mastercard</option>
-                  </select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     type="text"
-                    maxLength={4}
-                    value={cardLast4}
-                    onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, ''))}
-                    placeholder="4242"
-                    className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-mono tabular-nums"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder={t.checkout.fullName}
+                    className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder={t.checkout.phone}
+                    className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
                   />
                 </div>
-              )}
-            </div>
 
-            {/* PayPal */}
-            <div
-              onClick={() => setPaymentMethod('paypal')}
-              className={`rounded-2xl p-4 border transition-all cursor-pointer ${
-                paymentMethod === 'paypal'
-                  ? 'border-[#DF1B33] bg-white shadow-xs'
-                  : 'border-neutral-200 bg-white'
-              }`}
-            >
-              <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setShowMapPicker((v) => !v)}
+                    className="text-xs font-semibold text-[#DF1B33] hover:underline flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>
+                      {showMapPicker
+                        ? isRtl
+                          ? 'إخفاء الخريطة التفاعلية'
+                          : 'Hide Interactive Map'
+                        : isRtl
+                        ? 'تحديد الموقع عبر خريطة Google'
+                        : 'Pick Delivery Pin on Google Map'}
+                    </span>
+                  </button>
+                </div>
+
+                {showMapPicker ? (
+                  <LocationMapPicker
+                    country={selectedCountry}
+                    initialLat={lat}
+                    initialLng={lng}
+                    initialStreet={street}
+                    initialCity={city}
+                    initialBuilding={building}
+                    initialApartment={apartment}
+                    initialLandmark={landmark}
+                    initialPostalCode={postalCode}
+                    onChange={handleMapPicked}
+                    quotaExceeded={quotaExceeded}
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      required
+                      value={street}
+                      onChange={(e) => setStreet(e.target.value)}
+                      placeholder={t.checkout.street}
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                    />
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <input
+                        type="text"
+                        value={building}
+                        onChange={(e) => setBuilding(e.target.value)}
+                        placeholder={t.checkout.building}
+                        className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                      />
+                      <input
+                        type="text"
+                        value={apartment}
+                        onChange={(e) => setApartment(e.target.value)}
+                        placeholder={t.checkout.apartment}
+                        className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                      />
+                      <input
+                        type="text"
+                        value={landmark}
+                        onChange={(e) => setLandmark(e.target.value)}
+                        placeholder={t.checkout.landmark}
+                        className="col-span-2 sm:col-span-1 px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <input
+                        type="text"
+                        required
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder={t.checkout.city}
+                        className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                      />
+                      <input
+                        type="text"
+                        value={postalCode}
+                        onChange={(e) => setPostalCode(e.target.value)}
+                        placeholder={t.checkout.postalCode}
+                        className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                      />
+                      <input
+                        type="text"
+                        required
+                        value={countryName}
+                        onChange={(e) => setCountryName(e.target.value)}
+                        placeholder={t.checkout.country}
+                        className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {street && city && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingAddress(false)}
+                    className="text-xs font-semibold text-[#111114] underline cursor-pointer"
+                  >
+                    {t.checkout.doneEditing}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Section 2: Payment Method */}
+          <section className="space-y-3">
+            <h2 className="font-display font-bold text-base text-[#111114] flex items-center gap-2">
+              <CreditCard className="w-4 h-4 text-[#111114]" />
+              <span>{t.checkout.paymentMethod}</span>
+            </h2>
+
+            <div className="space-y-3">
+              <div
+                onClick={() => setPaymentMethod('card')}
+                className={`rounded-2xl p-4 border transition-all cursor-pointer ${
+                  paymentMethod === 'card'
+                    ? 'border-[#DF1B33] bg-white shadow-xs'
+                    : 'border-neutral-200 bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === 'card'}
+                      onChange={() => setPaymentMethod('card')}
+                      className="accent-[#DF1B33] w-4 h-4"
+                    />
+                    <span className="font-semibold text-sm text-[#111114]">
+                      {t.checkout.creditCard}
+                    </span>
+                  </label>
+                  <span className="text-xs font-bold tracking-wider text-neutral-500">
+                    VISA · MC
+                  </span>
+                </div>
+
+                {paymentMethod === 'card' && (
+                  <div className="mt-3 pt-3 border-t border-neutral-100 grid grid-cols-2 gap-3">
+                    <select
+                      value={cardBrand}
+                      onChange={(e) => setCardBrand(e.target.value)}
+                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114]"
+                    >
+                      <option value="Visa">Visa</option>
+                      <option value="Mastercard">Mastercard</option>
+                    </select>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={cardLast4}
+                      onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, ''))}
+                      placeholder="4242"
+                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-mono tabular-nums"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div
+                onClick={() => setPaymentMethod('paypal')}
+                className={`rounded-2xl p-4 border transition-all cursor-pointer ${
+                  paymentMethod === 'paypal'
+                    ? 'border-[#DF1B33] bg-white shadow-xs'
+                    : 'border-neutral-200 bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === 'paypal'}
+                      onChange={() => setPaymentMethod('paypal')}
+                      className="accent-[#DF1B33] w-4 h-4"
+                    />
+                    <span className="font-semibold text-sm text-[#111114]">
+                      {t.checkout.paypal}
+                    </span>
+                  </label>
+                  <span className="text-xs font-bold text-[#003087]">PayPal</span>
+                </div>
+
+                {paymentMethod === 'paypal' && (
+                  <div className="mt-3 pt-3 border-t border-neutral-100">
+                    <input
+                      type="email"
+                      value={paypalEmail}
+                      onChange={(e) => setPaypalEmail(e.target.value)}
+                      placeholder="PayPal account email"
+                      className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div
+                onClick={() => setPaymentMethod('cod')}
+                className={`rounded-2xl p-4 border transition-all cursor-pointer ${
+                  paymentMethod === 'cod'
+                    ? 'border-[#DF1B33] bg-white shadow-xs'
+                    : 'border-neutral-200 bg-white'
+                }`}
+              >
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input
                     type="radio"
                     name="paymentMethod"
-                    checked={paymentMethod === 'paypal'}
-                    onChange={() => setPaymentMethod('paypal')}
+                    checked={paymentMethod === 'cod'}
+                    onChange={() => setPaymentMethod('cod')}
                     className="accent-[#DF1B33] w-4 h-4"
                   />
                   <span className="font-semibold text-sm text-[#111114]">
-                    {t.checkout.paypal}
+                    {t.checkout.cod}
                   </span>
                 </label>
-                <span className="text-xs font-bold text-[#003087]">PayPal</span>
               </div>
-
-              {paymentMethod === 'paypal' && (
-                <div className="mt-3 pt-3 border-t border-neutral-100">
-                  <input
-                    type="email"
-                    value={paypalEmail}
-                    onChange={(e) => setPaypalEmail(e.target.value)}
-                    placeholder="PayPal account email"
-                    className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-                  />
-                </div>
-              )}
             </div>
+          </section>
+        </div>
 
-            {/* Cash on Delivery */}
-            <div
-              onClick={() => setPaymentMethod('cod')}
-              className={`rounded-2xl p-4 border transition-all cursor-pointer ${
-                paymentMethod === 'cod'
-                  ? 'border-[#DF1B33] bg-white shadow-xs'
-                  : 'border-neutral-200 bg-white'
-              }`}
+        {/* Right Column: Order Summary & Interactive Swipe to Order */}
+        <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-100 shadow-[0_8px_30px_rgba(0,0,0,0.05)] space-y-5">
+          <h2 className="font-display font-bold text-lg text-[#111114]">
+            {t.cart.orderSummary}
+          </h2>
+
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Tag
+                className={`w-3.5 h-3.5 text-neutral-400 absolute top-1/2 -translate-y-1/2 ${
+                  isRtl ? 'right-3.5' : 'left-3.5'
+                }`}
+              />
+              <input
+                type="text"
+                value={promoInput}
+                onChange={(e) => setPromoInput(e.target.value)}
+                placeholder={t.checkout.promoPlaceholder}
+                className={`w-full py-2.5 rounded-full bg-[#F5F5F7] text-xs font-medium uppercase focus:outline-none focus:ring-2 focus:ring-[#DF1B33] ${
+                  isRtl ? 'pr-9 pl-3' : 'pl-9 pr-3'
+                }`}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleApplyPromo}
+              className="px-4 py-2.5 rounded-full bg-[#111114] text-white text-xs font-semibold cursor-pointer"
             >
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  checked={paymentMethod === 'cod'}
-                  onChange={() => setPaymentMethod('cod')}
-                  className="accent-[#DF1B33] w-4 h-4"
-                />
-                <span className="font-semibold text-sm text-[#111114]">
-                  {t.checkout.cod}
-                </span>
-              </label>
-            </div>
+              {t.checkout.apply}
+            </button>
           </div>
-        </section>
-      </div>
 
-      {/* Right Column: Order Summary & Promo Code */}
-      <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-100 shadow-[0_8px_30px_rgba(0,0,0,0.05)] space-y-5">
-        <h2 className="font-display font-bold text-lg text-[#111114]">
-          {t.cart.orderSummary}
-        </h2>
-
-        {/* Promo Code */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Tag
-              className={`w-3.5 h-3.5 text-neutral-400 absolute top-1/2 -translate-y-1/2 ${
-                isRtl ? 'right-3.5' : 'left-3.5'
-              }`}
-            />
-            <input
-              type="text"
-              value={promoInput}
-              onChange={(e) => setPromoInput(e.target.value)}
-              placeholder={t.checkout.promoPlaceholder}
-              className={`w-full py-2.5 rounded-full bg-[#F5F5F7] text-xs font-medium uppercase focus:outline-none focus:ring-2 focus:ring-[#DF1B33] ${
-                isRtl ? 'pr-9 pl-3' : 'pl-9 pr-3'
-              }`}
-            />
-          </div>
-          <button
-            type="button"
-            onClick={handleApplyPromo}
-            className="px-4 py-2.5 rounded-full bg-[#111114] text-white text-xs font-semibold cursor-pointer"
-          >
-            {t.checkout.apply}
-          </button>
-        </div>
-
-        <div className="space-y-2.5 text-sm">
-          <div className="flex items-center justify-between text-neutral-600">
-            <span>
-              {t.cart.subtotal} ({cart.reduce((s, i) => s + i.quantity, 0)} {t.checkout.pairs})
-            </span>
-            <span className="font-semibold text-[#111114] tabular-nums">
-              $ {cartSubtotal}
-            </span>
-          </div>
-          {discount > 0 && (
-            <div className="flex items-center justify-between text-emerald-700">
+          <div className="space-y-2.5 text-sm">
+            <div className="flex items-center justify-between text-neutral-600">
               <span>
-                {t.checkout.discount} ({appliedPromo})
+                {t.cart.subtotal} ({cart.reduce((s, i) => s + i.quantity, 0)} {t.checkout.pairs})
               </span>
-              <span className="font-semibold tabular-nums">- $ {discount}</span>
+              <span className="font-semibold text-[#111114] tabular-nums">
+                {formatPrice(cartSubtotal)}
+              </span>
             </div>
-          )}
-          <div className="flex items-center justify-between text-neutral-600">
-            <span>{t.cart.shipping}</span>
-            <span className="font-semibold text-[#111114] tabular-nums">
-              {shippingFee === 0 ? t.cart.free : `$ ${shippingFee}`}
-            </span>
+            {discount > 0 && (
+              <div className="flex items-center justify-between text-emerald-700">
+                <span>
+                  {t.checkout.discount} ({appliedPromo})
+                </span>
+                <span className="font-semibold tabular-nums">
+                  - {formatPrice(discount)}
+                </span>
+              </div>
+            )}
+            <div className="flex items-center justify-between text-neutral-600">
+              <span>{t.cart.shipping}</span>
+              <span className="font-semibold text-[#111114] tabular-nums">
+                {shippingFee === 0 ? t.cart.free : formatPrice(shippingFee)}
+              </span>
+            </div>
+            <div className="border-t border-neutral-100 pt-3 flex items-center justify-between">
+              <span className="font-display font-bold text-base text-[#111114]">
+                {t.cart.total}
+              </span>
+              <span className="font-display font-extrabold text-xl text-[#DF1B33] tabular-nums">
+                {formatPrice(total)}
+              </span>
+            </div>
           </div>
-          <div className="border-t border-neutral-100 pt-3 flex items-center justify-between">
-            <span className="font-display font-bold text-base text-[#111114]">
-              {t.cart.total}
-            </span>
-            <span className="font-display font-extrabold text-xl text-[#DF1B33] tabular-nums">
-              $ {total}
-            </span>
-          </div>
-        </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full py-3.5 px-6 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer disabled:opacity-60"
-        >
-          <span>{submitting ? t.checkout.confirming : t.checkout.placeOrder}</span>
-          <ArrowIcon className="w-4 h-4" />
-        </button>
+          <SwipeToOrder
+            label={t.checkout.placeOrder}
+            hint={t.checkout.swipeHint}
+            confirmingLabel={t.checkout.confirming}
+            confirmedLabel={t.checkout.confirmedSwipe}
+            disabled={countryOrdersDisabled || belowMinimum || !withinZone}
+            submitting={submitting}
+            onValidateBeforeConfirm={validateBeforeSwipe}
+            onConfirm={executeOrderConfirmation}
+          />
+        </div>
       </div>
-    </form>
+    </div>
   );
 };

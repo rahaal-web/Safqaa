@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated customer or admin profile with isolated PII and saved shipping addresses.",
+      "description": "Authenticated customer, admin, or super admin profile with isolated PII, RBAC permissions, country preference, and map-verified delivery addresses.",
       "type": "object",
       "properties": {
         "uid": {
@@ -18,9 +18,19 @@
         },
         "email": {
           "type": "string",
-          "format": "email",
-          "minLength": 3,
           "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "countryCode": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "countryName": {
+          "type": "string",
+          "maxLength": 80
         },
         "photoURL": {
           "type": "string",
@@ -28,7 +38,11 @@
         },
         "role": {
           "type": "string",
-          "enum": ["customer", "admin"]
+          "enum": ["customer", "admin", "super_admin"]
+        },
+        "permissions": {
+          "type": "array",
+          "description": "Granular admin permission keys."
         },
         "preferredPayment": {
           "type": "string",
@@ -43,7 +57,7 @@
         },
         "addresses": {
           "type": "array",
-          "description": "Bounded list of up to 10 saved shipping addresses."
+          "description": "Bounded list of up to 10 saved delivery addresses with optional GPS coordinates."
         },
         "createdAt": {
           "type": "string",
@@ -54,11 +68,11 @@
           "format": "date-time"
         }
       },
-      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
     },
     "AdminGrant": {
       "title": "AdminGrant",
-      "description": "Trusted admin role assignment keyed by user UID.",
+      "description": "Trusted admin/super_admin role and granular permission assignment keyed by user UID.",
       "type": "object",
       "properties": {
         "uid": {
@@ -69,19 +83,200 @@
         },
         "email": {
           "type": "string",
-          "format": "email",
           "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "super_admin"]
+        },
+        "permissions": {
+          "type": "array",
+          "description": "List of enabled permission keys."
         },
         "createdAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
         }
       },
-      "required": ["uid", "email", "createdAt"]
+      "required": ["uid", "role", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Dynamic storefront department/category managed from Admin without code edits.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nameEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nameAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "descriptionEn": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "descriptionAr": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "iconName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "iconUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "bannerImage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "accentColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "productType": {
+          "type": "string",
+          "enum": ["shoes", "clothing", "supermarket", "electronics", "home", "beauty", "accessories", "general"]
+        },
+        "subcategories": {
+          "type": "array",
+          "description": "Subcategories belonging to this department."
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "showOnHome": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "nameEn", "nameAr", "iconName", "accentColor", "sortOrder", "active", "showOnHome", "createdAt", "updatedAt"]
+    },
+    "CountrySetting": {
+      "title": "CountrySetting",
+      "description": "Supported country configuration including dial code, currency, shipping fee, minimum order, and delivery zone boundaries.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 5
+        },
+        "nameEn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nameAr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "flag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "dialCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10
+        },
+        "currencyCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10
+        },
+        "currencySymbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "shippingFee": {
+          "type": "number"
+        },
+        "freeShippingThreshold": {
+          "type": "number"
+        },
+        "minOrderAmount": {
+          "type": "number"
+        },
+        "centerLat": {
+          "type": "number"
+        },
+        "centerLng": {
+          "type": "number"
+        },
+        "deliveryRadiusKm": {
+          "type": "number"
+        },
+        "deliveryZones": {
+          "type": "array",
+          "description": "Supported city/district zone names."
+        },
+        "allowRegistration": {
+          "type": "boolean"
+        },
+        "allowOrders": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "code", "nameEn", "nameAr", "flag", "dialCode", "currencyCode", "currencySymbol", "shippingFee", "freeShippingThreshold", "minOrderAmount", "centerLat", "centerLng", "deliveryRadiusKm", "allowRegistration", "allowOrders", "active", "sortOrder", "createdAt", "updatedAt"]
     },
     "Product": {
       "title": "Product",
-      "description": "JMDA Sneakers catalog item with multi-image gallery, sizes, colors, pricing, and inventory.",
+      "description": "Multi-category catalog item with dynamic attributes, multi-image gallery, variants, SEO metadata, and inventory.",
       "type": "object",
       "properties": {
         "id": {
@@ -93,21 +288,69 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 100
+          "maxLength": 140
         },
         "subtitle": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 120
+          "maxLength": 160
         },
         "description": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 2000
+          "maxLength": 3000
         },
         "category": {
           "type": "string",
-          "enum": ["Running", "Lifestyle", "Gym"]
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "categoryId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "subcategory": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "sku": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "productType": {
+          "type": "string",
+          "enum": ["shoes", "clothing", "supermarket", "electronics", "home", "beauty", "accessories", "general"]
+        },
+        "attributes": {
+          "type": "object",
+          "description": "Dynamic category-specific attributes (weight, volume, expiryDate, material, model, warranty, specs)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["in_stock", "out_of_stock", "preorder"]
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "seoTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "seoDescription": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "seoKeywords": {
+          "type": "string",
+          "maxLength": 240
         },
         "price": {
           "type": "number"
@@ -124,11 +367,11 @@
         },
         "colors": {
           "type": "array",
-          "description": "1 to 10 color variant objects with name and hex."
+          "description": "0 to 10 color variant objects with name and hex."
         },
         "sizes": {
           "type": "array",
-          "description": "1 to 16 US sneaker sizes."
+          "description": "0 to 20 variant size/weight/model tags."
         },
         "featured": {
           "type": "boolean"
@@ -158,7 +401,7 @@
     },
     "Offer": {
       "title": "Offer",
-      "description": "Storefront campaign banner or promo code offer.",
+      "description": "Storefront campaign banner, flash deal, or promo code offer (linked or standalone).",
       "type": "object",
       "properties": {
         "id": {
@@ -170,12 +413,16 @@
         "title": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 100
+          "maxLength": 120
         },
         "subtitle": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 160
+          "maxLength": 240
+        },
+        "offerType": {
+          "type": "string",
+          "enum": ["product", "standalone"]
         },
         "code": {
           "type": "string",
@@ -184,9 +431,16 @@
         "discountPercent": {
           "type": "number"
         },
+        "specialPrice": {
+          "type": "number"
+        },
         "productId": {
           "type": "string",
           "maxLength": 128
+        },
+        "productIds": {
+          "type": "array",
+          "description": "List of linked product IDs."
         },
         "bannerImage": {
           "type": "string",
@@ -194,7 +448,19 @@
         },
         "category": {
           "type": "string",
-          "enum": ["All", "Running", "Lifestyle", "Gym"]
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sortOrder": {
+          "type": "integer"
         },
         "active": {
           "type": "boolean"
@@ -236,7 +502,7 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 100
+          "maxLength": 140
         },
         "image": {
           "type": "string",
@@ -249,7 +515,7 @@
         "size": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 20
+          "maxLength": 40
         },
         "colorName": {
           "type": "string",
@@ -297,7 +563,7 @@
     },
     "Order": {
       "title": "Order",
-      "description": "Customer order record with itemized sneakers, shipping details, and fulfillment status.",
+      "description": "Customer order record with itemized products, map coordinates, shipping details, and fulfillment status.",
       "type": "object",
       "properties": {
         "id": {
@@ -324,8 +590,19 @@
         },
         "customerEmail": {
           "type": "string",
-          "format": "email",
           "maxLength": 200
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "countryCode": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "currencySymbol": {
+          "type": "string",
+          "maxLength": 16
         },
         "shippingAddress": {
           "type": "object"
@@ -371,7 +648,7 @@
           "format": "date-time"
         }
       },
-      "required": ["id", "orderNumber", "userId", "customerName", "customerEmail", "shippingAddress", "paymentMethod", "paymentSummary", "items", "subtotal", "discount", "shippingFee", "total", "status", "createdAt", "updatedAt"]
+      "required": ["id", "orderNumber", "userId", "customerName", "shippingAddress", "paymentMethod", "paymentSummary", "items", "subtotal", "discount", "shippingFee", "total", "status", "createdAt", "updatedAt"]
     },
     "SupportTicket": {
       "title": "SupportTicket",
@@ -392,7 +669,6 @@
         },
         "email": {
           "type": "string",
-          "format": "email",
           "maxLength": 200
         },
         "subject": {
@@ -422,58 +698,65 @@
     },
     "StoreConfig": {
       "title": "StoreConfig",
-      "description": "Global store settings, branding, custom EN/AR typography, shipping fee, and catalog seeding state.",
+      "description": "Global website settings, SEO metadata, favicon, contact & social links, custom EN/AR typography, homepage sections, and shipping configuration.",
       "type": "object",
       "properties": {
-        "shippingFee": {
-          "type": "number"
-        },
-        "freeShippingThreshold": {
-          "type": "number"
-        },
-        "seeded": {
-          "type": "boolean"
-        },
-        "brandNameEn": {
-          "type": "string",
-          "maxLength": 60
-        },
-        "brandNameAr": {
-          "type": "string",
-          "maxLength": 60
-        },
-        "logoUrl": {
-          "type": "string",
-          "maxLength": 1000
-        },
-        "arabicFontName": {
-          "type": "string",
-          "maxLength": 80
-        },
-        "arabicFontUrl": {
-          "type": "string",
-          "maxLength": 1000
-        },
-        "englishFontName": {
-          "type": "string",
-          "maxLength": 80
-        },
-        "englishFontUrl": {
-          "type": "string",
-          "maxLength": 1000
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "shippingFee": { "type": "number" },
+        "freeShippingThreshold": { "type": "number" },
+        "seeded": { "type": "boolean" },
+        "brandNameEn": { "type": "string", "maxLength": 60 },
+        "brandNameAr": { "type": "string", "maxLength": 60 },
+        "browserTitleEn": { "type": "string", "maxLength": 120 },
+        "browserTitleAr": { "type": "string", "maxLength": 120 },
+        "defaultPageTitleEn": { "type": "string", "maxLength": 120 },
+        "defaultPageTitleAr": { "type": "string", "maxLength": 120 },
+        "siteDescriptionEn": { "type": "string", "maxLength": 320 },
+        "siteDescriptionAr": { "type": "string", "maxLength": 320 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "faviconUrl": { "type": "string", "maxLength": 1000 },
+        "contactEmail": { "type": "string", "maxLength": 200 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "contactAddress": { "type": "string", "maxLength": 240 },
+        "socialLinks": { "type": "object" },
+        "homeSections": { "type": "array" },
+        "defaultCountryCode": { "type": "string", "maxLength": 10 },
+        "arabicFontName": { "type": "string", "maxLength": 80 },
+        "arabicFontUrl": { "type": "string", "maxLength": 1000 },
+        "englishFontName": { "type": "string", "maxLength": 80 },
+        "englishFontUrl": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shippingFee", "freeShippingThreshold", "seeded", "updatedAt"]
+    },
+    "StoreAsset": {
+      "title": "StoreAsset",
+      "description": "Chunked binary asset stored in Firestore for custom typography fonts, brand logos, favicons, categories, offers, and product photography.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "folder": {
+          "type": "string",
+          "enum": ["branding", "fonts", "products", "categories", "offers"]
+        },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "chunkIndex": { "type": "integer" },
+        "chunkCount": { "type": "integer" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 700000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "folder", "fileName", "mimeType", "chunkIndex", "chunkCount", "data", "createdAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private customer profile, role, and saved addresses."
+      "description": "Private customer/admin profile, role, granular permissions, and saved delivery addresses."
     },
     "/users/{userId}/cartItems/{itemId}": {
       "schema": { "$ref": "#/entities/CartItem" },
@@ -485,27 +768,39 @@
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminGrant" },
-      "description": "Trusted admin role lookup documents."
+      "description": "Trusted admin & super_admin role/permission lookup documents."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Publicly readable multi-sector categories; admin-managed."
+    },
+    "/countries/{countryId}": {
+      "schema": { "$ref": "#/entities/CountrySetting" },
+      "description": "Publicly readable supported countries and shipping zones; admin-managed."
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "Publicly readable sneaker catalog; admin-managed."
+      "description": "Publicly readable multi-category product catalog; admin-managed."
     },
     "/offers/{offerId}": {
       "schema": { "$ref": "#/entities/Offer" },
-      "description": "Publicly readable promotional banners and discount codes; admin-managed."
+      "description": "Publicly readable promotional banners, standalone offers, and discount codes; admin-managed."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Customer orders isolated per userId and readable/updatable by admins."
+      "description": "Customer orders isolated per userId and readable/updatable by permitted admins."
     },
     "/supportTickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },
-      "description": "Customer support tickets isolated per userId and readable/updatable by admins."
+      "description": "Customer support tickets isolated per userId and readable/updatable by permitted admins."
     },
     "/storeConfig/{configId}": {
       "schema": { "$ref": "#/entities/StoreConfig" },
-      "description": "Storewide shipping and catalog configuration."
+      "description": "Storewide website settings, branding, SEO, favicon, homepage layout, and shipping config."
+    },
+    "/storeAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/StoreAsset" },
+      "description": "Publicly readable custom fonts, logos, favicons, banners, and media chunks; admin-managed."
     }
   }
 }

@@ -6,7 +6,7 @@ import { BrandLogo } from './BrandLogo';
 import { SneakerImage } from './SneakerImage';
 
 export const SplashScreen: React.FC = () => {
-  const { navigate, products, lang, setLang, isRtl, t } = useStore();
+  const { navigate, products, lang, setLang, formatPrice, isRtl, t } = useStore();
   const [slideIdx, setSlideIdx] = useState(0);
   const [direction, setDirection] = useState(1);
 
@@ -161,7 +161,7 @@ export const SplashScreen: React.FC = () => {
                 <div className="flex items-center justify-between text-xs font-semibold text-neutral-600">
                   <span>{active.modelName}</span>
                   <span className="font-mono font-bold text-[#DF1B33] tabular-nums">
-                    $ {active.price}
+                    {formatPrice(active.price)}
                   </span>
                 </div>
 

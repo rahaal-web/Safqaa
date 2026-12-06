@@ -1,0 +1,236 @@
+import React, { useState } from 'react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Globe, MapPin } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { Address } from '../types/store';
+import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
+
+interface LocationSelectorPageProps {
+  quotaExceeded?: boolean;
+}
+
+export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
+  quotaExceeded = false,
+}) => {
+  const {
+    user,
+    userProfile,
+    isUserVerified,
+    activeCountries,
+    selectedCountry,
+    selectCountry,
+    saveProfileChanges,
+    formatPrice,
+    goBack,
+    showToast,
+    t,
+    isRtl,
+  } = useStore();
+
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const existingAddr =
+    userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
+
+  const [label, setLabel] = useState(existingAddr?.label || (isRtl ? 'المنزل' : 'Home'));
+  const [fullName, setFullName] = useState(
+    existingAddr?.fullName || userProfile?.displayName || user?.displayName || ''
+  );
+  const [phone, setPhone] = useState(
+    existingAddr?.phone || userProfile?.phone || user?.phoneNumber || ''
+  );
+  const [picked, setPicked] = useState<PickedLocationData | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!picked) return;
+    if (!picked.withinZone) {
+      showToast(t.checkout.outsideZoneWarning, 'error');
+      return;
+    }
+    if (!picked.street.trim() || !picked.city.trim()) {
+      showToast(
+        isRtl ? 'يرجى تحديد الشارع والمدينة على الخريطة.' : 'Please specify street and city.',
+        'error'
+      );
+      return;
+    }
+
+    const newAddr: Address = {
+      id: `addr-${Date.now()}`,
+      label: label.trim() || (isRtl ? 'المنزل' : 'Home'),
+      fullName: fullName.trim() || userProfile?.displayName || 'Customer',
+      phone: phone.trim() || selectedCountry.dialCode,
+      street: picked.street.trim(),
+      building: picked.building.trim(),
+      apartment: picked.apartment.trim(),
+      landmark: picked.landmark.trim(),
+      city: picked.city.trim(),
+      postalCode: picked.postalCode.trim(),
+      country: picked.country,
+      countryCode: picked.countryCode,
+      lat: picked.lat,
+      lng: picked.lng,
+      isDefault: true,
+    };
+
+    try {
+      localStorage.setItem('safqa_guest_address_v1', JSON.stringify(newAddr));
+    } catch {
+      // ignore storage failure
+    }
+
+    if (user && isUserVerified) {
+      setSaving(true);
+      try {
+        const rest = (userProfile?.addresses || [])
+          .slice(0, 9)
+          .map((a) => ({ ...a, isDefault: false }));
+        await saveProfileChanges({
+          countryCode: selectedCountry.code,
+          countryName: selectedCountry.nameEn,
+          addresses: [newAddr, ...rest],
+        });
+      } finally {
+        setSaving(false);
+      }
+    } else {
+      showToast(
+        isRtl ? 'تم تحديث موقع التوصيل المفضل.' : 'Delivery location updated.',
+        'success'
+      );
+    }
+    goBack();
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
+        >
+          <BackIcon className="w-4 h-4" />
+          <span>{t.product.back}</span>
+        </button>
+        <span className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+          <MapPin className="w-3.5 h-3.5 text-[#DF1B33]" />
+          <span>{t.nav.deliverTo}</span>
+        </span>
+      </div>
+
+      {/* Country Selector */}
+      <section className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+        <div className="flex items-center gap-2">
+          <Globe className="w-5 h-5 text-[#DF1B33]" />
+          <h1 className="font-display font-bold text-lg text-[#111114]">
+            {t.auth.chooseCountryTitle}
+          </h1>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+          {activeCountries.map((c) => {
+            const active = c.code === selectedCountry.code;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => void selectCountry(c.code)}
+                className={`p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                  active
+                    ? 'border-[#DF1B33] bg-red-50/40 shadow-xs'
+                    : 'border-neutral-200 bg-[#F5F5F7]/60 hover:bg-[#F5F5F7]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="text-2xl leading-none">{c.flag}</span>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-[#111114] truncate">
+                      {isRtl ? c.nameAr : c.nameEn}
+                    </p>
+                    <p className="text-[11px] text-neutral-500">
+                      {c.currencySymbol} ·{' '}
+                      {isRtl ? `شحن ${c.shippingFee}` : `Ship ${c.shippingFee}`}
+                    </p>
+                  </div>
+                </div>
+                {active && <CheckCircle2 className="w-4 h-4 text-[#DF1B33] shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap gap-3 text-xs text-neutral-600 bg-[#F5F5F7] rounded-2xl p-3">
+          <span>
+            {t.cart.shipping}: <strong>{formatPrice(selectedCountry.shippingFee)}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            {t.cart.freeShippingHint} <strong>{formatPrice(selectedCountry.freeShippingThreshold)}</strong>
+          </span>
+          <span>·</span>
+          <span>
+            {t.checkout.minOrderWarning} <strong>{formatPrice(selectedCountry.minOrderAmount)}</strong>
+          </span>
+        </div>
+      </section>
+
+      {/* Interactive Delivery Map */}
+      <section className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="flex items-center gap-2">
+            {['Home', 'Work', 'Other'].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setLabel(preset)}
+                className={`px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                  label === preset ? 'bg-[#111114] text-white' : 'bg-[#F5F5F7] text-neutral-700'
+                }`}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          <input
+            type="text"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder={t.checkout.fullName}
+            className="px-4 py-2 rounded-xl bg-[#F5F5F7] text-sm"
+          />
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder={`${selectedCountry.dialCode} ...`}
+            className="px-4 py-2 rounded-xl bg-[#F5F5F7] text-sm"
+          />
+        </div>
+
+        <LocationMapPicker
+          country={selectedCountry}
+          initialLat={existingAddr?.lat}
+          initialLng={existingAddr?.lng}
+          initialStreet={existingAddr?.street || ''}
+          initialCity={existingAddr?.city || ''}
+          initialBuilding={existingAddr?.building || ''}
+          initialApartment={existingAddr?.apartment || ''}
+          initialLandmark={existingAddr?.landmark || ''}
+          initialPostalCode={existingAddr?.postalCode || ''}
+          onChange={setPicked}
+          quotaExceeded={quotaExceeded}
+        />
+
+        <div className="flex justify-end gap-3 pt-2">
+          <button
+            type="button"
+            disabled={saving || (picked ? !picked.withinZone : false)}
+            onClick={() => void handleSave()}
+            className="px-7 py-3 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {saving ? t.auth.pleaseWait : t.profile.saveAddress}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+};

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AppShell } from './components/AppShell';
@@ -8,6 +9,8 @@ import { CheckoutPage } from './components/CheckoutPage';
 import { CollectionsPage } from './components/CollectionsPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
+import { LocationSelectorPage } from './components/LocationSelectorPage';
+import { OfferDetailsPage } from './components/OfferDetailsPage';
 import { OrdersPage } from './components/OrdersPage';
 import { ProductDetailsPage } from './components/ProductDetailsPage';
 import { ProfilePage } from './components/ProfilePage';
@@ -17,7 +20,14 @@ import { WishlistPage } from './components/WishlistPage';
 import { StoreProvider, useStore } from './context/StoreContext';
 
 const StoreRouter: React.FC = () => {
-  const { currentPage, clearCart, wishlistIds, toggleWishlist } = useStore();
+  const { currentPage, clearCart, wishlistIds, toggleWishlist, isRtl } = useStore();
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   const handleHeaderTrash = async () => {
     if (currentPage === 'cart') {
@@ -39,6 +49,8 @@ const StoreRouter: React.FC = () => {
         return <CollectionsPage />;
       case 'product':
         return <ProductDetailsPage />;
+      case 'offer':
+        return <OfferDetailsPage />;
       case 'search':
         return <SearchPage />;
       case 'wishlist':
@@ -46,34 +58,62 @@ const StoreRouter: React.FC = () => {
       case 'cart':
         return <CartPage />;
       case 'checkout':
-        return <CheckoutPage />;
+        return <CheckoutPage quotaExceeded={quotaExceeded} />;
       case 'orders':
         return <OrdersPage />;
       case 'profile':
-        return <ProfilePage />;
+        return <ProfilePage quotaExceeded={quotaExceeded} />;
+      case 'location':
+        return <LocationSelectorPage quotaExceeded={quotaExceeded} />;
       case 'admin':
         return <AdminDashboard />;
       case 'auth':
-        return <AuthPage />;
+        return <AuthPage quotaExceeded={quotaExceeded} />;
       default:
         return <HomePage />;
     }
   };
 
   return (
-    <AppShell onHeaderTrash={handleHeaderTrash}>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={currentPage}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-        >
-          {renderPage()}
-        </motion.div>
-      </AnimatePresence>
-    </AppShell>
+    <>
+      {quotaExceeded && (
+        <div className="sticky top-0 z-50 bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-900">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                {isRtl
+                  ? 'تم استهلاك الحصة التجريبية لخرائط Google مؤقتاً. العناوين اليدوية والتقاط GPS متاحان.'
+                  : 'Google Maps demo key quota reached. Manual address input and GPS coordinates remain active.'}
+              </span>
+            </div>
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-amber-900 underline shrink-0"
+            >
+              <span>{isRtl ? 'التفاصيل' : 'Learn more'}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        </div>
+      )}
+
+      <AppShell onHeaderTrash={handleHeaderTrash}>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentPage}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {renderPage()}
+          </motion.div>
+        </AnimatePresence>
+      </AppShell>
+    </>
   );
 };
 

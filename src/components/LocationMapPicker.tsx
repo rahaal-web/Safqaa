@@ -1,0 +1,661 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  APIProvider,
+  AdvancedMarker,
+  Map as GoogleMap,
+  Pin,
+  useMap,
+  useMapsLibrary,
+} from '@vis.gl/react-google-maps';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Crosshair,
+  Loader2,
+  MapPin,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { CountrySetting } from '../types/store';
+
+export interface PickedLocationData {
+  street: string;
+  building: string;
+  apartment: string;
+  landmark: string;
+  city: string;
+  postalCode: string;
+  country: string;
+  countryCode: string;
+  lat: number;
+  lng: number;
+  withinZone: boolean;
+}
+
+interface LocationMapPickerProps {
+  country: CountrySetting;
+  initialLat?: number;
+  initialLng?: number;
+  initialStreet?: string;
+  initialCity?: string;
+  initialBuilding?: string;
+  initialApartment?: string;
+  initialLandmark?: string;
+  initialPostalCode?: string;
+  onChange: (data: PickedLocationData) => void;
+  quotaExceeded?: boolean;
+}
+
+export function haversineDistanceKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+interface PlaceAddressComponent {
+  types?: string[];
+  longText?: string | null;
+  shortText?: string | null;
+}
+
+interface PlaceInstanceLike {
+  displayName?: string | null;
+  formattedAddress?: string | null;
+  addressComponents?: PlaceAddressComponent[];
+  location?: { lat: () => number; lng: () => number } | null;
+  fetchFields: (options: { fields: string[] }) => Promise<unknown>;
+}
+
+interface AutocompleteSuggestionLike {
+  placePrediction?: {
+    placeId?: string;
+    text?: { text?: string };
+    toPlace: () => PlaceInstanceLike;
+  };
+}
+
+function parseAddressComponents(
+  components: PlaceAddressComponent[] | undefined,
+  formattedAddress?: string
+): { street: string; city: string; postalCode: string; countryCode: string } {
+  let streetNumber = '';
+  let route = '';
+  let sublocality = '';
+  let locality = '';
+  let adminArea = '';
+  let postalCode = '';
+  let countryCode = '';
+
+  for (const comp of components || []) {
+    const types = comp.types || [];
+    if (types.includes('street_number')) streetNumber = comp.longText || '';
+    if (types.includes('route')) route = comp.longText || '';
+    if (types.includes('sublocality') || types.includes('sublocality_level_1')) {
+      sublocality = comp.longText || '';
+    }
+    if (types.includes('locality')) locality = comp.longText || '';
+    if (types.includes('administrative_area_level_1')) adminArea = comp.longText || '';
+    if (types.includes('postal_code')) postalCode = comp.longText || '';
+    if (types.includes('country')) countryCode = comp.shortText || '';
+  }
+
+  const streetParts = [streetNumber, route, sublocality].filter(Boolean);
+  const street =
+    streetParts.join(' ').trim() ||
+    (formattedAddress ? formattedAddress.split(',')[0]?.trim() || '' : '');
+  const city = locality || adminArea || sublocality || '';
+  return { street, city, postalCode, countryCode };
+}
+
+const MapContent: React.FC<{
+  country: CountrySetting;
+  lat: number;
+  lng: number;
+  onPinUpdate: (
+    nextLat: number,
+    nextLng: number,
+    parsed?: { street?: string; city?: string; postalCode?: string }
+  ) => void;
+}> = ({ country, lat, lng, onPinUpdate }) => {
+  const map = useMap();
+  const placesLib = useMapsLibrary('places');
+  const { lang, t, isRtl } = useStore();
+
+  const [queryText, setQueryText] = useState('');
+  const [suggestions, setSuggestions] = useState<AutocompleteSuggestionLike[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [showDropdown, setShowDropdown] = useState(false);
+
+  const sessionTokenRef = useRef<unknown>(null);
+  const lastFetchedKeyRef = useRef<string | null>(null);
+  const onPinUpdateRef = useRef(onPinUpdate);
+  onPinUpdateRef.current = onPinUpdate;
+
+  // Pan camera smoothly when external coordinates (GPS / country change) update
+  useEffect(() => {
+    if (!map) return;
+    map.panTo({ lat, lng });
+  }, [lat, lng, map]);
+
+  // Debounced Places (New) Autocomplete with session token & error latch
+  useEffect(() => {
+    const trimmed = queryText.trim();
+    if (!placesLib || trimmed.length < 2) {
+      setSuggestions([]);
+      setSearchError(null);
+      return;
+    }
+
+    const requestKey = `${country.code}:${lang}:${trimmed}`;
+    if (lastFetchedKeyRef.current === requestKey) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      if (cancelled) return;
+      lastFetchedKeyRef.current = requestKey;
+      try {
+        const { AutocompleteSuggestion, AutocompleteSessionToken } = placesLib;
+        if (!sessionTokenRef.current) {
+          sessionTokenRef.current = new AutocompleteSessionToken();
+        }
+        setSearching(true);
+        setSearchError(null);
+        const res = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: trimmed,
+          sessionToken: sessionTokenRef.current,
+          includedRegionCodes: [country.code.toLowerCase()],
+          language: lang,
+        });
+        if (cancelled) return;
+        setSuggestions(res.suggestions || []);
+        setShowDropdown(true);
+      } catch (err) {
+        if (cancelled) return;
+        setSuggestions([]);
+        setSearchError(
+          err instanceof Error ? err.message : 'Unable to fetch address suggestions.'
+        );
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [country.code, lang, placesLib, queryText]);
+
+  const handleSelectSuggestion = async (
+    suggestion: AutocompleteSuggestionLike
+  ) => {
+    if (!placesLib || !suggestion.placePrediction) return;
+    try {
+      const place = suggestion.placePrediction.toPlace();
+      await place.fetchFields({
+        fields: ['displayName', 'formattedAddress', 'addressComponents', 'location'],
+      });
+      sessionTokenRef.current = null;
+      setShowDropdown(false);
+      const label =
+        suggestion.placePrediction.text?.text ||
+        place.formattedAddress ||
+        place.displayName ||
+        '';
+      setQueryText(label);
+
+      const loc = place.location;
+      if (loc) {
+        const parsed = parseAddressComponents(
+          place.addressComponents,
+          place.formattedAddress || undefined
+        );
+        onPinUpdateRef.current(loc.lat(), loc.lng(), {
+          street: parsed.street || place.displayName || label,
+          city: parsed.city || country.deliveryZones?.[0] || '',
+          postalCode: parsed.postalCode,
+        });
+      }
+    } catch (err) {
+      setSearchError(err instanceof Error ? err.message : 'Failed to load place details.');
+    }
+  };
+
+  const resolveNearbyDetails = useCallback(
+    async (nextLat: number, nextLng: number) => {
+      if (!placesLib) {
+        onPinUpdateRef.current(nextLat, nextLng);
+        return;
+      }
+      try {
+        const { Place } = placesLib;
+        const { places } = await Place.searchNearby({
+          fields: ['displayName', 'formattedAddress', 'addressComponents'],
+          locationRestriction: {
+            center: { lat: nextLat, lng: nextLng },
+            radius: 180,
+          },
+          maxResultCount: 1,
+          language: lang,
+        });
+        const top = places?.[0];
+        if (top) {
+          const parsed = parseAddressComponents(
+            top.addressComponents,
+            top.formattedAddress || undefined
+          );
+          onPinUpdateRef.current(nextLat, nextLng, {
+            street: parsed.street || top.displayName || '',
+            city: parsed.city,
+            postalCode: parsed.postalCode,
+          });
+          return;
+        }
+      } catch {
+        // Silent coordinate fallback if no nearby place result
+      }
+      onPinUpdateRef.current(nextLat, nextLng);
+    },
+    [lang, placesLib]
+  );
+
+  return (
+    <div className="space-y-2.5">
+      {/* Places Autocomplete Search Input */}
+      <div className="relative">
+        <Search
+          className={`w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
+            isRtl ? 'right-3.5' : 'left-3.5'
+          }`}
+        />
+        <input
+          type="text"
+          value={queryText}
+          onChange={(e) => {
+            setQueryText(e.target.value);
+            if (!e.target.value.trim()) setSuggestions([]);
+          }}
+          onFocus={() => {
+            if (suggestions.length > 0) setShowDropdown(true);
+          }}
+          placeholder={t.map.searchPlaceholder}
+          className={`w-full py-2.5 rounded-xl bg-white border border-neutral-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33] ${
+            isRtl ? 'pr-10 pl-8' : 'pl-10 pr-8'
+          }`}
+        />
+        {searching && (
+          <Loader2
+            className={`w-4 h-4 animate-spin text-[#DF1B33] absolute top-1/2 -translate-y-1/2 ${
+              isRtl ? 'left-3' : 'right-3'
+            }`}
+          />
+        )}
+
+        {showDropdown && suggestions.length > 0 && (
+          <div className="absolute z-30 inset-x-0 mt-1.5 bg-white rounded-2xl border border-neutral-200 shadow-xl max-h-56 overflow-y-auto divide-y divide-neutral-100">
+            {suggestions.map((s, idx) => (
+              <button
+                key={s.placePrediction?.placeId || idx}
+                type="button"
+                onClick={() => void handleSelectSuggestion(s)}
+                className="w-full px-4 py-2.5 text-start text-xs sm:text-sm hover:bg-[#F5F5F7] flex items-start gap-2.5 cursor-pointer"
+              >
+                <MapPin className="w-4 h-4 text-[#DF1B33] shrink-0 mt-0.5" />
+                <span className="text-[#111114]">
+                  {s.placePrediction?.text?.text || 'Suggested location'}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {searchError && (
+        <p className="text-[11px] text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl">
+          {searchError}
+        </p>
+      )}
+
+      {/* Interactive 2D Google Map with Draggable AdvancedMarker */}
+      <div className="w-full h-[280px] sm:h-[330px] rounded-2xl overflow-hidden border border-neutral-200 relative bg-neutral-100">
+        <GoogleMap
+          mapId="DEMO_MAP_ID"
+          internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+          defaultCenter={{ lat, lng }}
+          defaultZoom={13}
+          gestureHandling="greedy"
+          disableDefaultUI={false}
+          streetViewControl={false}
+          mapTypeControl={false}
+          onClick={(e) => {
+            const clicked = e.detail?.latLng;
+            if (clicked) {
+              void resolveNearbyDetails(clicked.lat, clicked.lng);
+            }
+          }}
+        >
+          <AdvancedMarker
+            position={{ lat, lng }}
+            draggable
+            onDragEnd={(e) => {
+              const pos = e.latLng;
+              if (pos) {
+                void resolveNearbyDetails(pos.lat(), pos.lng());
+              }
+            }}
+          >
+            <Pin background="#DF1B33" glyphColor="#FFFFFF" borderColor="#111114" />
+          </AdvancedMarker>
+        </GoogleMap>
+      </div>
+    </div>
+  );
+};
+
+export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
+  country,
+  initialLat,
+  initialLng,
+  initialStreet = '',
+  initialCity = '',
+  initialBuilding = '',
+  initialApartment = '',
+  initialLandmark = '',
+  initialPostalCode = '',
+  onChange,
+  quotaExceeded = false,
+}) => {
+  const { lang, t, isRtl } = useStore();
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+
+  const [lat, setLat] = useState<number>(initialLat ?? country.centerLat);
+  const [lng, setLng] = useState<number>(initialLng ?? country.centerLng);
+  const [street, setStreet] = useState(initialStreet);
+  const [building, setBuilding] = useState(initialBuilding);
+  const [apartment, setApartment] = useState(initialApartment);
+  const [landmark, setLandmark] = useState(initialLandmark);
+  const [city, setCity] = useState(initialCity || country.deliveryZones?.[0] || '');
+  const [postalCode, setPostalCode] = useState(initialPostalCode);
+
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsConsentOpen, setGpsConsentOpen] = useState(false);
+
+  // Recenter when selected country changes
+  const prevCountryCodeRef = useRef(country.code);
+  useEffect(() => {
+    if (prevCountryCodeRef.current !== country.code) {
+      prevCountryCodeRef.current = country.code;
+      setLat(country.centerLat);
+      setLng(country.centerLng);
+      setCity(country.deliveryZones?.[0] || '');
+    }
+  }, [country.centerLat, country.centerLng, country.code, country.deliveryZones]);
+
+  const withinZone = useMemo(() => {
+    const dist = haversineDistanceKm(lat, lng, country.centerLat, country.centerLng);
+    return dist <= Math.max(10, country.deliveryRadiusKm || 500);
+  }, [country.centerLat, country.centerLng, country.deliveryRadiusKm, lat, lng]);
+
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    onChangeRef.current({
+      street,
+      building,
+      apartment,
+      landmark,
+      city,
+      postalCode,
+      country: isRtl ? country.nameAr : country.nameEn,
+      countryCode: country.code,
+      lat,
+      lng,
+      withinZone,
+    });
+  }, [
+    apartment,
+    building,
+    city,
+    country.code,
+    country.nameAr,
+    country.nameEn,
+    isRtl,
+    landmark,
+    lat,
+    lng,
+    postalCode,
+    street,
+    withinZone,
+  ]);
+
+  const handlePinUpdate = useCallback(
+    (
+      nextLat: number,
+      nextLng: number,
+      parsed?: { street?: string; city?: string; postalCode?: string }
+    ) => {
+      setLat(Number(nextLat.toFixed(6)));
+      setLng(Number(nextLng.toFixed(6)));
+      if (parsed?.street) setStreet(parsed.street);
+      if (parsed?.city) setCity(parsed.city);
+      if (parsed?.postalCode) setPostalCode(parsed.postalCode);
+    },
+    []
+  );
+
+  const requestGpsLocation = () => {
+    setGpsError(null);
+    if (!navigator.geolocation) {
+      setGpsError(
+        isRtl
+          ? 'المتصفح لا يدعم خدمة تحديد الموقع GPS.'
+          : 'Browser geolocation is not supported on this device.'
+      );
+      return;
+    }
+    setLocatingGps(true);
+    setGpsConsentOpen(false);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLat(Number(position.coords.latitude.toFixed(6)));
+        setLng(Number(position.coords.longitude.toFixed(6)));
+        setLocatingGps(false);
+      },
+      (err) => {
+        setLocatingGps(false);
+        setGpsError(
+          err.code === err.PERMISSION_DENIED
+            ? isRtl
+              ? 'تم رفض إذن الموقع. يمكنك تحريك الدبوس على الخريطة أو إدخال العنوان يدوياً.'
+              : 'Location permission denied. You can click the map or enter your address manually.'
+            : isRtl
+            ? 'تعذر التقاط إحداثيات GPS حالياً.'
+            : 'Unable to retrieve GPS coordinates right now.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const canRenderInteractiveMap = Boolean(apiKey && !quotaExceeded);
+
+  return (
+    <div className="space-y-4">
+      {/* Top Action Strip: GPS Button + Delivery Coverage Pill */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setGpsConsentOpen((v) => !v)}
+          disabled={locatingGps}
+          className="px-4 py-2 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+        >
+          {locatingGps ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Crosshair className="w-3.5 h-3.5" />
+          )}
+          <span>{locatingGps ? t.map.locating : t.map.useGps}</span>
+        </button>
+
+        <span
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold border ${
+            withinZone
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : 'bg-red-50 text-[#DF1B33] border-red-200'
+          }`}
+        >
+          {withinZone ? (
+            <CheckCircle2 className="w-3.5 h-3.5" />
+          ) : (
+            <AlertTriangle className="w-3.5 h-3.5" />
+          )}
+          <span>{withinZone ? t.map.inZone : t.map.outZone}</span>
+        </span>
+      </div>
+
+      {/* Explicit GPS Permission Consent Banner */}
+      {gpsConsentOpen && (
+        <div className="p-3.5 rounded-2xl bg-[#F5F5F7] border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs text-neutral-700">
+            <ShieldCheck className="w-4 h-4 text-[#DF1B33] shrink-0 mt-0.5" />
+            <span>{t.map.gpsConsent}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={requestGpsLocation}
+              className="px-4 py-1.5 rounded-full bg-[#DF1B33] text-white text-xs font-semibold cursor-pointer"
+            >
+              {isRtl ? 'السماح والتحديد' : 'Allow & Pin'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setGpsConsentOpen(false)}
+              className="px-3 py-1.5 rounded-full bg-white text-neutral-600 text-xs font-semibold cursor-pointer"
+            >
+              {isRtl ? 'إلغاء' : 'Cancel'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {gpsError && (
+        <p className="text-xs text-[#DF1B33] bg-red-50 border border-red-200 rounded-xl px-3.5 py-2">
+          {gpsError}
+        </p>
+      )}
+
+      {/* Google Map SDK vs Graceful Manual Fallback */}
+      {canRenderInteractiveMap ? (
+        <APIProvider apiKey={apiKey!} language={lang} region={country.code}>
+          <MapContent
+            country={country}
+            lat={lat}
+            lng={lng}
+            onPinUpdate={handlePinUpdate}
+          />
+        </APIProvider>
+      ) : (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
+          <p className="font-semibold">{t.map.fallbackNotice}</p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between text-[11px] text-neutral-500">
+        <span>{t.map.dragHint}</span>
+        <span className="font-mono tabular-nums">
+          {t.map.coordinates}: {lat.toFixed(4)}, {lng.toFixed(4)}
+        </span>
+      </div>
+
+      {/* Delivery Zones Quick Select Chips */}
+      {country.deliveryZones && country.deliveryZones.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {country.deliveryZones.map((zone) => (
+            <button
+              key={zone}
+              type="button"
+              onClick={() => setCity(zone)}
+              className={`px-3 py-1 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                city.toLowerCase() === zone.toLowerCase()
+                  ? 'bg-[#111114] text-white'
+                  : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+              }`}
+            >
+              {zone}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Detailed Address Fields */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input
+          type="text"
+          value={street}
+          onChange={(e) => setStreet(e.target.value)}
+          placeholder={t.checkout.street}
+          className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+        />
+        <input
+          type="text"
+          value={building}
+          onChange={(e) => setBuilding(e.target.value)}
+          placeholder={t.checkout.building}
+          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+        />
+        <input
+          type="text"
+          value={apartment}
+          onChange={(e) => setApartment(e.target.value)}
+          placeholder={t.checkout.apartment}
+          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+        />
+        <input
+          type="text"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          placeholder={t.checkout.city}
+          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+        />
+        <input
+          type="text"
+          value={landmark}
+          onChange={(e) => setLandmark(e.target.value)}
+          placeholder={t.checkout.landmark}
+          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+        />
+        <input
+          type="text"
+          value={postalCode}
+          onChange={(e) => setPostalCode(e.target.value)}
+          placeholder={t.checkout.postalCode}
+          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+        />
+        <input
+          type="text"
+          readOnly
+          value={`${country.flag} ${isRtl ? country.nameAr : country.nameEn}`}
+          className="px-4 py-2.5 rounded-xl bg-neutral-100 text-neutral-600 text-sm font-medium"
+        />
+      </div>
+    </div>
+  );
+};

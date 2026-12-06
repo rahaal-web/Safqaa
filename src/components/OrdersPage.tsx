@@ -15,8 +15,19 @@ import { SneakerImage } from './SneakerImage';
 const TRACKING_STEPS: OrderStatus[] = ['Pending', 'Confirmed', 'Shipped', 'Delivered'];
 
 export const OrdersPage: React.FC = () => {
-  const { user, orders, ordersLoading, cancelOrder, navigate, t, isRtl } = useStore();
+  const {
+    user,
+    orders,
+    ordersLoading,
+    cancelOrder,
+    formatPrice,
+    navigate,
+    goBack,
+    t,
+    isRtl,
+  } = useStore();
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
   if (!user) {
     return (
@@ -25,9 +36,7 @@ export const OrdersPage: React.FC = () => {
         <h1 className="font-display font-bold text-2xl text-[#111114]">
           {t.orders.signInTitle}
         </h1>
-        <p className="text-sm text-neutral-500">
-          {t.orders.signInDesc}
-        </p>
+        <p className="text-sm text-neutral-500">{t.orders.signInDesc}</p>
         <button
           type="button"
           onClick={() => navigate('auth')}
@@ -41,6 +50,17 @@ export const OrdersPage: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <div className="hidden md:flex items-center">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+        >
+          <BackIcon className="w-3.5 h-3.5" />
+          <span>{t.product.back}</span>
+        </button>
+      </div>
+
       <div>
         <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
           {t.orders.title}
@@ -62,9 +82,7 @@ export const OrdersPage: React.FC = () => {
           <h2 className="font-display font-bold text-xl text-[#111114]">
             {t.orders.emptyTitle}
           </h2>
-          <p className="text-sm text-neutral-500">
-            {t.orders.emptyDesc}
-          </p>
+          <p className="text-sm text-neutral-500">{t.orders.emptyDesc}</p>
           <button
             type="button"
             onClick={() => navigate('collections')}
@@ -79,6 +97,8 @@ export const OrdersPage: React.FC = () => {
           {orders.map((order) => {
             const stepIdx = TRACKING_STEPS.indexOf(order.status);
             const isCancelled = order.status === 'Cancelled';
+            const formatOrderAmt = (amt: number) =>
+              order.currencySymbol ? `${order.currencySymbol} ${amt}` : formatPrice(amt);
 
             return (
               <article
@@ -92,12 +112,12 @@ export const OrdersPage: React.FC = () => {
                         {order.orderNumber}
                       </span>
                       <span className="text-xs text-neutral-400">·</span>
-                      <span className="text-xs text-neutral-500">
-                        {order.paymentSummary}
-                      </span>
+                      <span className="text-xs text-neutral-500">{order.paymentSummary}</span>
                     </div>
                     <p className="text-xs text-neutral-500 mt-0.5">
-                      {t.orders.shipTo} {order.shippingAddress.street}, {order.shippingAddress.city}
+                      {t.orders.shipTo} {order.shippingAddress.street}
+                      {order.shippingAddress.building ? `, ${order.shippingAddress.building}` : ''}
+                      , {order.shippingAddress.city}
                     </p>
                   </div>
 
@@ -132,10 +152,7 @@ export const OrdersPage: React.FC = () => {
                 {/* Items */}
                 <div className="divide-y divide-neutral-100">
                   {order.items.map((item, idx) => (
-                    <div
-                      key={`${item.productId}-${idx}`}
-                      className="py-3 flex items-center gap-3.5"
-                    >
+                    <div key={`${item.productId}-${idx}`} className="py-3 flex items-center gap-3.5">
                       <div className="w-16 h-14 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0">
                         <SneakerImage
                           src={item.image}
@@ -148,11 +165,12 @@ export const OrdersPage: React.FC = () => {
                           {item.name}
                         </p>
                         <p className="text-xs text-neutral-500">
-                          {t.cart.size} {item.size} · {item.colorName} · {t.orders.qty} {item.quantity}
+                          {t.cart.size} {item.size} · {item.colorName} · {t.orders.qty}{' '}
+                          {item.quantity}
                         </p>
                       </div>
                       <span className="font-bold text-sm text-[#111114] tabular-nums">
-                        $ {item.price * item.quantity}
+                        {formatOrderAmt(item.price * item.quantity)}
                       </span>
                     </div>
                   ))}
@@ -162,7 +180,7 @@ export const OrdersPage: React.FC = () => {
                   <div>
                     <span className="text-xs text-neutral-500">{t.orders.orderTotal} </span>
                     <span className="font-display font-extrabold text-base text-[#DF1B33] tabular-nums">
-                      $ {order.total}
+                      {formatOrderAmt(order.total)}
                     </span>
                   </div>
 

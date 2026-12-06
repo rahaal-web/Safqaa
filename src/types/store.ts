@@ -1,8 +1,41 @@
-export type SneakerCategory = 'Running' | 'Lifestyle' | 'Gym';
+export type SneakerCategory = string;
+
+export type ProductType =
+  | 'shoes'
+  | 'clothing'
+  | 'supermarket'
+  | 'electronics'
+  | 'home'
+  | 'beauty'
+  | 'accessories'
+  | 'general';
+
+export type AdminPermissionKey =
+  | 'manageProducts'
+  | 'manageCategories'
+  | 'manageOffers'
+  | 'manageOrders'
+  | 'manageCustomers'
+  | 'manageCountries'
+  | 'manageWebsiteSettings'
+  | 'viewAnalytics'
+  | 'manageAdmins';
+
+export type UserRole = 'customer' | 'admin' | 'super_admin';
 
 export interface ProductColor {
   name: string;
   hex: string;
+}
+
+export interface ProductAttributes {
+  material?: string;
+  weight?: string;
+  volume?: string;
+  expiryDate?: string;
+  model?: string;
+  specs?: string;
+  warranty?: string;
 }
 
 export interface Product {
@@ -10,7 +43,19 @@ export interface Product {
   name: string;
   subtitle: string;
   description: string;
-  category: SneakerCategory;
+  category: string;
+  categoryId?: string;
+  subcategory?: string;
+  brand?: string;
+  sku?: string;
+  productType?: ProductType;
+  attributes?: ProductAttributes;
+  status?: 'published' | 'draft';
+  availability?: 'in_stock' | 'out_of_stock' | 'preorder';
+  sortOrder?: number;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
   price: number;
   compareAtPrice?: number;
   stock: number;
@@ -26,15 +71,64 @@ export interface Product {
   updatedAt?: unknown;
 }
 
+export interface Category {
+  id: string;
+  nameEn: string;
+  nameAr: string;
+  descriptionEn?: string;
+  descriptionAr?: string;
+  iconName: string;
+  iconUrl?: string;
+  bannerImage?: string;
+  accentColor: string;
+  productType?: ProductType;
+  subcategories?: string[];
+  sortOrder: number;
+  active: boolean;
+  showOnHome: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CountrySetting {
+  id: string;
+  code: string;
+  nameEn: string;
+  nameAr: string;
+  flag: string;
+  dialCode: string;
+  currencyCode: string;
+  currencySymbol: string;
+  shippingFee: number;
+  freeShippingThreshold: number;
+  minOrderAmount: number;
+  centerLat: number;
+  centerLng: number;
+  deliveryRadiusKm: number;
+  deliveryZones?: string[];
+  allowRegistration: boolean;
+  allowOrders: boolean;
+  active: boolean;
+  sortOrder: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface Offer {
   id: string;
   title: string;
   subtitle: string;
+  offerType?: 'product' | 'standalone';
   code?: string;
   discountPercent: number;
+  specialPrice?: number;
   productId?: string;
+  productIds?: string[];
   bannerImage?: string;
-  category: 'All' | SneakerCategory;
+  category: string;
+  startDate?: string;
+  endDate?: string;
+  sortOrder?: number;
   active: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -46,9 +140,15 @@ export interface Address {
   fullName: string;
   phone: string;
   street: string;
+  building?: string;
+  apartment?: string;
+  landmark?: string;
   city: string;
   postalCode: string;
   country: string;
+  countryCode?: string;
+  lat?: number;
+  lng?: number;
   isDefault: boolean;
 }
 
@@ -58,12 +158,26 @@ export interface UserProfile {
   uid: string;
   displayName: string;
   email: string;
+  phone?: string;
+  countryCode?: string;
+  countryName?: string;
   photoURL?: string;
-  role: 'customer' | 'admin';
+  role: UserRole;
+  permissions?: AdminPermissionKey[];
   preferredPayment?: PaymentMethod;
   savedCardHint?: string;
   notificationsEnabled?: boolean;
   addresses?: Address[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AdminGrant {
+  uid: string;
+  email?: string;
+  displayName?: string;
+  role: 'admin' | 'super_admin';
+  permissions?: AdminPermissionKey[];
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -106,7 +220,10 @@ export interface Order {
   orderNumber: string;
   userId: string;
   customerName: string;
-  customerEmail: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  countryCode?: string;
+  currencySymbol?: string;
   shippingAddress: Omit<Address, 'id' | 'label' | 'isDefault'>;
   paymentMethod: PaymentMethod;
   paymentSummary: string;
@@ -134,13 +251,49 @@ export interface SupportTicket {
 
 export type AppLanguage = 'en' | 'ar';
 
+export type HomeSectionId =
+  | 'hero_offers'
+  | 'categories'
+  | 'todays_deals'
+  | 'latest_products'
+  | 'best_sellers'
+  | 'featured_products'
+  | 'category_shelves';
+
+export interface HomeSectionConfig {
+  id: HomeSectionId;
+  enabled: boolean;
+  sortOrder: number;
+}
+
+export interface SocialLinks {
+  instagram?: string;
+  facebook?: string;
+  tiktok?: string;
+  twitter?: string;
+  whatsapp?: string;
+}
+
 export interface StoreConfig {
   shippingFee: number;
   freeShippingThreshold: number;
   seeded: boolean;
   brandNameEn?: string;
   brandNameAr?: string;
+  browserTitleEn?: string;
+  browserTitleAr?: string;
+  defaultPageTitleEn?: string;
+  defaultPageTitleAr?: string;
+  siteDescriptionEn?: string;
+  siteDescriptionAr?: string;
   logoUrl?: string;
+  faviconUrl?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  contactAddress?: string;
+  socialLinks?: SocialLinks;
+  homeSections?: HomeSectionConfig[];
+  defaultCountryCode?: string;
   arabicFontName?: string;
   arabicFontUrl?: string;
   englishFontName?: string;
@@ -153,12 +306,14 @@ export type AppPage =
   | 'home'
   | 'collections'
   | 'product'
+  | 'offer'
   | 'search'
   | 'wishlist'
   | 'cart'
   | 'checkout'
   | 'orders'
   | 'profile'
+  | 'location'
   | 'admin'
   | 'auth';
 

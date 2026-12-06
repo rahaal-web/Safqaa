@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 
 interface SneakerImageProps {
   src: string;
@@ -13,9 +14,14 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
   className = '',
   fallbackLabel,
 }) => {
+  const resolvedSrc = useResolvedAssetUrl(src);
   const [failed, setFailed] = useState(false);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedSrc]);
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#EAEAEF] text-neutral-500 p-4 select-none ${className}`}
@@ -45,7 +51,7 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

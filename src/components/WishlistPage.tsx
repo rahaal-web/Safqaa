@@ -4,8 +4,19 @@ import { useStore } from '../context/StoreContext';
 import { SneakerImage } from './SneakerImage';
 
 export const WishlistPage: React.FC = () => {
-  const { products, wishlistIds, toggleWishlist, addToCart, navigate, t, isRtl } = useStore();
+  const {
+    products,
+    wishlistIds,
+    toggleWishlist,
+    addToCart,
+    formatPrice,
+    navigate,
+    goBack,
+    t,
+    isRtl,
+  } = useStore();
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
   const savedProducts = products.filter((p) => wishlistIds.includes(p.id));
 
@@ -17,6 +28,17 @@ export const WishlistPage: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <div className="hidden md:flex items-center">
+        <button
+          type="button"
+          onClick={goBack}
+          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+        >
+          <BackIcon className="w-3.5 h-3.5" />
+          <span>{t.product.back}</span>
+        </button>
+      </div>
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
@@ -62,7 +84,9 @@ export const WishlistPage: React.FC = () => {
         <div className="space-y-4">
           {savedProducts.map((product) => {
             const defaultColor = product.colors[0] || { name: 'Default', hex: '#111114' };
-            const defaultSize = product.sizes.includes('10') ? '10' : product.sizes[0] || '10';
+            const defaultSize = product.sizes.includes('10')
+              ? '10'
+              : product.sizes[0] || 'Standard';
             return (
               <div
                 key={product.id}
@@ -84,9 +108,9 @@ export const WishlistPage: React.FC = () => {
                         {product.name}
                       </h3>
                       <div className="flex items-center gap-1.5 mt-1">
-                        {product.colors.slice(0, 4).map((c) => (
+                        {product.colors.slice(0, 4).map((c, idx) => (
                           <span
-                            key={c.name}
+                            key={`${c.name}-${idx}`}
                             className="w-2.5 h-2.5 rounded-full border border-black/10"
                             style={{ backgroundColor: c.hex }}
                           />
@@ -109,7 +133,7 @@ export const WishlistPage: React.FC = () => {
 
                   <div className="flex items-center justify-between pt-1">
                     <span className="font-display font-extrabold text-base sm:text-lg text-[#111114] tabular-nums">
-                      $ {product.price}
+                      {formatPrice(product.price)}
                     </span>
                     <button
                       type="button"

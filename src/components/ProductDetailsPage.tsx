@@ -17,6 +17,8 @@ export const ProductDetailsPage: React.FC = () => {
     wishlistIds,
     toggleWishlist,
     addToCart,
+    getCategoryLabel,
+    formatPrice,
     navigate,
     goBack,
     cartCount,
@@ -24,12 +26,11 @@ export const ProductDetailsPage: React.FC = () => {
     isRtl,
   } = useStore();
 
-  const product =
-    products.find((p) => p.id === selectedProductId) || products[0];
+  const product = products.find((p) => p.id === selectedProductId) || products[0];
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState(
-    product?.sizes.includes('10') ? '10' : product?.sizes[0] || '10'
+    product?.sizes?.includes('10') ? '10' : product?.sizes?.[0] || 'Standard'
   );
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [swipeProgress, setSwipeProgress] = useState(0);
@@ -41,7 +42,7 @@ export const ProductDetailsPage: React.FC = () => {
     if (!product) return;
     setSelectedImageIdx(0);
     setSelectedSize(
-      product.sizes.includes('10') ? '10' : product.sizes[0] || '10'
+      product.sizes?.includes('10') ? '10' : product.sizes?.[0] || 'Standard'
     );
     setSelectedColorIdx(0);
   }, [product?.id]);
@@ -62,13 +63,19 @@ export const ProductDetailsPage: React.FC = () => {
   }
 
   const isWishlisted = wishlistIds.includes(product.id);
-  const activeColor = product.colors[selectedColorIdx] || product.colors[0];
+  const safeColors =
+    product.colors && product.colors.length > 0
+      ? product.colors
+      : [{ name: isRtl ? 'افتراضي' : 'Default', hex: '#111114' }];
+  const activeColor = safeColors[selectedColorIdx] || safeColors[0];
+  const safeSizes = product.sizes && product.sizes.length > 0 ? product.sizes : ['Standard'];
+  const isFootwear = !product.productType || product.productType === 'shoes';
 
   const triggerAddToCart = async (goToCart = false) => {
     if (adding || product.stock <= 0) return;
     setAdding(true);
     try {
-      await addToCart(product, selectedSize, activeColor, 1);
+      await addToCart(product, selectedSize || safeSizes[0], activeColor, 1);
       if (goToCart) {
         navigate('cart');
       }
@@ -95,14 +102,24 @@ export const ProductDetailsPage: React.FC = () => {
   };
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const attrs = product.attributes || {};
+  const specRows = [
+    { label: t.product.material, value: attrs.material },
+    { label: t.product.weight, value: attrs.weight },
+    { label: t.product.volume, value: attrs.volume },
+    { label: t.product.expiryDate, value: attrs.expiryDate },
+    { label: t.product.model, value: attrs.model },
+    { label: t.product.warranty, value: attrs.warranty },
+    { label: t.product.specs, value: attrs.specs },
+  ].filter((r) => Boolean(r.value && String(r.value).trim()));
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
-      <div className="hidden md:flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-5">
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-2 text-sm font-medium text-neutral-600 hover:text-[#111114] cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
         >
           <BackIcon className="w-4 h-4" />
           <span>{t.product.back}</span>
@@ -121,14 +138,19 @@ export const ProductDetailsPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Mobile Title */}
-        <div className="lg:hidden flex items-center justify-between">
-          <div>
-            <h1 className="font-display font-extrabold text-2xl text-[#111114]">
+        <div className="lg:hidden flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 mb-0.5">
+              <span>{getCategoryLabel(product.categoryId || product.category)}</span>
+              {product.brand && <span>· {product.brand}</span>}
+              {product.sku && <span className="font-mono">· {product.sku}</span>}
+            </div>
+            <h1 className="font-display font-extrabold text-2xl text-[#111114] truncate">
               {product.name}
             </h1>
             <p className="text-xs text-neutral-500">{product.subtitle}</p>
           </div>
-          <div className="flex items-center gap-1 text-xs font-semibold text-neutral-700">
+          <div className="flex items-center gap-1 text-xs font-semibold text-neutral-700 shrink-0">
             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
             <span className="tabular-nums">{product.rating || 4.8}</span>
           </div>
@@ -137,43 +159,47 @@ export const ProductDetailsPage: React.FC = () => {
         {/* Left/Center Visual Stage */}
         <div className="lg:col-span-7 bg-[#F5F5F7] rounded-3xl p-4 sm:p-6 relative">
           <div className="grid grid-cols-[auto_1fr_auto] gap-3 sm:gap-5 items-center">
-            <div className="flex flex-col items-center gap-2 z-10">
-              <span className="text-xs font-semibold text-neutral-500 mb-1">
-                {t.product.size}
-              </span>
-              {product.sizes.slice(0, 6).map((sz) => {
-                const active = selectedSize === sz;
-                return (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => setSelectedSize(sz)}
-                    className={`w-10 h-9 rounded-xl text-xs font-bold tabular-nums transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#111114] text-white shadow-md scale-105'
-                        : 'bg-white text-[#111114] border border-neutral-200 hover:border-neutral-400'
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                );
-              })}
-            </div>
+            {safeSizes.length > 0 && !(safeSizes.length === 1 && safeSizes[0] === 'Standard') ? (
+              <div className="flex flex-col items-center gap-2 z-10">
+                <span className="text-[11px] font-semibold text-neutral-500 mb-1 text-center">
+                  {t.product.size}
+                </span>
+                {safeSizes.slice(0, 6).map((sz) => {
+                  const active = selectedSize === sz;
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => setSelectedSize(sz)}
+                      className={`min-w-[40px] px-2 h-9 rounded-xl text-xs font-bold tabular-nums transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#111114] text-white shadow-md scale-105'
+                          : 'bg-white text-[#111114] border border-neutral-200 hover:border-neutral-400'
+                      }`}
+                    >
+                      {sz}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div />
+            )}
 
             <div className="aspect-[4/3] w-full flex items-center justify-center overflow-hidden rounded-2xl">
               <SneakerImage
                 src={product.images[selectedImageIdx] || product.images[0] || ''}
                 alt={`${product.name} — ${activeColor?.name}`}
                 fallbackLabel={product.name}
-                className="w-full h-full object-contain -rotate-6 hover:rotate-0 transition-transform duration-300"
+                className={`w-full h-full object-contain ${
+                  isFootwear ? '-rotate-6 hover:rotate-0' : ''
+                } transition-transform duration-300`}
               />
             </div>
 
             <div className="flex flex-col items-center justify-between self-stretch py-2 z-10">
               <div className="flex flex-col items-center gap-1.5">
-                <span className="text-xs font-semibold text-neutral-500">
-                  {t.product.fav}
-                </span>
+                <span className="text-xs font-semibold text-neutral-500">{t.product.fav}</span>
                 <button
                   type="button"
                   onClick={() => toggleWishlist(product.id)}
@@ -182,20 +208,18 @@ export const ProductDetailsPage: React.FC = () => {
                 >
                   <Heart
                     className={`w-4 h-4 ${
-                      isWishlisted
-                        ? 'text-[#DF1B33] fill-[#DF1B33]'
-                        : 'text-[#111114]'
+                      isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-[#111114]'
                     }`}
                   />
                 </button>
               </div>
 
               <div className="flex flex-col items-center gap-2 mt-6">
-                {product.colors.map((col, idx) => {
+                {safeColors.map((col, idx) => {
                   const active = idx === selectedColorIdx;
                   return (
                     <button
-                      key={col.name}
+                      key={`${col.name}-${idx}`}
                       type="button"
                       onClick={() => setSelectedColorIdx(idx)}
                       title={col.name}
@@ -245,11 +269,15 @@ export const ProductDetailsPage: React.FC = () => {
         </div>
 
         {/* Right Purchase Module */}
-        <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-100 shadow-[0_10px_30px_rgba(0,0,0,0.04)] space-y-6">
+        <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-100 shadow-[0_10px_30px_rgba(0,0,0,0.04)] space-y-5">
           <div className="hidden lg:block space-y-1.5">
             <div className="flex items-center justify-between text-xs text-neutral-500">
               <span>
-                {t.categories[product.category]} ·{' '}
+                {getCategoryLabel(product.categoryId || product.category)}
+                {product.subcategory && product.subcategory !== product.category
+                  ? ` · ${product.subcategory}`
+                  : ''}{' '}
+                ·{' '}
                 {product.stock > 0 ? `${product.stock} ${t.product.inStock}` : t.product.soldOut}
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-neutral-700">
@@ -261,38 +289,50 @@ export const ProductDetailsPage: React.FC = () => {
               {product.name}
             </h1>
             <p className="text-sm text-neutral-500">{product.subtitle}</p>
+            {(product.brand || product.sku) && (
+              <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-neutral-500">
+                {product.brand && (
+                  <span className="px-2.5 py-0.5 rounded-md bg-[#F5F5F7] font-semibold text-[#111114]">
+                    {t.product.brand}: {product.brand}
+                  </span>
+                )}
+                {product.sku && (
+                  <span className="px-2.5 py-0.5 rounded-md bg-[#F5F5F7] font-mono">
+                    {t.product.sku}: {product.sku}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-between bg-[#F5F5F7] rounded-2xl px-4 py-3 text-sm">
             <div>
-              <span className="text-xs text-neutral-500 block">
-                {t.product.selectedVariant}
-              </span>
+              <span className="text-xs text-neutral-500 block">{t.product.selectedVariant}</span>
               <span className="font-semibold text-[#111114]">
-                US {selectedSize} · {activeColor?.name}
+                {isFootwear ? `US ${selectedSize}` : selectedSize} · {activeColor?.name}
               </span>
             </div>
             <div className="text-end">
-              <span className="text-xs text-neutral-500 block">
-                {t.product.availability}
-              </span>
+              <span className="text-xs text-neutral-500 block">{t.product.availability}</span>
               <span
                 className={`text-xs font-semibold ${
                   product.stock > 0 ? 'text-emerald-700' : 'text-[#DF1B33]'
                 }`}
               >
-                {product.stock > 0 ? t.product.readyToShip : t.product.soldOut}
+                {product.stock > 0
+                  ? product.availability === 'preorder'
+                    ? t.product.preorder
+                    : t.product.readyToShip
+                  : t.product.soldOut}
               </span>
             </div>
           </div>
 
-          {product.sizes.length > 6 && (
+          {safeSizes.length > 6 && (
             <div className="space-y-2">
-              <span className="text-xs font-semibold text-neutral-500">
-                {t.product.allSizes}
-              </span>
+              <span className="text-xs font-semibold text-neutral-500">{t.product.allSizes}</span>
               <div className="flex flex-wrap gap-2">
-                {product.sizes.map((sz) => (
+                {safeSizes.map((sz) => (
                   <button
                     key={sz}
                     type="button"
@@ -310,20 +350,35 @@ export const ProductDetailsPage: React.FC = () => {
             </div>
           )}
 
-          <p className="text-sm text-neutral-600 leading-relaxed">
-            {product.description}
-          </p>
+          <p className="text-sm text-neutral-600 leading-relaxed">{product.description}</p>
+
+          {/* Dynamic Product-Type Attributes / Specifications */}
+          {specRows.length > 0 && (
+            <div className="rounded-2xl border border-neutral-100 bg-[#FAFAFB] p-4 space-y-2">
+              <h2 className="text-xs font-bold text-[#111114] uppercase tracking-wider">
+                {t.product.specs}
+              </h2>
+              <div className="divide-y divide-neutral-200/60 text-xs">
+                {specRows.map((row) => (
+                  <div key={row.label} className="py-1.5 flex items-center justify-between gap-4">
+                    <span className="text-neutral-500">{row.label}</span>
+                    <span className="font-semibold text-[#111114] text-end">{row.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="pt-2 space-y-4">
             <div className="flex items-baseline justify-between">
               <div>
                 <div className="flex items-baseline gap-2.5">
                   <span className="font-display font-extrabold text-3xl text-[#111114] tabular-nums">
-                    $ {product.price}
+                    {formatPrice(product.price)}
                   </span>
                   {product.compareAtPrice && product.compareAtPrice > product.price && (
                     <span className="text-base text-neutral-400 line-through tabular-nums">
-                      $ {product.compareAtPrice}
+                      {formatPrice(product.compareAtPrice)}
                     </span>
                   )}
                 </div>
