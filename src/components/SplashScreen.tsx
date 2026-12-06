@@ -6,9 +6,13 @@ import { BrandLogo } from './BrandLogo';
 import { SneakerImage } from './SneakerImage';
 
 export const SplashScreen: React.FC = () => {
-  const { navigate, products, lang, setLang, formatPrice, isRtl, t } = useStore();
+  const { navigate, products, lang, setLang, formatPrice, user, needsRegionSelection, isRtl, t } =
+    useStore();
   const [slideIdx, setSlideIdx] = useState(0);
   const [direction, setDirection] = useState(1);
+
+  const canEnterStore = Boolean(user && !needsRegionSelection);
+  const enterTarget = canEnterStore ? 'home' : 'auth';
 
   const heroSlides = [
     {
@@ -71,10 +75,10 @@ export const SplashScreen: React.FC = () => {
       <div className="relative z-20 w-full max-w-4xl flex items-center justify-between">
         <button
           type="button"
-          onClick={() => navigate('collections')}
+          onClick={() => navigate(canEnterStore ? 'collections' : 'auth')}
           className="text-xs font-semibold text-neutral-500 hover:text-[#111114] transition-colors cursor-pointer"
         >
-          {t.splash.browseCollections}
+          {canEnterStore ? t.splash.browseCollections : t.nav.signIn}
         </button>
 
         <div className="inline-flex items-center p-1 rounded-full bg-[#F5F5F7] border border-neutral-200/70">
@@ -242,10 +246,10 @@ export const SplashScreen: React.FC = () => {
             type="button"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.97 }}
-            onClick={() => navigate('home')}
+            onClick={() => navigate(enterTarget)}
             className="flex-1 py-3.5 px-6 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer"
           >
-            <span>{t.splash.enterStore}</span>
+            <span>{canEnterStore ? t.splash.enterStore : t.nav.signInRegister}</span>
             <EnterArrow className="w-4 h-4" />
           </motion.button>
         </div>

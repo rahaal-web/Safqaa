@@ -49,6 +49,10 @@ import {
 } from '../services/firestoreService';
 import { getTranslations, TranslationBundle } from '../i18n/translations';
 import {
+  isSyntheticPhoneEmail,
+  SYNTHETIC_PHONE_EMAIL_DOMAIN,
+} from '../utils/whatsapp';
+import {
   Address,
   AdminPermissionKey,
   AppLanguage,
@@ -151,6 +155,17 @@ interface StoreContextValue {
     email: string,
     pass: string
   ) => Promise<{ ok: boolean; error?: string; needsVerification?: boolean }>;
+  signInWithPhonePassword: (
+    dialCode: string,
+    phone: string,
+    pass: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  signUpWithPhonePassword: (
+    name: string,
+    dialCode: string,
+    phone: string,
+    pass: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   resendVerification: () => Promise<void>;
   signOutUser: () => Promise<void>;
   saveProfileChanges: (updates: {
@@ -159,18 +174,22 @@ interface StoreContextValue {
     phone?: string;
     countryCode?: string;
     countryName?: string;
+    selectedZone?: string;
     preferredPayment?: PaymentMethod;
     savedCardHint?: string;
     notificationsEnabled?: boolean;
     addresses?: Address[];
   }) => Promise<void>;
 
-  // Countries & Delivery Location
+  // Countries, Delivery Regions & Location
   countries: CountrySetting[];
   activeCountries: CountrySetting[];
   selectedCountryCode: string;
   selectedCountry: CountrySetting;
+  selectedZone: string;
+  needsRegionSelection: boolean;
   selectCountry: (countryCode: string) => Promise<void>;
+  selectRegion: (countryCode: string, zone: string) => Promise<void>;
   formatPrice: (amount: number) => string;
   effectiveShippingFee: number;
   effectiveFreeShippingThreshold: number;
@@ -228,6 +247,8 @@ const GUEST_CART_KEY = 'jmda_guest_cart_v1';
 const GUEST_WISHLIST_KEY = 'jmda_guest_wishlist_v1';
 const LANG_STORAGE_KEY = 'safqa_lang_v1';
 const COUNTRY_STORAGE_KEY = 'safqa_country_v1';
+const ZONE_STORAGE_KEY = 'safqa_zone_v1';
+const PENDING_PHONE_KEY = 'safqa_pending_phone_v1';
 
 const VALID_PAGES: AppPage[] = [
   'splash',
@@ -326,7 +347,19 @@ function buildUrlForSnapshot(snap: Pick<NavSnapshot, 'page' | 'productId' | 'off
 
 export function isAccountVerified(fbUser: User | null): boolean {
   if (!fbUser) return false;
-  return Boolean(fbUser.emailVerified || fbUser.phoneNumber);
+  return !fbUser.isAnonymous;
+}
+
+function buildPhoneCredentials(dialCode: string, rawPhone: string): {
+  fullPhone: string;
+  syntheticEmail: string;
+  digits: string;
+} {
+  const digits = rawPhone.replace(/[^\d]/g, '').replace(/^0+/, '');
+  const dialDigits = dialCode.replace(/[^\d]/g, '');
+  const fullPhone = `+${dialDigits}${digits}`;
+  const syntheticEmail = `phone_${dialDigits}_${digits}${SYNTHETIC_PHONE_EMAIL_DOMAIN}`;
+  return { fullPhone, syntheticEmail, digits };
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -407,6 +440,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return localStorage.getItem(COUNTRY_STORAGE_KEY) || 'EG';
     } catch {
       return 'EG';
+    }
+  });
+  const [selectedZone, setSelectedZone] = useState<string>(() => {
+    try {
+      return localStorage.getItem(ZONE_STORAGE_KEY) || '';
+    } catch {
+      return '';
     }
   });
 
@@ -530,7 +570,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const authGateRef = useRef<{ ready: boolean; loggedIn: boolean; needsRegion: boolean }>({
+    ready: false,
+    loggedIn: false,
+    needsRegion: false,
+  });
+
   const navigate = useCallback((page: AppPage, opts?: NavigateOptions) => {
+    let targetPage = page;
+    const gate = authGateRef.current;
+    if (gate.ready && (!gate.loggedIn || gate.needsRegion)) {
+      if (targetPage !== 'splash' && targetPage !== 'auth') {
+        targetPage = 'auth';
+      }
+    }
+
     const outgoingSnap: NavSnapshot = {
       ...latestSnapRef.current,
       scrollY: window.scrollY,
@@ -554,7 +608,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const nextProfileSub =
       opts?.profileSubView !== undefined
         ? opts.profileSubView
-        : page === 'profile'
+        : targetPage === 'profile'
         ? 'menu'
         : latestSnapRef.current.profileSubView;
 
@@ -569,13 +623,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (opts?.search !== undefined) setSearchQuery(opts.search);
     if (opts?.profileSubView !== undefined) {
       setProfileSubView(opts.profileSubView);
-    } else if (page === 'profile') {
+    } else if (targetPage === 'profile') {
       setProfileSubView('menu');
     }
 
     const nextSnap: NavSnapshot = {
       ...outgoingSnap,
-      page,
+      page: targetPage,
       productId: nextProductId,
       offerId: nextOfferId,
       category: nextCategory,
@@ -589,7 +643,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (opts?.replace || outgoingSnap.page === 'splash') {
       snapshotsRef.current[currentNavKeyRef.current] = nextSnap;
       try {
-        window.history.replaceState({ navKey: currentNavKeyRef.current, page }, '', nextUrl);
+        window.history.replaceState({ navKey: currentNavKeyRef.current, page: targetPage }, '', nextUrl);
       } catch {
         // ignore
       }
@@ -599,17 +653,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       currentNavKeyRef.current = nextKey;
       inAppDepthRef.current += 1;
       try {
-        window.history.pushState({ navKey: nextKey, page }, '', nextUrl);
+        window.history.pushState({ navKey: nextKey, page: targetPage }, '', nextUrl);
       } catch {
         // ignore
       }
     }
 
-    setCurrentPage(page);
+    setCurrentPage(targetPage);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const goBack = useCallback(() => {
+    const gate = authGateRef.current;
+    if (gate.ready && (!gate.loggedIn || gate.needsRegion)) {
+      if (latestSnapRef.current.page !== 'splash') {
+        navigate('splash', { replace: true });
+      }
+      return;
+    }
+
     if (inAppDepthRef.current > 0) {
       window.history.back();
       return;
@@ -905,31 +967,113 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
   }, [activeCountries, countries, selectedCountryCode, storeConfig.defaultCountryCode]);
 
-  const selectCountry = useCallback(
-    async (countryCode: string) => {
+  const needsRegionSelection = useMemo(() => {
+    if (!authReady || !user) return false;
+    if (!userProfile) return true;
+    const profCode = (userProfile.countryCode || '').trim().toUpperCase();
+    const matchedCountry = activeCountries.find((c) => c.code === profCode);
+    if (!matchedCountry) return true;
+    const zones = (matchedCountry.deliveryZones || []).map((z) => z.trim()).filter(Boolean);
+    if (zones.length > 0) {
+      const activeZone = (userProfile.selectedZone || selectedZone || '').trim();
+      if (!activeZone || !zones.includes(activeZone)) {
+        return true;
+      }
+    }
+    return false;
+  }, [activeCountries, authReady, selectedZone, user, userProfile]);
+
+  authGateRef.current = {
+    ready: authReady,
+    loggedIn: Boolean(user),
+    needsRegion: needsRegionSelection,
+  };
+
+  useEffect(() => {
+    if (!authReady) return;
+    if ((!user || needsRegionSelection) && currentPage !== 'splash' && currentPage !== 'auth') {
+      navigate('auth', { replace: true });
+    }
+  }, [authReady, currentPage, navigate, needsRegionSelection, user]);
+
+  const selectRegion = useCallback(
+    async (countryCode: string, zone: string) => {
       const upper = countryCode.toUpperCase();
+      const target = countries.find((c) => c.code === upper);
+      const validZones = (target?.deliveryZones || []).map((z) => z.trim()).filter(Boolean);
+      const cleanZone =
+        zone.trim() && (validZones.length === 0 || validZones.includes(zone.trim()))
+          ? zone.trim()
+          : validZones[0] || '';
+
       setSelectedCountryCode(upper);
+      setSelectedZone(cleanZone);
       try {
         localStorage.setItem(COUNTRY_STORAGE_KEY, upper);
+        localStorage.setItem(ZONE_STORAGE_KEY, cleanZone);
       } catch {
         // ignore
       }
-      const target = countries.find((c) => c.code === upper);
+
       if (user && isAccountVerified(user) && target) {
         try {
-          await updateUserProfile(user.uid, {
-            countryCode: target.code,
-            countryName: target.nameEn,
-          });
-          setUserProfile((prev) =>
-            prev ? { ...prev, countryCode: target.code, countryName: target.nameEn } : prev
+          if (userProfile) {
+            await updateUserProfile(user.uid, {
+              countryCode: target.code,
+              countryName: target.nameEn,
+              selectedZone: cleanZone,
+            });
+            setUserProfile((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    countryCode: target.code,
+                    countryName: target.nameEn,
+                    selectedZone: cleanZone,
+                  }
+                : prev
+            );
+          } else {
+            const cleanEmail = isSyntheticPhoneEmail(user.email) ? '' : user.email || '';
+            const created = await upsertUserProfile({
+              uid: user.uid,
+              displayName: user.displayName || user.phoneNumber || 'Safqa Member',
+              email: cleanEmail,
+              phone: user.phoneNumber || '',
+              countryCode: target.code,
+              countryName: target.nameEn,
+              selectedZone: cleanZone,
+              photoURL: user.photoURL || '',
+            });
+            setUserProfile({
+              ...created,
+              countryCode: target.code,
+              countryName: target.nameEn,
+              selectedZone: cleanZone,
+            });
+          }
+        } catch (err) {
+          console.error('Failed saving selected region:', err);
+          showToast(
+            isRtl ? 'تعذر حفظ المنطقة المختارة.' : 'Could not save selected region.',
+            'error'
           );
-        } catch {
-          // non-blocking
+          throw err;
         }
       }
     },
-    [countries, user]
+    [countries, isRtl, showToast, user, userProfile]
+  );
+
+  const selectCountry = useCallback(
+    async (countryCode: string) => {
+      const upper = countryCode.toUpperCase();
+      const target = countries.find((c) => c.code === upper);
+      const validZones = (target?.deliveryZones || []).map((z) => z.trim()).filter(Boolean);
+      const nextZone = validZones.includes(selectedZone) ? selectedZone : validZones[0] || '';
+      await selectRegion(upper, nextZone);
+    },
+    [countries, selectRegion, selectedZone]
   );
 
   const formatPrice = useCallback(
@@ -997,24 +1141,52 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAdminPermissions(verifiedForAdmin ? access.permissions : []);
 
         if (verified) {
+          let pendingPhone = '';
+          try {
+            pendingPhone = localStorage.getItem(PENDING_PHONE_KEY) || '';
+            if (pendingPhone) localStorage.removeItem(PENDING_PHONE_KEY);
+          } catch {
+            pendingPhone = '';
+          }
+
+          const synthetic = isSyntheticPhoneEmail(fbUser.email);
+          const cleanEmail = synthetic ? '' : fbUser.email || '';
+          const cleanPhone = fbUser.phoneNumber || pendingPhone || '';
+
           const fallbackName =
             fbUser.displayName ||
-            fbUser.email?.split('@')[0] ||
-            fbUser.phoneNumber ||
+            (cleanEmail ? cleanEmail.split('@')[0] : '') ||
+            cleanPhone ||
             'Safqa Member';
           const profile = await upsertUserProfile({
             uid: fbUser.uid,
             displayName: fallbackName,
-            email: fbUser.email || '',
-            phone: fbUser.phoneNumber || '',
-            countryCode: selectedCountryCode,
+            email: cleanEmail,
+            phone: cleanPhone,
+            countryCode: '',
+            countryName: '',
+            selectedZone: '',
             photoURL: fbUser.photoURL || '',
           });
+
+          if (cleanPhone && !profile.phone) {
+            await updateUserProfile(fbUser.uid, { phone: cleanPhone });
+            profile.phone = cleanPhone;
+          }
+
           setUserProfile(profile);
           if (profile.countryCode) {
             setSelectedCountryCode(profile.countryCode);
             try {
               localStorage.setItem(COUNTRY_STORAGE_KEY, profile.countryCode);
+            } catch {
+              // ignore
+            }
+          }
+          if (profile.selectedZone) {
+            setSelectedZone(profile.selectedZone);
+            try {
+              localStorage.setItem(ZONE_STORAGE_KEY, profile.selectedZone);
             } catch {
               // ignore
             }
@@ -1102,17 +1274,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (email: string, pass: string) => {
       setAuthLoading(true);
       try {
-        const cred = await signInWithEmailAndPassword(auth, email.trim(), pass);
-        if (!cred.user.emailVerified) {
-          showToast(
-            isRtl
-              ? 'يرجى تأكيد بريدك الإلكتروني قبل إتمام الطلبات.'
-              : 'Please verify your email address before placing orders.',
-            'info'
-          );
-        } else {
-          showToast(isRtl ? 'تم تسجيل الدخول بنجاح.' : 'Signed in successfully.', 'success');
-        }
+        await signInWithEmailAndPassword(auth, email.trim(), pass);
+        showToast(isRtl ? 'تم تسجيل الدخول بنجاح.' : 'Signed in successfully.', 'success');
         return { ok: true };
       } catch (err: unknown) {
         const code = (err as { code?: string })?.code || '';
@@ -1120,8 +1283,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return {
             ok: false,
             error: isRtl
-              ? 'تسجيل الدخول بالبريد الإلكتروني غير مفعّل في Firebase Console. استخدم Google أو فعّل Email/Password.'
-              : 'Email/Password sign-in is not enabled in Firebase Console yet. Use Google Sign-In above, or enable Email/Password under Firebase Console → Authentication → Sign-in method.',
+              ? 'تسجيل الدخول بالبريد الإلكتروني وكلمة المرور غير مفعّل في Firebase Console. فعّل Email/Password من Authentication → Sign-in method.'
+              : 'Email/Password sign-in is not enabled in Firebase Console yet. Enable Email/Password under Authentication → Sign-in method.',
+          };
+        }
+        if (
+          code === 'auth/invalid-credential' ||
+          code === 'auth/user-not-found' ||
+          code === 'auth/wrong-password'
+        ) {
+          return {
+            ok: false,
+            error: isRtl
+              ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+              : 'Invalid email or password.',
           };
         }
         return {
@@ -1140,23 +1315,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setAuthLoading(true);
       try {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
-        await updateProfile(cred.user, { displayName: name.trim() });
-        await sendEmailVerification(cred.user);
+        await updateProfile(cred.user, { displayName: name.trim() || 'Safqa Member' });
+        void sendEmailVerification(cred.user).catch(() => {
+          // Optional background verification; never block entry
+        });
         showToast(
-          isRtl
-            ? 'تم إنشاء الحساب! تم إرسال رابط التفعيل إلى بريدك.'
-            : 'Account created! Verification email sent.',
+          isRtl ? 'تم إنشاء الحساب بنجاح!' : 'Account created successfully!',
           'success'
         );
-        return { ok: true, needsVerification: true };
+        return { ok: true, needsVerification: false };
       } catch (err: unknown) {
         const code = (err as { code?: string })?.code || '';
         if (code === 'auth/operation-not-allowed') {
           return {
             ok: false,
             error: isRtl
-              ? 'التسجيل بالبريد الإلكتروني غير مفعّل في Firebase Console. استخدم Google أو فعّل Email/Password.'
-              : 'Email/Password sign-up is not enabled in Firebase Console yet. Please sign in with Google, or enable Email/Password in Firebase Console → Authentication → Sign-in method.',
+              ? 'التسجيل بالبريد الإلكتروني غير مفعّل في Firebase Console. فعّل Email/Password أو استخدم Google.'
+              : 'Email/Password sign-up is not enabled in Firebase Console yet. Please sign in with Google or enable Email/Password.',
+          };
+        }
+        if (code === 'auth/email-already-in-use') {
+          return {
+            ok: false,
+            error: isRtl
+              ? 'هذا البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلاً من ذلك.'
+              : 'This email is already registered. Please sign in instead.',
           };
         }
         return {
@@ -1170,8 +1353,132 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [isRtl, showToast]
   );
 
+  const signInWithPhonePassword = useCallback(
+    async (dialCode: string, rawPhone: string, pass: string) => {
+      const { digits, syntheticEmail } = buildPhoneCredentials(dialCode, rawPhone);
+      if (digits.length < 6) {
+        return {
+          ok: false,
+          error: isRtl ? 'يرجى إدخال رقم هاتف صحيح.' : 'Please enter a valid phone number.',
+        };
+      }
+      setAuthLoading(true);
+      try {
+        await signInWithEmailAndPassword(auth, syntheticEmail, pass);
+        showToast(isRtl ? 'تم تسجيل الدخول برقم الهاتف بنجاح.' : 'Signed in with phone.', 'success');
+        return { ok: true };
+      } catch (err: unknown) {
+        const code = (err as { code?: string })?.code || '';
+        if (code === 'auth/operation-not-allowed') {
+          return {
+            ok: false,
+            error: isRtl
+              ? 'يرجى تفعيل مزود Email/Password في Firebase Console Authentication ليعمل الدخول برقم الهاتف وكلمة المرور.'
+              : 'Enable Email/Password in Firebase Console Authentication to support Phone + Password sign-in.',
+          };
+        }
+        if (
+          code === 'auth/invalid-credential' ||
+          code === 'auth/user-not-found' ||
+          code === 'auth/wrong-password'
+        ) {
+          return {
+            ok: false,
+            error: isRtl
+              ? 'رقم الهاتف أو كلمة المرور غير صحيحة.'
+              : 'Invalid phone number or password.',
+          };
+        }
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to sign in with phone.',
+        };
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [isRtl, showToast]
+  );
+
+  const signUpWithPhonePassword = useCallback(
+    async (name: string, dialCode: string, rawPhone: string, pass: string) => {
+      const { digits, fullPhone, syntheticEmail } = buildPhoneCredentials(dialCode, rawPhone);
+      if (digits.length < 6) {
+        return {
+          ok: false,
+          error: isRtl ? 'يرجى إدخال رقم هاتف صحيح.' : 'Please enter a valid phone number.',
+        };
+      }
+      if (pass.length < 6) {
+        return {
+          ok: false,
+          error: isRtl
+            ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.'
+            : 'Password must be at least 6 characters.',
+        };
+      }
+      setAuthLoading(true);
+      try {
+        try {
+          localStorage.setItem(PENDING_PHONE_KEY, fullPhone);
+        } catch {
+          // ignore
+        }
+        const cred = await createUserWithEmailAndPassword(auth, syntheticEmail, pass);
+        const cleanName = name.trim() || fullPhone;
+        await updateProfile(cred.user, { displayName: cleanName });
+        try {
+          await updateUserProfile(cred.user.uid, {
+            displayName: cleanName,
+            phone: fullPhone,
+          });
+          setUserProfile((prev) =>
+            prev ? { ...prev, displayName: cleanName, phone: fullPhone } : prev
+          );
+        } catch {
+          // upsertUserProfile in onAuthStateChanged will handle if doc isn't written yet
+        }
+        showToast(
+          isRtl ? 'تم إنشاء الحساب برقم الهاتف بنجاح!' : 'Phone account created!',
+          'success'
+        );
+        return { ok: true };
+      } catch (err: unknown) {
+        try {
+          localStorage.removeItem(PENDING_PHONE_KEY);
+        } catch {
+          // ignore
+        }
+        const code = (err as { code?: string })?.code || '';
+        if (code === 'auth/email-already-in-use') {
+          return {
+            ok: false,
+            error: isRtl
+              ? 'رقم الهاتف مسجل بالفعل. يمكنك تسجيل الدخول مباشرة.'
+              : 'This phone number is already registered. Please sign in instead.',
+          };
+        }
+        if (code === 'auth/operation-not-allowed') {
+          return {
+            ok: false,
+            error: isRtl
+              ? 'يرجى تفعيل مزود Email/Password في Firebase Console Authentication ليعمل التسجيل برقم الهاتف وكلمة المرور.'
+              : 'Enable Email/Password in Firebase Console Authentication to support Phone + Password sign-up.',
+          };
+        }
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to register with phone.',
+        };
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [isRtl, showToast]
+  );
+
   const resendVerification = useCallback(async () => {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser || isSyntheticPhoneEmail(auth.currentUser.email)) return;
     try {
       await sendEmailVerification(auth.currentUser);
       showToast(
@@ -1192,7 +1499,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       localStorage.removeItem(GUEST_CART_KEY);
       localStorage.removeItem(GUEST_WISHLIST_KEY);
       showToast(isRtl ? 'تم تسجيل الخروج.' : 'Signed out.', 'info');
-      navigate('home');
+      navigate('auth', { replace: true });
     } catch {
       showToast(isRtl ? 'تعذر تسجيل الخروج.' : 'Failed to sign out.', 'error');
     }
@@ -1205,6 +1512,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       phone?: string;
       countryCode?: string;
       countryName?: string;
+      selectedZone?: string;
       preferredPayment?: PaymentMethod;
       savedCardHint?: string;
       notificationsEnabled?: boolean;
@@ -1213,8 +1521,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!user || !isAccountVerified(user)) {
         showToast(
           isRtl
-            ? 'يرجى تسجيل الدخول بحساب موثق لحفظ الإعدادات.'
-            : 'Please sign in with a verified account to save profile changes.',
+            ? 'يرجى تسجيل الدخول لحفظ الإعدادات.'
+            : 'Please sign in to save profile changes.',
           'error'
         );
         return;
@@ -1437,8 +1745,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         {
           userId: user.uid,
           customerName: params.shippingAddress.fullName || userProfile?.displayName || 'Customer',
-          customerEmail: user.email || '',
-          customerPhone: params.shippingAddress.phone || user.phoneNumber || '',
+          customerEmail: isSyntheticPhoneEmail(user.email) ? '' : user.email || '',
+          customerPhone:
+            params.shippingAddress.phone || userProfile?.phone || user.phoneNumber || '',
           countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
           currencySymbol: selectedCountry?.currencySymbol || '$',
           shippingAddress: params.shippingAddress,
@@ -1546,6 +1855,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    signInWithPhonePassword,
+    signUpWithPhonePassword,
     resendVerification,
     signOutUser,
     saveProfileChanges,
@@ -1553,7 +1864,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     activeCountries,
     selectedCountryCode: selectedCountry.code,
     selectedCountry,
+    selectedZone,
+    needsRegionSelection,
     selectCountry,
+    selectRegion,
     formatPrice,
     effectiveShippingFee,
     effectiveFreeShippingThreshold,

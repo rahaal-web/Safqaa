@@ -17,7 +17,8 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
     isUserVerified,
     activeCountries,
     selectedCountry,
-    selectCountry,
+    selectedZone,
+    selectRegion,
     saveProfileChanges,
     formatPrice,
     goBack,
@@ -39,6 +40,10 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
   );
   const [picked, setPicked] = useState<PickedLocationData | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const zonesForCountry = (selectedCountry.deliveryZones || [])
+    .map((z) => z.trim())
+    .filter(Boolean);
 
   const handleSave = async () => {
     if (!picked) return;
@@ -87,6 +92,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
         await saveProfileChanges({
           countryCode: selectedCountry.code,
           countryName: selectedCountry.nameEn,
+          selectedZone: selectedZone || picked.city.trim(),
           addresses: [newAddr, ...rest],
         });
       } finally {
@@ -133,7 +139,11 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
               <button
                 key={c.id}
                 type="button"
-                onClick={() => void selectCountry(c.code)}
+                onClick={() => {
+                  const firstZone =
+                    (c.deliveryZones || []).map((z) => z.trim()).filter(Boolean)[0] || '';
+                  void selectRegion(c.code, firstZone);
+                }}
                 className={`p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-2 ${
                   active
                     ? 'border-[#DF1B33] bg-red-50/40 shadow-xs'
@@ -157,6 +167,34 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
             );
           })}
         </div>
+
+        {zonesForCountry.length > 0 && (
+          <div className="space-y-2.5 pt-2 border-t border-neutral-100">
+            <span className="text-xs font-bold text-[#111114] block">
+              {t.auth.selectZoneLabel}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {zonesForCountry.map((zone) => {
+                const active = selectedZone === zone;
+                return (
+                  <button
+                    key={zone}
+                    type="button"
+                    onClick={() => void selectRegion(selectedCountry.code, zone)}
+                    className={`px-4 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                      active
+                        ? 'bg-[#111114] text-white border-[#111114]'
+                        : 'bg-[#F5F5F7] text-[#111114] border-transparent hover:border-neutral-300'
+                    }`}
+                  >
+                    <span>{zone}</span>
+                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[#DF1B33]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-3 text-xs text-neutral-600 bg-[#F5F5F7] rounded-2xl p-3">
           <span>
@@ -211,7 +249,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
           initialLat={existingAddr?.lat}
           initialLng={existingAddr?.lng}
           initialStreet={existingAddr?.street || ''}
-          initialCity={existingAddr?.city || ''}
+          initialCity={existingAddr?.city || selectedZone || ''}
           initialBuilding={existingAddr?.building || ''}
           initialApartment={existingAddr?.apartment || ''}
           initialLandmark={existingAddr?.landmark || ''}

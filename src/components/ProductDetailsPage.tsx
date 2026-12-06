@@ -4,10 +4,12 @@ import {
   ArrowRight,
   ChevronRight,
   Heart,
+  MessageCircle,
   ShoppingBag,
   Star,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { buildWhatsAppUrl, formatProductWhatsAppMessage } from '../utils/whatsapp';
 import { SneakerImage } from './SneakerImage';
 
 export const ProductDetailsPage: React.FC = () => {
@@ -22,6 +24,11 @@ export const ProductDetailsPage: React.FC = () => {
     navigate,
     goBack,
     cartCount,
+    selectedCountry,
+    selectedZone,
+    storeConfig,
+    user,
+    userProfile,
     t,
     isRtl,
   } = useStore();
@@ -102,6 +109,29 @@ export const ProductDetailsPage: React.FC = () => {
   };
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqa';
+  const defaultAddr =
+    userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
+  const addressSummary = defaultAddr
+    ? [defaultAddr.street, defaultAddr.city, defaultAddr.country].filter(Boolean).join(', ')
+    : '';
+  const whatsappUrl = buildWhatsAppUrl(
+    storeConfig,
+    formatProductWhatsAppMessage({
+      isRtl,
+      brandName,
+      product,
+      size: selectedSize || safeSizes[0],
+      color: activeColor,
+      quantity: 1,
+      formattedPrice: formatPrice(product.price),
+      country: selectedCountry,
+      zone: selectedZone,
+      customerName: userProfile?.displayName || user?.displayName || '',
+      customerPhone: userProfile?.phone || user?.phoneNumber || defaultAddr?.phone || '',
+      addressSummary,
+    })
+  );
   const attrs = product.attributes || {};
   const specRows = [
     { label: t.product.material, value: attrs.material },
@@ -439,6 +469,18 @@ export const ProductDetailsPage: React.FC = () => {
                 <ChevronRight className="w-4 h-4 -ml-3" />
               </span>
             </div>
+
+            {whatsappUrl && product.stock > 0 && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full h-12 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{t.whatsapp.orderProduct}</span>
+              </a>
+            )}
           </div>
         </div>
       </div>

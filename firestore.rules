@@ -27,10 +27,8 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && (
-        request.auth.token.email_verified == true ||
-        (request.auth.token.phone_number != null && request.auth.token.phone_number is string && request.auth.token.phone_number.size() >= 4)
-      );
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
     function isOwner(userId) {
@@ -78,7 +76,7 @@ service cloud.firestore {
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'uid', 'displayName', 'email', 'phone', 'countryCode', 'countryName',
+          'uid', 'displayName', 'email', 'phone', 'countryCode', 'countryName', 'selectedZone',
           'photoURL', 'role', 'permissions', 'preferredPayment', 'savedCardHint',
           'notificationsEnabled', 'addresses', 'createdAt', 'updatedAt'
         ])
@@ -88,6 +86,7 @@ service cloud.firestore {
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
         && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 10))
         && (!('countryName' in data) || (data.countryName is string && data.countryName.size() <= 80))
+        && (!('selectedZone' in data) || (data.selectedZone is string && data.selectedZone.size() <= 80))
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
         && data.role in ['customer', 'admin', 'super_admin']
         && (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 20))
@@ -435,7 +434,7 @@ service cloud.firestore {
             incoming().role == existing().role &&
             !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions']) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'email', 'phone', 'countryCode', 'countryName',
+              'displayName', 'email', 'phone', 'countryCode', 'countryName', 'selectedZone',
               'photoURL', 'preferredPayment', 'savedCardHint',
               'notificationsEnabled', 'addresses', 'updatedAt'
             ])

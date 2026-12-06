@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AppShell } from './components/AppShell';
 import { AuthPage } from './components/AuthPage';
+import { BrandLogo } from './components/BrandLogo';
 import { CartPage } from './components/CartPage';
 import { CheckoutPage } from './components/CheckoutPage';
 import { CollectionsPage } from './components/CollectionsPage';
@@ -20,7 +21,16 @@ import { WishlistPage } from './components/WishlistPage';
 import { StoreProvider, useStore } from './context/StoreContext';
 
 const StoreRouter: React.FC = () => {
-  const { currentPage, clearCart, wishlistIds, toggleWishlist, isRtl } = useStore();
+  const {
+    currentPage,
+    clearCart,
+    wishlistIds,
+    toggleWishlist,
+    authReady,
+    user,
+    needsRegionSelection,
+    isRtl,
+  } = useStore();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   useEffect(() => {
@@ -39,10 +49,23 @@ const StoreRouter: React.FC = () => {
     }
   };
 
+  if (!authReady && currentPage !== 'splash') {
+    return (
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-4">
+        <BrandLogo size="lg" showSubtitle />
+        <div className="w-6 h-6 rounded-full border-2 border-neutral-200 border-t-[#DF1B33] animate-spin" />
+      </div>
+    );
+  }
+
   const renderPage = () => {
+    if (currentPage === 'splash') {
+      return <SplashScreen />;
+    }
+    if (!user || needsRegionSelection) {
+      return <AuthPage quotaExceeded={quotaExceeded} />;
+    }
     switch (currentPage) {
-      case 'splash':
-        return <SplashScreen />;
       case 'home':
         return <HomePage />;
       case 'collections':

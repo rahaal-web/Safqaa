@@ -224,6 +224,7 @@ export async function upsertUserProfile(params: {
   phone?: string;
   countryCode?: string;
   countryName?: string;
+  selectedZone?: string;
   photoURL?: string;
 }): Promise<UserProfile> {
   const path = `users/${params.uid}`;
@@ -259,6 +260,7 @@ export async function upsertUserProfile(params: {
       phone: clampString(params.phone || '', 40),
       countryCode: clampString(params.countryCode || '', 10),
       countryName: clampString(params.countryName || '', 80),
+      selectedZone: clampString(params.selectedZone || '', 80),
       photoURL: clampString(params.photoURL || '', 1000),
       role: isAdminEmail ? 'super_admin' : 'customer',
       preferredPayment: 'card',
@@ -294,6 +296,7 @@ export async function updateUserProfile(
     phone?: string;
     countryCode?: string;
     countryName?: string;
+    selectedZone?: string;
     photoURL?: string;
     preferredPayment?: PaymentMethod;
     savedCardHint?: string;
@@ -319,6 +322,9 @@ export async function updateUserProfile(
   }
   if (updates.countryName !== undefined) {
     payload.countryName = clampString(updates.countryName, 80);
+  }
+  if (updates.selectedZone !== undefined) {
+    payload.selectedZone = clampString(updates.selectedZone, 80);
   }
   if (updates.photoURL !== undefined) {
     payload.photoURL = clampString(updates.photoURL, 1000);

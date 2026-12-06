@@ -20,6 +20,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { createSupportTicket } from '../services/firestoreService';
 import { Address, PaymentMethod } from '../types/store';
+import { isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
 
 interface ProfilePageProps {
@@ -33,7 +34,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
     isAdmin,
     activeCountries,
     selectedCountry,
+    selectedZone,
     selectCountry,
+    selectRegion,
     profileSubView,
     setProfileSubView,
     navigate,
@@ -152,9 +155,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
     if (!ticketSubject.trim() || !ticketMessage.trim()) return;
     setSendingTicket(true);
     try {
+      const contactIdentity =
+        (!isSyntheticPhoneEmail(user.email) ? user.email : '') ||
+        userProfile?.phone ||
+        user.phoneNumber ||
+        '';
       await createSupportTicket({
         userId: user.uid,
-        email: user.email || user.phoneNumber || '',
+        email: contactIdentity,
         subject: ticketSubject.trim(),
         message: ticketMessage.trim(),
       });
@@ -397,23 +405,45 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
               </div>
             </div>
 
-            {/* Active Country Switcher */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5" />
-                <span>{t.profile.country}</span>
-              </label>
-              <select
-                value={selectedCountry.code}
-                onChange={(e) => void selectCountry(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
-              >
-                {activeCountries.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.flag} {isRtl ? c.nameAr : c.nameEn} ({c.currencySymbol})
-                  </option>
-                ))}
-              </select>
+            {/* Active Country & Delivery Region Switcher */}
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>{t.profile.country}</span>
+                </label>
+                <select
+                  value={selectedCountry.code}
+                  onChange={(e) => void selectCountry(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                >
+                  {activeCountries.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.flag} {isRtl ? c.nameAr : c.nameEn} ({c.currencySymbol})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedCountry.deliveryZones && selectedCountry.deliveryZones.length > 0 && (
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>{t.profile.region}</span>
+                  </label>
+                  <select
+                    value={selectedZone || selectedCountry.deliveryZones[0]}
+                    onChange={(e) => void selectRegion(selectedCountry.code, e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                  >
+                    {selectedCountry.deliveryZones.map((zone) => (
+                      <option key={zone} value={zone}>
+                        {zone}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -531,11 +561,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
             {userProfile?.displayName || user.displayName || activeBrand}
           </h1>
           <p className="text-xs text-neutral-500 mt-0.5">
-            {user.email || userProfile?.phone || user.phoneNumber}
+            {(!isSyntheticPhoneEmail(user.email) ? user.email : '') ||
+              userProfile?.phone ||
+              user.phoneNumber}
           </p>
           <span className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-[#111114]">
             <span>{selectedCountry.flag}</span>
-            <span>{isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}</span>
+            <span>
+              {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
+              {selectedZone ? ` · ${selectedZone}` : ''}
+            </span>
           </span>
         </div>
       </div>

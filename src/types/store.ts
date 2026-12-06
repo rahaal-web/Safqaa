@@ -161,6 +161,7 @@ export interface UserProfile {
   phone?: string;
   countryCode?: string;
   countryName?: string;
+  selectedZone?: string;
   photoURL?: string;
   role: UserRole;
   permissions?: AdminPermissionKey[];

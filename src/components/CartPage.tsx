@@ -3,12 +3,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Heart,
+  MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { buildWhatsAppUrl, formatCartWhatsAppMessage } from '../utils/whatsapp';
 import { SneakerImage } from './SneakerImage';
 
 export const CartPage: React.FC = () => {
@@ -26,6 +28,10 @@ export const CartPage: React.FC = () => {
     navigate,
     goBack,
     user,
+    userProfile,
+    selectedCountry,
+    selectedZone,
+    storeConfig,
     t,
     isRtl,
   } = useStore();
@@ -39,6 +45,30 @@ export const CartPage: React.FC = () => {
       ? 0
       : effectiveShippingFee;
   const total = cartSubtotal + shippingFee;
+
+  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqa';
+  const defaultAddr =
+    userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
+  const cartWhatsappUrl =
+    cart.length > 0
+      ? buildWhatsAppUrl(
+          storeConfig,
+          formatCartWhatsAppMessage({
+            isRtl,
+            brandName,
+            items: cart,
+            formatPrice,
+            subtotal: cartSubtotal,
+            shippingFee,
+            total,
+            country: selectedCountry,
+            zone: selectedZone,
+            customerName: userProfile?.displayName || user?.displayName || '',
+            customerPhone: userProfile?.phone || user?.phoneNumber || defaultAddr?.phone || '',
+            address: defaultAddr,
+          })
+        )
+      : null;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -236,6 +266,18 @@ export const CartPage: React.FC = () => {
               <span>{user ? t.cart.checkout : t.cart.signInCheckout}</span>
               <ArrowIcon className="w-4 h-4" />
             </button>
+
+            {cartWhatsappUrl && (
+              <a
+                href={cartWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 px-6 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{t.whatsapp.orderCart}</span>
+              </a>
+            )}
           </div>
         </div>
       )}

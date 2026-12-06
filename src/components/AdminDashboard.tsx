@@ -63,6 +63,7 @@ import {
   UserRole,
 } from '../types/store';
 import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
+import { isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { StatusLabel } from './OrdersPage';
 import { SneakerImage } from './SneakerImage';
@@ -2536,7 +2537,10 @@ export const AdminDashboard: React.FC = () => {
                       <StatusLabel status={ord.status} />
                     </div>
                     <p className="text-sm font-semibold text-[#111114]">
-                      {ord.customerName} ({ord.customerEmail || ord.customerPhone})
+                      {ord.customerName} (
+                      {(!isSyntheticPhoneEmail(ord.customerEmail) ? ord.customerEmail : '') ||
+                        ord.customerPhone}
+                      )
                     </p>
                     <p className="text-xs text-neutral-500">
                       {ord.items.map((i) => `${i.name} (${i.size}) x${i.quantity}`).join(' · ')}
@@ -2621,7 +2625,14 @@ export const AdminDashboard: React.FC = () => {
                       <div>
                         <p className="font-semibold text-[#111114]">{u.displayName}</p>
                         <p className="text-xs text-neutral-500">
-                          {[u.email, u.phone, u.countryCode].filter(Boolean).join(' · ')}
+                          {[
+                            !isSyntheticPhoneEmail(u.email) ? u.email : '',
+                            u.phone,
+                            u.countryCode,
+                            u.selectedZone,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -3425,13 +3436,24 @@ export const AdminDashboard: React.FC = () => {
                 placeholder="Instagram URL"
                 className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
               />
-              <input
-                type="text"
-                value={socialWhatsapp}
-                onChange={(e) => setSocialWhatsapp(e.target.value)}
-                placeholder="WhatsApp URL"
-                className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-              />
+              <div className="sm:col-span-2 space-y-1">
+                <label className="text-[11px] font-bold text-neutral-600 block">
+                  {isAr
+                    ? 'رقم أو رابط واتساب لاستقبال الطلبات'
+                    : 'WhatsApp Number or Link for Orders'}
+                </label>
+                <input
+                  type="text"
+                  value={socialWhatsapp}
+                  onChange={(e) => setSocialWhatsapp(e.target.value)}
+                  placeholder={
+                    isAr
+                      ? '201001234567 أو https://wa.me/201001234567'
+                      : '201001234567 or https://wa.me/201001234567'
+                  }
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                />
+              </div>
             </div>
           </div>
 

@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 
 interface AppShellProps {
@@ -42,6 +43,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     userProfile,
     isAdmin,
     selectedCountry,
+    selectedZone,
+    needsRegionSelection,
     activeCategories,
     storeConfig,
     toast,
@@ -56,6 +59,41 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
         {children}
         <ToastBanner toast={toast} onDismiss={dismissToast} />
       </>
+    );
+  }
+
+  const isAuthLocked = !user || needsRegionSelection || currentPage === 'auth';
+  if (isAuthLocked) {
+    return (
+      <div className="min-h-screen flex flex-col bg-white text-[#111114]">
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <BrandLogo size="sm" />
+            <div className="inline-flex items-center p-1 rounded-full bg-[#F5F5F7] border border-neutral-200/70">
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('ar')}
+                className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600'
+                }`}
+              >
+                AR
+              </button>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1">{children}</main>
+        <ToastBanner toast={toast} onDismiss={dismissToast} />
+      </div>
     );
   }
 
@@ -104,7 +142,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             >
               <MapPin className="w-3.5 h-3.5 text-[#DF1B33]" />
               <span>{selectedCountry.flag}</span>
-              <span>{isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}</span>
+              <span className="max-w-[180px] truncate">
+                {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
+                {selectedZone ? ` · ${selectedZone}` : ''}
+              </span>
             </button>
           </div>
 
@@ -341,9 +382,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   <MapPin className="w-4 h-4 text-[#DF1B33]" />
                   <span>{t.nav.deliverTo}</span>
                 </span>
-                <span>
+                <span className="truncate max-w-[140px]">
                   {selectedCountry.flag}{' '}
                   {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
+                  {selectedZone ? ` · ${selectedZone}` : ''}
                 </span>
               </button>
 
@@ -425,7 +467,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 <div className="text-xs text-neutral-500">
                   {t.nav.signedInAs}{' '}
                   <span className="font-semibold text-neutral-900">
-                    {user.email || user.phoneNumber}
+                    {(!isSyntheticPhoneEmail(user.email) ? user.email : '') ||
+                      userProfile?.phone ||
+                      user.phoneNumber ||
+                      userProfile?.displayName}
                   </span>
                 </div>
               ) : (
@@ -503,16 +548,26 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 Instagram
               </a>
             )}
-            {storeConfig.socialLinks?.whatsapp && (
-              <a
-                href={storeConfig.socialLinks.whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-[#DF1B33]"
-              >
-                WhatsApp
-              </a>
-            )}
+            {storeConfig.socialLinks?.whatsapp &&
+              (() => {
+                const waRaw = storeConfig.socialLinks.whatsapp.trim();
+                const waDigits = extractWhatsAppDigits(waRaw);
+                const waHref = /^https?:\/\//i.test(waRaw)
+                  ? waRaw
+                  : waDigits
+                  ? `https://wa.me/${waDigits}`
+                  : '';
+                return waHref ? (
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#DF1B33]"
+                  >
+                    WhatsApp
+                  </a>
+                ) : null;
+              })()}
             <span>
               © {new Date().getFullYear()} {activeBrand}
             </span>

@@ -32,6 +32,10 @@
           "type": "string",
           "maxLength": 80
         },
+        "selectedZone": {
+          "type": "string",
+          "maxLength": 80
+        },
         "photoURL": {
           "type": "string",
           "maxLength": 1000

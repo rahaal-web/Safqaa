@@ -6,10 +6,17 @@ import {
   CheckCircle2,
   CreditCard,
   MapPin,
+  MessageCircle,
   Tag,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Order, PaymentMethod } from '../types/store';
+import {
+  buildWhatsAppUrl,
+  formatCartWhatsAppMessage,
+  formatConfirmedOrderWhatsAppMessage,
+  isSyntheticPhoneEmail,
+} from '../utils/whatsapp';
 import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
 import { SwipeToOrder } from './SwipeToOrder';
 
@@ -25,6 +32,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     cartSubtotal,
     offers,
     selectedCountry,
+    selectedZone,
+    storeConfig,
     activeCountries,
     selectCountry,
     formatPrice,
@@ -68,7 +77,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   const [apartment, setApartment] = useState(defaultAddr?.apartment || '');
   const [landmark, setLandmark] = useState(defaultAddr?.landmark || '');
   const [city, setCity] = useState(
-    defaultAddr?.city || selectedCountry.deliveryZones?.[0] || ''
+    defaultAddr?.city || selectedZone || selectedCountry.deliveryZones?.[0] || ''
   );
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || '');
   const [countryName, setCountryName] = useState(
@@ -83,7 +92,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   );
   const [cardLast4, setCardLast4] = useState('4242');
   const [cardBrand, setCardBrand] = useState('Visa');
-  const [paypalEmail, setPaypalEmail] = useState(user?.email || '');
+  const [paypalEmail, setPaypalEmail] = useState(
+    !isSyntheticPhoneEmail(user?.email) ? user?.email || '' : ''
+  );
 
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState('');
@@ -91,7 +102,18 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
+  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqa';
+
   if (confirmedOrder) {
+    const confirmedWaUrl = buildWhatsAppUrl(
+      storeConfig,
+      formatConfirmedOrderWhatsAppMessage({
+        isRtl,
+        brandName,
+        order: confirmedOrder,
+        zone: selectedZone,
+      })
+    );
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
         <div className="bg-white rounded-3xl p-8 border border-neutral-100 shadow-[0_12px_36px_rgba(0,0,0,0.06)] text-center space-y-5">
@@ -130,7 +152,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          {confirmedWaUrl && (
+            <a
+              href={confirmedWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-3 px-6 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{t.whatsapp.shareOrder}</span>
+            </a>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-1">
             <button
               type="button"
               onClick={() => navigate('orders')}
@@ -793,6 +827,44 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             onValidateBeforeConfirm={validateBeforeSwipe}
             onConfirm={executeOrderConfirmation}
           />
+
+          <a
+            href={
+              buildWhatsAppUrl(
+                storeConfig,
+                formatCartWhatsAppMessage({
+                  isRtl,
+                  brandName,
+                  items: cart,
+                  formatPrice,
+                  subtotal: cartSubtotal,
+                  discount,
+                  promoCode: appliedPromo,
+                  shippingFee,
+                  total,
+                  country: selectedCountry,
+                  zone: selectedZone,
+                  customerName: fullName,
+                  customerPhone: phone,
+                  address: {
+                    street,
+                    building,
+                    apartment,
+                    city,
+                    country: countryName,
+                    lat,
+                    lng,
+                  },
+                })
+              ) || '#'
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-3 px-6 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>{t.whatsapp.orderCheckout}</span>
+          </a>
         </div>
       </div>
     </div>

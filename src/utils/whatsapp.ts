@@ -1,0 +1,254 @@
+import { Address, CartItem, CountrySetting, Order, Product, ProductColor, StoreConfig } from '../types/store';
+
+export const SYNTHETIC_PHONE_EMAIL_DOMAIN = '@phone.safqa.local';
+
+export function isSyntheticPhoneEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return email.trim().toLowerCase().endsWith(SYNTHETIC_PHONE_EMAIL_DOMAIN);
+}
+
+export function extractWhatsAppDigits(raw?: string | null): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+
+  const waMatch = trimmed.match(/(?:wa\.me\/|phone=)(\d{7,16})/i);
+  if (waMatch && waMatch[1]) {
+    return waMatch[1];
+  }
+
+  let digits = trimmed.replace(/[^\d]/g, '');
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  }
+  return digits.length >= 7 ? digits : '';
+}
+
+export function buildWhatsAppUrl(
+  storeConfig: Pick<StoreConfig, 'socialLinks' | 'contactPhone'>,
+  message: string
+): string | null {
+  const digits =
+    extractWhatsAppDigits(storeConfig.socialLinks?.whatsapp) ||
+    extractWhatsAppDigits(storeConfig.contactPhone);
+
+  const encoded = encodeURIComponent(message);
+  if (digits) {
+    return `https://wa.me/${digits}?text=${encoded}`;
+  }
+  return `https://wa.me/?text=${encoded}`;
+}
+
+export function formatProductWhatsAppMessage(params: {
+  isRtl: boolean;
+  brandName: string;
+  product: Product;
+  size: string;
+  color: ProductColor;
+  quantity?: number;
+  formattedPrice: string;
+  country: CountrySetting;
+  zone: string;
+  customerName?: string;
+  customerPhone?: string;
+  addressSummary?: string;
+}): string {
+  const {
+    isRtl,
+    brandName,
+    product,
+    size,
+    color,
+    quantity = 1,
+    formattedPrice,
+    country,
+    zone,
+    customerName,
+    customerPhone,
+    addressSummary,
+  } = params;
+
+  if (isRtl) {
+    return [
+      `مرحباً ${brandName}، أرغب في طلب المنتج التالي:`,
+      `• المنتج: ${product.name}`,
+      product.sku ? `• الكود (SKU): ${product.sku}` : '',
+      `• المقاس / الخيار: ${size || 'قياسي'}`,
+      `• اللون: ${color?.name || 'افتراضي'}`,
+      `• الكمية: ${quantity}`,
+      `• السعر: ${formattedPrice}`,
+      `• الدولة: ${country.flag} ${country.nameAr}`,
+      zone ? `• المنطقة: ${zone}` : '',
+      customerName ? `• الاسم: ${customerName}` : '',
+      customerPhone ? `• الهاتف: ${customerPhone}` : '',
+      addressSummary ? `• العنوان: ${addressSummary}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return [
+    `Hello ${brandName}, I would like to order:`,
+    `• Product: ${product.name}`,
+    product.sku ? `• SKU: ${product.sku}` : '',
+    `• Option / Size: ${size || 'Standard'}`,
+    `• Color: ${color?.name || 'Default'}`,
+    `• Quantity: ${quantity}`,
+    `• Price: ${formattedPrice}`,
+    `• Country: ${country.flag} ${country.nameEn}`,
+    zone ? `• Region / Zone: ${zone}` : '',
+    customerName ? `• Customer: ${customerName}` : '',
+    customerPhone ? `• Phone: ${customerPhone}` : '',
+    addressSummary ? `• Address: ${addressSummary}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function formatCartWhatsAppMessage(params: {
+  isRtl: boolean;
+  brandName: string;
+  items: CartItem[];
+  formatPrice: (n: number) => string;
+  subtotal: number;
+  discount?: number;
+  promoCode?: string;
+  shippingFee: number;
+  total: number;
+  country: CountrySetting;
+  zone: string;
+  customerName?: string;
+  customerPhone?: string;
+  address?: Partial<Omit<Address, 'id' | 'label' | 'isDefault'>>;
+}): string {
+  const {
+    isRtl,
+    brandName,
+    items,
+    formatPrice,
+    subtotal,
+    discount = 0,
+    promoCode,
+    shippingFee,
+    total,
+    country,
+    zone,
+    customerName,
+    customerPhone,
+    address,
+  } = params;
+
+  const lines = items.map((item, idx) =>
+    isRtl
+      ? `${idx + 1}. ${item.name} (${item.size} · ${item.colorName}) × ${item.quantity} = ${formatPrice(
+          item.price * item.quantity
+        )}`
+      : `${idx + 1}. ${item.name} (${item.size} · ${item.colorName}) x${item.quantity} = ${formatPrice(
+          item.price * item.quantity
+        )}`
+  );
+
+  const addrParts = [
+    address?.street,
+    address?.building,
+    address?.apartment,
+    address?.city || zone,
+    address?.country || (isRtl ? country.nameAr : country.nameEn),
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const mapPin =
+    typeof address?.lat === 'number' && typeof address?.lng === 'number'
+      ? `https://www.google.com/maps?q=${address.lat},${address.lng}`
+      : '';
+
+  if (isRtl) {
+    return [
+      `مرحباً ${brandName}، أرغب في تأكيد الطلب التالي عبر واتساب:`,
+      '',
+      ...lines,
+      '',
+      `• المجموع الفرعي: ${formatPrice(subtotal)}`,
+      discount > 0 ? `• الخصم (${promoCode || ''}): -${formatPrice(discount)}` : '',
+      `• الشحن: ${shippingFee === 0 ? 'مجاني' : formatPrice(shippingFee)}`,
+      `• الإجمالي: ${formatPrice(total)}`,
+      `• الدولة والمنطقة: ${country.flag} ${country.nameAr}${zone ? ` - ${zone}` : ''}`,
+      customerName ? `• الاسم: ${customerName}` : '',
+      customerPhone ? `• الهاتف: ${customerPhone}` : '',
+      addrParts ? `• العنوان: ${addrParts}` : '',
+      mapPin ? `• رابط الموقع: ${mapPin}` : '',
+    ]
+      .filter((l, i, arr) => l !== '' || (arr[i - 1] !== '' && i > 0))
+      .join('\n');
+  }
+
+  return [
+    `Hello ${brandName}, I would like to place the following order via WhatsApp:`,
+    '',
+    ...lines,
+    '',
+    `• Subtotal: ${formatPrice(subtotal)}`,
+    discount > 0 ? `• Discount (${promoCode || ''}): -${formatPrice(discount)}` : '',
+    `• Shipping: ${shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}`,
+    `• Total: ${formatPrice(total)}`,
+    `• Country & Region: ${country.flag} ${country.nameEn}${zone ? ` - ${zone}` : ''}`,
+    customerName ? `• Customer: ${customerName}` : '',
+    customerPhone ? `• Phone: ${customerPhone}` : '',
+    addrParts ? `• Address: ${addrParts}` : '',
+    mapPin ? `• Google Maps Pin: ${mapPin}` : '',
+  ]
+    .filter((l, i, arr) => l !== '' || (arr[i - 1] !== '' && i > 0))
+    .join('\n');
+}
+
+export function formatConfirmedOrderWhatsAppMessage(params: {
+  isRtl: boolean;
+  brandName: string;
+  order: Order;
+  zone?: string;
+}): string {
+  const { isRtl, brandName, order, zone } = params;
+  const symbol = order.currencySymbol || '$';
+  const itemsText = order.items
+    .map((item, idx) => `${idx + 1}. ${item.name} (${item.size}) x${item.quantity}`)
+    .join('\n');
+  const mapPin =
+    typeof order.shippingAddress.lat === 'number' && typeof order.shippingAddress.lng === 'number'
+      ? `https://www.google.com/maps?q=${order.shippingAddress.lat},${order.shippingAddress.lng}`
+      : '';
+
+  if (isRtl) {
+    return [
+      `تأكيد طلب من ${brandName}`,
+      `• رقم الطلب: ${order.orderNumber}`,
+      `• العميل: ${order.customerName}`,
+      order.customerPhone ? `• الهاتف: ${order.customerPhone}` : '',
+      zone ? `• المنطقة: ${zone}` : '',
+      `• العنوان: ${order.shippingAddress.street}, ${order.shippingAddress.city}, ${order.shippingAddress.country}`,
+      mapPin ? `• الخريطة: ${mapPin}` : '',
+      `• الدفع: ${order.paymentSummary}`,
+      `• الإجمالي: ${symbol} ${order.total}`,
+      '',
+      itemsText,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  return [
+    `Order Confirmation — ${brandName}`,
+    `• Order #: ${order.orderNumber}`,
+    `• Customer: ${order.customerName}`,
+    order.customerPhone ? `• Phone: ${order.customerPhone}` : '',
+    zone ? `• Region / Zone: ${zone}` : '',
+    `• Address: ${order.shippingAddress.street}, ${order.shippingAddress.city}, ${order.shippingAddress.country}`,
+    mapPin ? `• Maps Pin: ${mapPin}` : '',
+    `• Payment: ${order.paymentSummary}`,
+    `• Total: ${symbol} ${order.total}`,
+    '',
+    itemsText,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
