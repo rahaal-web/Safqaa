@@ -179,7 +179,25 @@ export async function seedInitialCatalog(force = false): Promise<void> {
     contactPhone: existingConfig?.contactPhone ?? '+20 100 000 0000',
     contactAddress: existingConfig?.contactAddress ?? 'Cairo · Riyadh · Dubai',
     socialLinks: existingConfig?.socialLinks ?? {},
-    homeSections: existingConfig?.homeSections ?? DEFAULT_HOME_SECTIONS,
+    homeSections: (existingConfig?.homeSections ?? DEFAULT_HOME_SECTIONS).map((sec) =>
+      sec.id === 'categories'
+        ? {
+            ...sec,
+            buttonLabelEn:
+              sec.buttonLabelEn ||
+              existingConfig?.categoriesBtnLabelEn ||
+              'Safqa Categories',
+            buttonLabelAr:
+              sec.buttonLabelAr ||
+              existingConfig?.categoriesBtnLabelAr ||
+              'أقسام صفقة',
+            buttonColor:
+              sec.buttonColor || existingConfig?.categoriesBtnColor || '#DF1B33',
+            buttonStyle:
+              sec.buttonStyle || existingConfig?.categoriesBtnStyle || 'accent',
+          }
+        : sec
+    ),
     defaultCountryCode: existingConfig?.defaultCountryCode ?? 'EG',
     arabicFontName: existingConfig?.arabicFontName ?? 'Cairo',
     arabicFontUrl: existingConfig?.arabicFontUrl ?? '',
@@ -921,6 +939,32 @@ export async function deleteOfferAdmin(offerId: string): Promise<void> {
 
 export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedAt'>): Promise<void> {
   try {
+    const baseSections =
+      config.homeSections && config.homeSections.length > 0
+        ? config.homeSections
+        : DEFAULT_HOME_SECTIONS;
+    const btnLabelEn =
+      clampString(config.categoriesBtnLabelEn ?? 'Safqa Categories', 60) || 'Safqa Categories';
+    const btnLabelAr =
+      clampString(config.categoriesBtnLabelAr ?? 'أقسام صفقة', 60) || 'أقسام صفقة';
+    const btnColor = clampString(config.categoriesBtnColor ?? '#DF1B33', 20) || '#DF1B33';
+    const btnStyle =
+      config.categoriesBtnStyle === 'dark' || config.categoriesBtnStyle === 'soft'
+        ? config.categoriesBtnStyle
+        : 'accent';
+
+    const mergedSections = baseSections.slice(0, 20).map((sec) =>
+      sec.id === 'categories'
+        ? {
+            ...sec,
+            buttonLabelEn: btnLabelEn,
+            buttonLabelAr: btnLabelAr,
+            buttonColor: btnColor,
+            buttonStyle: btnStyle,
+          }
+        : sec
+    );
+
     await setDoc(doc(db, 'storeConfig', 'general'), {
       shippingFee: Number(config.shippingFee),
       freeShippingThreshold: Number(config.freeShippingThreshold),
@@ -939,7 +983,7 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       contactPhone: clampString(config.contactPhone ?? '', 40),
       contactAddress: clampString(config.contactAddress ?? '', 240),
       socialLinks: config.socialLinks || {},
-      homeSections: (config.homeSections || DEFAULT_HOME_SECTIONS).slice(0, 20),
+      homeSections: mergedSections,
       defaultCountryCode: clampString(config.defaultCountryCode || 'EG', 10),
       arabicFontName: clampString(config.arabicFontName ?? 'Cairo', 80),
       arabicFontUrl: clampString(config.arabicFontUrl ?? '', 1000),

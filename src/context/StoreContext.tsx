@@ -294,6 +294,10 @@ const DEFAULT_CONFIG: StoreConfig = {
   arabicFontUrl: '',
   englishFontName: 'Outfit',
   englishFontUrl: '',
+  categoriesBtnLabelEn: 'Safqa Categories',
+  categoriesBtnLabelAr: 'أقسام صفقة',
+  categoriesBtnColor: '#DF1B33',
+  categoriesBtnStyle: 'accent',
 };
 
 const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
@@ -859,13 +863,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setOffers(remoteOffers.length > 0 ? remoteOffers : LAUNCH_OFFERS);
 
       if (remoteConfig) {
+        const remoteSections =
+          remoteConfig.homeSections && remoteConfig.homeSections.length > 0
+            ? remoteConfig.homeSections
+            : DEFAULT_HOME_SECTIONS;
+        const catSec = remoteSections.find((s) => s.id === 'categories');
         setStoreConfig({
           ...DEFAULT_CONFIG,
           ...remoteConfig,
-          homeSections:
-            remoteConfig.homeSections && remoteConfig.homeSections.length > 0
-              ? remoteConfig.homeSections
-              : DEFAULT_HOME_SECTIONS,
+          homeSections: remoteSections,
+          categoriesBtnLabelEn:
+            catSec?.buttonLabelEn ||
+            remoteConfig.categoriesBtnLabelEn ||
+            DEFAULT_CONFIG.categoriesBtnLabelEn,
+          categoriesBtnLabelAr:
+            catSec?.buttonLabelAr ||
+            remoteConfig.categoriesBtnLabelAr ||
+            DEFAULT_CONFIG.categoriesBtnLabelAr,
+          categoriesBtnColor:
+            catSec?.buttonColor ||
+            remoteConfig.categoriesBtnColor ||
+            DEFAULT_CONFIG.categoriesBtnColor,
+          categoriesBtnStyle:
+            catSec?.buttonStyle ||
+            remoteConfig.categoriesBtnStyle ||
+            DEFAULT_CONFIG.categoriesBtnStyle,
         });
       }
     } catch (err) {

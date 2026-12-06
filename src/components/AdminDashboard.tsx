@@ -2,24 +2,35 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Banknote,
   BarChart3,
   Check,
+  Copy,
+  CreditCard,
   Edit3,
+  ExternalLink,
+  Eye,
   Globe,
   ImagePlus,
   LayoutGrid,
+  Mail,
   MapPin,
+  MessageCircle,
   Package,
   Palette,
+  Phone,
   Plus,
   RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Tag,
   Trash2,
   Type,
   Upload,
+  User,
   Users,
+  X,
 } from 'lucide-react';
 import { DEFAULT_HOME_SECTIONS, STUDIO_SNEAKER_IMAGES } from '../data/catalogSeed';
 import { useStore } from '../context/StoreContext';
@@ -47,6 +58,7 @@ import {
 } from '../services/firestoreService';
 import {
   AdminPermissionKey,
+  CategoriesButtonStyle,
   Category,
   CountrySetting,
   HomeSectionConfig,
@@ -63,9 +75,10 @@ import {
   UserRole,
 } from '../types/store';
 import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
-import { isSyntheticPhoneEmail } from '../utils/whatsapp';
+import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { StatusLabel } from './OrdersPage';
+import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
 
 type AdminTab =
@@ -332,6 +345,9 @@ export const AdminDashboard: React.FC = () => {
   // Orders & RBAC User Permission Editor State
   // -------------------------------------------------------------------------
   const [orderFilter, setOrderFilter] = useState<'All' | OrderStatus>('All');
+  const [orderSearchQuery, setOrderSearchQuery] = useState('');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [editingUserUid, setEditingUserUid] = useState<string | null>(null);
   const [editUserRole, setEditUserRole] = useState<UserRole>('customer');
   const [editUserPerms, setEditUserPerms] = useState<AdminPermissionKey[]>([]);
@@ -381,6 +397,19 @@ export const AdminDashboard: React.FC = () => {
   const [arabicFontUrl, setArabicFontUrl] = useState(storeConfig.arabicFontUrl || '');
   const [englishFontName, setEnglishFontName] = useState(storeConfig.englishFontName || 'Outfit');
   const [englishFontUrl, setEnglishFontUrl] = useState(storeConfig.englishFontUrl || '');
+  const [categoriesBtnLabelEn, setCategoriesBtnLabelEn] = useState(
+    storeConfig.categoriesBtnLabelEn || 'Safqa Categories'
+  );
+  const [categoriesBtnLabelAr, setCategoriesBtnLabelAr] = useState(
+    storeConfig.categoriesBtnLabelAr || 'أقسام صفقة'
+  );
+  const [categoriesBtnColor, setCategoriesBtnColor] = useState(
+    storeConfig.categoriesBtnColor || '#DF1B33'
+  );
+  const [categoriesBtnStyle, setCategoriesBtnStyle] = useState<CategoriesButtonStyle>(
+    storeConfig.categoriesBtnStyle || 'accent'
+  );
+  const [savingCatBtn, setSavingCatBtn] = useState(false);
   const [homeSections, setHomeSections] = useState<HomeSectionConfig[]>(
     storeConfig.homeSections && storeConfig.homeSections.length > 0
       ? storeConfig.homeSections
@@ -446,6 +475,10 @@ export const AdminDashboard: React.FC = () => {
     setArabicFontUrl(storeConfig.arabicFontUrl || '');
     setEnglishFontName(storeConfig.englishFontName || 'Outfit');
     setEnglishFontUrl(storeConfig.englishFontUrl || '');
+    setCategoriesBtnLabelEn(storeConfig.categoriesBtnLabelEn || 'Safqa Categories');
+    setCategoriesBtnLabelAr(storeConfig.categoriesBtnLabelAr || 'أقسام صفقة');
+    setCategoriesBtnColor(storeConfig.categoriesBtnColor || '#DF1B33');
+    setCategoriesBtnStyle(storeConfig.categoriesBtnStyle || 'accent');
     setHomeSections(
       storeConfig.homeSections && storeConfig.homeSections.length > 0
         ? [...storeConfig.homeSections].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -1037,10 +1070,159 @@ export const AdminDashboard: React.FC = () => {
     setHomeSections(copy.map((s, i) => ({ ...s, sortOrder: i + 1 })));
   };
 
-  const filteredOrders =
-    orderFilter === 'All'
-      ? adminOrders
-      : adminOrders.filter((o) => o.status === orderFilter);
+  const orderStatusCounts = useMemo(() => {
+    const counts: Record<'All' | OrderStatus, number> = {
+      All: adminOrders.length,
+      Pending: 0,
+      Confirmed: 0,
+      Shipped: 0,
+      Delivered: 0,
+      Cancelled: 0,
+    };
+    adminOrders.forEach((o) => {
+      counts[o.status] = (counts[o.status] || 0) + 1;
+    });
+    return counts;
+  }, [adminOrders]);
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearchQuery.trim().toLowerCase();
+    return adminOrders.filter((o) => {
+      if (orderFilter !== 'All' && o.status !== orderFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        o.orderNumber,
+        o.customerName,
+        o.customerPhone || '',
+        !isSyntheticPhoneEmail(o.customerEmail) ? o.customerEmail || '' : '',
+        o.shippingAddress.city,
+        o.shippingAddress.street,
+        ...o.items.map((i) => i.name),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [adminOrders, orderFilter, orderSearchQuery]);
+
+  const selectedOrder = useMemo(
+    () => (selectedOrderId ? adminOrders.find((o) => o.id === selectedOrderId) || null : null),
+    [adminOrders, selectedOrderId]
+  );
+
+  useEffect(() => {
+    if (!selectedOrderId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedOrderId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedOrderId]);
+
+  const formatOrderMoney = useCallback(
+    (ord: Order, amount: number) => {
+      if (ord.currencySymbol) {
+        return `${ord.currencySymbol} ${Number(amount || 0).toLocaleString(isAr ? 'ar-EG' : 'en-US')}`;
+      }
+      return formatPrice(amount);
+    },
+    [formatPrice, isAr]
+  );
+
+  const formatOrderTimestamp = useCallback(
+    (raw: unknown): string => {
+      if (!raw) return '';
+      let date: Date | null = null;
+      if (typeof raw === 'object' && raw !== null && 'toDate' in raw && typeof (raw as { toDate: () => Date }).toDate === 'function') {
+        date = (raw as { toDate: () => Date }).toDate();
+      } else if (typeof raw === 'object' && raw !== null && 'seconds' in raw) {
+        date = new Date(Number((raw as { seconds: number }).seconds) * 1000);
+      } else if (typeof raw === 'string' || typeof raw === 'number') {
+        date = new Date(raw);
+      }
+      if (!date || Number.isNaN(date.getTime())) return '';
+      return date.toLocaleString(isAr ? 'ar-EG' : 'en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    },
+    [isAr]
+  );
+
+  const handleAdminOrderStatusChange = useCallback(
+    async (ord: Order, nextStatus: OrderStatus) => {
+      setUpdatingOrderId(ord.id);
+      try {
+        await updateOrderStatusAdmin(ord.id, nextStatus);
+        setAdminOrders((prev) =>
+          prev.map((item) => (item.id === ord.id ? { ...item, status: nextStatus } : item))
+        );
+        showToast(
+          isAr
+            ? `تم تحديث حالة الطلب ${ord.orderNumber} إلى ${t.statuses[nextStatus]}.`
+            : `Order ${ord.orderNumber} updated to ${t.statuses[nextStatus]}.`,
+          'success'
+        );
+      } catch {
+        showToast(
+          isAr ? 'تعذر تحديث حالة الطلب.' : 'Failed to update order status.',
+          'error'
+        );
+      } finally {
+        setUpdatingOrderId(null);
+      }
+    },
+    [isAr, showToast, t.statuses]
+  );
+
+  const handleCopyOrderSummary = useCallback(
+    async (ord: Order) => {
+      const addr = [
+        ord.shippingAddress.street,
+        ord.shippingAddress.building ? (isAr ? `مبنى ${ord.shippingAddress.building}` : `Bldg ${ord.shippingAddress.building}`) : '',
+        ord.shippingAddress.apartment ? (isAr ? `شقة ${ord.shippingAddress.apartment}` : `Apt ${ord.shippingAddress.apartment}`) : '',
+        ord.shippingAddress.city,
+        ord.shippingAddress.country,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      const mapPin =
+        typeof ord.shippingAddress.lat === 'number' && typeof ord.shippingAddress.lng === 'number'
+          ? `https://www.google.com/maps?q=${ord.shippingAddress.lat},${ord.shippingAddress.lng}`
+          : '';
+      const lines = [
+        `${isAr ? 'طلب رقم' : 'Order'}: ${ord.orderNumber} (${t.statuses[ord.status]})`,
+        `${isAr ? 'العميل' : 'Customer'}: ${ord.customerName}`,
+        ord.customerPhone || ord.shippingAddress.phone
+          ? `${isAr ? 'الهاتف' : 'Phone'}: ${ord.customerPhone || ord.shippingAddress.phone}`
+          : '',
+        `${isAr ? 'العنوان' : 'Address'}: ${addr}`,
+        ord.shippingAddress.landmark ? `${isAr ? 'علامة مميزة' : 'Landmark'}: ${ord.shippingAddress.landmark}` : '',
+        mapPin ? `${isAr ? 'الخريطة' : 'Map'}: ${mapPin}` : '',
+        `${isAr ? 'الدفع' : 'Payment'}: ${ord.paymentSummary}`,
+        '',
+        ...(ord.items || []).map(
+          (i, idx) =>
+            `${idx + 1}. ${i.name} | ${i.size} | ${i.colorName} | ×${i.quantity} = ${formatOrderMoney(ord, i.price * i.quantity)}`
+        ),
+        '',
+        `${isAr ? 'الإجمالي' : 'Total'}: ${formatOrderMoney(ord, ord.total)}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      try {
+        await navigator.clipboard.writeText(lines);
+        showToast(isAr ? 'تم نسخ ملخص الطلب.' : 'Order summary copied.', 'success');
+      } catch {
+        showToast(isAr ? 'تعذر النسخ التلقائي.' : 'Unable to copy automatically.', 'error');
+      }
+    },
+    [formatOrderMoney, isAr, showToast, t.statuses]
+  );
 
   const selectedCatObjForProduct = categories.find(
     (c) => c.id === pCategoryId || c.nameEn === pCategoryId
@@ -1881,7 +2063,7 @@ export const AdminDashboard: React.FC = () => {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display font-bold text-xl text-[#111114]">
-              {isAr ? 'إدارة الأقسام الديناميكية' : 'Dynamic Categories'}
+              {isAr ? 'إدارة الأقسام وزر «أقسام صفقة»' : 'Dynamic Categories & Button Settings'}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1920,6 +2102,211 @@ export const AdminDashboard: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {hasPermission('manageWebsiteSettings') && (
+            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-display font-bold text-base sm:text-lg text-[#111114] flex items-center gap-2">
+                    <Palette className="w-4 h-4 text-[#DF1B33]" />
+                    <span>
+                      {isAr
+                        ? 'تخصيص زر الأقسام واسمه وشكله'
+                        : 'Customize Categories Button Name & Style'}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {isAr
+                      ? 'غيّر اسم الزر ولونه وشكله كما يظهر للعملاء في المتجر.'
+                      : 'Edit the button label, color, and style displayed in the storefront.'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 bg-[#F5F5F7] px-4 py-2.5 rounded-2xl">
+                  <span className="text-[11px] font-semibold text-neutral-500">
+                    {isAr ? 'معاينة:' : 'Preview:'}
+                  </span>
+                  <SafqaCategoriesButton
+                    variant="preview"
+                    previewOverride={{
+                      labelEn: categoriesBtnLabelEn,
+                      labelAr: categoriesBtnLabelAr,
+                      color: categoriesBtnColor,
+                      style: categoriesBtnStyle,
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    {isAr ? 'اسم الزر (عربي)' : 'Button Name (AR)'}
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    maxLength={60}
+                    value={categoriesBtnLabelAr}
+                    onChange={(e) => setCategoriesBtnLabelAr(e.target.value)}
+                    placeholder="أقسام صفقة"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    {isAr ? 'اسم الزر (إنجليزي)' : 'Button Name (EN)'}
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={categoriesBtnLabelEn}
+                    onChange={(e) => setCategoriesBtnLabelEn(e.target.value)}
+                    placeholder="Safqa Categories"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    {isAr ? 'نمط الزر' : 'Button Style'}
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5 bg-[#F5F5F7] p-1 rounded-xl">
+                    {(
+                      [
+                        { id: 'accent', ar: 'ملوّن', en: 'Filled' },
+                        { id: 'dark', ar: 'داكن', en: 'Dark' },
+                        { id: 'soft', ar: 'ناعم', en: 'Soft' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setCategoriesBtnStyle(opt.id)}
+                        className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          categoriesBtnStyle === opt.id
+                            ? 'bg-white text-[#111114] shadow-xs'
+                            : 'text-neutral-500 hover:text-[#111114]'
+                        }`}
+                      >
+                        {isAr ? opt.ar : opt.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    {isAr ? 'لون الزر' : 'Button Color'}
+                  </label>
+                  <div className="flex items-center justify-between gap-2 bg-[#F5F5F7] px-3 py-2 rounded-xl">
+                    <div className="flex items-center gap-1.5">
+                      {['#DF1B33', '#111114', '#2563EB', '#059669', '#D97706', '#7C3AED'].map(
+                        (sw) => (
+                          <button
+                            key={sw}
+                            type="button"
+                            onClick={() => setCategoriesBtnColor(sw)}
+                            aria-label={`Color ${sw}`}
+                            style={{ backgroundColor: sw }}
+                            className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
+                              categoriesBtnColor.toLowerCase() === sw.toLowerCase()
+                                ? 'ring-2 ring-offset-2 ring-[#111114] scale-110'
+                                : 'opacity-80 hover:opacity-100'
+                            }`}
+                          />
+                        )
+                      )}
+                    </div>
+                    <input
+                      type="color"
+                      value={categoriesBtnColor}
+                      onChange={(e) => setCategoriesBtnColor(e.target.value)}
+                      className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent shrink-0"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoriesBtnLabelAr('أقسام صفقة');
+                    setCategoriesBtnLabelEn('Safqa Categories');
+                    setCategoriesBtnColor('#DF1B33');
+                    setCategoriesBtnStyle('accent');
+                  }}
+                  className="px-4 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-semibold text-neutral-700 cursor-pointer"
+                >
+                  {isAr ? 'استعادة الافتراضي' : 'Reset Default'}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingCatBtn}
+                  onClick={async () => {
+                    setSavingCatBtn(true);
+                    try {
+                      await updateStoreConfigAdmin({
+                        shippingFee: storeConfig.shippingFee,
+                        freeShippingThreshold: storeConfig.freeShippingThreshold,
+                        seeded: catalogSeeded,
+                        brandNameEn: storeConfig.brandNameEn || 'Safqa',
+                        brandNameAr: storeConfig.brandNameAr || 'صفقة',
+                        browserTitleEn: storeConfig.browserTitleEn || 'Safqa · Multi-Category Store',
+                        browserTitleAr: storeConfig.browserTitleAr || 'صفقة · متجر صفقة الشامل',
+                        defaultPageTitleEn: storeConfig.defaultPageTitleEn || 'Shop Smart Deals',
+                        defaultPageTitleAr: storeConfig.defaultPageTitleAr || 'تسوق أفضل العروض',
+                        siteDescriptionEn: storeConfig.siteDescriptionEn || '',
+                        siteDescriptionAr: storeConfig.siteDescriptionAr || '',
+                        logoUrl: storeConfig.logoUrl || '',
+                        faviconUrl: storeConfig.faviconUrl || '',
+                        contactEmail: storeConfig.contactEmail || '',
+                        contactPhone: storeConfig.contactPhone || '',
+                        contactAddress: storeConfig.contactAddress || '',
+                        socialLinks: storeConfig.socialLinks || {},
+                        homeSections:
+                          storeConfig.homeSections && storeConfig.homeSections.length > 0
+                            ? storeConfig.homeSections
+                            : DEFAULT_HOME_SECTIONS,
+                        defaultCountryCode: storeConfig.defaultCountryCode || 'EG',
+                        arabicFontName: storeConfig.arabicFontName || 'Cairo',
+                        arabicFontUrl: storeConfig.arabicFontUrl || '',
+                        englishFontName: storeConfig.englishFontName || 'Outfit',
+                        englishFontUrl: storeConfig.englishFontUrl || '',
+                        categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqa Categories',
+                        categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
+                        categoriesBtnColor: categoriesBtnColor.trim() || '#DF1B33',
+                        categoriesBtnStyle,
+                      });
+                      await refreshCatalog();
+                      showToast(
+                        isAr
+                          ? 'تم حفظ اسم وشكل زر الأقسام بنجاح.'
+                          : 'Categories button settings saved!',
+                        'success'
+                      );
+                    } catch {
+                      showToast(
+                        isAr ? 'فشل حفظ إعدادات الزر.' : 'Failed to save button settings.',
+                        'error'
+                      );
+                    } finally {
+                      setSavingCatBtn(false);
+                    }
+                  }}
+                  className="px-5 py-2.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {savingCatBtn
+                    ? t.auth.pleaseWait
+                    : isAr
+                    ? 'حفظ إعدادات الزر'
+                    : 'Save Button Settings'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {showCatForm && (
             <form
@@ -2499,107 +2886,182 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 5: ORDERS */}
       {tab === 'orders' && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            {(['All', 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'] as const).map(
-              (st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setOrderFilter(st)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
-                    orderFilter === st
-                      ? 'bg-[#DF1B33] text-white'
-                      : 'bg-[#F5F5F7] text-neutral-600'
-                  }`}
-                >
-                  {st === 'All' ? t.categories.All : t.statuses[st]}
-                </button>
-              )
-            )}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {(['All', 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'] as const).map(
+                (st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setOrderFilter(st)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                      orderFilter === st
+                        ? 'bg-[#DF1B33] text-white'
+                        : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
+                    }`}
+                  >
+                    <span>{st === 'All' ? t.categories.All : t.statuses[st]}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
+                        orderFilter === st
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white text-neutral-700'
+                      }`}
+                    >
+                      {orderStatusCounts[st]}
+                    </span>
+                  </button>
+                )
+              )}
+            </div>
+
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+              <input
+                type="text"
+                value={orderSearchQuery}
+                onChange={(e) => setOrderSearchQuery(e.target.value)}
+                placeholder={
+                  isAr
+                    ? 'بحث برقم الطلب، العميل، الهاتف، أو المنتج...'
+                    : 'Search order #, customer, phone, or item...'
+                }
+                className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+              />
+            </div>
           </div>
 
           {filteredOrders.length === 0 ? (
             <div className="bg-[#F5F5F7] rounded-3xl p-10 text-center text-sm text-neutral-500">
-              {isAr ? 'لا توجد طلبات بهذه الحالة حتى الآن.' : 'No orders in this status yet.'}
+              {isAr ? 'لا توجد طلبات مطابقة حتى الآن.' : 'No matching orders yet.'}
             </div>
           ) : (
-            <div className="space-y-4">
-              {filteredOrders.map((ord) => (
-                <div
-                  key={ord.id}
-                  className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono font-bold text-sm text-[#111114]">
-                        {ord.orderNumber}
-                      </span>
-                      <StatusLabel status={ord.status} />
-                    </div>
-                    <p className="text-sm font-semibold text-[#111114]">
-                      {ord.customerName} (
-                      {(!isSyntheticPhoneEmail(ord.customerEmail) ? ord.customerEmail : '') ||
-                        ord.customerPhone}
-                      )
-                    </p>
-                    <p className="text-xs text-neutral-500">
-                      {ord.items.map((i) => `${i.name} (${i.size}) x${i.quantity}`).join(' · ')}
-                    </p>
-                    <p className="text-xs text-neutral-400">
-                      {isAr ? 'الشحن إلى:' : 'Ship to:'} {ord.shippingAddress.street}
-                      {ord.shippingAddress.building ? `, ${ord.shippingAddress.building}` : ''}
-                      {ord.shippingAddress.apartment
-                        ? `, ${ord.shippingAddress.apartment}`
-                        : ''}
-                      , {ord.shippingAddress.city}, {ord.shippingAddress.country} ·{' '}
-                      {ord.paymentSummary}
-                    </p>
-                    {typeof ord.shippingAddress.lat === 'number' &&
-                      typeof ord.shippingAddress.lng === 'number' && (
-                        <a
-                          href={`https://www.google.com/maps?q=${ord.shippingAddress.lat},${ord.shippingAddress.lng}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#DF1B33] hover:underline"
-                        >
-                          <MapPin className="w-3 h-3" />
-                          <span>
-                            {ord.shippingAddress.lat.toFixed(4)},{' '}
-                            {ord.shippingAddress.lng.toFixed(4)}
-                          </span>
-                        </a>
-                      )}
-                  </div>
+            <div className="space-y-3.5">
+              {filteredOrders.map((ord) => {
+                const totalUnits = ord.items.reduce((sum, i) => sum + (i.quantity || 1), 0);
+                const ordTime = formatOrderTimestamp(ord.createdAt);
+                const customerContact =
+                  ord.customerPhone ||
+                  ord.shippingAddress.phone ||
+                  (!isSyntheticPhoneEmail(ord.customerEmail) ? ord.customerEmail : '') ||
+                  '';
 
-                  <div className="flex items-center gap-4">
-                    <span className="font-display font-extrabold text-lg text-[#DF1B33] tabular-nums">
-                      {ord.currencySymbol
-                        ? `${ord.currencySymbol} ${ord.total}`
-                        : formatPrice(ord.total)}
-                    </span>
-                    <select
-                      value={ord.status}
-                      onChange={async (e) => {
-                        await updateOrderStatusAdmin(ord.id, e.target.value as OrderStatus);
-                        await loadAdminRecords();
-                        showToast(
-                          isAr
-                            ? `تم تحديث حالة الطلب ${ord.orderNumber}.`
-                            : `Order ${ord.orderNumber} updated.`,
-                          'success'
-                        );
-                      }}
-                      className="px-4 py-2 rounded-full bg-[#F5F5F7] text-xs font-semibold text-[#111114] cursor-pointer"
-                    >
-                      <option value="Pending">{t.statuses.Pending}</option>
-                      <option value="Confirmed">{t.statuses.Confirmed}</option>
-                      <option value="Shipped">{t.statuses.Shipped}</option>
-                      <option value="Delivered">{t.statuses.Delivered}</option>
-                      <option value="Cancelled">{t.statuses.Cancelled}</option>
-                    </select>
+                return (
+                  <div
+                    key={ord.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setSelectedOrderId(ord.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedOrderId(ord.id);
+                      }
+                    }}
+                    className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 hover:border-[#DF1B33]/40 shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer group"
+                  >
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      {/* Item Thumbnail Stack */}
+                      <div className="relative flex items-center shrink-0">
+                        {ord.items.slice(0, 2).map((item, idx) => (
+                          <div
+                            key={`${ord.id}-thumb-${idx}`}
+                            className={`w-14 h-14 rounded-2xl bg-[#F5F5F7] border-2 border-white overflow-hidden shadow-xs ${
+                              idx > 0 ? '-ms-5' : ''
+                            }`}
+                          >
+                            <SneakerImage
+                              src={item.image}
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        ))}
+                        {ord.items.length > 2 && (
+                          <span className="-ms-3 w-7 h-7 rounded-full bg-[#111114] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
+                            +{ord.items.length - 2}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-sm text-[#111114]">
+                            {ord.orderNumber}
+                          </span>
+                          <StatusLabel status={ord.status} />
+                          <span className="px-2 py-0.5 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold text-neutral-700 tabular-nums">
+                            {totalUnits} {isAr ? 'قطعة' : totalUnits === 1 ? 'item' : 'items'}
+                          </span>
+                          {ordTime && (
+                            <span className="text-[11px] text-neutral-400">{ordTime}</span>
+                          )}
+                        </div>
+
+                        <p className="text-sm font-bold text-[#111114] truncate">
+                          {ord.customerName}
+                          {customerContact ? (
+                            <span className="font-normal text-neutral-500 text-xs ms-2" dir="ltr">
+                              {customerContact}
+                            </span>
+                          ) : null}
+                        </p>
+
+                        <p className="text-xs text-neutral-600 line-clamp-1">
+                          {ord.items
+                            .map((i) => `${i.name} (${i.size} · ${i.colorName}) ×${i.quantity}`)
+                            .join(' · ')}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-400">
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-[#DF1B33]" />
+                            {ord.shippingAddress.city}, {ord.shippingAddress.country}
+                          </span>
+                          <span>·</span>
+                          <span>{ord.paymentSummary}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-100">
+                      <span className="font-display font-extrabold text-lg text-[#DF1B33] tabular-nums">
+                        {formatOrderMoney(ord, ord.total)}
+                      </span>
+
+                      <div
+                        className="flex items-center gap-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderId(ord.id)}
+                          className="px-3.5 py-2 rounded-full bg-[#111114] group-hover:bg-[#DF1B33] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'عرض التفاصيل' : 'View'}</span>
+                        </button>
+
+                        <select
+                          value={ord.status}
+                          disabled={updatingOrderId === ord.id}
+                          onChange={(e) =>
+                            void handleAdminOrderStatusChange(ord, e.target.value as OrderStatus)
+                          }
+                          aria-label={isAr ? 'حالة الطلب' : 'Order status'}
+                          className="px-3.5 py-2 rounded-full bg-[#F5F5F7] text-xs font-semibold text-[#111114] cursor-pointer disabled:opacity-60"
+                        >
+                          <option value="Pending">{t.statuses.Pending}</option>
+                          <option value="Confirmed">{t.statuses.Confirmed}</option>
+                          <option value="Shipped">{t.statuses.Shipped}</option>
+                          <option value="Delivered">{t.statuses.Delivered}</option>
+                          <option value="Cancelled">{t.statuses.Cancelled}</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -3280,6 +3742,29 @@ export const AdminDashboard: React.FC = () => {
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
                 />
               </div>
+              <div>
+                <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  {isAr ? 'اسم زر الأقسام (EN)' : 'Categories Button Name (EN)'}
+                </label>
+                <input
+                  type="text"
+                  value={categoriesBtnLabelEn}
+                  onChange={(e) => setCategoriesBtnLabelEn(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  {isAr ? 'اسم زر الأقسام (AR)' : 'Categories Button Name (AR)'}
+                </label>
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={categoriesBtnLabelAr}
+                  onChange={(e) => setCategoriesBtnLabelAr(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3694,6 +4179,10 @@ export const AdminDashboard: React.FC = () => {
                       arabicFontUrl: arabicFontUrl.trim(),
                       englishFontName: englishFontName.trim() || 'Outfit',
                       englishFontUrl: englishFontUrl.trim(),
+                      categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqa Categories',
+                      categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
+                      categoriesBtnColor: categoriesBtnColor.trim() || '#DF1B33',
+                      categoriesBtnStyle,
                     });
                     await refreshCatalog();
                     showToast(
@@ -3721,6 +4210,348 @@ export const AdminDashboard: React.FC = () => {
                   ? 'حفظ إعدادات الموقع بالكامل'
                   : 'Save All Website Settings'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* RICH ORDER DETAILS MODAL */}
+      {selectedOrder && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setSelectedOrderId(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-order-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-neutral-100"
+          >
+            {/* Sticky Modal Header */}
+            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md px-5 sm:px-7 py-4 border-b border-neutral-100 flex items-center justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2
+                    id="admin-order-modal-title"
+                    className="font-mono font-extrabold text-base sm:text-lg text-[#111114]"
+                  >
+                    {selectedOrder.orderNumber}
+                  </h2>
+                  <StatusLabel status={selectedOrder.status} />
+                </div>
+                {formatOrderTimestamp(selectedOrder.createdAt) && (
+                  <p className="text-xs text-neutral-500">
+                    {formatOrderTimestamp(selectedOrder.createdAt)}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyOrderSummary(selectedOrder)}
+                  className="px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[#111114] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{isAr ? 'نسخ الملخص' : 'Copy'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderId(null)}
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
+                  className="w-9 h-9 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[#111114] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 sm:p-7 space-y-6">
+              {/* 1. Quick Status Controls */}
+              <div className="bg-[#F5F5F7] rounded-2xl p-4 space-y-2.5">
+                <span className="text-xs font-bold text-neutral-600 block">
+                  {isAr ? 'تحديث حالة الطلب سريعاً' : 'Quick Order Status Update'}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {(['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'] as OrderStatus[]).map(
+                    (st) => {
+                      const active = selectedOrder.status === st;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          disabled={updatingOrderId === selectedOrder.id || active}
+                          onClick={() => void handleAdminOrderStatusChange(selectedOrder, st)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-default ${
+                            active
+                              ? st === 'Cancelled'
+                                ? 'bg-[#DF1B33] text-white shadow-xs'
+                                : 'bg-[#111114] text-white shadow-xs'
+                              : 'bg-white text-neutral-700 hover:bg-neutral-200'
+                          }`}
+                        >
+                          {t.statuses[st]}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              </div>
+
+              {/* 2. Customer Info & Direct Contact */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-neutral-100 p-4 space-y-3 bg-white">
+                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
+                    <User className="w-4 h-4 text-[#DF1B33]" />
+                    <span>{isAr ? 'بيانات العميل' : 'Customer Details'}</span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="font-display font-bold text-base text-[#111114]">
+                      {selectedOrder.customerName}
+                    </p>
+                    {(selectedOrder.customerPhone || selectedOrder.shippingAddress.phone) && (
+                      <p className="text-sm text-neutral-700 flex items-center gap-2">
+                        <Phone className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                        <span dir="ltr" className="font-mono">
+                          {selectedOrder.customerPhone || selectedOrder.shippingAddress.phone}
+                        </span>
+                      </p>
+                    )}
+                    {selectedOrder.customerEmail &&
+                      !isSyntheticPhoneEmail(selectedOrder.customerEmail) && (
+                        <p className="text-xs text-neutral-500 flex items-center gap-2 truncate">
+                          <Mail className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                          <span dir="ltr" className="truncate">
+                            {selectedOrder.customerEmail}
+                          </span>
+                        </p>
+                      )}
+                  </div>
+
+                  {/* Quick Contact Actions */}
+                  {(() => {
+                    const rawPhone =
+                      selectedOrder.customerPhone || selectedOrder.shippingAddress.phone || '';
+                    const waDigits = extractWhatsAppDigits(rawPhone);
+                    const waText = encodeURIComponent(
+                      isAr
+                        ? `مرحباً ${selectedOrder.customerName}، بخصوص طلبك رقم ${selectedOrder.orderNumber} من متجر صفقة (${t.statuses[selectedOrder.status]}).`
+                        : `Hello ${selectedOrder.customerName}, regarding your order ${selectedOrder.orderNumber} (${t.statuses[selectedOrder.status]}).`
+                    );
+                    if (!rawPhone && !waDigits) return null;
+                    return (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {rawPhone && (
+                          <a
+                            href={`tel:${rawPhone}`}
+                            className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] hover:bg-neutral-200 text-[#111114] text-xs font-semibold inline-flex items-center gap-1.5"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>{isAr ? 'اتصال' : 'Call'}</span>
+                          </a>
+                        )}
+                        {waDigits && (
+                          <a
+                            href={`https://wa.me/${waDigits}?text=${waText}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>{isAr ? 'مراسلة واتساب' : 'WhatsApp'}</span>
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* 3. Delivery Address & GPS Pin */}
+                <div className="rounded-2xl border border-neutral-100 p-4 space-y-3 bg-white">
+                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
+                    <MapPin className="w-4 h-4 text-[#DF1B33]" />
+                    <span>{isAr ? 'عنوان التوصيل' : 'Delivery Address'}</span>
+                  </div>
+
+                  <div className="text-sm text-[#111114] space-y-1">
+                    <p className="font-semibold">
+                      {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.country}
+                    </p>
+                    <p className="text-xs text-neutral-600 leading-relaxed">
+                      {selectedOrder.shippingAddress.street}
+                      {selectedOrder.shippingAddress.building
+                        ? ` · ${isAr ? 'مبنى' : 'Bldg'} ${selectedOrder.shippingAddress.building}`
+                        : ''}
+                      {selectedOrder.shippingAddress.apartment
+                        ? ` · ${isAr ? 'شقة/دور' : 'Apt/Floor'} ${selectedOrder.shippingAddress.apartment}`
+                        : ''}
+                    </p>
+                    {selectedOrder.shippingAddress.landmark && (
+                      <p className="text-xs text-neutral-500">
+                        <span className="font-semibold">
+                          {isAr ? 'علامة مميزة:' : 'Landmark:'}
+                        </span>{' '}
+                        {selectedOrder.shippingAddress.landmark}
+                      </p>
+                    )}
+                    {selectedOrder.shippingAddress.postalCode && (
+                      <p className="text-xs text-neutral-500">
+                        <span className="font-semibold">
+                          {isAr ? 'الرمز البريدي:' : 'Postal Code:'}
+                        </span>{' '}
+                        {selectedOrder.shippingAddress.postalCode}
+                      </p>
+                    )}
+                  </div>
+
+                  {typeof selectedOrder.shippingAddress.lat === 'number' &&
+                    typeof selectedOrder.shippingAddress.lng === 'number' && (
+                      <a
+                        href={`https://www.google.com/maps?q=${selectedOrder.shippingAddress.lat},${selectedOrder.shippingAddress.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs font-semibold"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'فتح الموقع على الخريطة' : 'Open Pin on Google Maps'}</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                </div>
+              </div>
+
+              {/* 4. Ordered Items Breakdown (What the Customer Wants!) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
+                    <Package className="w-4 h-4 text-[#DF1B33]" />
+                    <span>
+                      {isAr
+                        ? `المنتجات المطلوبة (${selectedOrder.items.reduce((s, i) => s + (i.quantity || 1), 0)} قطعة)`
+                        : `What the Customer Ordered (${selectedOrder.items.reduce((s, i) => s + (i.quantity || 1), 0)} items)`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="divide-y divide-neutral-100 rounded-2xl border border-neutral-100 bg-white overflow-hidden">
+                  {selectedOrder.items.map((item, idx) => {
+                    const catalogProduct = products.find((p) => p.id === item.productId);
+                    return (
+                      <div
+                        key={`${selectedOrder.id}-item-${item.productId}-${idx}`}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0 border border-neutral-100">
+                            <SneakerImage
+                              src={item.image}
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+
+                          <div className="space-y-1.5 min-w-0">
+                            <p className="font-display font-bold text-sm sm:text-base text-[#111114]">
+                              {item.name}
+                            </p>
+                            {catalogProduct?.sku && (
+                              <p className="font-mono text-[11px] text-neutral-400">
+                                SKU: {catalogProduct.sku}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-[#111114]">
+                                {isAr ? 'المقاس / الخيار:' : 'Option:'} {item.size}
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-[#111114] inline-flex items-center gap-1.5">
+                                <span
+                                  className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                                  style={{ backgroundColor: item.colorHex || '#111114' }}
+                                />
+                                <span>{item.colorName}</span>
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-red-50 text-[#DF1B33] text-xs font-bold tabular-nums">
+                                {isAr ? 'الكمية:' : 'Qty:'} ×{item.quantity}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0 ps-22 sm:ps-0">
+                          <span className="text-xs text-neutral-400 tabular-nums">
+                            {formatOrderMoney(selectedOrder, item.price)} × {item.quantity}
+                          </span>
+                          <span className="font-display font-extrabold text-base text-[#111114] tabular-nums">
+                            {formatOrderMoney(selectedOrder, item.price * item.quantity)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 5. Payment & Financial Summary */}
+              <div className="rounded-2xl bg-[#F5F5F7] p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-neutral-200/80">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#111114]">
+                    {selectedOrder.paymentMethod === 'cod' ? (
+                      <Banknote className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <CreditCard className="w-4 h-4 text-[#DF1B33]" />
+                    )}
+                    <span>
+                      {isAr ? 'طريقة الدفع:' : 'Payment Method:'}{' '}
+                      {selectedOrder.paymentMethod === 'cod'
+                        ? t.checkout.cod
+                        : selectedOrder.paymentMethod === 'paypal'
+                        ? t.checkout.paypal
+                        : t.checkout.creditCard}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-neutral-500">{selectedOrder.paymentSummary}</span>
+                    {selectedOrder.promoCode && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#111114] text-white font-mono text-[11px] font-bold">
+                        {selectedOrder.promoCode}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 text-sm">
+                  <div className="flex justify-between text-neutral-600">
+                    <span>{t.cart.subtotal}</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatOrderMoney(selectedOrder, selectedOrder.subtotal)}
+                    </span>
+                  </div>
+                  {selectedOrder.discount > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>{t.checkout.discount}</span>
+                      <span className="font-semibold tabular-nums">
+                        -{formatOrderMoney(selectedOrder, selectedOrder.discount)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-neutral-600">
+                    <span>{t.cart.shipping}</span>
+                    <span className="font-semibold tabular-nums">
+                      {selectedOrder.shippingFee === 0
+                        ? t.cart.free
+                        : formatOrderMoney(selectedOrder, selectedOrder.shippingFee)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-neutral-200/80 text-base font-extrabold text-[#111114]">
+                    <span>{t.cart.total}</span>
+                    <span className="text-[#DF1B33] text-lg tabular-nums">
+                      {formatOrderMoney(selectedOrder, selectedOrder.total)}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

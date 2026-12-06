@@ -265,6 +265,10 @@ export interface HomeSectionConfig {
   id: HomeSectionId;
   enabled: boolean;
   sortOrder: number;
+  buttonLabelEn?: string;
+  buttonLabelAr?: string;
+  buttonColor?: string;
+  buttonStyle?: CategoriesButtonStyle;
 }
 
 export interface SocialLinks {
@@ -274,6 +278,8 @@ export interface SocialLinks {
   twitter?: string;
   whatsapp?: string;
 }
+
+export type CategoriesButtonStyle = 'accent' | 'dark' | 'soft';
 
 export interface StoreConfig {
   shippingFee: number;
@@ -299,6 +305,10 @@ export interface StoreConfig {
   arabicFontUrl?: string;
   englishFontName?: string;
   englishFontUrl?: string;
+  categoriesBtnLabelEn?: string;
+  categoriesBtnLabelAr?: string;
+  categoriesBtnColor?: string;
+  categoriesBtnStyle?: CategoriesButtonStyle;
   updatedAt?: unknown;
 }
 

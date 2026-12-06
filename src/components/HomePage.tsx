@@ -15,6 +15,7 @@ import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category, HomeSectionId } from '../types/store';
 import { renderCategoryIcon } from '../utils/categoryIcons';
 import { ProductCard } from './ProductCard';
+import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
 
 const CategoryCardVisual: React.FC<{ cat: Category }> = ({ cat }) => {
@@ -540,23 +541,27 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-8">
-      {/* Top Bar: Search + Delivery Location */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <button
-          type="button"
-          onClick={() => navigate('location')}
-          className="inline-flex items-center justify-between sm:justify-start gap-2.5 px-4 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200/80 transition-colors text-xs font-semibold text-[#111114] shrink-0 cursor-pointer"
-        >
-          <span className="inline-flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-[#DF1B33] shrink-0" />
-            <span className="text-neutral-500">{t.nav.deliverTo}:</span>
-            <span>
-              {selectedCountry.flag}{' '}
-              {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
-              {defaultAddr?.city ? ` · ${defaultAddr.city}` : ''}
+      {/* Top Bar: Delivery Location + Safqa Categories Button + Search */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('location')}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-between sm:justify-start gap-2 px-4 py-2.5 h-11 rounded-full bg-[#F5F5F7] hover:bg-neutral-200/80 transition-colors text-xs font-semibold text-[#111114] shrink-0 cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <MapPin className="w-4 h-4 text-[#DF1B33] shrink-0" />
+              <span className="text-neutral-500 hidden lg:inline">{t.nav.deliverTo}:</span>
+              <span className="truncate max-w-[140px]">
+                {selectedCountry.flag}{' '}
+                {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
+                {defaultAddr?.city ? ` · ${defaultAddr.city}` : ''}
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+
+          <SafqaCategoriesButton variant="bar" className="shrink-0" />
+        </div>
 
         <form onSubmit={handleSearchSubmit} className="relative flex-1">
           <Search className="w-4 h-4 text-neutral-400 absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />

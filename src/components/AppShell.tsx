@@ -22,6 +22,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
+import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -97,8 +98,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     );
   }
 
+  const categoriesBtnLabel = isRtl
+    ? storeConfig.categoriesBtnLabelAr?.trim() || 'أقسام صفقة'
+    : storeConfig.categoriesBtnLabelEn?.trim() || 'Safqa Categories';
+  const categoriesBtnColor = storeConfig.categoriesBtnColor?.trim() || '#DF1B33';
+
   const pageTitles: Record<string, string> = {
-    collections: t.nav.collections,
+    collections: categoriesBtnLabel,
     product: t.product.specs,
     offer: t.home.featuredDrop,
     location: t.nav.selectLocation,
@@ -162,17 +168,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             >
               {t.nav.home}
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('collections', { category: 'All' })}
-              className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
-                currentPage === 'collections'
-                  ? 'text-[#111114] border-[#DF1B33] font-semibold'
-                  : 'border-transparent hover:text-[#111114]'
-              }`}
-            >
-              {t.nav.collections}
-            </button>
+            <SafqaCategoriesButton variant="header" />
             <button
               type="button"
               onClick={() => navigate('search')}
@@ -389,10 +385,27 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 </span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  navigate('collections', { category: 'All' });
+                }}
+                style={{ backgroundColor: categoriesBtnColor }}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-white shadow-sm cursor-pointer"
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <LayoutGrid className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{categoriesBtnLabel}</span>
+                </span>
+                <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded-full tabular-nums">
+                  {activeCategories.length}
+                </span>
+              </button>
+
               <div className="space-y-1">
                 {[
                   { label: t.nav.home, page: 'home' as const, icon: Home },
-                  { label: t.nav.collections, page: 'collections' as const, icon: LayoutGrid },
                   { label: t.nav.search, page: 'search' as const, icon: Search },
                   { label: t.nav.wishlist, page: 'wishlist' as const, icon: Heart },
                   { label: t.nav.cart, page: 'cart' as const, icon: ShoppingBag },

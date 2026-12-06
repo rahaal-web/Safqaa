@@ -15,10 +15,15 @@ export const CollectionsPage: React.FC = () => {
     setCollectionsSort,
     productMatchesCategory,
     getCategoryLabel,
+    storeConfig,
     goBack,
     t,
     isRtl,
   } = useStore();
+
+  const categoriesTitle = isRtl
+    ? storeConfig.categoriesBtnLabelAr?.trim() || 'أقسام صفقة'
+    : storeConfig.categoriesBtnLabelEn?.trim() || 'Safqa Categories';
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
@@ -85,7 +90,7 @@ export const CollectionsPage: React.FC = () => {
           <div>
             <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
               {selectedCategory === 'All'
-                ? t.collections.title
+                ? categoriesTitle
                 : getCategoryLabel(selectedCategory)}
             </h1>
             <p className="text-sm text-neutral-500 mt-0.5 tabular-nums">
