@@ -50,6 +50,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   const {
     user,
     userProfile,
+    profileReady,
     isUserVerified,
     authLoading,
     activeCountries,
@@ -90,7 +91,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
   // Phone + Password state
   const regCountries = activeCountries.filter((c) => c.allowRegistration);
-  const dialCountryOptions = regCountries.length > 0 ? regCountries : activeCountries;
+  const dialCountryOptions =
+    mode === 'login'
+      ? activeCountries
+      : regCountries.length > 0
+      ? regCountries
+      : activeCountries;
   const [dialCountryCode, setDialCountryCode] = useState(
     dialCountryOptions[0]?.code || selectedCountry.code
   );
@@ -131,6 +137,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   };
 
   useEffect(() => {
+    if (!profileReady) return;
     if (!user || !isUserVerified) {
       if (!ACCOUNT_STAGES.includes(stage)) {
         setNavDirection(-1);
@@ -162,6 +169,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     isUserVerified,
     navigate,
     needsRegionSelection,
+    profileReady,
     selectedCountry.code,
     selectedZone,
     stage,
@@ -674,10 +682,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
                       <button
                         type="submit"
-                        disabled={authLoading}
+                        disabled={authLoading || Boolean(user && !profileReady)}
                         className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
                       >
-                        {authLoading ? t.auth.pleaseWait : t.auth.signIn}
+                        {authLoading || Boolean(user && !profileReady)
+                          ? t.auth.pleaseWait
+                          : t.auth.signIn}
                       </button>
 
                       <div className="flex items-center gap-3 py-1 text-xs text-neutral-400">
@@ -688,7 +698,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
                       <button
                         type="button"
-                        disabled={authLoading}
+                        disabled={authLoading || Boolean(user && !profileReady)}
                         onClick={() => void signInWithGoogle()}
                         className="w-full min-h-[52px] px-5 rounded-2xl bg-[#111114] hover:bg-neutral-800 text-white text-sm font-semibold flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
                       >

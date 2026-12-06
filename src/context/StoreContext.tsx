@@ -140,6 +140,7 @@ interface StoreContextValue {
 
   // Auth, Profile & RBAC
   authReady: boolean;
+  profileReady: boolean;
   user: User | null;
   userProfile: UserProfile | null;
   isUserVerified: boolean;
@@ -418,6 +419,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Auth & RBAC state
   const [authReady, setAuthReady] = useState(false);
+  const [profileReady, setProfileReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -968,7 +970,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [activeCountries, countries, selectedCountryCode, storeConfig.defaultCountryCode]);
 
   const needsRegionSelection = useMemo(() => {
-    if (!authReady || !user) return false;
+    if (!authReady || !profileReady || !user) return false;
     if (!userProfile) return true;
     const profCode = (userProfile.countryCode || '').trim().toUpperCase();
     const matchedCountry = activeCountries.find((c) => c.code === profCode);
@@ -981,20 +983,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
     return false;
-  }, [activeCountries, authReady, selectedZone, user, userProfile]);
+  }, [activeCountries, authReady, profileReady, selectedZone, user, userProfile]);
 
   authGateRef.current = {
-    ready: authReady,
+    ready: authReady && profileReady,
     loggedIn: Boolean(user),
     needsRegion: needsRegionSelection,
   };
 
   useEffect(() => {
-    if (!authReady) return;
+    if (!authReady || !profileReady) return;
     if ((!user || needsRegionSelection) && currentPage !== 'splash' && currentPage !== 'auth') {
       navigate('auth', { replace: true });
     }
-  }, [authReady, currentPage, navigate, needsRegionSelection, user]);
+  }, [authReady, currentPage, navigate, needsRegionSelection, profileReady, user]);
 
   const selectRegion = useCallback(
     async (countryCode: string, zone: string) => {
@@ -1121,16 +1123,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Auth listener & Firestore user sync (supports Email, Google, and Phone OTP!)
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
-      setUser(fbUser);
       if (!fbUser) {
+        setUser(null);
         setUserProfile(null);
         setIsAdmin(false);
         setIsSuperAdmin(false);
         setAdminPermissions([]);
         setOrders([]);
+        setProfileReady(true);
         setAuthReady(true);
         return;
       }
+
+      setProfileReady(false);
+      setUser(fbUser);
 
       const verified = isAccountVerified(fbUser);
       try {
@@ -1231,6 +1237,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch (err) {
         console.error('Auth sync error:', err);
       } finally {
+        setProfileReady(true);
         setAuthReady(true);
       }
     });
@@ -1844,6 +1851,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setProfileSubView,
     goBack,
     authReady,
+    profileReady,
     user,
     userProfile,
     isUserVerified: isAccountVerified(user),
