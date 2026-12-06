@@ -1,0 +1,222 @@
+import React from 'react';
+import { ArrowLeft, ArrowRight, Heart, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { SneakerImage } from './SneakerImage';
+
+export const CartPage: React.FC = () => {
+  const {
+    cart,
+    cartSubtotal,
+    storeConfig,
+    wishlistIds,
+    toggleWishlist,
+    updateCartQuantity,
+    removeFromCart,
+    clearCart,
+    navigate,
+    user,
+    t,
+    isRtl,
+  } = useStore();
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+
+  const shippingFee =
+    cart.length === 0
+      ? 0
+      : cartSubtotal >= storeConfig.freeShippingThreshold
+      ? 0
+      : storeConfig.shippingFee;
+  const total = cartSubtotal + shippingFee;
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
+            {t.cart.title}
+          </h1>
+          <p className="text-sm text-neutral-500 mt-0.5 tabular-nums">
+            {cart.reduce((s, i) => s + i.quantity, 0)} {t.cart.items}
+          </p>
+        </div>
+        {cart.length > 0 && (
+          <button
+            type="button"
+            onClick={() => void clearCart()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-[#DF1B33] hover:text-[#DF1B33] transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>{t.cart.clearCart}</span>
+          </button>
+        )}
+      </div>
+
+      {cart.length === 0 ? (
+        <div className="bg-[#F5F5F7] rounded-3xl p-12 text-center space-y-4">
+          <div className="w-14 h-14 rounded-full bg-white mx-auto flex items-center justify-center text-[#111114] shadow-xs">
+            <ShoppingBag className="w-6 h-6" />
+          </div>
+          <h2 className="font-display font-bold text-xl text-[#111114]">
+            {t.cart.emptyTitle}
+          </h2>
+          <p className="text-sm text-neutral-500 max-w-sm mx-auto">
+            {t.cart.emptyDesc}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('collections')}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold hover:bg-[#C21429] transition-colors cursor-pointer"
+          >
+            <span>{t.cart.shopSneakers}</span>
+            <ArrowIcon className="w-4 h-4" />
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Cart Items */}
+          <div className="lg:col-span-7 space-y-4">
+            {cart.map((item) => {
+              const isWishlisted = wishlistIds.includes(item.productId);
+              return (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] flex items-center gap-4"
+                >
+                  <button
+                    type="button"
+                    onClick={() => navigate('product', { productId: item.productId })}
+                    className="w-24 h-20 sm:w-28 sm:h-24 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0 cursor-pointer"
+                  >
+                    <SneakerImage
+                      src={item.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => navigate('product', { productId: item.productId })}
+                          className="font-display font-bold text-base text-[#111114] truncate block hover:text-[#DF1B33] cursor-pointer text-start"
+                        >
+                          {item.name}
+                        </button>
+                        <p className="text-xs text-neutral-500 mt-0.5">
+                          {t.cart.size}: {item.size} <span aria-hidden="true">|</span> {t.cart.color}: {item.colorName}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void toggleWishlist(item.productId)}
+                          aria-label="Toggle wishlist"
+                          className="p-1.5 rounded-full hover:bg-neutral-100 cursor-pointer"
+                        >
+                          <Heart
+                            className={`w-4 h-4 ${
+                              isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-neutral-500'
+                            }`}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeFromCart(item.id)}
+                          aria-label={`Remove ${item.name}`}
+                          className="p-1.5 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="font-display font-extrabold text-base sm:text-lg text-[#111114] tabular-nums">
+                        $ {item.price * item.quantity}
+                      </span>
+
+                      <div className="inline-flex items-center gap-3 px-2 py-1 rounded-full border border-neutral-200 bg-white">
+                        <button
+                          type="button"
+                          onClick={() => void updateCartQuantity(item.id, -1)}
+                          aria-label="Decrease quantity"
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-sm font-bold text-[#111114] tabular-nums min-w-[16px] text-center">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void updateCartQuantity(item.id, 1)}
+                          aria-label="Increase quantity"
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-neutral-600 hover:bg-neutral-100 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Order Summary Card */}
+          <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-100 shadow-[0_8px_30px_rgba(0,0,0,0.05)] space-y-5">
+            <h2 className="font-display font-bold text-lg text-[#111114]">
+              {t.cart.orderSummary}
+            </h2>
+
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between text-neutral-600">
+                <span>{t.cart.subtotal}</span>
+                <span className="font-semibold text-[#111114] tabular-nums">
+                  $ {cartSubtotal}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-neutral-600">
+                <span>{t.cart.shipping}</span>
+                <span className="font-semibold text-[#111114] tabular-nums">
+                  {shippingFee === 0 ? t.cart.free : `$ ${shippingFee}`}
+                </span>
+              </div>
+              {cartSubtotal < storeConfig.freeShippingThreshold && (
+                <p className="text-xs text-neutral-400">
+                  {t.cart.freeShippingHint} $ {storeConfig.freeShippingThreshold}
+                </p>
+              )}
+              <div className="border-t border-neutral-100 pt-3 flex items-center justify-between">
+                <span className="font-display font-bold text-base text-[#111114]">
+                  {t.cart.total}
+                </span>
+                <span className="font-display font-extrabold text-xl text-[#DF1B33] tabular-nums">
+                  $ {total}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  navigate('auth');
+                } else {
+                  navigate('checkout');
+                }
+              }}
+              className="w-full py-3.5 px-6 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer"
+            >
+              <span>{user ? t.cart.checkout : t.cart.signInCheckout}</span>
+              <ArrowIcon className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

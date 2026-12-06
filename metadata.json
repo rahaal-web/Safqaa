@@ -1,0 +1,8 @@
+{
+  "name": "JMDA Sneakers",
+  "description": "Premium minimalist athletic footwear e-commerce store featuring Running, Lifestyle, and Gym collections, live cart, wishlist, order tracking, and Admin studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

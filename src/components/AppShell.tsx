@@ -1,0 +1,548 @@
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Heart,
+  Home,
+  LayoutGrid,
+  Menu,
+  Package,
+  Search,
+  Settings,
+  ShieldCheck,
+  ShoppingBag,
+  Trash2,
+  User,
+  X,
+  AlertCircle,
+  Info,
+} from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { BrandLogo } from './BrandLogo';
+
+interface AppShellProps {
+  children: React.ReactNode;
+  onHeaderTrash?: () => void;
+}
+
+export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) => {
+  const {
+    lang,
+    setLang,
+    isRtl,
+    t,
+    currentPage,
+    navigate,
+    goBack,
+    cartCount,
+    wishlistIds,
+    user,
+    isAdmin,
+    toast,
+    dismissToast,
+  } = useStore();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  if (currentPage === 'splash') {
+    return (
+      <>
+        {children}
+        <ToastBanner toast={toast} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
+  const pageTitles: Record<string, string> = {
+    collections: t.nav.collections,
+    search: t.nav.search,
+    wishlist: t.nav.wishlist,
+    cart: t.nav.cart,
+    checkout: t.nav.checkout,
+    orders: t.nav.orders,
+    profile: t.nav.profile,
+    admin: t.nav.admin,
+    auth: t.nav.account,
+  };
+
+  const isHome = currentPage === 'home';
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white text-[#111114]">
+      {/* Desktop Header (3-zone Top Bar Contract) */}
+      <header className="hidden md:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#DF1B33] rounded-md"
+            aria-label="Safqa · صفقة Home"
+          >
+            <BrandLogo size="sm" />
+          </button>
+
+          {/* Zone 2: Concise single-line navigation links */}
+          <nav className="flex items-center gap-7 text-sm font-medium text-neutral-600">
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
+                currentPage === 'home'
+                  ? 'text-[#111114] border-[#DF1B33] font-semibold'
+                  : 'border-transparent hover:text-[#111114]'
+              }`}
+            >
+              {t.nav.home}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('collections', { category: 'All' })}
+              className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
+                currentPage === 'collections'
+                  ? 'text-[#111114] border-[#DF1B33] font-semibold'
+                  : 'border-transparent hover:text-[#111114]'
+              }`}
+            >
+              {t.nav.collections}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('search')}
+              className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
+                currentPage === 'search'
+                  ? 'text-[#111114] border-[#DF1B33] font-semibold'
+                  : 'border-transparent hover:text-[#111114]'
+              }`}
+            >
+              {t.nav.search}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('orders')}
+              className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
+                currentPage === 'orders'
+                  ? 'text-[#111114] border-[#DF1B33] font-semibold'
+                  : 'border-transparent hover:text-[#111114]'
+              }`}
+            >
+              {t.nav.orders}
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigate('admin')}
+                className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
+                  currentPage === 'admin'
+                    ? 'text-[#DF1B33] border-[#DF1B33] font-semibold'
+                    : 'border-transparent text-neutral-700 hover:text-[#DF1B33]'
+                }`}
+              >
+                {t.nav.admin}
+              </button>
+            )}
+          </nav>
+
+          {/* Zone 3: Primary Action Cluster */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
+              aria-label="Switch Language"
+              className="px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {lang === 'en' ? 'AR' : 'EN'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('wishlist')}
+              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[#F5F5F7] transition-colors cursor-pointer"
+              aria-label={t.nav.wishlist}
+            >
+              <Heart
+                className={`w-5 h-5 ${
+                  currentPage === 'wishlist' ? 'text-[#DF1B33] fill-[#DF1B33]' : ''
+                }`}
+              />
+              {wishlistIds.length > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#DF1B33]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('cart')}
+              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[#F5F5F7] transition-colors cursor-pointer"
+              aria-label={t.nav.cart}
+            >
+              <ShoppingBag className="w-5 h-5" />
+              {cartCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate(user ? 'profile' : 'auth')}
+              className="px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-semibold hover:bg-neutral-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2"
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>{user ? user.displayName?.split(' ')[0] || t.nav.profile : t.nav.signIn}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Header matching JMDA Reference Mockup */}
+      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+        <div className="px-4 h-14 flex items-center justify-between">
+          {isHome ? (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={goBack}
+              className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+              aria-label="Go back"
+            >
+              <BackIcon className="w-5 h-5" />
+            </button>
+          )}
+
+          <div className="flex items-center justify-center">
+            {isHome ? (
+              <BrandLogo size="sm" />
+            ) : (
+              <h1 className="font-display font-bold text-base text-[#111114] truncate max-w-[200px]">
+                {pageTitles[currentPage] || 'Safqa · صفقة'}
+              </h1>
+            )}
+          </div>
+
+          <div className="flex items-center">
+            {currentPage === 'collections' ? (
+              <button
+                type="button"
+                onClick={() => navigate('search')}
+                className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+                aria-label="Search sneakers"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            ) : (currentPage === 'cart' || currentPage === 'wishlist') && onHeaderTrash ? (
+              <button
+                type="button"
+                onClick={onHeaderTrash}
+                className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+                aria-label="Clear items"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            ) : currentPage === 'profile' ? (
+              <button
+                type="button"
+                onClick={() => navigate('profile', { profileSubView: 'settings' })}
+                className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+                aria-label="Account settings"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate('cart')}
+                className="relative w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+                aria-label="Shopping bag"
+              >
+                <ShoppingBag className="w-4 h-4" />
+                {cartCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {cartCount}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Slide-Out Menu Drawer */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div
+            className="absolute inset-0 bg-black/40 backdrop-blur-xs"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside className="relative w-72 max-w-[82vw] h-full bg-white p-6 flex flex-col justify-between shadow-2xl">
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <BrandLogo size="sm" />
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="p-2 rounded-full hover:bg-neutral-100 cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-1">
+                {[
+                  { label: t.nav.home, page: 'home' as const, icon: Home },
+                  { label: t.nav.collections, page: 'collections' as const, icon: LayoutGrid },
+                  { label: t.nav.search, page: 'search' as const, icon: Search },
+                  { label: t.nav.wishlist, page: 'wishlist' as const, icon: Heart },
+                  { label: t.nav.cart, page: 'cart' as const, icon: ShoppingBag },
+                  { label: t.nav.orders, page: 'orders' as const, icon: Package },
+                  { label: t.nav.profile, page: 'profile' as const, icon: User },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.page}
+                      type="button"
+                      onClick={() => {
+                        setDrawerOpen(false);
+                        navigate(item.page);
+                      }}
+                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-colors cursor-pointer ${
+                        currentPage === item.page
+                          ? 'bg-[#DF1B33] text-white'
+                          : 'text-neutral-700 hover:bg-[#F5F5F7]'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      navigate('admin');
+                    }}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
+                      currentPage === 'admin'
+                        ? 'bg-[#111114] text-white'
+                        : 'text-[#DF1B33] bg-red-50 hover:bg-red-100'
+                    }`}
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>{t.profile.adminStudio}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Mobile Language Switch */}
+              <div className="grid grid-cols-2 p-1 rounded-full bg-[#F5F5F7]">
+                <button
+                  type="button"
+                  onClick={() => setLang('en')}
+                  className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
+                    lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600'
+                  }`}
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang('ar')}
+                  className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
+                    lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600'
+                  }`}
+                >
+                  العربية
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-neutral-100">
+              {user ? (
+                <div className="text-xs text-neutral-500">
+                  {t.nav.signedInAs}{' '}
+                  <span className="font-semibold text-neutral-900">{user.email}</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    navigate('auth');
+                  }}
+                  className="w-full py-3 rounded-full bg-[#111114] text-white text-sm font-semibold cursor-pointer"
+                >
+                  {t.nav.signInRegister}
+                </button>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="flex-1 pb-24 md:pb-12">{children}</main>
+
+      {/* Clean Desktop Footer */}
+      <footer className="hidden md:block border-t border-neutral-100 bg-[#FAFAFB] mt-auto">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <BrandLogo size="sm" />
+            <span className="text-xs text-neutral-500">{t.nav.footerTagline}</span>
+          </div>
+          <div className="flex items-center gap-6 text-xs text-neutral-600">
+            <button
+              type="button"
+              onClick={() => navigate('collections', { category: 'Running' })}
+              className="hover:text-[#111114] cursor-pointer"
+            >
+              {t.categories.Running}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('collections', { category: 'Lifestyle' })}
+              className="hover:text-[#111114] cursor-pointer"
+            >
+              {t.categories.Lifestyle}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('collections', { category: 'Gym' })}
+              className="hover:text-[#111114] cursor-pointer"
+            >
+              {t.categories.Gym}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('orders')}
+              className="hover:text-[#111114] cursor-pointer"
+            >
+              {t.nav.trackOrders}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('profile', { profileSubView: 'support' })}
+              className="hover:text-[#111114] cursor-pointer"
+            >
+              {t.nav.support}
+            </button>
+          </div>
+          <p className="text-xs text-neutral-400">
+            © {new Date().getFullYear()} Safqa · صفقة
+          </p>
+        </div>
+      </footer>
+
+      {/* Mobile Bottom Navigation Bar matching Reference Mockup */}
+      {currentPage !== 'product' && currentPage !== 'checkout' && (
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-neutral-100 px-6 h-16 flex items-center justify-around"
+        >
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className={`p-2 rounded-xl transition-colors cursor-pointer ${
+              currentPage === 'home' ? 'text-[#DF1B33]' : 'text-neutral-500'
+            }`}
+            aria-label="Home"
+          >
+            <Home className="w-6 h-6" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('search')}
+            className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors shadow-sm cursor-pointer ${
+              currentPage === 'search' || currentPage === 'collections'
+                ? 'bg-[#DF1B33] text-white'
+                : 'bg-[#111114] text-white'
+            }`}
+            aria-label="Search"
+          >
+            <Search className="w-5 h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('wishlist')}
+            className={`relative p-2 rounded-xl transition-colors cursor-pointer ${
+              currentPage === 'wishlist' ? 'text-[#DF1B33]' : 'text-neutral-500'
+            }`}
+            aria-label="Wishlist"
+          >
+            <Heart
+              className={`w-6 h-6 ${currentPage === 'wishlist' ? 'fill-[#DF1B33]' : ''}`}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate(user ? 'profile' : 'auth')}
+            className={`p-2 rounded-xl transition-colors cursor-pointer ${
+              currentPage === 'profile' || currentPage === 'orders'
+                ? 'text-[#DF1B33]'
+                : 'text-neutral-500'
+            }`}
+            aria-label="Profile"
+          >
+            <User className="w-6 h-6" />
+          </button>
+        </nav>
+      )}
+
+      <ToastBanner toast={toast} onDismiss={dismissToast} />
+    </div>
+  );
+};
+
+const ToastBanner: React.FC<{
+  toast: { id: number; type: 'success' | 'error' | 'info'; text: string } | null;
+  onDismiss: () => void;
+}> = ({ toast, onDismiss }) => {
+  if (!toast) return null;
+
+  const styles = {
+    success: 'bg-[#111114] text-white border-neutral-800',
+    error: 'bg-[#DF1B33] text-white border-red-700',
+    info: 'bg-white text-[#111114] border-neutral-200',
+  }[toast.type];
+
+  const Icon =
+    toast.type === 'success' ? CheckCircle2 : toast.type === 'error' ? AlertCircle : Info;
+
+  return (
+    <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-sm w-[calc(100%-2rem)] sm:w-auto">
+      <div
+        role="status"
+        className={`flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-sm font-medium ${styles}`}
+      >
+        <Icon className="w-4 h-4 shrink-0" />
+        <span className="flex-1">{toast.text}</span>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="opacity-70 hover:opacity-100 cursor-pointer"
+          aria-label="Dismiss notification"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+};

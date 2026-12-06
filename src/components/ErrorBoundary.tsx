@@ -1,0 +1,65 @@
+import React from 'react';
+import { BrandLogo } from './BrandLogo';
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+export class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  ErrorBoundaryState
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error.message || 'An unexpected application error occurred.',
+    };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    console.error('Application ErrorBoundary caught:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      let parsedError: { error?: string; operationType?: string; path?: string } | null = null;
+      try {
+        parsedError = JSON.parse(this.state.errorMessage);
+      } catch {
+        parsedError = null;
+      }
+
+      return (
+        <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-neutral-200 text-center space-y-5">
+            <div className="flex justify-center">
+              <BrandLogo size="md" />
+            </div>
+            <h1 className="text-xl font-bold text-neutral-900">
+              Something went wrong
+            </h1>
+            <p className="text-sm text-neutral-600 leading-relaxed">
+              {parsedError?.error
+                ? `Database operation (${parsedError.operationType || 'request'} on ${parsedError.path || 'resource'}) failed: ${parsedError.error}`
+                : this.state.errorMessage}
+            </p>
+            <button
+              onClick={() => window.location.reload()}
+              className="w-full py-3 px-6 rounded-full bg-[#DF1B33] text-white font-semibold text-sm hover:bg-[#C21429] transition-colors cursor-pointer"
+            >
+              Reload Storefront
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}

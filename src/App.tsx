@@ -1,0 +1,88 @@
+import React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { AdminDashboard } from './components/AdminDashboard';
+import { AppShell } from './components/AppShell';
+import { AuthPage } from './components/AuthPage';
+import { CartPage } from './components/CartPage';
+import { CheckoutPage } from './components/CheckoutPage';
+import { CollectionsPage } from './components/CollectionsPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { HomePage } from './components/HomePage';
+import { OrdersPage } from './components/OrdersPage';
+import { ProductDetailsPage } from './components/ProductDetailsPage';
+import { ProfilePage } from './components/ProfilePage';
+import { SearchPage } from './components/SearchPage';
+import { SplashScreen } from './components/SplashScreen';
+import { WishlistPage } from './components/WishlistPage';
+import { StoreProvider, useStore } from './context/StoreContext';
+
+const StoreRouter: React.FC = () => {
+  const { currentPage, clearCart, wishlistIds, toggleWishlist } = useStore();
+
+  const handleHeaderTrash = async () => {
+    if (currentPage === 'cart') {
+      await clearCart();
+    } else if (currentPage === 'wishlist') {
+      for (const id of [...wishlistIds]) {
+        await toggleWishlist(id);
+      }
+    }
+  };
+
+  const renderPage = () => {
+    switch (currentPage) {
+      case 'splash':
+        return <SplashScreen />;
+      case 'home':
+        return <HomePage />;
+      case 'collections':
+        return <CollectionsPage />;
+      case 'product':
+        return <ProductDetailsPage />;
+      case 'search':
+        return <SearchPage />;
+      case 'wishlist':
+        return <WishlistPage />;
+      case 'cart':
+        return <CartPage />;
+      case 'checkout':
+        return <CheckoutPage />;
+      case 'orders':
+        return <OrdersPage />;
+      case 'profile':
+        return <ProfilePage />;
+      case 'admin':
+        return <AdminDashboard />;
+      case 'auth':
+        return <AuthPage />;
+      default:
+        return <HomePage />;
+    }
+  };
+
+  return (
+    <AppShell onHeaderTrash={handleHeaderTrash}>
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={currentPage}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {renderPage()}
+        </motion.div>
+      </AnimatePresence>
+    </AppShell>
+  );
+};
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <StoreProvider>
+        <StoreRouter />
+      </StoreProvider>
+    </ErrorBoundary>
+  );
+}
