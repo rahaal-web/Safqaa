@@ -16,6 +16,7 @@ import {
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import {
   DEFAULT_HOME_SECTIONS,
+  DEFAULT_PRODUCT_TYPES,
   LAUNCH_CATEGORIES,
   LAUNCH_COUNTRIES,
   LAUNCH_OFFERS,
@@ -40,6 +41,7 @@ import {
   OrderStatus,
   PaymentMethod,
   Product,
+  ProductTypeDefinition,
   StoreConfig,
   SupportTicket,
   UserProfile,
@@ -206,6 +208,15 @@ export async function seedInitialCatalog(force = false): Promise<void> {
             typeof sec.allowLanguageSwitch === 'boolean'
               ? sec.allowLanguageSwitch
               : existingConfig?.allowLanguageSwitch ?? true,
+        };
+      }
+      if (sec.id === 'latest_products') {
+        return {
+          ...sec,
+          productTypes:
+            Array.isArray(sec.productTypes) && sec.productTypes.length > 0
+              ? sec.productTypes
+              : existingConfig?.productTypes || DEFAULT_PRODUCT_TYPES,
         };
       }
       return sec;
@@ -969,6 +980,47 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
     const allowSwitch =
       typeof config.allowLanguageSwitch === 'boolean' ? config.allowLanguageSwitch : true;
 
+    const validBaseTypes = [
+      'shoes',
+      'clothing',
+      'supermarket',
+      'electronics',
+      'home',
+      'beauty',
+      'accessories',
+      'general',
+    ] as const;
+
+    const cleanProductTypes: ProductTypeDefinition[] = (
+      Array.isArray(config.productTypes) && config.productTypes.length > 0
+        ? config.productTypes
+        : DEFAULT_PRODUCT_TYPES
+    )
+      .slice(0, 30)
+      .map((pt) => {
+        const base = validBaseTypes.includes(pt.baseType) ? pt.baseType : 'general';
+        return {
+          id: clampString(pt.id, 60) || `type-${Date.now()}`,
+          baseType: base,
+          nameEn: clampString(pt.nameEn, 60) || base,
+          nameAr: clampString(pt.nameAr, 60) || pt.nameEn || base,
+          optionPresets: (pt.optionPresets || [])
+            .slice(0, 20)
+            .map((o) => clampString(o, 40))
+            .filter(Boolean),
+          optionLabelEn: clampString(pt.optionLabelEn || '', 40),
+          optionLabelAr: clampString(pt.optionLabelAr || '', 40),
+          fields: {
+            material: Boolean(pt.fields?.material),
+            weightVolume: Boolean(pt.fields?.weightVolume),
+            expiryDate: Boolean(pt.fields?.expiryDate),
+            modelWarranty: Boolean(pt.fields?.modelWarranty),
+          },
+          active: pt.active !== false,
+          isBuiltIn: Boolean(pt.isBuiltIn),
+        };
+      });
+
     const mergedSections = baseSections.slice(0, 20).map((sec) => {
       if (sec.id === 'categories') {
         return {
@@ -984,6 +1036,12 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
           ...sec,
           defaultLanguage: defaultLang,
           allowLanguageSwitch: allowSwitch,
+        };
+      }
+      if (sec.id === 'latest_products') {
+        return {
+          ...sec,
+          productTypes: cleanProductTypes,
         };
       }
       return sec;

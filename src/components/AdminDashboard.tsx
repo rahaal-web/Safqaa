@@ -12,6 +12,7 @@ import {
   Eye,
   Globe,
   ImagePlus,
+  Layers,
   LayoutGrid,
   Mail,
   MapPin,
@@ -32,7 +33,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { DEFAULT_HOME_SECTIONS, STUDIO_SNEAKER_IMAGES } from '../data/catalogSeed';
+import {
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_PRODUCT_TYPES,
+  STUDIO_SNEAKER_IMAGES,
+} from '../data/catalogSeed';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
@@ -70,6 +75,8 @@ import {
   ProductAttributes,
   ProductColor,
   ProductType,
+  ProductTypeDefinition,
+  ProductTypeFields,
   SupportTicket,
   UserProfile,
   UserRole,
@@ -91,26 +98,15 @@ type AdminTab =
   | 'countries'
   | 'website';
 
-const PRODUCT_TYPES: { id: ProductType; en: string; ar: string }[] = [
-  { id: 'shoes', en: 'Footwear / Shoes', ar: 'أحذية' },
-  { id: 'clothing', en: 'Clothing / Fashion', ar: 'ملابس وأزياء' },
-  { id: 'supermarket', en: 'Supermarket / Food', ar: 'سوبر ماركت / أغذية' },
-  { id: 'electronics', en: 'Electronics & Tech', ar: 'إلكترونيات وتقنية' },
-  { id: 'home', en: 'Home & Kitchen', ar: 'أدوات منزلية ومطبخ' },
-  { id: 'beauty', en: 'Beauty & Personal Care', ar: 'جمال وعناية شخصية' },
-  { id: 'accessories', en: 'Accessories', ar: 'إكسسوارات' },
-  { id: 'general', en: 'General Product', ar: 'منتج عام' },
-];
-
-const OPTION_PRESETS_BY_TYPE: Record<ProductType, string[]> = {
-  shoes: ['7', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'],
-  clothing: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-  supermarket: ['250g', '500g', '1kg', '1L', 'Pack of 6'],
-  electronics: ['64GB', '128GB', '256GB', '512GB', 'Standard'],
-  home: ['Standard', 'Compact', 'Large'],
-  beauty: ['50ml', '100ml', '200ml', 'Standard'],
-  accessories: ['One Size', 'Small', 'Medium', 'Large'],
-  general: ['Standard', 'Medium', 'Large'],
+const BASE_PRODUCT_TYPE_LABELS: Record<ProductType, { en: string; ar: string }> = {
+  shoes: { en: 'Footwear / Shoes', ar: 'أحذية' },
+  clothing: { en: 'Clothing / Fashion', ar: 'ملابس وأزياء' },
+  supermarket: { en: 'Supermarket / Food', ar: 'سوبر ماركت / أغذية' },
+  electronics: { en: 'Electronics & Tech', ar: 'إلكترونيات وتقنية' },
+  home: { en: 'Home & Kitchen', ar: 'أدوات منزلية ومطبخ' },
+  beauty: { en: 'Beauty & Personal Care', ar: 'جمال وعناية شخصية' },
+  accessories: { en: 'Accessories', ar: 'إكسسوارات' },
+  general: { en: 'General Product', ar: 'منتج عام' },
 };
 
 const PERMISSION_LABELS: Record<AdminPermissionKey, { en: string; ar: string }> = {
@@ -229,8 +225,37 @@ export const AdminDashboard: React.FC = () => {
   }, [availableTabs, tab]);
 
   // -------------------------------------------------------------------------
-  // Product Editor State
+  // Product Types Manager & Product Editor State
   // -------------------------------------------------------------------------
+  const productTypesList = useMemo<ProductTypeDefinition[]>(
+    () =>
+      storeConfig.productTypes && storeConfig.productTypes.length > 0
+        ? storeConfig.productTypes
+        : DEFAULT_PRODUCT_TYPES,
+    [storeConfig.productTypes]
+  );
+  const activeProductTypes = useMemo(
+    () => productTypesList.filter((pt) => pt.active !== false),
+    [productTypesList]
+  );
+  const [showTypesManager, setShowTypesManager] = useState(false);
+  const [editingTypeId, setEditingTypeId] = useState<string | null>(null);
+  const [showTypeForm, setShowTypeForm] = useState(false);
+  const [ptNameAr, setPtNameAr] = useState('');
+  const [ptNameEn, setPtNameEn] = useState('');
+  const [ptBaseType, setPtBaseType] = useState<ProductType>('general');
+  const [ptOptionLabelAr, setPtOptionLabelAr] = useState('');
+  const [ptOptionLabelEn, setPtOptionLabelEn] = useState('');
+  const [ptOptionPresetsText, setPtOptionPresetsText] = useState('');
+  const [ptFields, setPtFields] = useState<ProductTypeFields>({
+    material: true,
+    weightVolume: false,
+    expiryDate: false,
+    modelWarranty: false,
+  });
+  const [ptActive, setPtActive] = useState(true);
+  const [savingProductTypes, setSavingProductTypes] = useState(false);
+
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
   const [pName, setPName] = useState('');
@@ -238,7 +263,15 @@ export const AdminDashboard: React.FC = () => {
   const [pDescription, setPDescription] = useState('');
   const [pBrand, setPBrand] = useState('');
   const [pSku, setPSku] = useState('');
-  const [pProductType, setPProductType] = useState<ProductType>('shoes');
+  const [pProductTypeId, setPProductTypeId] = useState<string>('shoes');
+  const selectedProductTypeDef = useMemo(
+    () =>
+      productTypesList.find((pt) => pt.id === pProductTypeId) ||
+      productTypesList.find((pt) => pt.baseType === pProductTypeId) ||
+      productTypesList[0] ||
+      DEFAULT_PRODUCT_TYPES[0],
+    [productTypesList, pProductTypeId]
+  );
   const [pCategoryId, setPCategoryId] = useState('cat-shoes');
   const [pSubcategory, setPSubcategory] = useState('');
   const [pPrice, setPPrice] = useState('200');
@@ -562,24 +595,229 @@ export const AdminDashboard: React.FC = () => {
   }
 
   // -------------------------------------------------------------------------
+  // Product Types Management Handlers
+  // -------------------------------------------------------------------------
+  const persistProductTypes = async (
+    nextTypes: ProductTypeDefinition[],
+    successMsgAr: string,
+    successMsgEn: string
+  ) => {
+    setSavingProductTypes(true);
+    try {
+      await updateStoreConfigAdmin({
+        shippingFee: storeConfig.shippingFee,
+        freeShippingThreshold: storeConfig.freeShippingThreshold,
+        seeded: catalogSeeded,
+        brandNameEn: storeConfig.brandNameEn || 'Safqa',
+        brandNameAr: storeConfig.brandNameAr || 'صفقة',
+        browserTitleEn: storeConfig.browserTitleEn || 'Safqa · Multi-Category Store',
+        browserTitleAr: storeConfig.browserTitleAr || 'صفقة · متجر صفقة الشامل',
+        defaultPageTitleEn: storeConfig.defaultPageTitleEn || 'Shop Smart Deals',
+        defaultPageTitleAr: storeConfig.defaultPageTitleAr || 'تسوق أفضل العروض',
+        siteDescriptionEn: storeConfig.siteDescriptionEn || '',
+        siteDescriptionAr: storeConfig.siteDescriptionAr || '',
+        logoUrl: storeConfig.logoUrl || '',
+        faviconUrl: storeConfig.faviconUrl || '',
+        contactEmail: storeConfig.contactEmail || '',
+        contactPhone: storeConfig.contactPhone || '',
+        contactAddress: storeConfig.contactAddress || '',
+        socialLinks: storeConfig.socialLinks || {},
+        homeSections:
+          storeConfig.homeSections && storeConfig.homeSections.length > 0
+            ? storeConfig.homeSections
+            : DEFAULT_HOME_SECTIONS,
+        defaultCountryCode: storeConfig.defaultCountryCode || 'EG',
+        arabicFontName: storeConfig.arabicFontName || 'Cairo',
+        arabicFontUrl: storeConfig.arabicFontUrl || '',
+        englishFontName: storeConfig.englishFontName || 'Outfit',
+        englishFontUrl: storeConfig.englishFontUrl || '',
+        categoriesBtnLabelEn: storeConfig.categoriesBtnLabelEn || 'Safqa Categories',
+        categoriesBtnLabelAr: storeConfig.categoriesBtnLabelAr || 'أقسام صفقة',
+        categoriesBtnColor: storeConfig.categoriesBtnColor || '#DF1B33',
+        categoriesBtnStyle: storeConfig.categoriesBtnStyle || 'accent',
+        defaultLanguage: storeConfig.defaultLanguage || 'en',
+        allowLanguageSwitch: storeConfig.allowLanguageSwitch !== false,
+        productTypes: nextTypes,
+      });
+      await refreshCatalog();
+      showToast(isAr ? successMsgAr : successMsgEn, 'success');
+    } catch {
+      showToast(
+        isAr ? 'تعذر حفظ أنواع المنتجات.' : 'Failed to save product types.',
+        'error'
+      );
+    } finally {
+      setSavingProductTypes(false);
+    }
+  };
+
+  const openNewProductTypeForm = () => {
+    setEditingTypeId(null);
+    setPtNameAr('');
+    setPtNameEn('');
+    setPtBaseType('general');
+    setPtOptionLabelAr('الخيار');
+    setPtOptionLabelEn('Option');
+    setPtOptionPresetsText('Standard, Medium, Large');
+    setPtFields({
+      material: true,
+      weightVolume: false,
+      expiryDate: false,
+      modelWarranty: false,
+    });
+    setPtActive(true);
+    setShowTypeForm(true);
+  };
+
+  const openEditProductTypeForm = (pt: ProductTypeDefinition) => {
+    setEditingTypeId(pt.id);
+    setPtNameAr(pt.nameAr);
+    setPtNameEn(pt.nameEn);
+    setPtBaseType(pt.baseType);
+    setPtOptionLabelAr(pt.optionLabelAr || '');
+    setPtOptionLabelEn(pt.optionLabelEn || '');
+    setPtOptionPresetsText((pt.optionPresets || []).join(', '));
+    setPtFields({
+      material: Boolean(pt.fields?.material),
+      weightVolume: Boolean(pt.fields?.weightVolume),
+      expiryDate: Boolean(pt.fields?.expiryDate),
+      modelWarranty: Boolean(pt.fields?.modelWarranty),
+    });
+    setPtActive(pt.active !== false);
+    setShowTypeForm(true);
+  };
+
+  const handleSaveProductType = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ptNameAr.trim() && !ptNameEn.trim()) {
+      showToast(
+        isAr ? 'يرجى إدخال اسم نوع المنتج.' : 'Please enter a product type name.',
+        'error'
+      );
+      return;
+    }
+
+    const parsedPresets = Array.from(
+      new Set(
+        ptOptionPresetsText
+          .split(/[,،\n]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+    );
+    const finalPresets = parsedPresets.length > 0 ? parsedPresets : ['Standard'];
+    const existing = editingTypeId
+      ? productTypesList.find((item) => item.id === editingTypeId)
+      : undefined;
+
+    const cleanSlug =
+      ptNameEn
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'type';
+    const newId =
+      editingTypeId || `custom-${cleanSlug}-${Date.now().toString().slice(-4)}`;
+
+    const nextDef: ProductTypeDefinition = {
+      id: newId,
+      baseType: existing?.isBuiltIn ? existing.baseType : ptBaseType,
+      nameEn: ptNameEn.trim() || ptNameAr.trim(),
+      nameAr: ptNameAr.trim() || ptNameEn.trim(),
+      optionPresets: finalPresets,
+      optionLabelEn: ptOptionLabelEn.trim(),
+      optionLabelAr: ptOptionLabelAr.trim(),
+      fields: {
+        material: Boolean(ptFields.material),
+        weightVolume: Boolean(ptFields.weightVolume),
+        expiryDate: Boolean(ptFields.expiryDate),
+        modelWarranty: Boolean(ptFields.modelWarranty),
+      },
+      active: ptActive,
+      isBuiltIn: Boolean(existing?.isBuiltIn),
+    };
+
+    const nextList = editingTypeId
+      ? productTypesList.map((item) => (item.id === editingTypeId ? nextDef : item))
+      : [...productTypesList, nextDef];
+
+    await persistProductTypes(
+      nextList,
+      editingTypeId ? 'تم تحديث نوع المنتج بنجاح.' : 'تمت إضافة نوع المنتج الجديد بنجاح.',
+      editingTypeId ? 'Product type updated.' : 'New product type added.'
+    );
+    setShowTypeForm(false);
+    setEditingTypeId(null);
+  };
+
+  const handleToggleProductTypeActive = async (ptId: string) => {
+    const target = productTypesList.find((pt) => pt.id === ptId);
+    if (!target) return;
+    if (target.active !== false && activeProductTypes.length <= 1) {
+      showToast(
+        isAr
+          ? 'يجب أن يظل نوع منتج واحد على الأقل مفعلاً.'
+          : 'At least one product type must remain active.',
+        'error'
+      );
+      return;
+    }
+    const nextList = productTypesList.map((pt) =>
+      pt.id === ptId ? { ...pt, active: pt.active === false } : pt
+    );
+    await persistProductTypes(
+      nextList,
+      'تم تحديث حالة نوع المنتج.',
+      'Product type status updated.'
+    );
+  };
+
+  const handleDeleteProductType = async (ptId: string) => {
+    const target = productTypesList.find((pt) => pt.id === ptId);
+    if (!target || target.isBuiltIn) return;
+    const nextList = productTypesList.filter((pt) => pt.id !== ptId);
+    await persistProductTypes(
+      nextList,
+      'تم حذف نوع المنتج.',
+      'Product type deleted.'
+    );
+  };
+
+  const handleResetProductTypes = async () => {
+    await persistProductTypes(
+      DEFAULT_PRODUCT_TYPES,
+      'تمت استعادة أنواع المنتجات الافتراضية.',
+      'Default product types restored.'
+    );
+    setShowTypeForm(false);
+    setEditingTypeId(null);
+  };
+
+  // -------------------------------------------------------------------------
   // Product Handlers
   // -------------------------------------------------------------------------
   const openNewProductForm = () => {
     const defaultCat = categories[0];
-    const defaultType = defaultCat?.productType || 'general';
+    const defaultBaseType = defaultCat?.productType || 'general';
+    const matchedTypeDef =
+      activeProductTypes.find(
+        (pt) => pt.id === defaultBaseType || pt.baseType === defaultBaseType
+      ) ||
+      activeProductTypes[0] ||
+      DEFAULT_PRODUCT_TYPES[0];
     setEditingProductId(null);
     setPName('');
     setPSubtitle('');
     setPDescription('');
     setPBrand('');
     setPSku('');
-    setPProductType(defaultType);
+    setPProductTypeId(matchedTypeDef.id);
     setPCategoryId(defaultCat?.id || '');
     setPSubcategory(defaultCat?.subcategories?.[0] || '');
     setPPrice('100');
     setPComparePrice('120');
     setPStock('25');
-    setPSizes(OPTION_PRESETS_BY_TYPE[defaultType].slice(0, 4));
+    setPSizes((matchedTypeDef.optionPresets || ['Standard']).slice(0, 4));
     setPColors([
       { name: 'Black', hex: '#111114' },
       { name: 'Red', hex: '#DF1B33' },
@@ -605,13 +843,14 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const openEditProductForm = (p: Product) => {
+    const resolvedTypeId = p.attributes?.customTypeId || p.productType || 'shoes';
     setEditingProductId(p.id);
     setPName(p.name);
     setPSubtitle(p.subtitle);
     setPDescription(p.description);
     setPBrand(p.brand || '');
     setPSku(p.sku || '');
-    setPProductType(p.productType || 'shoes');
+    setPProductTypeId(resolvedTypeId);
     setPCategoryId(p.categoryId || p.category);
     setPSubcategory(p.subcategory || p.category || '');
     setPPrice(String(p.price));
@@ -671,6 +910,7 @@ export const AdminDashboard: React.FC = () => {
     if (pAttrModel.trim()) cleanAttributes.model = pAttrModel.trim();
     if (pAttrWarranty.trim()) cleanAttributes.warranty = pAttrWarranty.trim();
     if (pAttrSpecs.trim()) cleanAttributes.specs = pAttrSpecs.trim();
+    cleanAttributes.customTypeId = selectedProductTypeDef.id;
 
     setSavingProduct(true);
     try {
@@ -685,7 +925,7 @@ export const AdminDashboard: React.FC = () => {
           subcategory: pSubcategory.trim(),
           brand: pBrand.trim(),
           sku: pSku.trim(),
-          productType: pProductType,
+          productType: selectedProductTypeDef.baseType,
           attributes: cleanAttributes,
           status: pStatus,
           availability: pAvailability,
@@ -1425,19 +1665,420 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 2: PRODUCTS */}
       {tab === 'products' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display font-bold text-xl text-[#111114]">
               {isAr ? 'كتالوج المنتجات' : 'Products Catalog'}
             </h2>
-            <button
-              type="button"
-              onClick={openNewProductForm}
-              className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{isAr ? 'إضافة منتج جديد' : 'Add Product'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowTypesManager((prev) => !prev)}
+                className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-colors cursor-pointer ${
+                  showTypesManager
+                    ? 'bg-[#111114] text-white border-[#111114]'
+                    : 'bg-white text-[#111114] border-neutral-200 hover:bg-[#F5F5F7]'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+                <span>
+                  {isAr
+                    ? `أنواع المنتجات (${productTypesList.length})`
+                    : `Product Types (${productTypesList.length})`}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={openNewProductForm}
+                className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isAr ? 'إضافة منتج جديد' : 'Add Product'}</span>
+              </button>
+            </div>
           </div>
+
+          {showTypesManager && (
+            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-200 shadow-xs space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#DF1B33]" />
+                    <span>
+                      {isAr ? 'إدارة أنواع المنتجات وإضافة نوع جديد' : 'Manage & Add Product Types'}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {isAr
+                      ? 'تحكم في أنواع المنتجات المتاحة، فعّلها أو عطّلها، وأضف أنواعاً مخصصة بالمقاسات والحقول المناسبة.'
+                      : 'Add custom product types, configure preset options and spec fields, or enable/disable existing types.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={savingProductTypes}
+                    onClick={handleResetProductTypes}
+                    className="px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-semibold text-neutral-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'استعادة الافتراضي' : 'Reset Defaults'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openNewProductTypeForm}
+                    className="px-4 py-2 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'إضافة نوع منتج' : 'Add Type'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowTypesManager(false)}
+                    className="p-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-neutral-600 cursor-pointer"
+                    aria-label={isAr ? 'إغلاق' : 'Close'}
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {showTypeForm && (
+                <form
+                  onSubmit={handleSaveProductType}
+                  className="bg-[#F5F5F7] rounded-2xl p-4 sm:p-5 space-y-4 border border-neutral-200"
+                >
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-display font-bold text-sm sm:text-base text-[#111114]">
+                      {editingTypeId
+                        ? isAr
+                          ? 'تعديل نوع المنتج'
+                          : 'Edit Product Type'
+                        : isAr
+                        ? 'إضافة نوع منتج جديد'
+                        : 'New Product Type'}
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowTypeForm(false);
+                        setEditingTypeId(null);
+                      }}
+                      className="text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+                    >
+                      {isAr ? 'إلغاء' : 'Cancel'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                        {isAr ? 'اسم النوع (بالعربي)' : 'Type Name (AR)'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        dir="rtl"
+                        maxLength={60}
+                        value={ptNameAr}
+                        onChange={(e) => setPtNameAr(e.target.value)}
+                        placeholder="مثال: عطور، كتب، قطع غيار"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                        {isAr ? 'اسم النوع (بالإنجليزية)' : 'Type Name (EN)'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={ptNameEn}
+                        onChange={(e) => setPtNameEn(e.target.value)}
+                        placeholder="e.g. Perfumes, Books, Auto Parts"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                        {isAr ? 'القالب الأساسي (للمتجر)' : 'Base Template'}
+                      </label>
+                      <select
+                        value={ptBaseType}
+                        disabled={Boolean(
+                          editingTypeId &&
+                            productTypesList.find((x) => x.id === editingTypeId)?.isBuiltIn
+                        )}
+                        onChange={(e) => setPtBaseType(e.target.value as ProductType)}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm font-semibold disabled:opacity-60"
+                      >
+                        {(Object.keys(BASE_PRODUCT_TYPE_LABELS) as ProductType[]).map((bt) => (
+                          <option key={bt} value={bt}>
+                            {isAr ? BASE_PRODUCT_TYPE_LABELS[bt].ar : BASE_PRODUCT_TYPE_LABELS[bt].en}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                        {isAr ? 'عنوان الخيار للعميل (عربي)' : 'Option Label (AR)'}
+                      </label>
+                      <input
+                        type="text"
+                        dir="rtl"
+                        maxLength={40}
+                        value={ptOptionLabelAr}
+                        onChange={(e) => setPtOptionLabelAr(e.target.value)}
+                        placeholder="مثال: السعة / المقاس / الوزن"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                        {isAr ? 'عنوان الخيار للعميل (إنجليزي)' : 'Option Label (EN)'}
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        value={ptOptionLabelEn}
+                        onChange={(e) => setPtOptionLabelEn(e.target.value)}
+                        placeholder="e.g. Bottle Size, Edition"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                        {isAr
+                          ? 'الخيارات الافتراضية (مفصولة بفاصلة)'
+                          : 'Preset Options (comma separated)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={ptOptionPresetsText}
+                        onChange={(e) => setPtOptionPresetsText(e.target.value)}
+                        placeholder="50ml, 100ml, 200ml"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-semibold text-neutral-500 block">
+                      {isAr
+                        ? 'الحقول الإضافية الظاهرة عند إضافة منتج من هذا النوع:'
+                        : 'Specification Fields Enabled for This Type:'}
+                    </span>
+                    <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#111114]">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(ptFields.material)}
+                          onChange={(e) =>
+                            setPtFields((prev) => ({ ...prev, material: e.target.checked }))
+                          }
+                          className="accent-[#DF1B33]"
+                        />
+                        <span>{isAr ? 'الخامة / المادة' : 'Material'}</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(ptFields.weightVolume)}
+                          onChange={(e) =>
+                            setPtFields((prev) => ({ ...prev, weightVolume: e.target.checked }))
+                          }
+                          className="accent-[#DF1B33]"
+                        />
+                        <span>{isAr ? 'الوزن والحجم' : 'Weight & Volume'}</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(ptFields.expiryDate)}
+                          onChange={(e) =>
+                            setPtFields((prev) => ({ ...prev, expiryDate: e.target.checked }))
+                          }
+                          className="accent-[#DF1B33]"
+                        />
+                        <span>{isAr ? 'تاريخ الصلاحية' : 'Expiry Date'}</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(ptFields.modelWarranty)}
+                          onChange={(e) =>
+                            setPtFields((prev) => ({ ...prev, modelWarranty: e.target.checked }))
+                          }
+                          className="accent-[#DF1B33]"
+                        />
+                        <span>{isAr ? 'الموديل والضمان' : 'Model & Warranty'}</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer ms-auto">
+                        <input
+                          type="checkbox"
+                          checked={ptActive}
+                          onChange={(e) => setPtActive(e.target.checked)}
+                          className="accent-[#16A34A]"
+                        />
+                        <span>{isAr ? 'مفعّل' : 'Active'}</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingProductTypes}
+                      className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                    >
+                      {savingProductTypes
+                        ? isAr
+                          ? 'جاري الحفظ...'
+                          : 'Saving...'
+                        : editingTypeId
+                        ? isAr
+                          ? 'حفظ التعديلات'
+                          : 'Save Type'
+                        : isAr
+                        ? 'إضافة النوع'
+                        : 'Create Type'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {productTypesList.map((pt) => {
+                  const isActive = pt.active !== false;
+                  return (
+                    <div
+                      key={pt.id}
+                      className={`rounded-2xl p-4 border transition-colors flex flex-col justify-between gap-3 ${
+                        isActive
+                          ? 'bg-[#F5F5F7] border-neutral-200'
+                          : 'bg-neutral-50 border-neutral-100 opacity-65'
+                      }`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h4 className="font-display font-bold text-sm text-[#111114]">
+                              {isAr ? pt.nameAr : pt.nameEn}
+                            </h4>
+                            <p className="text-[11px] text-neutral-500">
+                              {isAr ? pt.nameEn : pt.nameAr}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                isActive
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-neutral-200 text-neutral-600'
+                              }`}
+                            >
+                              {isActive
+                                ? isAr
+                                  ? 'مفعّل'
+                                  : 'Active'
+                                : isAr
+                                ? 'معطّل'
+                                : 'Disabled'}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-white text-[10px] font-semibold text-neutral-600">
+                              {pt.isBuiltIn
+                                ? isAr
+                                  ? 'أساسي'
+                                  : 'Built-in'
+                                : isAr
+                                ? 'مخصص'
+                                : 'Custom'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1">
+                          {(pt.optionPresets || []).slice(0, 6).map((opt) => (
+                            <span
+                              key={opt}
+                              className="px-2 py-0.5 rounded-lg bg-white text-[10px] font-semibold text-neutral-700"
+                            >
+                              {opt}
+                            </span>
+                          ))}
+                          {(pt.optionPresets || []).length > 6 && (
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold text-neutral-400">
+                              +{(pt.optionPresets || []).length - 6}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 text-[10px] text-neutral-500">
+                          {pt.fields?.material && (
+                            <span>• {isAr ? 'الخامة' : 'Material'}</span>
+                          )}
+                          {pt.fields?.weightVolume && (
+                            <span>• {isAr ? 'الوزن/الحجم' : 'Weight/Vol'}</span>
+                          )}
+                          {pt.fields?.expiryDate && (
+                            <span>• {isAr ? 'الصلاحية' : 'Expiry'}</span>
+                          )}
+                          {pt.fields?.modelWarranty && (
+                            <span>• {isAr ? 'الموديل/الضمان' : 'Model/Warranty'}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-neutral-200/70">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditProductTypeForm(pt)}
+                            className="text-xs font-semibold text-[#111114] hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>{isAr ? 'تعديل' : 'Edit'}</span>
+                          </button>
+                          {!pt.isBuiltIn && (
+                            <button
+                              type="button"
+                              disabled={savingProductTypes}
+                              onClick={() => handleDeleteProductType(pt.id)}
+                              className="text-xs font-semibold text-neutral-400 hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>{isAr ? 'حذف' : 'Delete'}</span>
+                            </button>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={savingProductTypes}
+                          onClick={() => handleToggleProductTypeActive(pt.id)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer disabled:opacity-50 ${
+                            isActive
+                              ? 'bg-white hover:bg-neutral-200 text-neutral-700'
+                              : 'bg-[#111114] text-white'
+                          }`}
+                        >
+                          {isActive
+                            ? isAr
+                              ? 'تعطيل'
+                              : 'Disable'
+                            : isAr
+                            ? 'تفعيل'
+                            : 'Enable'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {showProductForm && (
             <form
@@ -1480,23 +2121,39 @@ export const AdminDashboard: React.FC = () => {
                   placeholder={isAr ? 'العنوان الفرعي للمنتج' : 'Short Subtitle'}
                   className="px-4 py-2.5 rounded-xl bg-white text-sm"
                 />
-                <select
-                  value={pProductType}
-                  onChange={(e) => {
-                    const nextType = e.target.value as ProductType;
-                    setPProductType(nextType);
-                    if (!editingProductId) {
-                      setPSizes(OPTION_PRESETS_BY_TYPE[nextType].slice(0, 4));
-                    }
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
-                >
-                  {PRODUCT_TYPES.map((pt) => (
-                    <option key={pt.id} value={pt.id}>
-                      {isAr ? `نوع المنتج: ${pt.ar}` : `Type: ${pt.en}`}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={selectedProductTypeDef.id}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setPProductTypeId(nextId);
+                      const nextDef = productTypesList.find((pt) => pt.id === nextId);
+                      if (!editingProductId && nextDef) {
+                        setPSizes((nextDef.optionPresets || ['Standard']).slice(0, 4));
+                      }
+                    }}
+                    className="flex-1 px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
+                  >
+                    {productTypesList
+                      .filter((pt) => pt.active !== false || pt.id === selectedProductTypeDef.id)
+                      .map((pt) => (
+                        <option key={pt.id} value={pt.id}>
+                          {isAr ? `نوع المنتج: ${pt.nameAr}` : `Type: ${pt.nameEn}`}
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTypesManager(true);
+                      openNewProductTypeForm();
+                    }}
+                    title={isAr ? 'إضافة نوع منتج جديد' : 'Add Product Type'}
+                    className="px-3 py-2.5 rounded-xl bg-white hover:bg-[#111114] hover:text-white text-[#111114] text-xs font-bold transition-colors shrink-0 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1514,8 +2171,14 @@ export const AdminDashboard: React.FC = () => {
                         setPSubcategory(cat.subcategories[0]);
                       }
                       if (cat?.productType && !editingProductId) {
-                        setPProductType(cat.productType);
-                        setPSizes(OPTION_PRESETS_BY_TYPE[cat.productType].slice(0, 4));
+                        const matchedType =
+                          activeProductTypes.find(
+                            (pt) => pt.id === cat.productType || pt.baseType === cat.productType
+                          ) || activeProductTypes[0];
+                        if (matchedType) {
+                          setPProductTypeId(matchedType.id);
+                          setPSizes((matchedType.optionPresets || ['Standard']).slice(0, 4));
+                        }
                       }
                     }}
                     className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
@@ -1663,11 +2326,7 @@ export const AdminDashboard: React.FC = () => {
                   {isAr ? 'الخصائص والمواصفات الديناميكية' : 'Dynamic Product Attributes'}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {(pProductType === 'shoes' ||
-                    pProductType === 'clothing' ||
-                    pProductType === 'home' ||
-                    pProductType === 'accessories' ||
-                    pProductType === 'general') && (
+                  {selectedProductTypeDef.fields?.material && (
                     <input
                       type="text"
                       value={pAttrMaterial}
@@ -1676,10 +2335,7 @@ export const AdminDashboard: React.FC = () => {
                       className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
                     />
                   )}
-                  {(pProductType === 'supermarket' ||
-                    pProductType === 'home' ||
-                    pProductType === 'beauty' ||
-                    pProductType === 'general') && (
+                  {selectedProductTypeDef.fields?.weightVolume && (
                     <>
                       <input
                         type="text"
@@ -1697,7 +2353,7 @@ export const AdminDashboard: React.FC = () => {
                       />
                     </>
                   )}
-                  {pProductType === 'supermarket' && (
+                  {selectedProductTypeDef.fields?.expiryDate && (
                     <input
                       type="text"
                       value={pAttrExpiry}
@@ -1706,7 +2362,7 @@ export const AdminDashboard: React.FC = () => {
                       className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
                     />
                   )}
-                  {(pProductType === 'electronics' || pProductType === 'home') && (
+                  {selectedProductTypeDef.fields?.modelWarranty && (
                     <>
                       <input
                         type="text"
@@ -1737,11 +2393,13 @@ export const AdminDashboard: React.FC = () => {
               {/* Sizes / Variant Options */}
               <div className="space-y-2">
                 <span className="text-xs font-semibold text-neutral-500 block">
-                  {isAr ? 'المقاسات / الأحجام / الخيارات المتوفرة' : 'Available Sizes / Options'}
+                  {isAr
+                    ? `الخيارات المتوفرة (${selectedProductTypeDef.optionLabelAr || 'المقاسات / الأحجام'})`
+                    : `Available Options (${selectedProductTypeDef.optionLabelEn || 'Sizes / Variants'})`}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {Array.from(
-                    new Set([...OPTION_PRESETS_BY_TYPE[pProductType], ...pSizes])
+                    new Set([...(selectedProductTypeDef.optionPresets || []), ...pSizes])
                   ).map((sz) => {
                     const selected = pSizes.includes(sz);
                     return (
@@ -2291,6 +2949,7 @@ export const AdminDashboard: React.FC = () => {
                         categoriesBtnStyle,
                         defaultLanguage: storeConfig.defaultLanguage || 'en',
                         allowLanguageSwitch: storeConfig.allowLanguageSwitch !== false,
+                        productTypes: productTypesList,
                       });
                       await refreshCatalog();
                       showToast(
@@ -2367,11 +3026,16 @@ export const AdminDashboard: React.FC = () => {
                   onChange={(e) => setCProdType(e.target.value as ProductType)}
                   className="px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
                 >
-                  {PRODUCT_TYPES.map((pt) => (
-                    <option key={pt.id} value={pt.id}>
-                      {isAr ? pt.ar : pt.en}
-                    </option>
-                  ))}
+                  {(Object.keys(BASE_PRODUCT_TYPE_LABELS) as ProductType[]).map((bt) => {
+                    const builtInDef = productTypesList.find((pt) => pt.id === bt);
+                    return (
+                      <option key={bt} value={bt}>
+                        {isAr
+                          ? builtInDef?.nameAr || BASE_PRODUCT_TYPE_LABELS[bt].ar
+                          : builtInDef?.nameEn || BASE_PRODUCT_TYPE_LABELS[bt].en}
+                      </option>
+                    );
+                  })}
                 </select>
                 <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl">
                   <input
@@ -4083,6 +4747,7 @@ export const AdminDashboard: React.FC = () => {
                       categoriesBtnStyle,
                       defaultLanguage: defaultLanguageInput,
                       allowLanguageSwitch: allowLanguageSwitchInput,
+                      productTypes: productTypesList,
                     });
                     await refreshCatalog();
                     if (allowLanguageSwitchInput && defaultLanguageInput !== prevDefault) {
@@ -4356,6 +5021,7 @@ export const AdminDashboard: React.FC = () => {
                       categoriesBtnStyle,
                       defaultLanguage: defaultLanguageInput,
                       allowLanguageSwitch: allowLanguageSwitchInput,
+                      productTypes: productTypesList,
                     });
                     const prevDefault = storeConfig.defaultLanguage || 'en';
                     await refreshCatalog();

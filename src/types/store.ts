@@ -36,6 +36,27 @@ export interface ProductAttributes {
   model?: string;
   specs?: string;
   warranty?: string;
+  customTypeId?: string;
+}
+
+export interface ProductTypeFields {
+  material?: boolean;
+  weightVolume?: boolean;
+  expiryDate?: boolean;
+  modelWarranty?: boolean;
+}
+
+export interface ProductTypeDefinition {
+  id: string;
+  baseType: ProductType;
+  nameEn: string;
+  nameAr: string;
+  optionPresets: string[];
+  optionLabelEn?: string;
+  optionLabelAr?: string;
+  fields: ProductTypeFields;
+  active: boolean;
+  isBuiltIn?: boolean;
 }
 
 export interface Product {
@@ -271,6 +292,7 @@ export interface HomeSectionConfig {
   buttonStyle?: CategoriesButtonStyle;
   defaultLanguage?: AppLanguage;
   allowLanguageSwitch?: boolean;
+  productTypes?: ProductTypeDefinition[];
 }
 
 export interface SocialLinks {
@@ -313,6 +335,7 @@ export interface StoreConfig {
   categoriesBtnStyle?: CategoriesButtonStyle;
   defaultLanguage?: AppLanguage;
   allowLanguageSwitch?: boolean;
+  productTypes?: ProductTypeDefinition[];
   updatedAt?: unknown;
 }
 

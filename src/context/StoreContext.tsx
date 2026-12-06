@@ -19,6 +19,7 @@ import {
 } from 'firebase/auth';
 import {
   DEFAULT_HOME_SECTIONS,
+  DEFAULT_PRODUCT_TYPES,
   LAUNCH_CATEGORIES,
   LAUNCH_COUNTRIES,
   LAUNCH_OFFERS,
@@ -300,6 +301,7 @@ const DEFAULT_CONFIG: StoreConfig = {
   categoriesBtnStyle: 'accent',
   defaultLanguage: 'en',
   allowLanguageSwitch: true,
+  productTypes: DEFAULT_PRODUCT_TYPES,
 };
 
 const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
@@ -898,6 +900,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ? remoteConfig.allowLanguageSwitch
             : true;
 
+        const typeSec =
+          remoteSections.find(
+            (s) => Array.isArray(s.productTypes) && s.productTypes.length > 0
+          ) || remoteSections.find((s) => s.id === 'latest_products');
+
+        const resolvedProductTypes =
+          Array.isArray(typeSec?.productTypes) && typeSec.productTypes.length > 0
+            ? typeSec.productTypes
+            : Array.isArray(remoteConfig.productTypes) && remoteConfig.productTypes.length > 0
+            ? remoteConfig.productTypes
+            : DEFAULT_PRODUCT_TYPES;
+
         allowLanguageSwitchRef.current = resolvedAllowSwitch;
         if (!resolvedAllowSwitch || !hasSavedLangRef.current) {
           setLangState(resolvedDefaultLang);
@@ -925,6 +939,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             DEFAULT_CONFIG.categoriesBtnStyle,
           defaultLanguage: resolvedDefaultLang,
           allowLanguageSwitch: resolvedAllowSwitch,
+          productTypes: resolvedProductTypes,
         });
       }
     } catch (err) {

@@ -76,7 +76,16 @@ export const ProductDetailsPage: React.FC = () => {
       : [{ name: isRtl ? 'افتراضي' : 'Default', hex: '#111114' }];
   const activeColor = safeColors[selectedColorIdx] || safeColors[0];
   const safeSizes = product.sizes && product.sizes.length > 0 ? product.sizes : ['Standard'];
-  const isFootwear = !product.productType || product.productType === 'shoes';
+  const customTypeDef =
+    (product.attributes?.customTypeId
+      ? storeConfig.productTypes?.find((pt) => pt.id === product.attributes?.customTypeId)
+      : undefined) || storeConfig.productTypes?.find((pt) => pt.id === product.productType);
+  const isFootwear = customTypeDef
+    ? customTypeDef.baseType === 'shoes'
+    : !product.productType || product.productType === 'shoes';
+  const optionLabelText =
+    (isRtl ? customTypeDef?.optionLabelAr : customTypeDef?.optionLabelEn)?.trim() ||
+    t.product.size;
 
   const triggerAddToCart = async (goToCart = false) => {
     if (adding || product.stock <= 0) return;
@@ -192,7 +201,7 @@ export const ProductDetailsPage: React.FC = () => {
             {safeSizes.length > 0 && !(safeSizes.length === 1 && safeSizes[0] === 'Standard') ? (
               <div className="flex flex-col items-center gap-2 z-10">
                 <span className="text-[11px] font-semibold text-neutral-500 mb-1 text-center">
-                  {t.product.size}
+                  {optionLabelText}
                 </span>
                 {safeSizes.slice(0, 6).map((sz) => {
                   const active = selectedSize === sz;
