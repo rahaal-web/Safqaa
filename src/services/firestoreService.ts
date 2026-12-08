@@ -4,6 +4,7 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
   limit,
   orderBy,
@@ -15,6 +16,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {
   collectMissingDemoProducts,
   DEFAULT_HOME_SECTIONS,
@@ -1994,6 +1996,219 @@ export async function saveMerchantProduct(params: {
     });
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
   }
+}
+
+export interface MerchantWriteDiagnosisReport {
+  projectId: string;
+  firestoreDatabaseId: string;
+  rulesConsoleUrl: string;
+  operation: 'create' | 'update_pending_or_rejected' | 'update_approved_pendingEdit';
+  path: string;
+  auth: {
+    uid: string | null;
+    email: string | null;
+    isAnonymous: boolean | null;
+    signInProvider: string | null;
+    hasEmailClaim: boolean;
+    hasEmailVerifiedClaim: boolean;
+    emailVerifiedClaim: unknown;
+  };
+  serverMerchantDoc: {
+    fetchError?: string;
+    exists: boolean;
+    status: string | null;
+    allowedCategoryIds: unknown;
+    categoryIncludedOnServer: boolean;
+  };
+  serverProductDoc?: {
+    fetchError?: string;
+    exists: boolean;
+    merchantId: string | null;
+    approvalStatus: string | null;
+    hasId: boolean;
+    hasCreatedAt: boolean;
+    missingRequiredKeys: string[];
+  };
+  ruleChecks: string[];
+  likelyCauseAr: string;
+  likelyCauseEn: string;
+}
+
+export async function diagnoseMerchantProductWriteFailure(params: {
+  product: Omit<Product, 'createdAt' | 'updatedAt'>;
+  isNew: boolean;
+  existingApproved: boolean;
+}): Promise<MerchantWriteDiagnosisReport> {
+  const { product, isNew, existingApproved } = params;
+  const uid = auth.currentUser?.uid || null;
+  const operation: MerchantWriteDiagnosisReport['operation'] = isNew
+    ? 'create'
+    : existingApproved
+    ? 'update_approved_pendingEdit'
+    : 'update_pending_or_rejected';
+  const path = `products/${product.id}`;
+  const projectId = firebaseConfig.projectId;
+  const firestoreDatabaseId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const rulesConsoleUrl = `https://console.firebase.google.com/project/${projectId}/firestore/databases/${firestoreDatabaseId}/rules`;
+
+  let signInProvider: string | null = null;
+  let hasEmailClaim = false;
+  let hasEmailVerifiedClaim = false;
+  let emailVerifiedClaim: unknown = null;
+
+  try {
+    const tokenRes = await auth.currentUser?.getIdTokenResult();
+    if (tokenRes) {
+      signInProvider = tokenRes.signInProvider || null;
+      const claims = tokenRes.claims as Record<string, unknown>;
+      hasEmailClaim = 'email' in claims;
+      hasEmailVerifiedClaim = 'email_verified' in claims;
+      emailVerifiedClaim = claims.email_verified ?? null;
+    }
+  } catch {
+    // ignore token inspect failure
+  }
+
+  let serverMerchantDoc: MerchantWriteDiagnosisReport['serverMerchantDoc'] = {
+    exists: false,
+    status: null,
+    allowedCategoryIds: null,
+    categoryIncludedOnServer: false,
+  };
+
+  if (uid) {
+    try {
+      const mSnap = await getDocFromServer(doc(db, 'merchants', uid));
+      if (mSnap.exists()) {
+        const mData = mSnap.data() as Record<string, unknown>;
+        const serverCats = Array.isArray(mData.allowedCategoryIds)
+          ? (mData.allowedCategoryIds as unknown[])
+          : [];
+        serverMerchantDoc = {
+          exists: true,
+          status: typeof mData.status === 'string' ? mData.status : null,
+          allowedCategoryIds: mData.allowedCategoryIds ?? null,
+          categoryIncludedOnServer: serverCats.includes(product.categoryId || ''),
+        };
+      }
+    } catch (e) {
+      serverMerchantDoc.fetchError = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  let serverProductDoc: MerchantWriteDiagnosisReport['serverProductDoc'] | undefined;
+  if (!isNew) {
+    try {
+      const pSnap = await getDocFromServer(doc(db, 'products', product.id));
+      if (pSnap.exists()) {
+        const pData = pSnap.data() as Record<string, unknown>;
+        const requiredKeys = [
+          'id', 'name', 'subtitle', 'description', 'category', 'price',
+          'stock', 'images', 'colors', 'sizes', 'featured', 'bestSeller',
+          'active', 'soldCount', 'createdAt', 'updatedAt',
+        ];
+        serverProductDoc = {
+          exists: true,
+          merchantId: typeof pData.merchantId === 'string' ? pData.merchantId : null,
+          approvalStatus: typeof pData.approvalStatus === 'string' ? pData.approvalStatus : null,
+          hasId: 'id' in pData,
+          hasCreatedAt: 'createdAt' in pData,
+          missingRequiredKeys: requiredKeys.filter((k) => !(k in pData)),
+        };
+      } else {
+        serverProductDoc = {
+          exists: false,
+          merchantId: null,
+          approvalStatus: null,
+          hasId: false,
+          hasCreatedAt: false,
+          missingRequiredKeys: [],
+        };
+      }
+    } catch (e) {
+      serverProductDoc = {
+        fetchError: e instanceof Error ? e.message : String(e),
+        exists: false,
+        merchantId: null,
+        approvalStatus: null,
+        hasId: false,
+        hasCreatedAt: false,
+        missingRequiredKeys: [],
+      };
+    }
+  }
+
+  const ruleChecks: string[] = [];
+  if (!uid) ruleChecks.push('auth.uid is missing');
+  if (auth.currentUser?.isAnonymous) ruleChecks.push('auth user is anonymous');
+  if (!hasEmailVerifiedClaim || !hasEmailClaim) {
+    ruleChecks.push(
+      'auth token lacks email or email_verified claim (old isBootstrappedAdmin rule crashes in CEL)'
+    );
+  }
+  if (!serverMerchantDoc.exists) {
+    ruleChecks.push(`merchants/${uid || '?'} does NOT exist on server`);
+  } else {
+    if (serverMerchantDoc.status !== 'active') {
+      ruleChecks.push(`server merchants/${uid}.status is "${serverMerchantDoc.status}" (expected "active")`);
+    }
+    if (!serverMerchantDoc.categoryIncludedOnServer) {
+      ruleChecks.push(
+        `categoryId "${product.categoryId}" is NOT in server merchants/${uid}.allowedCategoryIds (${JSON.stringify(serverMerchantDoc.allowedCategoryIds)})`
+      );
+    }
+  }
+  if (serverProductDoc && serverProductDoc.exists && serverProductDoc.missingRequiredKeys.length > 0) {
+    ruleChecks.push(
+      `existing product missing required fields: ${serverProductDoc.missingRequiredKeys.join(', ')}`
+    );
+  }
+
+  let likelyCauseAr: string;
+  let likelyCauseEn: string;
+  if (!serverMerchantDoc.exists) {
+    likelyCauseAr = `وثيقة التاجر merchants/${uid} غير موجودة على الخادم.`;
+    likelyCauseEn = `Server document merchants/${uid} does not exist.`;
+  } else if (serverMerchantDoc.status !== 'active') {
+    likelyCauseAr = `حالة التاجر على الخادم هي "${serverMerchantDoc.status}" وليست "active".`;
+    likelyCauseEn = `Server merchant status is "${serverMerchantDoc.status}", not "active".`;
+  } else if (!serverMerchantDoc.categoryIncludedOnServer) {
+    likelyCauseAr = `القسم (${product.categoryId}) غير موجود فعلياً داخل allowedCategoryIds على الخادم: ${JSON.stringify(serverMerchantDoc.allowedCategoryIds)}.`;
+    likelyCauseEn = `Category "${product.categoryId}" is missing from server allowedCategoryIds.`;
+  } else if (serverProductDoc && serverProductDoc.missingRequiredKeys.length > 0) {
+    likelyCauseAr = `المنتج القديم ينقصه حقول مطلوبة في القواعد: ${serverProductDoc.missingRequiredKeys.join(', ')}.`;
+    likelyCauseEn = `Existing product misses required fields: ${serverProductDoc.missingRequiredKeys.join(', ')}.`;
+  } else if (!hasEmailVerifiedClaim || !hasEmailClaim) {
+    likelyCauseAr =
+      'توكن المصادقة لا يحتوي على email/email_verified (مثل تسجيل الدخول برقم الهاتف)، ما يسبب تعطل دالة isBootstrappedAdmin في قواعد Firestore القديمة. حدّث قواعد Firestore بالنسخة المحصّنة الجديدة.';
+    likelyCauseEn =
+      'Auth token lacks email/email_verified claim, causing old isBootstrappedAdmin rule to throw in CEL. Publish the updated firestore.rules.';
+  } else {
+    likelyCauseAr = `كل بيانات التاجر والقسم (${product.categoryId}) والحقول سليمة 100% على الخادم! هذا يعني أن القواعد المنشورة في قاعدة البيانات المسمّاة "${firestoreDatabaseId}" ليست أحدث نسخة (تأكد أنك نشرت firestore.rules داخل "${firestoreDatabaseId}" وليس "(default)").`;
+    likelyCauseEn = `All merchant, category (${product.categoryId}), and payload checks passed on the server. Ensure firestore.rules is published to named database "${firestoreDatabaseId}" (not "(default)").`;
+  }
+
+  return {
+    projectId,
+    firestoreDatabaseId,
+    rulesConsoleUrl,
+    operation,
+    path,
+    auth: {
+      uid,
+      email: auth.currentUser?.email || null,
+      isAnonymous: auth.currentUser?.isAnonymous ?? null,
+      signInProvider,
+      hasEmailClaim,
+      hasEmailVerifiedClaim,
+      emailVerifiedClaim,
+    },
+    serverMerchantDoc,
+    ...(serverProductDoc ? { serverProductDoc } : {}),
+    ruleChecks,
+    likelyCauseAr,
+    likelyCauseEn,
+  };
 }
 
 export async function approveMerchantProductAdmin(product: Product): Promise<void> {

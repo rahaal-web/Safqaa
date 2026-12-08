@@ -6,6 +6,7 @@ import {
   Bell,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
   ImagePlus,
   Package,
@@ -22,6 +23,7 @@ import { useHistoryOverlay, useStore } from '../context/StoreContext';
 import { extractFirebaseErrorDetails } from '../lib/firebase';
 import {
   deleteProductAdmin,
+  diagnoseMerchantProductWriteFailure,
   fetchMerchantOrders,
   fetchMerchantProducts,
   saveMerchantProduct,
@@ -139,6 +141,7 @@ export const MerchantDashboard: React.FC = () => {
   const [pDynamicAttrs, setPDynamicAttrs] = useState<Record<string, string>>({});
   const [savingProduct, setSavingProduct] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [diagnosticJson, setDiagnosticJson] = useState<string | null>(null);
 
   const [deleteTargetProduct, setDeleteTargetProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState(false);
@@ -177,6 +180,7 @@ export const MerchantDashboard: React.FC = () => {
     const defCat = allowedCategories[0];
     setEditingProduct(null);
     setFormError(null);
+    setDiagnosticJson(null);
     setPCategoryId(defCat?.id || '');
     setPSubcategory(defCat?.subcategories?.[0] || '');
     setPName('');
@@ -226,11 +230,13 @@ export const MerchantDashboard: React.FC = () => {
     }
     setPDynamicAttrs(nextAttrs);
     setFormError(null);
+    setDiagnosticJson(null);
     setShowProductForm(true);
   };
 
-  const reportFormError = (msg: string) => {
+  const reportFormError = (msg: string, debugDetails?: Record<string, unknown> | null) => {
     setFormError(msg);
+    setDiagnosticJson(debugDetails ? JSON.stringify(debugDetails, null, 2) : null);
     showToast(msg, 'error');
   };
 
@@ -501,6 +507,7 @@ export const MerchantDashboard: React.FC = () => {
     };
 
     setSavingProduct(true);
+    setDiagnosticJson(null);
     try {
       await saveMerchantProduct({
         product: productPayload,
@@ -514,52 +521,48 @@ export const MerchantDashboard: React.FC = () => {
           selectedSubcategory: pSubcategory.trim(),
         },
       });
-
-      await Promise.all([loadMerchantWorkspace(), refreshCatalog()]);
-      setShowProductForm(false);
-      setFormError(null);
-      showToast(
-        existingApproved
-          ? isRtl
-            ? 'تم إرسال التعديلات للمراجعة — النسخة المعتمدة تظل ظاهرة حتى الموافقة.'
-            : 'Edit submitted for admin review; existing product stays live meanwhile.'
-          : isRtl
-          ? 'تم إرسال المنتج للمراجعة وسيظهر بعد موافقة الإدارة.'
-          : 'Product submitted for admin approval.',
-        'success'
-      );
     } catch (err) {
       const { code, message } = extractFirebaseErrorDetails(err);
-      console.error('[MerchantDashboardSaveCatch]', {
-        code,
-        message,
+      const diagnosis = await diagnoseMerchantProductWriteFailure({
+        product: productPayload,
         isNew,
         existingApproved,
-        userUid: user.uid,
-        userRole: userRoleLabel,
-        isActiveMerchant,
-        merchantStatus: merchantAccount.status,
-        allowedCategoryIds: normalizedAllowedIds,
-        selectedCategoryId: selectedCategoryObj.id,
-        selectedSubcategory: pSubcategory.trim(),
-        productPayload,
       });
+
+      const debugDetails = {
+        code,
+        message,
+        diagnosis,
+        clientContext: {
+          userRole: userRoleLabel,
+          isActiveMerchant,
+          merchantStatus: merchantAccount.status,
+          allowedCategoryIds: normalizedAllowedIds,
+          selectedCategoryId: selectedCategoryObj.id,
+          selectedSubcategory: pSubcategory.trim(),
+        },
+        productSummary: {
+          id: productPayload.id,
+          categoryId: productPayload.categoryId,
+          productType: productPayload.productType,
+          price: productPayload.price,
+          stock: productPayload.stock,
+          active: productPayload.active,
+          approvalStatus: productPayload.approvalStatus,
+          isDemo: productPayload.isDemo,
+          merchantId: productPayload.merchantId,
+          imagesCount: productPayload.images.length,
+          firstImageLen: productPayload.images[0]?.length || 0,
+        },
+      };
+
+      console.error('[MerchantDashboardSaveCatch]', debugDetails);
 
       let friendlyError: string;
       if (code === 'permission-denied' || message.toLowerCase().includes('insufficient permissions')) {
-        if (user.isAnonymous) {
-          friendlyError = isRtl
-            ? `رفضت قاعدة البيانات الحفظ (${code}): الحساب مسجل كضيف ويجب تسجيل الدخول بحساب حقيقي.`
-            : `Permission denied (${code}): Anonymous accounts cannot save merchant products.`;
-        } else if (merchantAccount.status !== 'active') {
-          friendlyError = isRtl
-            ? `رفضت قاعدة البيانات الحفظ (${code}): حالة حساب التاجر الحالية هي "${merchantAccount.status}" وليست "active".`
-            : `Permission denied (${code}): Merchant status is "${merchantAccount.status}", not "active".`;
-        } else {
-          friendlyError = isRtl
-            ? `رفضت قواعد Firestore العملية (${code}): القسم (${selectedCategoryObj.id}) مصرح لك، لذا السبب غالباً عدم نشر آخر نسخة من firestore.rules في Firebase Console أو رفض أحد الحقول (${message}). راجع Console للتفاصيل.`
-            : `Firestore rejected the write (${code}) for category "${selectedCategoryObj.id}". Ensure latest firestore.rules are published or check Console for payload details (${message}).`;
-        }
+        friendlyError = isRtl
+          ? `${diagnosis.likelyCauseAr} (${code})`
+          : `${diagnosis.likelyCauseEn} (${code})`;
       } else if (code === 'invalid-argument') {
         friendlyError = isRtl
           ? `خطأ في صيغة أحد الحقول (${code}): ${message}`
@@ -574,10 +577,31 @@ export const MerchantDashboard: React.FC = () => {
           : `Failed to save product (${code}): ${message}`;
       }
 
-      reportFormError(friendlyError);
-    } finally {
+      reportFormError(friendlyError, debugDetails);
       setSavingProduct(false);
+      return;
     }
+
+    try {
+      await Promise.all([loadMerchantWorkspace(), refreshCatalog()]);
+    } catch {
+      // Save already succeeded; ignore post-save refresh warning
+    }
+
+    setShowProductForm(false);
+    setFormError(null);
+    setDiagnosticJson(null);
+    showToast(
+      existingApproved
+        ? isRtl
+          ? 'تم إرسال التعديلات للمراجعة — النسخة المعتمدة تظل ظاهرة حتى الموافقة.'
+          : 'Edit submitted for admin review; existing product stays live meanwhile.'
+        : isRtl
+        ? 'تم إرسال المنتج للمراجعة وسيظهر بعد موافقة الإدارة.'
+        : 'Product submitted for admin approval.',
+      'success'
+    );
+    setSavingProduct(false);
   };
 
   const confirmDelete = async () => {
@@ -780,9 +804,40 @@ export const MerchantDashboard: React.FC = () => {
               )}
 
               {formError && (
-                <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-semibold text-[#DF1B33] flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span className="leading-relaxed">{formError}</span>
+                <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-semibold text-[#DF1B33] space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="leading-relaxed">{formError}</span>
+                  </div>
+                  {diagnosticJson && (
+                    <div className="space-y-1.5 pt-1 border-t border-red-200/70">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-red-900">
+                          {isRtl ? 'التقرير التشخيصي من الخادم:' : 'Live Server Diagnostic Report:'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(diagnosticJson);
+                            showToast(
+                              isRtl ? 'تم نسخ تقرير التشخيص.' : 'Diagnostic report copied.',
+                              'info'
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-red-200 text-[11px] font-bold text-[#111114] cursor-pointer hover:bg-red-100/40"
+                        >
+                          <Copy className="w-3 h-3" />
+                          <span>{isRtl ? 'نسخ التفاصيل' : 'Copy Details'}</span>
+                        </button>
+                      </div>
+                      <pre
+                        dir="ltr"
+                        className="max-h-48 overflow-auto rounded-xl bg-white/90 border border-red-100 p-2.5 text-[10px] font-mono text-neutral-800 whitespace-pre-wrap break-all"
+                      >
+                        {diagnosticJson}
+                      </pre>
+                    </div>
+                  )}
                 </div>
               )}
 

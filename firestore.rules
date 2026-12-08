@@ -28,6 +28,8 @@ service cloud.firestore {
 
     function isVerifiedUser() {
       return isSignedIn()
+        && ('firebase' in request.auth.token)
+        && ('sign_in_provider' in request.auth.token.firebase)
         && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
@@ -37,7 +39,9 @@ service cloud.firestore {
 
     function isBootstrappedAdmin() {
       return isSignedIn()
+        && ('email_verified' in request.auth.token)
         && request.auth.token.email_verified == true
+        && ('email' in request.auth.token)
         && request.auth.token.email in ['mfeshmeny2@gmail.com', 'voar44@gmail.com'];
     }
 
@@ -66,7 +70,7 @@ service cloud.firestore {
     function hasPermission(perm) {
       return isSuperAdmin() || (
         isAdmin() &&
-        (!('permissions' in adminGrantData()) || adminGrantData().permissions.hasAny([perm]))
+        (!('permissions' in adminGrantData()) || (adminGrantData().permissions is list && adminGrantData().permissions.hasAny([perm])))
       );
     }
 
@@ -79,12 +83,16 @@ service cloud.firestore {
     }
 
     function isActiveMerchant() {
-      return isVerifiedUser() && hasMerchantDoc() && merchantData().status == 'active';
+      return isVerifiedUser()
+        && hasMerchantDoc()
+        && merchantData().get('status', '') == 'active';
     }
 
     function merchantAllowsCategory(catId) {
       return isActiveMerchant()
         && catId is string
+        && ('allowedCategoryIds' in merchantData())
+        && merchantData().allowedCategoryIds is list
         && merchantData().allowedCategoryIds.hasAny([catId]);
     }
 
