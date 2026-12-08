@@ -653,20 +653,19 @@ const CartToastBanner: React.FC<{
             className="pointer-events-auto w-full bg-[#111114] text-white rounded-3xl p-3.5 shadow-[0_18px_44px_rgba(0,0,0,0.28)] border border-white/10 flex items-center gap-3"
           >
             {/* Product Thumbnail */}
-            <div className="relative w-12 h-12 rounded-2xl bg-white/10 p-1 shrink-0 flex items-center justify-center overflow-hidden">
+            <div className="relative w-12 h-12 rounded-2xl bg-[#F5F5F7] shrink-0 overflow-hidden">
               <SneakerImage
                 src={cartToast.productImage}
                 alt={cartToast.productName}
-                cutout
-                className="w-full h-full object-contain"
+                className="w-full h-full object-cover"
               />
               <motion.span
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', stiffness: 520, damping: 20, delay: 0.08 }}
-                className="absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-[#111114]"
+                className="absolute bottom-0.5 end-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-[#111114]"
               >
-                <Check className="w-3 h-3 stroke-[3]" />
+                <Check className="w-2.5 h-2.5 stroke-[3]" />
               </motion.span>
             </div>
 

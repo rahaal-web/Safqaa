@@ -125,14 +125,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
         )}
         <motion.div
           layoutId={`${originId}-img-${product.id}`}
-          className="w-full h-full flex items-center justify-center p-2"
+          className="w-full h-full"
         >
           <SneakerImage
             src={product.images[0] || ''}
             alt={product.name}
             fallbackLabel={product.name}
-            cutout
-            className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         </motion.div>
       </motion.div>

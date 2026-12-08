@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
-import { getSneakerCutoutUrl } from '../utils/sneakerCutout';
 
 interface SneakerImageProps {
   src: string;
@@ -16,30 +15,16 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
   alt,
   className = '',
   fallbackLabel,
-  cutout = false,
   style,
 }) => {
   const resolvedSrc = useResolvedAssetUrl(src);
-  const [displaySrc, setDisplaySrc] = useState(resolvedSrc);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setFailed(false);
-    setDisplaySrc(resolvedSrc);
+  }, [resolvedSrc]);
 
-    if (!cutout || !resolvedSrc) return;
-    let active = true;
-    void getSneakerCutoutUrl(resolvedSrc).then((cutUrl) => {
-      if (active && cutUrl) {
-        setDisplaySrc(cutUrl);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [cutout, resolvedSrc]);
-
-  if (!displaySrc || failed) {
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#EAEAEF] text-neutral-500 p-4 select-none ${className}`}
@@ -69,13 +54,13 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
 
   return (
     <img
-      src={displaySrc}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}
       style={style}
-      loading="lazy"
+      decoding="async"
     />
   );
 };

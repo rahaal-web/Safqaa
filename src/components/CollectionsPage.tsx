@@ -273,17 +273,16 @@ export const CollectionsPage: React.FC = () => {
                       <div className="flex items-center gap-3.5 min-w-0">
                         <motion.div
                           layoutId={`collections-list-bg-${product.id}`}
-                          className="w-20 h-16 sm:w-24 sm:h-18 rounded-2xl bg-[#F5F5F7] flex items-center justify-center p-2 shrink-0 overflow-hidden"
+                          className="w-20 h-16 sm:w-24 sm:h-18 rounded-2xl bg-[#F5F5F7] shrink-0 overflow-hidden"
                         >
                           <motion.div
                             layoutId={`collections-list-img-${product.id}`}
-                            className="w-full h-full flex items-center justify-center"
+                            className="w-full h-full"
                           >
                             <SneakerImage
                               src={product.images[0] || ''}
                               alt={product.name}
-                              cutout
-                              className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                             />
                           </motion.div>
                         </motion.div>

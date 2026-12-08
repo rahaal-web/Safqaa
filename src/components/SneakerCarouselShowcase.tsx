@@ -27,17 +27,18 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeIdx, setActiveIdx] = useState(0);
+  const activeIdxRef = useRef(0);
+  const rafIdRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
   const dragStartXRef = useRef(0);
   const dragScrollLeftRef = useRef(0);
   const movedDuringDragRef = useRef(false);
 
-  const updateActiveCardFromScroll = useCallback(() => {
+  const measureActiveCard = useCallback(() => {
     const track = trackRef.current;
     if (!track || products.length === 0) return;
 
     const trackRect = track.getBoundingClientRect();
-    // Snap focus point slightly toward the start side so the first card centers naturally with right-side peek
     const focusX = isRtl
       ? trackRect.right - trackRect.width * 0.42
       : trackRect.left + trackRect.width * 0.42;
@@ -56,10 +57,30 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
       }
     });
 
-    setActiveIdx(closestIdx);
+    if (closestIdx !== activeIdxRef.current) {
+      activeIdxRef.current = closestIdx;
+      setActiveIdx(closestIdx);
+    }
   }, [isRtl, products.length]);
 
+  const handleScroll = useCallback(() => {
+    if (rafIdRef.current !== null) return;
+    rafIdRef.current = requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      measureActiveCard();
+    });
+  }, [measureActiveCard]);
+
   useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    activeIdxRef.current = 0;
     setActiveIdx(0);
     if (trackRef.current) {
       trackRef.current.scrollTo({ left: 0, behavior: 'auto' });
@@ -75,6 +96,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
         inline: 'center',
         block: 'nearest',
       });
+      activeIdxRef.current = clamped;
       setActiveIdx(clamped);
     }
   };
@@ -133,12 +155,12 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
       {/* Horizontal Snap Track */}
       <div
         ref={trackRef}
-        onScroll={updateActiveCardFromScroll}
+        onScroll={handleScroll}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUpOrLeave}
         onMouseLeave={handleMouseUpOrLeave}
-        className="flex items-stretch gap-5 sm:gap-7 overflow-x-auto snap-x snap-mandatory pt-3 pb-7 px-1 sm:px-2 -mx-1 sm:-mx-2 cursor-grab active:cursor-grabbing no-scrollbar"
+        className="flex items-stretch gap-5 sm:gap-7 overflow-x-auto snap-x snap-mandatory pt-2 pb-7 px-2 -mx-2 cursor-grab active:cursor-grabbing no-scrollbar"
         style={{
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
@@ -168,16 +190,15 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                 });
               }}
               animate={{
-                scale: isActive ? 1 : 0.93,
+                scale: isActive ? 1 : 0.94,
                 opacity: isActive ? 1 : 0.9,
-                y: isActive ? 0 : 6,
               }}
               transition={{
                 type: 'spring',
-                stiffness: 280,
-                damping: 26,
+                stiffness: 340,
+                damping: 30,
               }}
-              className="relative w-[76vw] max-w-[300px] sm:w-[296px] md:w-[310px] h-[335px] sm:h-[360px] shrink-0 snap-center select-none cursor-pointer"
+              className="relative w-[78vw] max-w-[300px] sm:w-[296px] md:w-[310px] h-[332px] sm:h-[352px] shrink-0 snap-center select-none cursor-pointer flex flex-col justify-between"
             >
               {/* Colored Card Surface (Morphs into Curved Hero) */}
               <motion.div
@@ -185,41 +206,29 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                 style={{
                   background: theme.bgGradient,
                   boxShadow: isActive
-                    ? `0 22px 44px -12px ${theme.ring}`
-                    : '0 12px 26px -10px rgba(0,0,0,0.14)',
+                    ? `0 20px 38px -12px ${theme.ring}`
+                    : '0 10px 22px -10px rgba(0,0,0,0.14)',
                 }}
                 transition={{
                   type: 'spring',
-                  stiffness: 220,
-                  damping: 26,
-                  mass: 0.9,
+                  stiffness: 300,
+                  damping: 28,
+                  mass: 0.85,
                 }}
                 className="absolute inset-0 rounded-[28px] overflow-hidden"
               >
-                {/* Subtle studio highlight sheen */}
                 <div
-                  className="absolute -top-16 -end-16 w-48 h-48 rounded-full bg-white/15 blur-2xl pointer-events-none"
-                  aria-hidden="true"
-                />
-                <div
-                  className="absolute -bottom-16 -start-12 w-44 h-44 rounded-full bg-black/10 blur-2xl pointer-events-none"
+                  className="absolute -top-14 -end-14 w-44 h-44 rounded-full bg-white/10 pointer-events-none"
                   aria-hidden="true"
                 />
               </motion.div>
 
               {/* Upper-Left Title & Price + Upper-Right Wishlist */}
-              <div className="relative z-10 p-5 sm:p-6 flex items-start justify-between gap-2">
-                <motion.div
-                  animate={{
-                    opacity: isActive ? 1 : 0.78,
-                    y: isActive ? 0 : 3,
-                  }}
-                  transition={{ duration: 0.28 }}
-                  className="min-w-0 text-start"
-                >
+              <div className="relative z-10 p-5 pb-2 flex items-start justify-between gap-2">
+                <div className="min-w-0 text-start">
                   <motion.h3
                     layoutId={cardTitleLayoutId}
-                    className="font-display font-extrabold text-xl sm:text-2xl text-white tracking-tight leading-tight truncate drop-shadow-xs"
+                    className="font-display font-extrabold text-xl sm:text-2xl text-white tracking-tight leading-tight truncate"
                   >
                     {product.name}
                   </motion.h3>
@@ -229,7 +238,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                   >
                     {formatPrice(product.price)}
                   </motion.p>
-                </motion.div>
+                </div>
 
                 <button
                   type="button"
@@ -238,7 +247,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                     void toggleWishlist(product.id);
                   }}
                   aria-label="Toggle wishlist"
-                  className="w-9 h-9 rounded-full bg-white/15 backdrop-blur-xs flex items-center justify-center text-white hover:bg-white/25 transition-colors shrink-0 cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-white/18 flex items-center justify-center text-white hover:bg-white/28 transition-colors shrink-0 cursor-pointer"
                 >
                   <Heart
                     className={`w-4 h-4 ${isWishlisted ? 'fill-white text-white' : 'text-white'}`}
@@ -246,42 +255,33 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                 </button>
               </div>
 
-              {/* Floating Oversized Sneaker Overlapping Card Boundaries */}
-              <motion.div
-                layoutId={cardImgLayoutId}
-                animate={{
-                  rotate: isActive ? -13 : -4,
-                  scale: isActive ? 1.07 : 0.92,
-                  y: isActive ? -6 : 8,
-                  x: isActive ? 4 : 0,
-                }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 220,
-                  damping: 22,
-                  mass: 0.9,
-                }}
-                className="relative z-20 pointer-events-none flex items-center justify-center w-[114%] -ms-[7%] h-[205px] sm:h-[225px] mt-1"
-              >
-                {/* Soft grounded floor shadow ellipse */}
-                <div
-                  className="absolute bottom-3 w-[72%] h-6 bg-black/35 blur-lg rounded-full"
-                  aria-hidden="true"
-                />
-                <SneakerImage
-                  src={product.images[0] || ''}
-                  alt={product.name}
-                  fallbackLabel={product.name}
-                  cutout
-                  className="w-full h-full object-contain select-none"
-                  style={{
-                    filter: 'drop-shadow(0 22px 20px rgba(0, 0, 0, 0.36))',
+              {/* Clean Studio Sneaker Window Overlapping Card Edges */}
+              <div className="relative z-20 px-2.5 pb-4 mt-auto">
+                <motion.div
+                  layoutId={cardImgLayoutId}
+                  animate={{
+                    scale: isActive ? 1.03 : 0.96,
+                    y: isActive ? -3 : 3,
                   }}
-                />
-              </motion.div>
+                  transition={{
+                    type: 'spring',
+                    stiffness: 300,
+                    damping: 26,
+                    mass: 0.85,
+                  }}
+                  className="relative w-[106%] -ms-[3%] aspect-[4/3] rounded-[22px] bg-[#ECEEEF] overflow-hidden shadow-[0_16px_32px_rgba(0,0,0,0.22)] ring-2 ring-white/40"
+                >
+                  <SneakerImage
+                    src={product.images[0] || ''}
+                    alt={product.name}
+                    fallbackLabel={product.name}
+                    className="w-full h-full object-cover select-none"
+                  />
+                </motion.div>
+              </div>
 
               {/* Quick Add (+) Pill in Bottom-End Corner */}
-              <div className="absolute bottom-4 end-4 z-30">
+              <div className="absolute bottom-6 end-4 z-30">
                 <QuickAddButton product={product} variant="card" />
               </div>
             </motion.div>

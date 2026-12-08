@@ -263,13 +263,12 @@ export const HomePage: React.FC = () => {
                     }}
                     className="flex items-center justify-center cursor-pointer"
                   >
-                    <div className="w-full max-w-md aspect-[4/3] flex items-center justify-center">
+                    <div className="w-full max-w-md aspect-[4/3] rounded-3xl overflow-hidden bg-[#EAECEF] shadow-sm">
                       <SneakerImage
                         src={currentOffer?.bannerImage || heroProduct?.images[0] || ''}
                         alt={currentOffer?.title || 'Safqa Featured Offer'}
                         fallbackLabel={currentOffer?.title || 'Safqa'}
-                        cutout
-                        className="w-full h-full object-contain -rotate-6 hover:rotate-0 transition-transform duration-300"
+                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                       />
                     </div>
                   </div>

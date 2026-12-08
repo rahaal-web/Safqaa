@@ -143,13 +143,12 @@ export const CartPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate('product', { productId: item.productId })}
-                      className="w-24 h-20 sm:w-28 sm:h-24 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0 cursor-pointer p-2 flex items-center justify-center"
+                      className="w-24 h-20 sm:w-28 sm:h-24 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0 cursor-pointer"
                     >
                       <SneakerImage
                         src={item.image}
                         alt={item.name}
-                        cutout
-                        className="w-full h-full object-contain"
+                        className="w-full h-full object-cover"
                       />
                     </button>
 

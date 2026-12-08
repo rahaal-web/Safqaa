@@ -774,12 +774,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                 key={item.id}
                 className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#FAFAFB] border border-neutral-100"
               >
-                <div className="w-12 h-10 rounded-xl bg-white p-1 shrink-0 flex items-center justify-center">
+                <div className="w-12 h-10 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0">
                   <SneakerImage
                     src={item.image}
                     alt={item.name}
-                    cutout
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-cover"
                   />
                 </div>
                 <div className="flex-1 min-w-0">

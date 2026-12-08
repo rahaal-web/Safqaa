@@ -193,48 +193,43 @@ export const ProductDetailsPage: React.FC = () => {
 
   return (
     <motion.div
-      initial={{ opacity: 0.98 }}
+      initial={{ opacity: 0.99 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.35 }}
+      transition={{ duration: 0.24 }}
       className="fixed inset-0 z-50 bg-white overflow-y-auto"
     >
       <div className="min-h-screen w-full max-w-5xl mx-auto md:py-6 md:px-6 flex flex-col">
         <div className="flex-1 bg-white md:rounded-[36px] md:shadow-2xl md:border md:border-neutral-100 overflow-hidden flex flex-col lg:grid lg:grid-cols-12">
           {/* Colorful Curved Hero Section (Morphs from Card Background) */}
-          <div className="relative lg:col-span-6 min-h-[340px] sm:min-h-[410px] lg:min-h-[600px] flex flex-col justify-between overflow-visible pb-6">
+          <div className="relative lg:col-span-6 min-h-[340px] sm:min-h-[400px] lg:min-h-[580px] flex flex-col justify-between overflow-visible pb-6">
             {/* Shared-Element Morphing Curved Background */}
             <motion.div
               layoutId={`${origin}-bg-${product.id}`}
               animate={{ background: activeTheme.bgGradient }}
               transition={{
                 type: 'spring',
-                stiffness: 210,
-                damping: 25,
-                mass: 0.9,
+                stiffness: 300,
+                damping: 28,
+                mass: 0.85,
               }}
               style={{
-                borderBottomLeftRadius: '54% 36%',
-                borderBottomRightRadius: '54% 36%',
+                borderBottomLeftRadius: '54% 34%',
+                borderBottomRightRadius: '54% 34%',
               }}
-              className="absolute inset-x-0 top-0 h-[88%] lg:h-full lg:rounded-b-none lg:rounded-e-[44px] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.2)] overflow-hidden"
+              className="absolute inset-x-0 top-0 h-[85%] lg:h-full lg:rounded-b-none lg:rounded-e-[44px] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.18)] overflow-hidden"
             >
-              {/* Soft Studio Radial Lighting */}
               <div
-                className="absolute -top-24 -end-20 w-72 h-72 rounded-full bg-white/15 blur-3xl pointer-events-none"
-                aria-hidden="true"
-              />
-              <div
-                className="absolute bottom-4 start-1/2 -translate-x-1/2 w-64 h-32 rounded-full bg-black/10 blur-2xl pointer-events-none"
+                className="absolute -top-20 -end-16 w-60 h-60 rounded-full bg-white/10 pointer-events-none"
                 aria-hidden="true"
               />
             </motion.div>
 
             {/* Top Hero Navigation Bar (Back Left, Heart + Bag Right) */}
             <motion.div
-              initial={{ opacity: 0, y: -12 }}
+              initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.12 }}
+              transition={{ duration: 0.24, delay: 0.06 }}
               className="relative z-20 flex items-center justify-between px-5 pt-5 sm:px-7 sm:pt-7"
             >
               <motion.button
@@ -242,7 +237,7 @@ export const ProductDetailsPage: React.FC = () => {
                 onClick={goBack}
                 whileTap={{ scale: 0.88 }}
                 aria-label={t.product.back}
-                className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
+                className="w-11 h-11 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
               >
                 <BackIcon className="w-5 h-5" />
               </motion.button>
@@ -253,7 +248,7 @@ export const ProductDetailsPage: React.FC = () => {
                   onClick={() => navigate('cart')}
                   whileTap={{ scale: 0.9 }}
                   aria-label={t.nav.cart}
-                  className="relative w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
+                  className="relative w-11 h-11 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
                 >
                   <ShoppingBag className="w-5 h-5" />
                   {cartCount > 0 && (
@@ -274,11 +269,11 @@ export const ProductDetailsPage: React.FC = () => {
                   onClick={() => void toggleWishlist(product.id)}
                   whileTap={{ scale: 0.84 }}
                   aria-label="Toggle favorite"
-                  className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
                 >
                   <motion.div
-                    animate={isWishlisted ? { scale: [1, 1.3, 1] } : { scale: 1 }}
-                    transition={{ duration: 0.3 }}
+                    animate={isWishlisted ? { scale: [1, 1.25, 1] } : { scale: 1 }}
+                    transition={{ duration: 0.25 }}
                   >
                     <Heart
                       className={`w-5 h-5 ${
@@ -290,46 +285,37 @@ export const ProductDetailsPage: React.FC = () => {
               </div>
             </motion.div>
 
-            {/* Centered Large Sneaker Image with Shared-Element Morph */}
-            <motion.div
-              layoutId={`${origin}-img-${product.id}`}
-              transition={{
-                type: 'spring',
-                stiffness: 200,
-                damping: 24,
-                mass: 0.9,
-              }}
-              className="relative z-20 flex-1 flex items-center justify-center px-6 py-2 sm:py-4"
-            >
-              <div className="relative w-full max-w-[360px] sm:max-w-[420px] aspect-[4/3] flex items-center justify-center">
-                {/* Realistic Grounded Shadow */}
-                <div
-                  className="absolute bottom-2 w-[74%] h-7 bg-black/30 blur-xl rounded-full pointer-events-none"
-                  aria-hidden="true"
-                />
+            {/* Centered Studio Sneaker Frame with Shared-Element Morph */}
+            <div className="relative z-20 flex-1 flex items-center justify-center px-6 pt-3 pb-1">
+              <motion.div
+                layoutId={`${origin}-img-${product.id}`}
+                transition={{
+                  type: 'spring',
+                  stiffness: 300,
+                  damping: 28,
+                  mass: 0.85,
+                }}
+                className="relative w-full max-w-[350px] sm:max-w-[390px] aspect-[4/3] rounded-[26px] bg-[#ECEEEF] overflow-hidden shadow-[0_22px_42px_rgba(0,0,0,0.24)] ring-4 ring-white/35"
+              >
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={`${activeImgSrc}-${selectedColorIdx}`}
-                    initial={{ opacity: 0, scale: 0.92, rotate: -10 }}
-                    animate={{ opacity: 1, scale: 1, rotate: -6 }}
-                    exit={{ opacity: 0, scale: 0.94, rotate: -2 }}
-                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                    className="w-full h-full flex items-center justify-center"
+                    initial={{ opacity: 0.4, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0.4, scale: 0.98 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    className="w-full h-full"
                   >
                     <SneakerImage
                       src={activeImgSrc}
                       alt={`${product.name} — ${activeColor?.name}`}
                       fallbackLabel={product.name}
-                      cutout
-                      className="w-full h-full object-contain select-none"
-                      style={{
-                        filter: 'drop-shadow(0 26px 26px rgba(0, 0, 0, 0.32))',
-                      }}
+                      className="w-full h-full object-cover select-none"
                     />
                   </motion.div>
                 </AnimatePresence>
-              </div>
-            </motion.div>
+              </motion.div>
+            </div>
           </div>
 
           {/* White Product Details Section Revealing Smoothly From Bottom */}
@@ -466,15 +452,14 @@ export const ProductDetailsPage: React.FC = () => {
                         style={{
                           borderColor: isSelected ? thumbTheme.accent : 'transparent',
                         }}
-                        className={`relative w-[72px] h-[54px] rounded-2xl bg-[#F5F5F7] p-1.5 border-2 flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                        className={`relative w-[76px] h-[57px] rounded-2xl bg-[#F5F5F7] overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
                           isSelected ? 'shadow-sm scale-[1.03]' : 'opacity-75 hover:opacity-100'
                         }`}
                       >
                         <SneakerImage
                           src={thumb.image}
                           alt={`${product.name} ${thumb.color?.name || ''}`}
-                          cutout
-                          className="w-full h-full object-contain"
+                          className="w-full h-full object-cover"
                         />
                         <span
                           className="absolute bottom-1 end-1 w-2.5 h-2.5 rounded-full border border-white shadow-xs"
