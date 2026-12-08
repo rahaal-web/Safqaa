@@ -302,6 +302,15 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidHeroFeature(f) {
+      return f is map
+        && f.keys().hasAll(['icon', 'labelAr', 'labelEn'])
+        && f.keys().hasOnly(['icon', 'labelAr', 'labelEn'])
+        && f.icon is string && f.icon.size() >= 1 && f.icon.size() <= 50
+        && f.labelAr is string && f.labelAr.size() <= 60
+        && f.labelEn is string && f.labelEn.size() <= 60;
+    }
+
     function isValidCategory(data) {
       return data.keys().hasAll(['id', 'nameEn', 'nameAr', 'iconName', 'accentColor', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
@@ -309,7 +318,10 @@ service cloud.firestore {
           'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
           'fieldSchema',
           'designVariant', 'backgroundMode', 'backgroundPreset', 'backgroundValue',
-          'backgroundOpacity', 'backgroundBlur', 'subcategories', 'sortOrder',
+          'backgroundOpacity', 'backgroundBlur',
+          'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
+          'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroFeatures',
+          'subcategories', 'sortOrder',
           'active', 'showOnHome', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -340,6 +352,20 @@ service cloud.firestore {
         && (!('backgroundValue' in data) || (data.backgroundValue is string && data.backgroundValue.size() <= 1000))
         && (!('backgroundOpacity' in data) || (data.backgroundOpacity is number && data.backgroundOpacity >= 0 && data.backgroundOpacity <= 100))
         && (!('backgroundBlur' in data) || (data.backgroundBlur is number && data.backgroundBlur >= 0 && data.backgroundBlur <= 24))
+        && (!('heroTitleAr' in data) || (data.heroTitleAr is string && data.heroTitleAr.size() <= 80))
+        && (!('heroTitleEn' in data) || (data.heroTitleEn is string && data.heroTitleEn.size() <= 80))
+        && (!('heroSubtitleAr' in data) || (data.heroSubtitleAr is string && data.heroSubtitleAr.size() <= 200))
+        && (!('heroSubtitleEn' in data) || (data.heroSubtitleEn is string && data.heroSubtitleEn.size() <= 200))
+        && (!('heroCtaAr' in data) || (data.heroCtaAr is string && data.heroCtaAr.size() <= 40))
+        && (!('heroCtaEn' in data) || (data.heroCtaEn is string && data.heroCtaEn.size() <= 40))
+        && (!('heroBgColor' in data) || (data.heroBgColor is string && data.heroBgColor.size() <= 24))
+        && (!('heroFeatures' in data) || (
+          data.heroFeatures is list &&
+          data.heroFeatures.size() <= 3 &&
+          (data.heroFeatures.size() == 0 || isValidHeroFeature(data.heroFeatures[0])) &&
+          (data.heroFeatures.size() <= 1 || isValidHeroFeature(data.heroFeatures[1])) &&
+          (data.heroFeatures.size() <= 2 || isValidHeroFeature(data.heroFeatures[2]))
+        ))
         && (!('subcategories' in data) || (data.subcategories is list && data.subcategories.size() <= 30))
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.active is bool

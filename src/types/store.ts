@@ -156,6 +156,12 @@ export interface Product {
 export type CategoryDesignVariant = 'layout_1' | 'layout_2' | 'layout_3';
 export type CategoryBackgroundMode = 'preset' | 'image' | 'color';
 
+export interface CategoryHeroFeature {
+  icon: string;
+  labelAr: string;
+  labelEn: string;
+}
+
 export interface Category {
   id: string;
   nameEn: string;
@@ -174,6 +180,14 @@ export interface Category {
   backgroundValue?: string;
   backgroundOpacity?: number;
   backgroundBlur?: number;
+  heroTitleAr?: string;
+  heroTitleEn?: string;
+  heroSubtitleAr?: string;
+  heroSubtitleEn?: string;
+  heroCtaAr?: string;
+  heroCtaEn?: string;
+  heroBgColor?: string;
+  heroFeatures?: CategoryHeroFeature[];
   subcategories?: string[];
   sortOrder: number;
   active: boolean;

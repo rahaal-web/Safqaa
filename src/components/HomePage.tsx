@@ -1,15 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
-  LayoutGrid,
-  LayoutList,
+  Heart,
   MapPin,
   Search,
   Sparkles,
   Tag,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { DEFAULT_HOME_SECTIONS } from '../data/catalogSeed';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
@@ -18,11 +18,11 @@ import {
   getPresetConfig,
   getResponsiveProductGridClass,
   isCategoryHeaderDark,
+  resolveCategoryHeroConfig,
 } from '../utils/categoryDesign';
 import { renderCategoryIcon } from '../utils/categoryIcons';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
-import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
 import { SneakerImage } from './SneakerImage';
 
 const CategoryCardVisual: React.FC<{ cat: Category; forceLightIcon?: boolean }> = ({
@@ -137,20 +137,62 @@ export const HomePage: React.FC = () => {
     userProfile,
     storeConfig,
     productDisplayMode,
-    setProductDisplayMode,
     catalogLoading,
     catalogSeeded,
     hasPermission,
     publishLaunchCatalog,
     productMatchesCategory,
     selectDepartment,
+    wishlistIds,
+    toggleWishlist,
+    formatPrice,
     navigate,
     t,
     isRtl,
   } = useStore();
 
+  const shouldReduceMotion = useReducedMotion();
   const [publishing, setPublishing] = useState(false);
   const [homeQuery, setHomeQuery] = useState('');
+
+  const heroSwitchCategories = useMemo(() => {
+    const priorityOrder = ['cat-fashion', 'cat-supermarket', 'cat-shoes', 'cat-electronics'];
+    const pool = activeCategories.filter((c) => c.showOnHome);
+    const list = pool.length > 0 ? pool : activeCategories;
+    return [...list].sort((a, b) => {
+      const idxA = priorityOrder.indexOf(a.id);
+      const idxB = priorityOrder.indexOf(b.id);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return (a.sortOrder ?? 99) - (b.sortOrder ?? 99);
+    });
+  }, [activeCategories]);
+
+  const [selectedHeroCatId, setSelectedHeroCatId] = useState<string>(
+    () => heroSwitchCategories[0]?.id || 'cat-fashion'
+  );
+
+  useEffect(() => {
+    if (
+      heroSwitchCategories.length > 0 &&
+      !heroSwitchCategories.some((c) => c.id === selectedHeroCatId)
+    ) {
+      setSelectedHeroCatId(heroSwitchCategories[0].id);
+    }
+  }, [heroSwitchCategories, selectedHeroCatId]);
+
+  const activeHeroCat = useMemo(
+    () =>
+      heroSwitchCategories.find((c) => c.id === selectedHeroCatId) ||
+      heroSwitchCategories[0],
+    [heroSwitchCategories, selectedHeroCatId]
+  );
+
+  const activeHeroConfig = useMemo(
+    () => resolveCategoryHeroConfig(activeHeroCat),
+    [activeHeroCat]
+  );
 
   const activeOffers = useMemo(
     () =>
@@ -167,6 +209,14 @@ export const HomePage: React.FC = () => {
         .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999)),
     [products]
   );
+
+  const heroCategoryProducts = useMemo(() => {
+    if (!activeHeroCat) return [];
+    return activeProducts
+      .filter((p) => productMatchesCategory(p, activeHeroCat.id))
+      .sort((a, b) => Number(b.featured) - Number(a.featured) || (b.soldCount || 0) - (a.soldCount || 0))
+      .slice(0, 6);
+  }, [activeHeroCat, activeProducts, productMatchesCategory]);
 
   const desktopCols = storeConfig.gridColsDesktop || 4;
   const mobileCols = storeConfig.gridColsMobile === 3 ? 3 : 2;
@@ -232,63 +282,298 @@ export const HomePage: React.FC = () => {
 
   const renderSection = (sectionId: HomeSectionId) => {
     switch (sectionId) {
-      case 'hero_offers':
-        return (
-          <section key="hero_offers" aria-label={t.home.newCollection}>
-            <div className="mb-4 flex items-end justify-between gap-3 flex-wrap">
-              <div>
-                <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-[#111114] tracking-tight text-balance">
-                  {t.home.newCollection}
-                </h1>
-                <p className="text-sm text-neutral-500 mt-0.5">{t.home.originalDrop}</p>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <div className="inline-flex items-center bg-[#F5F5F7] rounded-full p-1 border border-neutral-200">
-                  <button
-                    type="button"
-                    onClick={() => setProductDisplayMode('list')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                      productDisplayMode === 'list'
-                        ? 'bg-[#111114] text-white'
-                        : 'text-neutral-600'
-                    }`}
-                  >
-                    <LayoutList className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">{t.collections.listView}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setProductDisplayMode('grid')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                      productDisplayMode === 'grid'
-                        ? 'bg-[#111114] text-white'
-                        : 'text-neutral-600'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">{t.collections.gridView}</span>
-                  </button>
-                </div>
+      case 'hero_offers': {
+        if (!activeHeroCat) return null;
+        const heroTitle = isRtl ? activeHeroConfig.titleAr : activeHeroConfig.titleEn;
+        const heroSubtitle = isRtl
+          ? activeHeroConfig.subtitleAr
+          : activeHeroConfig.subtitleEn;
+        const heroCta = isRtl ? activeHeroConfig.ctaAr : activeHeroConfig.ctaEn;
+        const heroCatName = isRtl ? activeHeroCat.nameAr : activeHeroCat.nameEn;
 
-                <button
-                  type="button"
-                  onClick={() => navigate('collections', { category: 'All' })}
-                  className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-[#111114] hover:text-[#DF1B33] transition-colors cursor-pointer"
-                >
-                  <span>{t.home.exploreAll}</span>
-                  <ArrowIcon className="w-4 h-4" />
-                </button>
+        return (
+          <section
+            key="hero_offers"
+            aria-label={heroCatName}
+            className="space-y-5"
+          >
+            {/* Smooth Category Department Switcher */}
+            {heroSwitchCategories.length > 1 && (
+              <div
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
+                role="tablist"
+                aria-label={t.home.shopByCategory}
+              >
+                {heroSwitchCategories.map((cat) => {
+                  const active = cat.id === activeHeroCat.id;
+                  const catCfg = resolveCategoryHeroConfig(cat);
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setSelectedHeroCatId(cat.id)}
+                      style={active ? { backgroundColor: catCfg.bgColor } : undefined}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
+                        active
+                          ? catCfg.isDark
+                            ? 'text-white border-transparent shadow-sm'
+                            : 'text-[#111114] border-black/15 shadow-sm'
+                          : 'bg-[#F5F5F7] text-neutral-700 border-transparent hover:bg-neutral-200/70'
+                      }`}
+                    >
+                      <span className="shrink-0">
+                        {renderCategoryIcon(cat.iconName, 'w-3.5 h-3.5 sm:w-4 sm:h-4', {
+                          color: active
+                            ? catCfg.isDark
+                              ? '#FFFFFF'
+                              : '#111114'
+                            : cat.accentColor || '#111114',
+                        })}
+                      </span>
+                      <span>{isRtl ? cat.nameAr : cat.nameEn}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Banner + 3 Overlapping Cards Wrapper */}
+            <div>
+              {/* Full-Width Hero Banner */}
+              <div
+                className={`relative -mx-4 sm:mx-0 overflow-hidden sm:rounded-[32px] transition-colors duration-500 ${
+                  activeHeroConfig.isDark ? 'text-white' : 'text-[#111114]'
+                }`}
+                style={{ backgroundColor: activeHeroConfig.bgColor }}
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={activeHeroCat.id}
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.28, ease: 'easeOut' }}
+                    className="grid grid-cols-12 items-stretch min-h-[260px] sm:min-h-[340px] lg:min-h-[395px]"
+                  >
+                    {/* Text + Description + CTA Column (Right in RTL, Left in LTR) */}
+                    <div className="col-span-7 sm:col-span-6 lg:col-span-6 relative z-10 flex flex-col justify-center items-start px-5 sm:px-10 lg:px-14 pt-7 pb-14 sm:pt-10 sm:pb-16">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold mb-2 sm:mb-3 px-2.5 py-1 rounded-full ${
+                          activeHeroConfig.isDark
+                            ? 'bg-white/15 text-white/95'
+                            : 'bg-black/10 text-[#111114]'
+                        }`}
+                      >
+                        {renderCategoryIcon(activeHeroCat.iconName, 'w-3.5 h-3.5')}
+                        <span>{heroCatName}</span>
+                      </span>
+
+                      <h1 className="font-display font-extrabold text-2xl sm:text-4xl lg:text-5xl leading-[1.1] tracking-tight text-balance">
+                        {heroTitle}
+                      </h1>
+
+                      <p
+                        className={`mt-2 sm:mt-3 text-xs sm:text-base max-w-md leading-relaxed line-clamp-2 ${
+                          activeHeroConfig.isDark ? 'text-white/85' : 'text-neutral-700'
+                        }`}
+                      >
+                        {heroSubtitle}
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          selectDepartment(activeHeroCat.id, { navigateTo: 'collections' })
+                        }
+                        className={`mt-4 sm:mt-6 inline-flex items-center gap-2 px-5 sm:px-7 py-2.5 sm:py-3.5 rounded-full text-xs sm:text-sm font-extrabold shadow-sm transition-transform active:scale-95 cursor-pointer ${
+                          activeHeroConfig.isDark
+                            ? 'bg-[#F7D7B5] hover:bg-[#FBE5CE] text-[#111114]'
+                            : 'bg-[#111114] hover:bg-neutral-800 text-white'
+                        }`}
+                      >
+                        <span>{heroCta}</span>
+                        <ArrowIcon className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Hero Visual Column (Left in RTL, Right in LTR) */}
+                    <div className="col-span-5 sm:col-span-6 lg:col-span-6 relative min-h-[250px] sm:min-h-[340px] lg:min-h-[395px] overflow-hidden">
+                      <SneakerImage
+                        src={activeHeroConfig.bannerImage}
+                        alt={heroCatName}
+                        fallbackLabel={heroCatName}
+                        className="w-full h-full object-cover object-top sm:object-center"
+                      />
+                      {/* Seamless edge blend into banner background color */}
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-y-0 start-0 w-10 sm:w-20 pointer-events-none"
+                        style={{
+                          background: isRtl
+                            ? `linear-gradient(to left, ${activeHeroConfig.bgColor}, transparent)`
+                            : `linear-gradient(to right, ${activeHeroConfig.bgColor}, transparent)`,
+                        }}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-10 pointer-events-none"
+                        style={{
+                          background: `linear-gradient(to top, ${activeHeroConfig.bgColor}66, transparent)`,
+                        }}
+                      />
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* 3 Overlapping Feature Cards Straddling the Banner Bottom Edge */}
+              <div className="relative z-20 -mt-8 sm:-mt-10 px-1 sm:px-6 lg:px-10 max-w-4xl mx-auto">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={`features-${activeHeroCat.id}`}
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.22 }}
+                    className="grid grid-cols-3 gap-2 sm:gap-4"
+                  >
+                    {activeHeroConfig.features.map((feat, idx) => (
+                      <div
+                        key={`${activeHeroCat.id}-feat-${idx}`}
+                        className="bg-white rounded-2xl sm:rounded-3xl px-2 py-3 sm:px-4 sm:py-4 shadow-[0_10px_28px_rgba(17,17,20,0.08)] border border-neutral-100 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2"
+                      >
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-[#F5F5F7] flex items-center justify-center text-[#111114] shrink-0">
+                          {renderCategoryIcon(
+                            feat.icon,
+                            'w-4 h-4 sm:w-5 sm:h-5 text-[#111114]'
+                          )}
+                        </div>
+                        <span className="text-[11px] sm:text-xs font-bold text-[#111114] leading-snug line-clamp-2">
+                          {isRtl ? feat.labelAr : feat.labelEn}
+                        </span>
+                      </div>
+                    ))}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
 
-            {activeProducts.length > 0 && (
-              <SneakerCarouselShowcase
-                products={activeProducts.slice(0, 8)}
-                originId="home-carousel"
-              />
-            )}
+            {/* "ممكن يعجبك كمان" ("You May Also Like") Shelf from the Same Category */}
+            <div className="pt-2 space-y-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display font-extrabold text-lg sm:text-2xl text-[#111114]">
+                  {t.home.youMayAlsoLike}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    selectDepartment(activeHeroCat.id, { navigateTo: 'collections' })
+                  }
+                  className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#111114] hover:text-[#DF1B33] transition-colors cursor-pointer shrink-0"
+                >
+                  <span>{t.home.viewAll}</span>
+                  <ArrowIcon className="w-4 h-4" />
+                </button>
+              </div>
+
+              {catalogLoading ? (
+                <div className="grid grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4">
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="aspect-[3/4] rounded-2xl bg-[#F5F5F7] animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : heroCategoryProducts.length > 0 ? (
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={`recs-${activeHeroCat.id}`}
+                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.24 }}
+                    className="grid grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4"
+                  >
+                    {heroCategoryProducts.map((product, idx) => {
+                      const isWishlisted = wishlistIds.includes(product.id);
+                      return (
+                        <article
+                          key={product.id}
+                          onClick={() =>
+                            navigate('product', {
+                              productId: product.id,
+                              layoutOrigin: `hero-rec-${activeHeroCat.id}`,
+                            })
+                          }
+                          className={`group cursor-pointer flex-col ${
+                            idx >= 3 ? 'hidden lg:flex' : 'flex'
+                          }`}
+                        >
+                          <div className="relative aspect-square rounded-2xl sm:rounded-3xl bg-[#F5F5F7] overflow-hidden border border-neutral-100">
+                            <SneakerImage
+                              src={product.images[0] || ''}
+                              alt={product.name}
+                              fallbackLabel={product.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void toggleWishlist(product.id);
+                              }}
+                              aria-label={
+                                isWishlisted
+                                  ? `Remove ${product.name} from wishlist`
+                                  : `Save ${product.name} to wishlist`
+                              }
+                              className="absolute top-2 end-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow-xs flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+                            >
+                              <Heart
+                                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+                                  isWishlisted
+                                    ? 'text-[#DF1B33] fill-[#DF1B33]'
+                                    : 'text-[#111114]'
+                                }`}
+                              />
+                            </button>
+                          </div>
+                          <div className="pt-2 px-0.5 space-y-0.5">
+                            <h3 className="font-display font-bold text-[11px] sm:text-xs text-[#111114] truncate group-hover:text-[#DF1B33] transition-colors">
+                              {product.name}
+                            </h3>
+                            <span className="font-display font-extrabold text-[11px] sm:text-sm text-[#111114] tabular-nums block">
+                              {formatPrice(product.price)}
+                            </span>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </motion.div>
+                </AnimatePresence>
+              ) : (
+                <div className="rounded-2xl bg-[#F5F5F7] p-5 flex items-center justify-between gap-3">
+                  <span className="text-xs sm:text-sm text-neutral-600">
+                    {t.collections.emptyTitle}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      selectDepartment(activeHeroCat.id, { navigateTo: 'collections' })
+                    }
+                    className="px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    {t.home.viewAll}
+                  </button>
+                </div>
+              )}
+            </div>
           </section>
         );
+      }
 
       case 'categories':
         if (homeCategories.length === 0) return null;

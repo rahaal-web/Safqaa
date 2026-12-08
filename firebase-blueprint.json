@@ -202,6 +202,45 @@
           "type": "number",
           "description": "Background blur radius in pixels (0 to 24)."
         },
+        "heroTitleAr": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Arabic headline displayed on the storefront hero banner."
+        },
+        "heroTitleEn": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "English headline displayed on the storefront hero banner."
+        },
+        "heroSubtitleAr": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Arabic description line displayed on the storefront hero banner."
+        },
+        "heroSubtitleEn": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "English description line displayed on the storefront hero banner."
+        },
+        "heroCtaAr": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Arabic CTA button label on the storefront hero banner."
+        },
+        "heroCtaEn": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "English CTA button label on the storefront hero banner."
+        },
+        "heroBgColor": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Hex background color for the storefront category hero banner."
+        },
+        "heroFeatures": {
+          "type": "array",
+          "description": "Up to 3 feature cards (icon, labelAr, labelEn) overlapping the bottom edge of the category hero banner."
+        },
         "subcategories": {
           "type": "array",
           "description": "Subcategories belonging to this department."

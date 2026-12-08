@@ -1456,6 +1456,9 @@ export const AdminDashboard: React.FC = () => {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'dept'}-${Date.now().toString().slice(-4)}`;
+    const existingCat = editingCatId
+      ? categories.find((c) => c.id === editingCatId)
+      : undefined;
     try {
       await saveCategoryAdmin(
         {
@@ -1470,6 +1473,20 @@ export const AdminDashboard: React.FC = () => {
           accentColor: cAccent,
           productType: cProdType,
           fieldSchema: cFieldSchema,
+          designVariant: existingCat?.designVariant,
+          backgroundMode: existingCat?.backgroundMode,
+          backgroundPreset: existingCat?.backgroundPreset,
+          backgroundValue: existingCat?.backgroundValue,
+          backgroundOpacity: existingCat?.backgroundOpacity,
+          backgroundBlur: existingCat?.backgroundBlur,
+          heroTitleAr: existingCat?.heroTitleAr,
+          heroTitleEn: existingCat?.heroTitleEn,
+          heroSubtitleAr: existingCat?.heroSubtitleAr,
+          heroSubtitleEn: existingCat?.heroSubtitleEn,
+          heroCtaAr: existingCat?.heroCtaAr,
+          heroCtaEn: existingCat?.heroCtaEn,
+          heroBgColor: existingCat?.heroBgColor,
+          heroFeatures: existingCat?.heroFeatures,
           subcategories: cSubcategoriesText
             .split(',')
             .map((s) => s.trim())

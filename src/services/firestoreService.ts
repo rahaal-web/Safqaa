@@ -1129,6 +1129,13 @@ export async function saveCategoryAdmin(
         Math.max(0, Number(cat.backgroundOpacity ?? 85))
       ),
       backgroundBlur: Math.min(24, Math.max(0, Number(cat.backgroundBlur ?? 0))),
+      heroTitleAr: clampString(cat.heroTitleAr || '', 80),
+      heroTitleEn: clampString(cat.heroTitleEn || '', 80),
+      heroSubtitleAr: clampString(cat.heroSubtitleAr || '', 200),
+      heroSubtitleEn: clampString(cat.heroSubtitleEn || '', 200),
+      heroCtaAr: clampString(cat.heroCtaAr || '', 40),
+      heroCtaEn: clampString(cat.heroCtaEn || '', 40),
+      heroBgColor: clampString(cat.heroBgColor || '', 24),
       subcategories: (cat.subcategories || [])
         .slice(0, 30)
         .map((s) => clampString(s, 60))
@@ -1138,6 +1145,14 @@ export async function saveCategoryAdmin(
       showOnHome: Boolean(cat.showOnHome),
       updatedAt: serverTimestamp(),
     };
+
+    if (Array.isArray(cat.heroFeatures) && cat.heroFeatures.length > 0) {
+      cleanData.heroFeatures = cat.heroFeatures.slice(0, 3).map((feat) => ({
+        icon: clampString(feat.icon || 'Sparkles', 50) || 'Sparkles',
+        labelAr: clampString(feat.labelAr || feat.labelEn || '', 60),
+        labelEn: clampString(feat.labelEn || feat.labelAr || '', 60),
+      }));
+    }
 
     if (Array.isArray(cat.fieldSchema)) {
       cleanData.fieldSchema = cat.fieldSchema.slice(0, 25).map((f) => {
@@ -2356,18 +2371,18 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
-async function compressImageIfNeeded(
+async function compressImageFile(
   file: File,
-  maxDim = 900
-): Promise<{ buffer: ArrayBuffer; mimeType: string }> {
+  maxDim = 1280,
+  quality = 0.82
+): Promise<{ file: File; buffer: ArrayBuffer; mimeType: string }> {
   const mime = inferAssetMimeType(file);
   if (
     !mime.startsWith('image/') ||
     mime === 'image/svg+xml' ||
-    mime === 'image/x-icon' ||
-    file.size <= 320 * 1024
+    mime === 'image/x-icon'
   ) {
-    return { buffer: await file.arrayBuffer(), mimeType: mime };
+    return { file, buffer: await file.arrayBuffer(), mimeType: mime };
   }
   try {
     const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -2389,16 +2404,36 @@ async function compressImageIfNeeded(
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return { buffer: await file.arrayBuffer(), mimeType: mime };
+    if (!ctx) return { file, buffer: await file.arrayBuffer(), mimeType: mime };
     ctx.drawImage(img, 0, 0, width, height);
-    const outMime = mime === 'image/png' ? 'image/png' : 'image/webp';
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), outMime, 0.85)
+    const outMime = 'image/webp';
+    let blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), outMime, quality)
     );
-    if (!blob) return { buffer: await file.arrayBuffer(), mimeType: mime };
-    return { buffer: await blob.arrayBuffer(), mimeType: outMime };
+    let finalMime = outMime;
+    if (!blob || blob.size === 0) {
+      finalMime = 'image/jpeg';
+      blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), finalMime, quality)
+      );
+    }
+    if (!blob) return { file, buffer: await file.arrayBuffer(), mimeType: mime };
+    if (blob.size >= file.size && scale === 1) {
+      return { file, buffer: await file.arrayBuffer(), mimeType: mime };
+    }
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+    const ext = finalMime === 'image/jpeg' ? 'jpg' : 'webp';
+    const compressedFile = new File([blob], `${baseName}.${ext}`, {
+      type: finalMime,
+      lastModified: Date.now(),
+    });
+    return {
+      file: compressedFile,
+      buffer: await blob.arrayBuffer(),
+      mimeType: finalMime,
+    };
   } catch {
-    return { buffer: await file.arrayBuffer(), mimeType: mime };
+    return { file, buffer: await file.arrayBuffer(), mimeType: mime };
   }
 }
 
@@ -2408,11 +2443,18 @@ async function saveAssetToFirestore(
   onProgress?: (pct: number) => void
 ): Promise<string> {
   onProgress?.(20);
-  const maxDim = folder === 'branding' ? 600 : folder === 'receipts' ? 1100 : 1000;
+  const maxDim =
+    folder === 'branding'
+      ? 600
+      : folder === 'receipts'
+      ? 1100
+      : folder === 'categories' || folder === 'offers'
+      ? 1280
+      : 1000;
   const { buffer, mimeType } =
     folder === 'fonts'
       ? { buffer: await file.arrayBuffer(), mimeType: inferAssetMimeType(file) }
-      : await compressImageIfNeeded(file, maxDim);
+      : await compressImageFile(file, maxDim);
 
   const base64 = arrayBufferToBase64(buffer);
   const chunks: string[] = [];
@@ -2607,11 +2649,18 @@ export async function uploadStoreAsset(
   folder: 'branding' | 'fonts' | 'categories' | 'offers',
   onProgress?: (pct: number) => void
 ): Promise<string> {
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const maxDim = folder === 'branding' ? 600 : 1280;
+  const preparedFile =
+    folder === 'fonts' ? file : (await compressImageFile(file, maxDim, 0.82)).file;
+  const safeName = preparedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   try {
-    return await tryUploadToFirebaseStorage(file, `${folder}/${Date.now()}_${safeName}`, onProgress);
+    return await tryUploadToFirebaseStorage(
+      preparedFile,
+      `${folder}/${Date.now()}_${safeName}`,
+      onProgress
+    );
   } catch {
-    return await saveAssetToFirestore(file, folder, onProgress);
+    return await saveAssetToFirestore(preparedFile, folder, onProgress);
   }
 }
 
