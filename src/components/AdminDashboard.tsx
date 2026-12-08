@@ -22,7 +22,6 @@ import {
   Phone,
   Plus,
   RefreshCw,
-  RotateCcw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -60,7 +59,6 @@ import {
   updateOrderStatusAdmin,
   updateStoreConfigAdmin,
   updateUserRoleAndPermissionsAdmin,
-  uploadCompressedCategoryBackground,
   uploadProductImage,
   uploadStoreAsset,
 } from '../services/firestoreService';
@@ -68,8 +66,8 @@ import {
   AdminPermissionKey,
   CategoriesButtonStyle,
   Category,
-  CategoryBackgroundMode,
-  CategoryDesignVariant,
+  CategoryFieldDefinition,
+  CategoryFieldType,
   CountrySetting,
   HomeSectionConfig,
   HomeSectionId,
@@ -87,18 +85,14 @@ import {
   UserRole,
 } from '../types/store';
 import {
-  CURATED_BACKGROUND_COLORS,
-  getBackgroundPresetsForType,
-  resolveCategoryBackgroundBlur,
-  resolveCategoryBackgroundOpacity,
-  resolvePresetForCategory,
-} from '../utils/categoryBackgrounds';
-import { getDesignOptionsForType } from '../utils/categoryDesigns';
+  FIELD_LIBRARY_SUGGESTIONS,
+  formatCartItemVariantParts,
+  getDefaultFieldsForProductType,
+  resolveCategoryFields,
+} from '../utils/categoryFields';
 import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
-import { DepartmentBackgroundLayer } from './DepartmentBackgroundLayer';
-import { DepartmentStorefront } from './DepartmentStorefront';
 import { StatusLabel } from './OrdersPage';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
@@ -107,196 +101,11 @@ type AdminTab =
   | 'analytics'
   | 'products'
   | 'categories'
-  | 'categoryDesigns'
   | 'offers'
   | 'orders'
   | 'customers'
   | 'countries'
   | 'website';
-
-const LayoutMiniWireframe: React.FC<{
-  productType: ProductType;
-  variant: CategoryDesignVariant;
-  accent: string;
-}> = ({ productType, variant, accent }) => {
-  if (variant === 'layout_2') {
-    if (productType === 'electronics') {
-      return (
-        <div className="h-24 rounded-2xl bg-[#0F172A] p-2.5 flex flex-col gap-1.5 border border-slate-800">
-          <div className="flex gap-1.5 items-center">
-            <div className="w-6 h-2 rounded bg-slate-600" />
-            <div className="flex-1 h-2.5 rounded bg-slate-700" />
-            <div className="flex-1 h-2.5 rounded bg-slate-700" />
-          </div>
-          <div className="grid grid-cols-3 gap-1 flex-1">
-            {[1, 2, 3, 4, 5, 6].map((n) => (
-              <div key={n} className="rounded bg-white/10" />
-            ))}
-          </div>
-          <div className="grid grid-cols-3 gap-1.5 h-4">
-            <div className="rounded bg-white/20" />
-            <div className="rounded bg-white/20" />
-            <div className="rounded bg-white/20" />
-          </div>
-        </div>
-      );
-    }
-    if (productType === 'clothing') {
-      return (
-        <div className="h-24 rounded-2xl bg-[#FAF7FB] p-2.5 grid grid-cols-12 gap-1.5 border border-neutral-200/70">
-          <div className="col-span-7 rounded-xl relative overflow-hidden" style={{ backgroundColor: `${accent}30` }}>
-            <div className="absolute bottom-1.5 inset-x-1.5 h-2.5 rounded bg-black/55" />
-          </div>
-          <div className="col-span-5 flex flex-col gap-1.5">
-            <div className="flex-1 rounded-lg bg-white border border-neutral-200/70" />
-            <div className="flex-1 rounded-lg bg-white border border-neutral-200/70" />
-          </div>
-        </div>
-      );
-    }
-    if (productType === 'shoes') {
-      return (
-        <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 grid grid-cols-2 gap-2 border border-neutral-200/70">
-          {[1, 2].map((n) => (
-            <div key={n} className="rounded-xl bg-white p-1.5 flex flex-col justify-between">
-              <div className="h-9 rounded-lg" style={{ backgroundColor: `${accent}22` }} />
-              <div className="grid grid-cols-4 gap-0.5">
-                {[1, 2, 3, 4].map((s) => (
-                  <div key={s} className="h-2 rounded-xs bg-neutral-200" />
-                ))}
-              </div>
-              <div className="h-2.5 rounded-full" style={{ backgroundColor: accent }} />
-            </div>
-          ))}
-        </div>
-      );
-    }
-    return (
-      <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 flex flex-col gap-1.5 border border-neutral-200/70">
-        <div className="h-4 rounded-lg" style={{ backgroundColor: `${accent}30` }} />
-        {[1, 2].map((row) => (
-          <div key={row} className="flex-1 grid grid-cols-4 gap-1.5">
-            {[1, 2, 3, 4].map((c) => (
-              <div key={c} className="rounded-lg bg-white border border-neutral-200/70" />
-            ))}
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (variant === 'layout_3') {
-    if (productType === 'shoes') {
-      return (
-        <div className="h-24 rounded-2xl bg-[#111114] p-2.5 flex flex-col gap-1.5 border border-neutral-800">
-          <div className="flex items-center justify-between">
-            <div className="w-16 h-2 rounded-full" style={{ backgroundColor: accent }} />
-            <div className="w-6 h-2 rounded-full bg-amber-400/70" />
-          </div>
-          <div className="flex-1 grid grid-cols-3 gap-1.5">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="rounded-xl bg-white/10 p-1 flex flex-col justify-between">
-                <div className="flex-1 rounded-lg bg-white/15" />
-                <div className="h-2 mt-1 rounded bg-white/30" />
-              </div>
-            ))}
-          </div>
-        </div>
-      );
-    }
-    if (productType === 'clothing') {
-      return (
-        <div className="h-24 rounded-2xl bg-white p-2.5 grid grid-cols-3 gap-2 border border-neutral-200/70">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="flex flex-col gap-1">
-              <div className="flex-1 rounded-lg" style={{ backgroundColor: `${accent}20` }} />
-              <div className="flex gap-1">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: accent }} />
-                <span className="w-2 h-2 rounded-full bg-neutral-900" />
-                <span className="w-2 h-2 rounded-full bg-neutral-300" />
-              </div>
-              <div className="h-1.5 w-3/4 rounded bg-neutral-200" />
-            </div>
-          ))}
-        </div>
-      );
-    }
-    return (
-      <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 flex flex-col justify-between gap-1.5 border border-neutral-200/70">
-        {[1, 2, 3].map((row) => (
-          <div key={row} className="flex-1 rounded-xl bg-white px-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <div className="w-4 h-4 rounded-md" style={{ backgroundColor: `${accent}28` }} />
-              <div className="w-16 h-2 rounded bg-neutral-300" />
-            </div>
-            <div className="w-8 h-3 rounded-full" style={{ backgroundColor: accent }} />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  // layout_1 default wireframes per type
-  if (productType === 'supermarket') {
-    return (
-      <div className="h-24 rounded-2xl bg-[#F2FAF4] p-2 flex flex-col gap-1.5 border border-emerald-200/60">
-        <div className="flex gap-1">
-          {[1, 2, 3, 4].map((p) => (
-            <div key={p} className="h-2.5 flex-1 rounded-full bg-white border border-emerald-200" />
-          ))}
-        </div>
-        <div className="flex-1 grid grid-cols-4 gap-1.5">
-          {[1, 2, 3, 4].map((c) => (
-            <div key={c} className="rounded-lg bg-white p-1 flex flex-col justify-between">
-              <div className="h-7 rounded bg-emerald-50" />
-              <div className="w-3 h-3 rounded-full ms-auto" style={{ backgroundColor: accent }} />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-  if (productType === 'clothing') {
-    return (
-      <div className="h-24 rounded-2xl bg-[#FAF7FB] p-2.5 grid grid-cols-4 gap-1.5 border border-neutral-200/70">
-        {[1, 2, 3, 4].map((c) => (
-          <div key={c} className="rounded-xl bg-white p-1 flex flex-col gap-1 border border-neutral-100">
-            <div className="flex-1 rounded-lg" style={{ backgroundColor: `${accent}24` }} />
-            <div className="h-1.5 rounded bg-neutral-300" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-  if (productType === 'shoes') {
-    return (
-      <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 flex flex-col gap-1.5 border border-neutral-200/70">
-        <div className="h-10 rounded-xl p-1.5 flex items-center justify-between" style={{ backgroundColor: accent }}>
-          <div className="w-12 h-2.5 rounded bg-white/80" />
-          <div className="w-8 h-6 rounded-lg bg-white/30" />
-        </div>
-        <div className="flex-1 grid grid-cols-3 gap-1.5">
-          {[1, 2, 3].map((c) => (
-            <div key={c} className="rounded-lg bg-white" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 flex flex-col gap-1.5 border border-neutral-200/70">
-      <div className="h-5 rounded-lg" style={{ backgroundColor: accent }} />
-      <div className="flex-1 grid grid-cols-3 gap-1.5">
-        {[1, 2, 3].map((c) => (
-          <div key={c} className="rounded-lg bg-white border border-neutral-200/70 p-1 flex flex-col justify-between">
-            <div className="h-5 rounded bg-neutral-100" />
-            <div className="h-1.5 w-2/3 rounded bg-neutral-300" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
 
 const BASE_PRODUCT_TYPE_LABELS: Record<ProductType, { en: string; ar: string }> = {
   shoes: { en: 'Footwear / Shoes', ar: 'أحذية' },
@@ -375,12 +184,6 @@ export const AdminDashboard: React.FC = () => {
           id: 'categories' as const,
           label: `${t.admin.tabCategories} (${categories.length})`,
           icon: LayoutGrid,
-          allowed: hasPermission('manageCategories'),
-        },
-        {
-          id: 'categoryDesigns' as const,
-          label: t.admin.tabCategoryDesigns,
-          icon: Sparkles,
           allowed: hasPermission('manageCategories'),
         },
         {
@@ -483,15 +286,12 @@ export const AdminDashboard: React.FC = () => {
   const [pPrice, setPPrice] = useState('200');
   const [pComparePrice, setPComparePrice] = useState('240');
   const [pStock, setPStock] = useState('25');
-  const [pSizes, setPSizes] = useState<string[]>(['9', '9.5', '10', '10.5']);
+  const [pSizes, setPSizes] = useState<string[]>([]);
   const [customOptionInput, setCustomOptionInput] = useState('');
-  const [pColors, setPColors] = useState<ProductColor[]>([
-    { name: 'Red', hex: '#DF1B33' },
-    { name: 'Black', hex: '#111114' },
-  ]);
+  const [pColors, setPColors] = useState<ProductColor[]>([]);
   const [newColorName, setNewColorName] = useState('');
   const [newColorHex, setNewColorHex] = useState('#2563EB');
-  const [pImages, setPImages] = useState<string[]>([STUDIO_SNEAKER_IMAGES[0].url]);
+  const [pImages, setPImages] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [pStatus, setPStatus] = useState<'published' | 'draft'>('published');
@@ -499,13 +299,7 @@ export const AdminDashboard: React.FC = () => {
     'in_stock'
   );
   const [pSortOrder, setPSortOrder] = useState('10');
-  const [pAttrMaterial, setPAttrMaterial] = useState('');
-  const [pAttrWeight, setPAttrWeight] = useState('');
-  const [pAttrVolume, setPAttrVolume] = useState('');
-  const [pAttrExpiry, setPAttrExpiry] = useState('');
-  const [pAttrModel, setPAttrModel] = useState('');
-  const [pAttrWarranty, setPAttrWarranty] = useState('');
-  const [pAttrSpecs, setPAttrSpecs] = useState('');
+  const [pDynamicAttrs, setPDynamicAttrs] = useState<Record<string, string>>({});
   const [pSeoTitle, setPSeoTitle] = useState('');
   const [pSeoDescription, setPSeoDescription] = useState('');
   const [pSeoKeywords, setPSeoKeywords] = useState('');
@@ -515,7 +309,7 @@ export const AdminDashboard: React.FC = () => {
   const [savingProduct, setSavingProduct] = useState(false);
 
   // -------------------------------------------------------------------------
-  // Category Editor State
+  // Category Editor & Dynamic Field Schema State
   // -------------------------------------------------------------------------
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [showCatForm, setShowCatForm] = useState(false);
@@ -528,28 +322,20 @@ export const AdminDashboard: React.FC = () => {
   const [cBannerUrl, setCBannerUrl] = useState('');
   const [cAccent, setCAccent] = useState('#DF1B33');
   const [cProdType, setCProdType] = useState<ProductType>('general');
+  const [cFieldSchema, setCFieldSchema] = useState<CategoryFieldDefinition[]>(
+    getDefaultFieldsForProductType('general')
+  );
+  const [newFieldLabelAr, setNewFieldLabelAr] = useState('');
+  const [newFieldLabelEn, setNewFieldLabelEn] = useState('');
+  const [newFieldType, setNewFieldType] = useState<CategoryFieldType>('text');
+  const [newFieldOptionsText, setNewFieldOptionsText] = useState('');
+  const [newFieldRequired, setNewFieldRequired] = useState(false);
   const [cSubcategoriesText, setCSubcategoriesText] = useState('');
   const [cSortOrder, setCSortOrder] = useState('1');
-  const [cDesignVariant, setCDesignVariant] = useState<CategoryDesignVariant>('layout_1');
   const [cActive, setCActive] = useState(true);
   const [cShowOnHome, setCShowOnHome] = useState(true);
   const [savingCat, setSavingCat] = useState(false);
   const [seedingTaxonomy, setSeedingTaxonomy] = useState(false);
-
-  // Category Designs Studio State
-  const [designCatId, setDesignCatId] = useState<string>(() => categories[0]?.id || '');
-  const [draftDesignVariant, setDraftDesignVariant] = useState<CategoryDesignVariant>('layout_1');
-  const [draftDesignAccent, setDraftDesignAccent] = useState('#DF1B33');
-  const [draftDesignBanner, setDraftDesignBanner] = useState('');
-  const [draftBgMode, setDraftBgMode] = useState<CategoryBackgroundMode>('preset');
-  const [draftBgPreset, setDraftBgPreset] = useState<string>('auto');
-  const [draftBgValue, setDraftBgValue] = useState<string>('');
-  const [draftBgOpacity, setDraftBgOpacity] = useState<number>(88);
-  const [draftBgBlur, setDraftBgBlur] = useState<number>(0);
-  const [bgUploadPct, setBgUploadPct] = useState<number | null>(null);
-  const [bgCompressNote, setBgCompressNote] = useState<string | null>(null);
-  const [savingCategoryDesign, setSavingCategoryDesign] = useState(false);
-  const [designPreviewOpen, setDesignPreviewOpen] = useState(false);
 
   // -------------------------------------------------------------------------
   // Offer Editor State (Create + Edit)
@@ -750,23 +536,6 @@ export const AdminDashboard: React.FC = () => {
         : DEFAULT_HOME_SECTIONS
     );
   }, [storeConfig]);
-
-  useEffect(() => {
-    if (categories.length === 0) return;
-    const match = categories.find((c) => c.id === designCatId) || categories[0];
-    if (match.id !== designCatId) {
-      setDesignCatId(match.id);
-    }
-    setDraftDesignVariant(match.designVariant || 'layout_1');
-    setDraftDesignAccent(match.accentColor || '#DF1B33');
-    setDraftDesignBanner(match.bannerImage || '');
-    setDraftBgMode(match.backgroundMode || 'preset');
-    setDraftBgPreset(match.backgroundPreset || 'auto');
-    setDraftBgValue(match.backgroundValue || '');
-    setDraftBgOpacity(resolveCategoryBackgroundOpacity(match));
-    setDraftBgBlur(resolveCategoryBackgroundBlur(match));
-    setBgCompressNote(null);
-  }, [categories, designCatId]);
 
   const analytics = useMemo(() => {
     const validOrders = adminOrders.filter((o) => o.status !== 'Cancelled');
@@ -1035,54 +804,54 @@ export const AdminDashboard: React.FC = () => {
   // -------------------------------------------------------------------------
   // Product Handlers
   // -------------------------------------------------------------------------
-  const openNewProductForm = () => {
-    const defaultCat = categories[0];
-    const defaultBaseType = defaultCat?.productType || 'general';
+  const applyCategoryDefaultsForNewProduct = (cat?: Category) => {
+    const baseType = cat?.productType || 'general';
+    const fields = resolveCategoryFields(cat, baseType);
     const matchedTypeDef =
-      activeProductTypes.find(
-        (pt) => pt.id === defaultBaseType || pt.baseType === defaultBaseType
-      ) ||
+      activeProductTypes.find((pt) => pt.id === baseType || pt.baseType === baseType) ||
       activeProductTypes[0] ||
       DEFAULT_PRODUCT_TYPES[0];
+    setPProductTypeId(matchedTypeDef.id);
+    setPSubcategory(cat?.subcategories?.[0] || '');
+
+    const sizesField = fields.find((f) => f.type === 'sizes' || f.id === 'sizes');
+    setPSizes(sizesField?.options?.slice(0, 4) || []);
+    setPColors([]);
+    setPDynamicAttrs({});
+  };
+
+  const openNewProductForm = () => {
+    const defaultCat = categories[0];
     setEditingProductId(null);
     setPName('');
     setPSubtitle('');
     setPDescription('');
     setPBrand('');
     setPSku('');
-    setPProductTypeId(matchedTypeDef.id);
     setPCategoryId(defaultCat?.id || '');
-    setPSubcategory(defaultCat?.subcategories?.[0] || '');
     setPPrice('100');
-    setPComparePrice('120');
+    setPComparePrice('');
     setPStock('25');
-    setPSizes((matchedTypeDef.optionPresets || ['Standard']).slice(0, 4));
-    setPColors([
-      { name: 'Black', hex: '#111114' },
-      { name: 'Red', hex: '#DF1B33' },
-    ]);
-    setPImages([STUDIO_SNEAKER_IMAGES[0].url]);
+    setPImages([]);
     setPStatus('published');
     setPAvailability('in_stock');
     setPSortOrder(String(products.length + 1));
-    setPAttrMaterial('');
-    setPAttrWeight('');
-    setPAttrVolume('');
-    setPAttrExpiry('');
-    setPAttrModel('');
-    setPAttrWarranty('');
-    setPAttrSpecs('');
     setPSeoTitle('');
     setPSeoDescription('');
     setPSeoKeywords('');
-    setPFeatured(true);
+    setPFeatured(false);
     setPBestSeller(false);
     setPActive(true);
+    applyCategoryDefaultsForNewProduct(defaultCat);
     setShowProductForm(true);
   };
 
   const openEditProductForm = (p: Product) => {
-    const resolvedTypeId = p.attributes?.customTypeId || p.productType || 'shoes';
+    const matchedCat = categories.find(
+      (c) => c.id === p.categoryId || c.id === p.category || c.nameEn === p.category
+    );
+    const resolvedTypeId =
+      p.attributes?.customTypeId || matchedCat?.productType || p.productType || 'general';
     setEditingProductId(p.id);
     setPName(p.name);
     setPSubtitle(p.subtitle);
@@ -1090,10 +859,10 @@ export const AdminDashboard: React.FC = () => {
     setPBrand(p.brand || '');
     setPSku(p.sku || '');
     setPProductTypeId(resolvedTypeId);
-    setPCategoryId(p.categoryId || p.category);
+    setPCategoryId(matchedCat?.id || p.categoryId || p.category);
     setPSubcategory(p.subcategory || p.category || '');
     setPPrice(String(p.price));
-    setPComparePrice(String(p.compareAtPrice || 0));
+    setPComparePrice(p.compareAtPrice ? String(p.compareAtPrice) : '');
     setPStock(String(p.stock));
     setPSizes(p.sizes || []);
     setPColors(p.colors || []);
@@ -1101,13 +870,20 @@ export const AdminDashboard: React.FC = () => {
     setPStatus(p.status || (p.active ? 'published' : 'draft'));
     setPAvailability(p.availability || (p.stock > 0 ? 'in_stock' : 'out_of_stock'));
     setPSortOrder(String(p.sortOrder ?? 10));
-    setPAttrMaterial(p.attributes?.material || '');
-    setPAttrWeight(p.attributes?.weight || '');
-    setPAttrVolume(p.attributes?.volume || '');
-    setPAttrExpiry(p.attributes?.expiryDate || '');
-    setPAttrModel(p.attributes?.model || '');
-    setPAttrWarranty(p.attributes?.warranty || '');
-    setPAttrSpecs(p.attributes?.specs || '');
+
+    const nextAttrs: Record<string, string> = {};
+    if (p.attributes) {
+      Object.entries(p.attributes).forEach(([k, v]) => {
+        if (typeof v === 'string' && v.trim() && k !== 'customTypeId') {
+          nextAttrs[k] = v;
+        }
+      });
+    }
+    if (!nextAttrs.weightVolume && (nextAttrs.weight || nextAttrs.volume)) {
+      nextAttrs.weightVolume = [nextAttrs.weight, nextAttrs.volume].filter(Boolean).join(' · ');
+    }
+    setPDynamicAttrs(nextAttrs);
+
     setPSeoTitle(p.seoTitle || '');
     setPSeoDescription(p.seoDescription || '');
     setPSeoKeywords(p.seoKeywords || '');
@@ -1129,6 +905,60 @@ export const AdminDashboard: React.FC = () => {
       return;
     }
 
+    const matchedCat = categories.find(
+      (c) => c.id === pCategoryId || c.nameEn === pCategoryId
+    );
+    const activeCatFields = resolveCategoryFields(
+      matchedCat,
+      matchedCat?.productType || selectedProductTypeDef.baseType
+    );
+    const hasSizesField = activeCatFields.some((f) => f.type === 'sizes' || f.id === 'sizes');
+    const hasColorsField = activeCatFields.some((f) => f.type === 'colors' || f.id === 'colors');
+    const hasBrandField = activeCatFields.some((f) => f.type === 'brand' || f.id === 'brand');
+
+    for (const field of activeCatFields) {
+      if (!field.required) continue;
+      if (field.type === 'sizes' || field.id === 'sizes') {
+        if (pSizes.length === 0) {
+          showToast(
+            isAr
+              ? `يرجى تحديد خيار واحد على الأقل لحقل "${field.labelAr}".`
+              : `Please select at least one option for "${field.labelEn}".`,
+            'error'
+          );
+          return;
+        }
+      } else if (field.type === 'colors' || field.id === 'colors') {
+        if (pColors.length === 0) {
+          showToast(
+            isAr
+              ? `يرجى إضافة لون واحد على الأقل لحقل "${field.labelAr}".`
+              : `Please add at least one color for "${field.labelEn}".`,
+            'error'
+          );
+          return;
+        }
+      } else if (field.type === 'brand' || field.id === 'brand') {
+        if (!pBrand.trim()) {
+          showToast(
+            isAr
+              ? `حقل "${field.labelAr}" مطلوب لهذا القسم.`
+              : `"${field.labelEn}" is required for this category.`,
+            'error'
+          );
+          return;
+        }
+      } else if (!pDynamicAttrs[field.id]?.trim()) {
+        showToast(
+          isAr
+            ? `حقل "${field.labelAr}" مطلوب لهذا القسم.`
+            : `"${field.labelEn}" is required for this category.`,
+          'error'
+        );
+        return;
+      }
+    }
+
     const isNew = !editingProductId;
     const id =
       editingProductId ||
@@ -1138,18 +968,26 @@ export const AdminDashboard: React.FC = () => {
         .replace(/^-|-$/g, '') || 'prod'}-${Date.now().toString().slice(-4)}`;
 
     const existingProd = products.find((p) => p.id === id);
-    const matchedCat = categories.find(
-      (c) => c.id === pCategoryId || c.nameEn === pCategoryId
-    );
     const cleanAttributes: ProductAttributes = {};
-    if (pAttrMaterial.trim()) cleanAttributes.material = pAttrMaterial.trim();
-    if (pAttrWeight.trim()) cleanAttributes.weight = pAttrWeight.trim();
-    if (pAttrVolume.trim()) cleanAttributes.volume = pAttrVolume.trim();
-    if (pAttrExpiry.trim()) cleanAttributes.expiryDate = pAttrExpiry.trim();
-    if (pAttrModel.trim()) cleanAttributes.model = pAttrModel.trim();
-    if (pAttrWarranty.trim()) cleanAttributes.warranty = pAttrWarranty.trim();
-    if (pAttrSpecs.trim()) cleanAttributes.specs = pAttrSpecs.trim();
-    cleanAttributes.customTypeId = selectedProductTypeDef.id;
+    const activeFieldIds = new Set(activeCatFields.map((f) => f.id));
+
+    Object.entries(pDynamicAttrs).forEach(([k, val]) => {
+      const trimmed = (val || '').trim();
+      if (!trimmed) return;
+      if (k === 'weightVolume') {
+        cleanAttributes.weight = trimmed;
+      }
+      if (activeFieldIds.has(k) || !isNew) {
+        cleanAttributes[k] = trimmed;
+      }
+    });
+
+    const effectiveProductType = matchedCat?.productType || selectedProductTypeDef.baseType;
+    cleanAttributes.customTypeId = effectiveProductType;
+
+    const finalSizes = hasSizesField ? pSizes : isNew ? [] : pSizes;
+    const finalColors = hasColorsField ? pColors : isNew ? [] : pColors;
+    const finalBrand = hasBrandField ? pBrand.trim() : isNew ? '' : pBrand.trim();
 
     setSavingProduct(true);
     try {
@@ -1157,14 +995,21 @@ export const AdminDashboard: React.FC = () => {
         {
           id,
           name: pName.trim(),
-          subtitle: pSubtitle.trim() || matchedCat?.nameEn || 'Safqa Product',
+          subtitle:
+            pSubtitle.trim() ||
+            (isAr ? matchedCat?.nameAr : matchedCat?.nameEn) ||
+            pName.trim(),
           description: pDescription.trim(),
-          category: pSubcategory.trim() || matchedCat?.nameEn || pCategoryId || 'General',
+          category:
+            pSubcategory.trim() ||
+            matchedCat?.nameEn ||
+            pCategoryId ||
+            'General',
           categoryId: matchedCat?.id || pCategoryId,
           subcategory: pSubcategory.trim(),
-          brand: pBrand.trim(),
+          brand: finalBrand,
           sku: pSku.trim(),
-          productType: selectedProductTypeDef.baseType,
+          productType: effectiveProductType,
           attributes: cleanAttributes,
           status: pStatus,
           availability: pAvailability,
@@ -1176,9 +1021,8 @@ export const AdminDashboard: React.FC = () => {
           compareAtPrice: Math.max(0, Number(pComparePrice) || 0),
           stock: Math.max(0, Math.floor(Number(pStock) || 0)),
           images: pImages,
-          colors:
-            pColors.length > 0 ? pColors : [{ name: 'Default', hex: '#111114' }],
-          sizes: pSizes.length > 0 ? pSizes : ['Standard'],
+          colors: finalColors,
+          sizes: finalSizes,
           featured: pFeatured,
           bestSeller: pBestSeller,
           active: pStatus === 'published' && pActive,
@@ -1230,7 +1074,7 @@ export const AdminDashboard: React.FC = () => {
   };
 
   // -------------------------------------------------------------------------
-  // Category Handlers
+  // Category Handlers & Dynamic Field Schema Builder
   // -------------------------------------------------------------------------
   const openNewCategoryForm = () => {
     setEditingCatId(null);
@@ -1243,9 +1087,14 @@ export const AdminDashboard: React.FC = () => {
     setCBannerUrl('');
     setCAccent('#DF1B33');
     setCProdType('general');
+    setCFieldSchema(getDefaultFieldsForProductType('general'));
+    setNewFieldLabelAr('');
+    setNewFieldLabelEn('');
+    setNewFieldType('text');
+    setNewFieldOptionsText('');
+    setNewFieldRequired(false);
     setCSubcategoriesText('');
     setCSortOrder(String(categories.length + 1));
-    setCDesignVariant('layout_1');
     setCActive(true);
     setCShowOnHome(true);
     setShowCatForm(true);
@@ -1262,12 +1111,68 @@ export const AdminDashboard: React.FC = () => {
     setCBannerUrl(cat.bannerImage || '');
     setCAccent(cat.accentColor || '#DF1B33');
     setCProdType(cat.productType || 'general');
+    setCFieldSchema(resolveCategoryFields(cat, cat.productType || 'general'));
+    setNewFieldLabelAr('');
+    setNewFieldLabelEn('');
+    setNewFieldType('text');
+    setNewFieldOptionsText('');
+    setNewFieldRequired(false);
     setCSubcategoriesText((cat.subcategories || []).join(', '));
     setCSortOrder(String(cat.sortOrder ?? 1));
-    setCDesignVariant(cat.designVariant || 'layout_1');
     setCActive(cat.active);
     setCShowOnHome(cat.showOnHome);
     setShowCatForm(true);
+  };
+
+  const handleAddCustomCategoryField = () => {
+    const labelAr = newFieldLabelAr.trim();
+    const labelEn = newFieldLabelEn.trim() || labelAr;
+    if (!labelAr && !labelEn) {
+      showToast(
+        isAr ? 'يرجى إدخال اسم الحقل الجديد.' : 'Please enter a name for the new field.',
+        'error'
+      );
+      return;
+    }
+
+    const baseSlug = (labelEn || 'custom')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    const id =
+      newFieldType === 'sizes' && !cFieldSchema.some((f) => f.id === 'sizes')
+        ? 'sizes'
+        : newFieldType === 'colors' && !cFieldSchema.some((f) => f.id === 'colors')
+        ? 'colors'
+        : `custom_${baseSlug || 'attr'}_${Date.now().toString().slice(-4)}`;
+
+    const parsedOptions = newFieldOptionsText
+      .split(/[,،\n]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const newField: CategoryFieldDefinition = {
+      id,
+      labelAr: labelAr || labelEn,
+      labelEn: labelEn || labelAr,
+      type: newFieldType,
+      options:
+        newFieldType === 'select' || newFieldType === 'sizes'
+          ? parsedOptions.length > 0
+            ? parsedOptions
+            : newFieldType === 'sizes'
+            ? ['S', 'M', 'L', 'XL']
+            : [isAr ? 'خيار 1' : 'Option 1']
+          : undefined,
+      required: newFieldRequired,
+      isBuiltIn: false,
+    };
+
+    setCFieldSchema((prev) => [...prev, newField]);
+    setNewFieldLabelAr('');
+    setNewFieldLabelEn('');
+    setNewFieldOptionsText('');
+    setNewFieldRequired(false);
   };
 
   const handleSaveCategory = async (e: React.FormEvent) => {
@@ -1282,9 +1187,6 @@ export const AdminDashboard: React.FC = () => {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'dept'}-${Date.now().toString().slice(-4)}`;
     try {
-      const existingCat = editingCatId
-        ? categories.find((c) => c.id === editingCatId)
-        : undefined;
       await saveCategoryAdmin(
         {
           id,
@@ -1297,12 +1199,7 @@ export const AdminDashboard: React.FC = () => {
           bannerImage: cBannerUrl.trim(),
           accentColor: cAccent,
           productType: cProdType,
-          designVariant: cDesignVariant,
-          backgroundMode: existingCat?.backgroundMode || 'preset',
-          backgroundPreset: existingCat?.backgroundPreset || 'auto',
-          backgroundValue: existingCat?.backgroundValue || '',
-          backgroundOpacity: existingCat?.backgroundOpacity ?? 88,
-          backgroundBlur: existingCat?.backgroundBlur ?? 0,
+          fieldSchema: cFieldSchema,
           subcategories: cSubcategoriesText
             .split(',')
             .map((s) => s.trim())
@@ -1315,7 +1212,7 @@ export const AdminDashboard: React.FC = () => {
       );
       await refreshCatalog();
       setShowCatForm(false);
-      showToast(isAr ? 'تم حفظ القسم بنجاح.' : 'Category saved.', 'success');
+      showToast(isAr ? 'تم حفظ القسم وحقوله بنجاح.' : 'Category & fields saved.', 'success');
     } catch {
       showToast(isAr ? 'تعذر حفظ القسم.' : 'Failed to save category.', 'error');
     } finally {
@@ -1704,10 +1601,17 @@ export const AdminDashboard: React.FC = () => {
         mapPin ? `${isAr ? 'الخريطة' : 'Map'}: ${mapPin}` : '',
         `${isAr ? 'الدفع' : 'Payment'}: ${ord.paymentSummary}`,
         '',
-        ...(ord.items || []).map(
-          (i, idx) =>
-            `${idx + 1}. ${i.name} | ${i.size} | ${i.colorName} | ×${i.quantity} = ${formatOrderMoney(ord, i.price * i.quantity)}`
-        ),
+        ...(ord.items || []).map((i, idx) => {
+          const parts = formatCartItemVariantParts(i, isAr);
+          const meta = [
+            parts.showSize ? parts.sizeText : '',
+            parts.showColor ? parts.colorName : '',
+            `×${i.quantity}`,
+          ]
+            .filter(Boolean)
+            .join(' | ');
+          return `${idx + 1}. ${i.name} | ${meta} = ${formatOrderMoney(ord, i.price * i.quantity)}`;
+        }),
         '',
         `${isAr ? 'الإجمالي' : 'Total'}: ${formatOrderMoney(ord, ord.total)}`,
       ]
@@ -1726,6 +1630,14 @@ export const AdminDashboard: React.FC = () => {
 
   const selectedCatObjForProduct = categories.find(
     (c) => c.id === pCategoryId || c.nameEn === pCategoryId
+  );
+  const activeProductCategoryFields = useMemo(
+    () =>
+      resolveCategoryFields(
+        selectedCatObjForProduct,
+        selectedCatObjForProduct?.productType || selectedProductTypeDef.baseType
+      ),
+    [selectedCatObjForProduct, selectedProductTypeDef.baseType]
   );
 
   return (
@@ -2354,403 +2266,437 @@ export const AdminDashboard: React.FC = () => {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <input
-                  type="text"
-                  required
-                  value={pName}
-                  onChange={(e) => setPName(e.target.value)}
-                  placeholder={isAr ? 'اسم المنتج' : 'Product Name'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  value={pSubtitle}
-                  onChange={(e) => setPSubtitle(e.target.value)}
-                  placeholder={isAr ? 'العنوان الفرعي للمنتج' : 'Short Subtitle'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
-                />
-                <div className="flex items-center gap-2">
-                  <select
-                    value={selectedProductTypeDef.id}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setPProductTypeId(nextId);
-                      const nextDef = productTypesList.find((pt) => pt.id === nextId);
-                      if (!editingProductId && nextDef) {
-                        setPSizes((nextDef.optionPresets || ['Standard']).slice(0, 4));
-                      }
-                    }}
-                    className="flex-1 px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
-                  >
-                    {productTypesList
-                      .filter((pt) => pt.active !== false || pt.id === selectedProductTypeDef.id)
-                      .map((pt) => (
-                        <option key={pt.id} value={pt.id}>
-                          {isAr ? `نوع المنتج: ${pt.nameAr}` : `Type: ${pt.nameEn}`}
+              {/* Step 1: Select Department / Category First */}
+              <div className="p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#111114]">
+                    {isAr
+                      ? '1. اختر القسم أولاً (تتغير الحقول تلقائياً حسب القسم)'
+                      : '1. Select Category First (Fields adapt automatically)'}
+                  </span>
+                  {selectedCatObjForProduct && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-neutral-600">
+                      {isAr
+                        ? `${activeProductCategoryFields.length} حقول خاصة بالقسم`
+                        : `${activeProductCategoryFields.length} category fields`}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                      {isAr ? 'القسم الرئيسي *' : 'Category *'}
+                    </label>
+                    <select
+                      value={pCategoryId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPCategoryId(val);
+                        const cat = categories.find((c) => c.id === val);
+                        if (!editingProductId) {
+                          applyCategoryDefaultsForNewProduct(cat);
+                        } else if (cat?.productType) {
+                          const matchedType = activeProductTypes.find(
+                            (pt) => pt.id === cat.productType || pt.baseType === cat.productType
+                          );
+                          if (matchedType) setPProductTypeId(matchedType.id);
+                          setPSubcategory(cat.subcategories?.[0] || '');
+                        }
+                      }}
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-bold text-[#111114] border border-neutral-200"
+                    >
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {isAr ? cat.nameAr : cat.nameEn}
                         </option>
                       ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowTypesManager(true);
-                      openNewProductTypeForm();
-                    }}
-                    title={isAr ? 'إضافة نوع منتج جديد' : 'Add Product Type'}
-                    className="px-3 py-2.5 rounded-xl bg-white hover:bg-[#111114] hover:text-white text-[#111114] text-xs font-bold transition-colors shrink-0 cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                      {isAr ? 'القسم الفرعي (اختياري)' : 'Subcategory (Optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      list="safqa-subcat-list"
+                      value={pSubcategory}
+                      onChange={(e) => setPSubcategory(e.target.value)}
+                      placeholder={isAr ? 'اختر أو اكتب قسماً فرعياً' : 'Select or type subcategory'}
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                    />
+                    <datalist id="safqa-subcat-list">
+                      {(selectedCatObjForProduct?.subcategories || []).map((s) => (
+                        <option key={s} value={s} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                      {isAr ? 'رمز المنتج SKU (اختياري)' : 'Product SKU (Optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      value={pSku}
+                      onChange={(e) => setPSku(e.target.value)}
+                      placeholder="SAF-001"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-mono"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'القسم الرئيسي' : 'Main Category'}
-                  </label>
-                  <select
-                    value={pCategoryId}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setPCategoryId(val);
-                      const cat = categories.find((c) => c.id === val);
-                      if (cat?.subcategories?.length) {
-                        setPSubcategory(cat.subcategories[0]);
-                      }
-                      if (cat?.productType && !editingProductId) {
-                        const matchedType =
-                          activeProductTypes.find(
-                            (pt) => pt.id === cat.productType || pt.baseType === cat.productType
-                          ) || activeProductTypes[0];
-                        if (matchedType) {
-                          setPProductTypeId(matchedType.id);
-                          setPSizes((matchedType.optionPresets || ['Standard']).slice(0, 4));
-                        }
-                      }
-                    }}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {isAr ? cat.nameAr : cat.nameEn}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'القسم الفرعي' : 'Subcategory'}
-                  </label>
-                  <input
-                    type="text"
-                    list="safqa-subcat-list"
-                    value={pSubcategory}
-                    onChange={(e) => setPSubcategory(e.target.value)}
-                    placeholder={isAr ? 'مثال: جري، هواتف، مشروبات' : 'e.g. Running, Smartphones'}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm"
-                  />
-                  <datalist id="safqa-subcat-list">
-                    {(selectedCatObjForProduct?.subcategories || []).map((s) => (
-                      <option key={s} value={s} />
-                    ))}
-                  </datalist>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'العلامة التجارية (Brand)' : 'Brand'}
-                  </label>
-                  <input
-                    type="text"
-                    value={pBrand}
-                    onChange={(e) => setPBrand(e.target.value)}
-                    placeholder={isAr ? 'مثال: Safqa / Apple / Nike' : 'e.g. Safqa, Sony...'}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'رمز المنتج SKU' : 'Product SKU'}
-                  </label>
-                  <input
-                    type="text"
-                    value={pSku}
-                    onChange={(e) => setPSku(e.target.value)}
-                    placeholder="SAF-001"
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'السعر الحالي' : 'Sale Price'}
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min={1}
-                    value={pPrice}
-                    onChange={(e) => setPPrice(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'السعر قبل الخصم' : 'Compare-At Price'}
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={pComparePrice}
-                    onChange={(e) => setPComparePrice(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'الكمية بالمخزون' : 'Stock Quantity'}
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min={0}
-                    value={pStock}
-                    onChange={(e) => setPStock(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'حالة النشر' : 'Status'}
-                  </label>
-                  <select
-                    value={pStatus}
-                    onChange={(e) => setPStatus(e.target.value as 'published' | 'draft')}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
-                  >
-                    <option value="published">{isAr ? 'منشور' : 'Published'}</option>
-                    <option value="draft">{isAr ? 'مسودة' : 'Draft'}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                    {isAr ? 'حالة التوفر' : 'Availability'}
-                  </label>
-                  <select
-                    value={pAvailability}
-                    onChange={(e) =>
-                      setPAvailability(
-                        e.target.value as 'in_stock' | 'out_of_stock' | 'preorder'
-                      )
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
-                  >
-                    <option value="in_stock">{isAr ? 'متوفر للشحن' : 'In Stock'}</option>
-                    <option value="preorder">{isAr ? 'حجز مسبق' : 'Pre-order'}</option>
-                    <option value="out_of_stock">{isAr ? 'غير متوفر' : 'Out of Stock'}</option>
-                  </select>
-                </div>
-              </div>
-
-              <textarea
-                rows={3}
-                required
-                value={pDescription}
-                onChange={(e) => setPDescription(e.target.value)}
-                placeholder={
-                  isAr ? 'الوصف الكامل للمنتج ومواصفاته...' : 'Detailed product description...'
-                }
-                className="w-full px-4 py-3 rounded-xl bg-white text-sm"
-              />
-
-              {/* Dynamic Attributes Based on Product Type */}
-              <div className="p-4 rounded-2xl bg-white/80 space-y-3">
+              {/* Step 2: Common Product Fields */}
+              <div className="space-y-3">
                 <span className="text-xs font-bold text-[#111114] block">
-                  {isAr ? 'الخصائص والمواصفات الديناميكية' : 'Dynamic Product Attributes'}
+                  {isAr ? '2. البيانات الأساسية للمنتج' : '2. Common Product Details'}
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {selectedProductTypeDef.fields?.material && (
-                    <input
-                      type="text"
-                      value={pAttrMaterial}
-                      onChange={(e) => setPAttrMaterial(e.target.value)}
-                      placeholder={t.product.material}
-                      className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-                    />
-                  )}
-                  {selectedProductTypeDef.fields?.weightVolume && (
-                    <>
-                      <input
-                        type="text"
-                        value={pAttrWeight}
-                        onChange={(e) => setPAttrWeight(e.target.value)}
-                        placeholder={`${t.product.weight} (e.g. 500g)`}
-                        className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={pAttrVolume}
-                        onChange={(e) => setPAttrVolume(e.target.value)}
-                        placeholder={`${t.product.volume} (e.g. 1L / 100ml)`}
-                        className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-                      />
-                    </>
-                  )}
-                  {selectedProductTypeDef.fields?.expiryDate && (
-                    <input
-                      type="text"
-                      value={pAttrExpiry}
-                      onChange={(e) => setPAttrExpiry(e.target.value)}
-                      placeholder={`${t.product.expiryDate} (e.g. 12/2026)`}
-                      className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-                    />
-                  )}
-                  {selectedProductTypeDef.fields?.modelWarranty && (
-                    <>
-                      <input
-                        type="text"
-                        value={pAttrModel}
-                        onChange={(e) => setPAttrModel(e.target.value)}
-                        placeholder={t.product.model}
-                        className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-                      />
-                      <input
-                        type="text"
-                        value={pAttrWarranty}
-                        onChange={(e) => setPAttrWarranty(e.target.value)}
-                        placeholder={`${t.product.warranty} (e.g. 2 Years)`}
-                        className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-                      />
-                    </>
-                  )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <input
                     type="text"
-                    value={pAttrSpecs}
-                    onChange={(e) => setPAttrSpecs(e.target.value)}
-                    placeholder={isAr ? 'مواصفات إضافية' : 'Additional specs summary'}
-                    className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                    required
+                    value={pName}
+                    onChange={(e) => setPName(e.target.value)}
+                    placeholder={isAr ? 'اسم المنتج *' : 'Product Name *'}
+                    className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={pSubtitle}
+                    onChange={(e) => setPSubtitle(e.target.value)}
+                    placeholder={isAr ? 'وصف مختصر / سطر تعريفي (اختياري)' : 'Short Subtitle (Optional)'}
+                    className="px-4 py-2.5 rounded-xl bg-white text-sm"
                   />
                 </div>
-              </div>
 
-              {/* Sizes / Variant Options */}
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-neutral-500 block">
-                  {isAr
-                    ? `الخيارات المتوفرة (${selectedProductTypeDef.optionLabelAr || 'المقاسات / الأحجام'})`
-                    : `Available Options (${selectedProductTypeDef.optionLabelEn || 'Sizes / Variants'})`}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {Array.from(
-                    new Set([...(selectedProductTypeDef.optionPresets || []), ...pSizes])
-                  ).map((sz) => {
-                    const selected = pSizes.includes(sz);
-                    return (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() =>
-                          setPSizes((prev) =>
-                            selected ? prev.filter((x) => x !== sz) : [...prev, sz]
-                          )
-                        }
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                          selected ? 'bg-[#111114] text-white' : 'bg-white text-neutral-600'
-                        }`}
-                      >
-                        {sz}
-                      </button>
-                    );
-                  })}
-                  <div className="inline-flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                  <div>
+                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                      {isAr ? 'السعر الحالي *' : 'Price *'}
+                    </label>
                     <input
-                      type="text"
-                      value={customOptionInput}
-                      onChange={(e) => setCustomOptionInput(e.target.value)}
-                      placeholder={isAr ? 'خيار مخصص' : 'Custom option'}
-                      className="text-xs w-24 focus:outline-none"
+                      type="number"
+                      required
+                      min={1}
+                      value={pPrice}
+                      onChange={(e) => setPPrice(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
                     />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!customOptionInput.trim()) return;
-                        setPSizes((prev) =>
-                          Array.from(new Set([...prev, customOptionInput.trim()]))
-                        );
-                        setCustomOptionInput('');
-                      }}
-                      className="text-xs font-bold text-[#DF1B33] cursor-pointer"
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                      {isAr ? 'السعر قبل الخصم' : 'Compare-At / Discount'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={pComparePrice}
+                      onChange={(e) => setPComparePrice(e.target.value)}
+                      placeholder="0"
+                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                      {isAr ? 'الكمية المتاحة *' : 'Available Stock *'}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={pStock}
+                      onChange={(e) => setPStock(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                      {isAr ? 'حالة النشر' : 'Status'}
+                    </label>
+                    <select
+                      value={pStatus}
+                      onChange={(e) => setPStatus(e.target.value as 'published' | 'draft')}
+                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
                     >
-                      +
-                    </button>
+                      <option value="published">{isAr ? 'منشور' : 'Published'}</option>
+                      <option value="draft">{isAr ? 'مسودة' : 'Draft'}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                      {isAr ? 'حالة التوفر' : 'Availability'}
+                    </label>
+                    <select
+                      value={pAvailability}
+                      onChange={(e) =>
+                        setPAvailability(
+                          e.target.value as 'in_stock' | 'out_of_stock' | 'preorder'
+                        )
+                      }
+                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
+                    >
+                      <option value="in_stock">{isAr ? 'متوفر' : 'In Stock'}</option>
+                      <option value="preorder">{isAr ? 'حجز مسبق' : 'Pre-order'}</option>
+                      <option value="out_of_stock">{isAr ? 'غير متوفر' : 'Out of Stock'}</option>
+                    </select>
                   </div>
                 </div>
+
+                <textarea
+                  rows={3}
+                  required
+                  value={pDescription}
+                  onChange={(e) => setPDescription(e.target.value)}
+                  placeholder={
+                    isAr ? 'الوصف الكامل للمنتج *' : 'Detailed product description *'
+                  }
+                  className="w-full px-4 py-3 rounded-xl bg-white text-sm"
+                />
               </div>
 
-              {/* Colors */}
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-neutral-500 block">
-                  {isAr ? 'الألوان المتوفرة' : 'Color Variants'}
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  {pColors.map((col, idx) => (
-                    <span
-                      key={`${col.name}-${idx}`}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white text-xs font-semibold"
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/10"
-                        style={{ backgroundColor: col.hex }}
-                      />
-                      <span>{col.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => setPColors((prev) => prev.filter((_, i) => i !== idx))}
-                        className="text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
-                      >
-                        ×
-                      </button>
+              {/* Step 3: Category-Specific Fields ONLY */}
+              {activeProductCategoryFields.length > 0 && (
+                <div className="p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#111114]">
+                      {isAr
+                        ? `3. حقول قسم «${selectedCatObjForProduct?.nameAr || ''}»`
+                        : `3. Fields for "${selectedCatObjForProduct?.nameEn || 'Category'}"`}
                     </span>
-                  ))}
-
-                  <div className="inline-flex items-center gap-2 bg-white px-2.5 py-1 rounded-xl">
-                    <input
-                      type="color"
-                      value={newColorHex}
-                      onChange={(e) => setNewColorHex(e.target.value)}
-                      className="w-6 h-6 rounded cursor-pointer border-0"
-                    />
-                    <input
-                      type="text"
-                      value={newColorName}
-                      onChange={(e) => setNewColorName(e.target.value)}
-                      placeholder={isAr ? 'اسم اللون' : 'Color name'}
-                      className="text-xs w-24 focus:outline-none"
-                    />
                     <button
                       type="button"
                       onClick={() => {
-                        if (!newColorName.trim()) return;
-                        setPColors((prev) => [
-                          ...prev,
-                          { name: newColorName.trim(), hex: newColorHex },
-                        ]);
-                        setNewColorName('');
+                        if (selectedCatObjForProduct) {
+                          setShowProductForm(false);
+                          setTab('categories');
+                          openEditCategoryForm(selectedCatObjForProduct);
+                        }
                       }}
-                      className="text-xs font-bold text-[#DF1B33] cursor-pointer"
+                      className="text-[11px] font-semibold text-[#DF1B33] hover:underline cursor-pointer"
                     >
-                      {isAr ? '+ إضافة' : '+ Add'}
+                      {isAr ? 'تعديل حقول هذا القسم' : 'Edit category fields'}
                     </button>
                   </div>
+
+                  {/* Scalar / Select / Date / Brand Fields */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {activeProductCategoryFields
+                      .filter((f) => f.type !== 'sizes' && f.type !== 'colors')
+                      .map((field) => {
+                        const fieldLabel = isAr ? field.labelAr : field.labelEn;
+                        if (field.type === 'brand' || field.id === 'brand') {
+                          return (
+                            <div key={field.id}>
+                              <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                                {fieldLabel}
+                                {field.required ? ' *' : ''}
+                              </label>
+                              <input
+                                type="text"
+                                required={Boolean(field.required)}
+                                value={pBrand}
+                                onChange={(e) => setPBrand(e.target.value)}
+                                placeholder={
+                                  isAr
+                                    ? field.placeholderAr || fieldLabel
+                                    : field.placeholderEn || fieldLabel
+                                }
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs sm:text-sm"
+                              />
+                            </div>
+                          );
+                        }
+
+                        if (field.type === 'select') {
+                          const opts = field.options || [];
+                          const currentVal = pDynamicAttrs[field.id] || '';
+                          return (
+                            <div key={field.id}>
+                              <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                                {fieldLabel}
+                                {field.required ? ' *' : ''}
+                              </label>
+                              <select
+                                value={opts.includes(currentVal) ? currentVal : currentVal ? '__custom' : ''}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  if (v !== '__custom') {
+                                    setPDynamicAttrs((prev) => ({ ...prev, [field.id]: v }));
+                                  }
+                                }}
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs sm:text-sm font-semibold"
+                              >
+                                <option value="">
+                                  {isAr ? `اختر ${fieldLabel}...` : `Select ${fieldLabel}...`}
+                                </option>
+                                {opts.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                                {currentVal && !opts.includes(currentVal) && (
+                                  <option value="__custom">{currentVal}</option>
+                                )}
+                              </select>
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div key={field.id}>
+                            <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                              {fieldLabel}
+                              {field.required ? ' *' : ''}
+                            </label>
+                            <input
+                              type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+                              required={Boolean(field.required)}
+                              value={pDynamicAttrs[field.id] || ''}
+                              onChange={(e) =>
+                                setPDynamicAttrs((prev) => ({
+                                  ...prev,
+                                  [field.id]: e.target.value,
+                                }))
+                              }
+                              placeholder={
+                                isAr
+                                  ? field.placeholderAr || fieldLabel
+                                  : field.placeholderEn || fieldLabel
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs sm:text-sm"
+                            />
+                          </div>
+                        );
+                      })}
+                  </div>
+
+                  {/* Sizes Field (Only shown when category schema includes a sizes field) */}
+                  {activeProductCategoryFields
+                    .filter((f) => f.type === 'sizes' || f.id === 'sizes')
+                    .map((sizesField) => {
+                      const presets = sizesField.options || [];
+                      return (
+                        <div key={sizesField.id} className="space-y-2 pt-1 border-t border-neutral-100">
+                          <span className="text-xs font-semibold text-neutral-600 block">
+                            {isAr ? sizesField.labelAr : sizesField.labelEn}
+                            {sizesField.required ? ' *' : ''}
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            {Array.from(new Set([...presets, ...pSizes])).map((sz) => {
+                              const selected = pSizes.includes(sz);
+                              return (
+                                <button
+                                  key={sz}
+                                  type="button"
+                                  onClick={() =>
+                                    setPSizes((prev) =>
+                                      selected ? prev.filter((x) => x !== sz) : [...prev, sz]
+                                    )
+                                  }
+                                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                                    selected
+                                      ? 'bg-[#111114] text-white'
+                                      : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                                  }`}
+                                >
+                                  {sz}
+                                </button>
+                              );
+                            })}
+                            <div className="inline-flex items-center gap-1.5 bg-[#F5F5F7] px-2.5 py-1 rounded-xl">
+                              <input
+                                type="text"
+                                value={customOptionInput}
+                                onChange={(e) => setCustomOptionInput(e.target.value)}
+                                placeholder={isAr ? 'مقاس مخصص' : 'Custom size'}
+                                className="text-xs w-24 bg-transparent focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!customOptionInput.trim()) return;
+                                  setPSizes((prev) =>
+                                    Array.from(new Set([...prev, customOptionInput.trim()]))
+                                  );
+                                  setCustomOptionInput('');
+                                }}
+                                className="text-xs font-bold text-[#DF1B33] cursor-pointer"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                  {/* Colors Field (Only shown when category schema includes a colors field) */}
+                  {activeProductCategoryFields
+                    .filter((f) => f.type === 'colors' || f.id === 'colors')
+                    .map((colorsField) => (
+                      <div key={colorsField.id} className="space-y-2 pt-1 border-t border-neutral-100">
+                        <span className="text-xs font-semibold text-neutral-600 block">
+                          {isAr ? colorsField.labelAr : colorsField.labelEn}
+                          {colorsField.required ? ' *' : ''}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {pColors.map((col, idx) => (
+                            <span
+                              key={`${col.name}-${idx}`}
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                            >
+                              <span
+                                className="w-3 h-3 rounded-full border border-black/10"
+                                style={{ backgroundColor: col.hex }}
+                              />
+                              <span>{col.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => setPColors((prev) => prev.filter((_, i) => i !== idx))}
+                                className="text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+
+                          <div className="inline-flex items-center gap-2 bg-[#F5F5F7] px-2.5 py-1 rounded-xl">
+                            <input
+                              type="color"
+                              value={newColorHex}
+                              onChange={(e) => setNewColorHex(e.target.value)}
+                              className="w-6 h-6 rounded cursor-pointer border-0"
+                            />
+                            <input
+                              type="text"
+                              value={newColorName}
+                              onChange={(e) => setNewColorName(e.target.value)}
+                              placeholder={isAr ? 'اسم اللون' : 'Color name'}
+                              className="text-xs w-24 bg-transparent focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!newColorName.trim()) return;
+                                setPColors((prev) => [
+                                  ...prev,
+                                  { name: newColorName.trim(), hex: newColorHex },
+                                ]);
+                                setNewColorName('');
+                              }}
+                              className="text-xs font-bold text-[#DF1B33] cursor-pointer"
+                            >
+                              {isAr ? '+ إضافة' : '+ Add'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                 </div>
-              </div>
+              )}
 
               {/* Images */}
               <div className="space-y-3">
@@ -3273,7 +3219,13 @@ export const AdminDashboard: React.FC = () => {
                 />
                 <select
                   value={cProdType}
-                  onChange={(e) => setCProdType(e.target.value as ProductType)}
+                  onChange={(e) => {
+                    const nextType = e.target.value as ProductType;
+                    setCProdType(nextType);
+                    if (!editingCatId) {
+                      setCFieldSchema(getDefaultFieldsForProductType(nextType));
+                    }
+                  }}
                   className="px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
                 >
                   {(Object.keys(BASE_PRODUCT_TYPE_LABELS) as ProductType[]).map((bt) => {
@@ -3336,6 +3288,200 @@ export const AdminDashboard: React.FC = () => {
                   placeholder={isAr ? 'ترتيب العرض' : 'Sort Order'}
                   className="px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
                 />
+              </div>
+
+              {/* Per-Category Dynamic Fields Builder */}
+              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-display font-bold text-sm text-[#111114]">
+                      {isAr
+                        ? 'حقول منتجات هذا القسم (إضافة / حذف / تخصيص)'
+                        : 'Category Product Fields (Add / Remove / Customize)'}
+                    </h4>
+                    <p className="text-[11px] text-neutral-500">
+                      {isAr
+                        ? 'هذه الحقول فقط هي التي ستظهر عند إضافة منتج أو عرضه داخل هذا القسم (بالإضافة للاسم والسعر والخصم والصور والوصف والكمية).'
+                        : 'Only these fields will appear when creating or viewing products in this category (plus Name, Price, Discount, Images, Description, Stock).'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCFieldSchema(getDefaultFieldsForProductType(cProdType))}
+                    className="px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[11px] font-semibold text-[#111114] cursor-pointer"
+                  >
+                    {isAr ? 'تطبيق الحقول الافتراضية للنوع' : 'Load Type Preset'}
+                  </button>
+                </div>
+
+                {/* Active Fields List */}
+                {cFieldSchema.length === 0 ? (
+                  <p className="text-xs text-neutral-500 bg-[#F5F5F7] rounded-xl p-3">
+                    {isAr
+                      ? 'لا توجد حقول إضافية حالياً — ستظهر الحقول الأساسية فقط (الاسم، السعر، الخصم، الصور، الوصف، الكمية).'
+                      : 'No extra fields configured — only common fields (Name, Price, Discount, Images, Description, Stock) will appear.'}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {cFieldSchema.map((field, idx) => (
+                      <div
+                        key={field.id}
+                        className="p-3 rounded-xl bg-[#F5F5F7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                      >
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-xs text-[#111114]">
+                              {isAr ? field.labelAr : field.labelEn}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-white text-[10px] font-semibold text-neutral-600">
+                              {field.type}
+                            </span>
+                            {field.required && (
+                              <span className="px-2 py-0.5 rounded-md bg-red-50 text-[10px] font-bold text-[#DF1B33]">
+                                {isAr ? 'إلزامي' : 'Required'}
+                              </span>
+                            )}
+                          </div>
+                          {(field.type === 'sizes' || field.type === 'select') && (
+                            <input
+                              type="text"
+                              value={(field.options || []).join(', ')}
+                              onChange={(e) => {
+                                const opts = e.target.value
+                                  .split(/[,،]/)
+                                  .map((s) => s.trim())
+                                  .filter(Boolean);
+                                setCFieldSchema((prev) =>
+                                  prev.map((f, i) => (i === idx ? { ...f, options: opts } : f))
+                                );
+                              }}
+                              placeholder={
+                                isAr
+                                  ? 'الخيارات مفصولة بفاصلة...'
+                                  : 'Comma-separated options...'
+                              }
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-white text-[11px] text-neutral-700"
+                            />
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(field.required)}
+                              onChange={(e) =>
+                                setCFieldSchema((prev) =>
+                                  prev.map((f, i) =>
+                                    i === idx ? { ...f, required: e.target.checked } : f
+                                  )
+                                )
+                              }
+                              className="accent-[#DF1B33]"
+                            />
+                            <span>{isAr ? 'إلزامي' : 'Required'}</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCFieldSchema((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            aria-label={`Remove ${field.labelEn}`}
+                            className="p-1.5 rounded-lg hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Quick Add Suggested Fields */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-semibold text-neutral-500 block">
+                    {isAr ? 'إضافة سريعة من الحقول الجاهزة:' : 'Quick-add standard field:'}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {FIELD_LIBRARY_SUGGESTIONS.filter(
+                      (sug) => !cFieldSchema.some((f) => f.id === sug.id)
+                    ).map((sug) => (
+                      <button
+                        key={sug.id}
+                        type="button"
+                        onClick={() => setCFieldSchema((prev) => [...prev, { ...sug }])}
+                        className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] hover:bg-[#111114] hover:text-white text-[11px] font-semibold text-neutral-700 transition-colors cursor-pointer"
+                      >
+                        + {isAr ? sug.labelAr : sug.labelEn}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Add Custom Field */}
+                <div className="pt-2 border-t border-neutral-100 space-y-2">
+                  <span className="text-[11px] font-semibold text-neutral-600 block">
+                    {isAr ? 'أو أضف حقلاً مخصصاً جديداً:' : 'Or create a custom field:'}
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={newFieldLabelAr}
+                      onChange={(e) => setNewFieldLabelAr(e.target.value)}
+                      placeholder={isAr ? 'اسم الحقل بالعربي' : 'Field Label (AR)'}
+                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={newFieldLabelEn}
+                      onChange={(e) => setNewFieldLabelEn(e.target.value)}
+                      placeholder={isAr ? 'الاسم بالإنجليزي (اختياري)' : 'Field Label (EN)'}
+                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                    />
+                    <select
+                      value={newFieldType}
+                      onChange={(e) => setNewFieldType(e.target.value as CategoryFieldType)}
+                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                    >
+                      <option value="text">{isAr ? 'نص (Text)' : 'Text'}</option>
+                      <option value="number">{isAr ? 'رقم (Number)' : 'Number'}</option>
+                      <option value="select">{isAr ? 'قائمة اختيارات' : 'Dropdown / Select'}</option>
+                      <option value="date">{isAr ? 'تاريخ (Date)' : 'Date'}</option>
+                      <option value="sizes">{isAr ? 'مقاسات متعددة' : 'Sizes Grid'}</option>
+                      <option value="colors">{isAr ? 'ألوان' : 'Colors'}</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddCustomCategoryField}
+                      className="px-3 py-2 rounded-xl bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      {isAr ? '+ إضافة الحقل' : '+ Add Field'}
+                    </button>
+                  </div>
+                  {(newFieldType === 'select' || newFieldType === 'sizes') && (
+                    <input
+                      type="text"
+                      value={newFieldOptionsText}
+                      onChange={(e) => setNewFieldOptionsText(e.target.value)}
+                      placeholder={
+                        isAr
+                          ? 'خيارات القائمة مفصولة بفاصلة (مثال: أحمر, أزرق أو 64GB, 128GB)'
+                          : 'Comma-separated choices (e.g. Option A, Option B)'
+                      }
+                      className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                    />
+                  )}
+                  <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-neutral-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newFieldRequired}
+                      onChange={(e) => setNewFieldRequired(e.target.checked)}
+                      className="accent-[#DF1B33]"
+                    />
+                    <span>{isAr ? 'حقل إلزامي عند إضافة المنتج' : 'Required on product form'}</span>
+                  </label>
+                </div>
               </div>
 
               {/* Icon Picker Grid */}
@@ -3461,885 +3607,68 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {categories.map((cat) => (
-              <div
-                key={cat.id}
-                className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs flex items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: `${cat.accentColor || '#DF1B33'}18` }}
-                  >
-                    {renderCategoryIcon(cat.iconName, 'w-5 h-5', {
-                      color: cat.accentColor || '#DF1B33',
-                    })}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-display font-bold text-sm text-[#111114] truncate">
-                        {isAr ? cat.nameAr : cat.nameEn}
-                      </h3>
-                      {!cat.active && (
-                        <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px] font-semibold">
-                          {isAr ? 'مخفي' : 'Disabled'}
-                        </span>
-                      )}
+            {categories.map((cat) => {
+              const fieldsCount = resolveCategoryFields(cat, cat.productType || 'general').length;
+              return (
+                <div
+                  key={cat.id}
+                  className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: `${cat.accentColor || '#DF1B33'}18` }}
+                    >
+                      {renderCategoryIcon(cat.iconName, 'w-5 h-5', {
+                        color: cat.accentColor || '#DF1B33',
+                      })}
                     </div>
-                    <p className="text-[11px] text-neutral-500 truncate">
-                      {isAr ? cat.nameEn : cat.nameAr} · #{cat.sortOrder}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-display font-bold text-sm text-[#111114] truncate">
+                          {isAr ? cat.nameAr : cat.nameEn}
+                        </h3>
+                        {!cat.active && (
+                          <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px] font-semibold">
+                            {isAr ? 'مخفي' : 'Disabled'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-neutral-500 truncate">
+                        {isAr ? cat.nameEn : cat.nameAr} · {fieldsCount}{' '}
+                        {isAr ? 'حقول' : 'fields'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditCategoryForm(cat)}
+                      className="p-2 rounded-full hover:bg-neutral-100 text-neutral-700 cursor-pointer"
+                      aria-label="Edit category"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await deleteCategoryAdmin(cat.id);
+                        await refreshCatalog();
+                        showToast(isAr ? 'تم حذف القسم.' : 'Category deleted.', 'info');
+                      }}
+                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                      aria-label="Delete category"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => openEditCategoryForm(cat)}
-                    className="p-2 rounded-full hover:bg-neutral-100 text-neutral-700 cursor-pointer"
-                    aria-label="Edit category"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await deleteCategoryAdmin(cat.id);
-                      await refreshCatalog();
-                      showToast(isAr ? 'تم حذف القسم.' : 'Category deleted.', 'info');
-                    }}
-                    className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
-                    aria-label="Delete category"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
-
-      {/* TAB 3B: CATEGORY DESIGNS STUDIO ("تصميم الأقسام") */}
-      {tab === 'categoryDesigns' &&
-        (() => {
-          const selectedDesignCat =
-            categories.find((c) => c.id === designCatId) || categories[0];
-          if (!selectedDesignCat) {
-            return (
-              <div className="bg-[#F5F5F7] rounded-3xl p-10 text-center text-sm text-neutral-500">
-                {isAr ? 'أضف قسماً أولاً لتخصيص تصميمه.' : 'Add a category first to customize its layout.'}
-              </div>
-            );
-          }
-
-          const layoutOptions = getDesignOptionsForType(selectedDesignCat.productType);
-          const bgPresets = getBackgroundPresetsForType(selectedDesignCat.productType);
-          const draftPreviewCategory: Category = {
-            ...selectedDesignCat,
-            designVariant: draftDesignVariant,
-            accentColor: draftDesignAccent || '#DF1B33',
-            bannerImage: draftDesignBanner.trim(),
-            backgroundMode: draftBgMode,
-            backgroundPreset: draftBgPreset || 'auto',
-            backgroundValue: draftBgValue.trim(),
-            backgroundOpacity: draftBgOpacity,
-            backgroundBlur: draftBgBlur,
-          };
-          const resolvedAutoPreset = resolvePresetForCategory({
-            productType: selectedDesignCat.productType,
-            designVariant: draftDesignVariant,
-            backgroundPreset: 'auto',
-          });
-          const hasUnsavedChanges =
-            draftDesignVariant !== (selectedDesignCat.designVariant || 'layout_1') ||
-            draftDesignAccent.toLowerCase() !== (selectedDesignCat.accentColor || '#DF1B33').toLowerCase() ||
-            draftDesignBanner.trim() !== (selectedDesignCat.bannerImage || '').trim() ||
-            draftBgMode !== (selectedDesignCat.backgroundMode || 'preset') ||
-            draftBgPreset !== (selectedDesignCat.backgroundPreset || 'auto') ||
-            draftBgValue.trim() !== (selectedDesignCat.backgroundValue || '').trim() ||
-            draftBgOpacity !== resolveCategoryBackgroundOpacity(selectedDesignCat) ||
-            draftBgBlur !== resolveCategoryBackgroundBlur(selectedDesignCat);
-
-          const handleResetBackground = () => {
-            setDraftBgMode('preset');
-            setDraftBgPreset('auto');
-            setDraftBgValue('');
-            setDraftBgOpacity(88);
-            setDraftBgBlur(0);
-            setBgCompressNote(null);
-            showToast(
-              isAr
-                ? 'تمت استعادة الخلفية الأصلية للقسم. اضغط «حفظ التصميم» لتطبيقها.'
-                : 'Reset to default layout background. Click Save Design to publish.',
-              'info'
-            );
-          };
-
-          const handleBgFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            setBgUploadPct(5);
-            setBgCompressNote(null);
-            try {
-              const { url, originalBytes, compressedBytes } =
-                await uploadCompressedCategoryBackground(f, (pct) => setBgUploadPct(pct));
-              const origKb = Math.max(1, Math.round(originalBytes / 1024));
-              const compKb = Math.max(1, Math.round(compressedBytes / 1024));
-              setDraftBgMode('image');
-              setDraftBgValue(url);
-              if (draftBgOpacity > 70) {
-                setDraftBgOpacity(40);
-              }
-              setBgCompressNote(
-                isAr
-                  ? `تم ضغط الصورة تلقائياً: ${origKb} KB ← ${compKb} KB وحفظها في قاعدة البيانات`
-                  : `Auto-compressed: ${origKb} KB → ${compKb} KB (saved to Firestore)`
-              );
-              showToast(
-                isAr ? 'تم ضغط ورفع صورة الخلفية بنجاح.' : 'Background image compressed & uploaded.',
-                'success'
-              );
-            } catch (err) {
-              console.error('Background upload error:', err);
-              showToast(
-                isAr
-                  ? 'تعذر رفع صورة الخلفية. جرب صورة أصغر أو رابطاً مباشراً.'
-                  : 'Failed to upload background image.',
-                'error'
-              );
-            } finally {
-              setBgUploadPct(null);
-              e.target.value = '';
-            }
-          };
-
-          const handleSaveDesign = async () => {
-            setSavingCategoryDesign(true);
-            try {
-              await saveCategoryAdmin(
-                {
-                  ...selectedDesignCat,
-                  designVariant: draftDesignVariant,
-                  accentColor: draftDesignAccent.trim() || '#DF1B33',
-                  bannerImage: draftDesignBanner.trim(),
-                  backgroundMode: draftBgMode,
-                  backgroundPreset: draftBgPreset || 'auto',
-                  backgroundValue: draftBgValue.trim(),
-                  backgroundOpacity: draftBgOpacity,
-                  backgroundBlur: draftBgBlur,
-                },
-                false
-              );
-              await refreshCatalog();
-              showToast(
-                isAr
-                  ? `تم حفظ تصميم وخلفية قسم «${selectedDesignCat.nameAr}» أونلاين بنجاح.`
-                  : `Saved "${selectedDesignCat.nameEn}" design & background online in Firestore.`,
-                'success'
-              );
-            } catch (err) {
-              console.error('Failed saving category design:', err);
-              showToast(
-                isAr
-                  ? 'تعذر حفظ التصميم. تأكد من صلاحية إدارة الأقسام في Firestore.'
-                  : 'Failed to save design. Verify admin Firestore permissions.',
-                'error'
-              );
-            } finally {
-              setSavingCategoryDesign(false);
-            }
-          };
-
-          return (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display font-bold text-xl text-[#111114] flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-[#DF1B33]" />
-                    <span>{t.admin.tabCategoryDesigns}</span>
-                  </h2>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    {isAr
-                      ? 'اختر القالب الهيكلي واللون الأساسي والبانر لكل قسم واحفظه أونلاين ليظهر لجميع العملاء فوراً.'
-                      : 'Choose the structural layout, accent color & banner for each category and save live to Firestore.'}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDesignPreviewOpen(true)}
-                    className="px-4 py-2.5 rounded-full bg-white border border-neutral-200 hover:border-[#111114] text-[#111114] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Eye className="w-4 h-4" />
-                    <span>{isAr ? 'معاينة قبل الحفظ' : 'Live Preview'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingCategoryDesign}
-                    onClick={() => void handleSaveDesign()}
-                    className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>
-                      {savingCategoryDesign
-                        ? isAr
-                          ? 'جاري الحفظ...'
-                          : 'Saving...'
-                        : isAr
-                        ? 'حفظ التصميم'
-                        : 'Save Design'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Category Selector Row */}
-              <div className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs space-y-3">
-                <span className="text-xs font-bold text-neutral-500 block">
-                  {isAr ? 'اختر القسم المطلوب تخصيصه:' : 'Select Department to Customize:'}
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((cat) => {
-                    const selected = cat.id === selectedDesignCat.id;
-                    const catAccent = cat.accentColor || '#DF1B33';
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => {
-                          setDesignCatId(cat.id);
-                          setDraftDesignVariant(cat.designVariant || 'layout_1');
-                          setDraftDesignAccent(cat.accentColor || '#DF1B33');
-                          setDraftDesignBanner(cat.bannerImage || '');
-                          setDraftBgMode(cat.backgroundMode || 'preset');
-                          setDraftBgPreset(cat.backgroundPreset || 'auto');
-                          setDraftBgValue(cat.backgroundValue || '');
-                          setDraftBgOpacity(resolveCategoryBackgroundOpacity(cat));
-                          setDraftBgBlur(resolveCategoryBackgroundBlur(cat));
-                          setBgCompressNote(null);
-                        }}
-                        style={{
-                          backgroundColor: selected ? '#111114' : '#F5F5F7',
-                          color: selected ? '#FFFFFF' : '#111114',
-                          borderColor: selected ? catAccent : 'transparent',
-                        }}
-                        className="px-4 py-2.5 rounded-2xl border-2 text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer"
-                      >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: catAccent }}
-                        />
-                        <span>{isAr ? cat.nameAr : cat.nameEn}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* 3 Distinct Structural Design Cards with Wireframes */}
-              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-display font-bold text-base sm:text-lg text-[#111114]">
-                      {isAr
-                        ? `التصميمات المتاحة لقسم «${selectedDesignCat.nameAr}»`
-                        : `3 Structural Layouts for ${selectedDesignCat.nameEn}`}
-                    </h3>
-                    <p className="text-xs text-neutral-500">
-                      {isAr
-                        ? 'كل تصميم يغيّر شكل الكروت وترتيب الصفحة وتجربة العميل بالكامل.'
-                        : 'Each layout changes product card anatomy, shelf structure & buyer flow.'}
-                    </p>
-                  </div>
-                  {hasUnsavedChanges && (
-                    <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-[11px] font-bold">
-                      {isAr ? 'تغييرات غير محفوظة — اضغط معاينة أو حفظ' : 'Unsaved draft'}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {layoutOptions.map((opt) => {
-                    const isPicked = draftDesignVariant === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setDraftDesignVariant(opt.id)}
-                        style={{
-                          borderColor: isPicked ? draftDesignAccent : undefined,
-                          backgroundColor: isPicked ? `${draftDesignAccent}08` : undefined,
-                        }}
-                        className={`text-start rounded-3xl border-2 p-4 transition-all flex flex-col justify-between gap-3 cursor-pointer ${
-                          isPicked
-                            ? 'shadow-sm'
-                            : 'border-neutral-100 bg-[#FAFAFB] hover:bg-white hover:border-neutral-300'
-                        }`}
-                      >
-                        <div className="space-y-3">
-                          <LayoutMiniWireframe
-                            productType={selectedDesignCat.productType || 'general'}
-                            variant={opt.id}
-                            accent={draftDesignAccent}
-                          />
-
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <span
-                                style={{
-                                  backgroundColor: isPicked ? draftDesignAccent : '#E5E7EB',
-                                  color: isPicked ? '#FFFFFF' : '#374151',
-                                }}
-                                className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold mb-1"
-                              >
-                                {isAr ? opt.badgeAr : opt.badgeEn}
-                              </span>
-                              <h4 className="font-display font-extrabold text-sm text-[#111114]">
-                                {isAr ? opt.nameAr : opt.nameEn}
-                              </h4>
-                            </div>
-                            <span
-                              style={{
-                                borderColor: isPicked ? draftDesignAccent : '#D1D5DB',
-                                backgroundColor: isPicked ? draftDesignAccent : '#FFFFFF',
-                              }}
-                              className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1"
-                            >
-                              {isPicked && <Check className="w-3 h-3 text-white stroke-[3]" />}
-                            </span>
-                          </div>
-
-                          <p className="text-xs text-neutral-600 leading-relaxed">
-                            {isAr ? opt.descAr : opt.descEn}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Color Accent & Banner Customization */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs space-y-3">
-                  <h3 className="font-display font-bold text-sm sm:text-base text-[#111114] flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-[#DF1B33]" />
-                    <span>{isAr ? 'اللون الأساسي للقسم' : 'Department Accent Color'}</span>
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2.5 bg-[#F5F5F7] p-3 rounded-2xl">
-                    {[
-                      '#DF1B33',
-                      '#16A34A',
-                      '#9333EA',
-                      '#2563EB',
-                      '#EA580C',
-                      '#DB2777',
-                      '#0F172A',
-                      '#0D9488',
-                    ].map((sw) => (
-                      <button
-                        key={sw}
-                        type="button"
-                        onClick={() => setDraftDesignAccent(sw)}
-                        style={{ backgroundColor: sw }}
-                        aria-label={sw}
-                        className={`w-7 h-7 rounded-full cursor-pointer transition-transform ${
-                          draftDesignAccent.toLowerCase() === sw.toLowerCase()
-                            ? 'ring-2 ring-offset-2 ring-[#111114] scale-110'
-                            : 'opacity-85 hover:opacity-100'
-                        }`}
-                      />
-                    ))}
-                    <div className="flex items-center gap-2 ms-auto bg-white px-2.5 py-1 rounded-xl border border-neutral-200">
-                      <input
-                        type="color"
-                        value={draftDesignAccent}
-                        onChange={(e) => setDraftDesignAccent(e.target.value)}
-                        className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
-                      />
-                      <span className="text-xs font-mono text-neutral-600">{draftDesignAccent}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs space-y-3">
-                  <h3 className="font-display font-bold text-sm sm:text-base text-[#111114] flex items-center gap-2">
-                    <ImagePlus className="w-4 h-4 text-[#DF1B33]" />
-                    <span>{isAr ? 'صورة بانر القسم' : 'Department Hero Banner'}</span>
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="px-3.5 py-2.5 rounded-xl bg-[#111114] text-white text-xs font-semibold cursor-pointer shrink-0">
-                      <Upload className="w-3.5 h-3.5 inline me-1.5" />
-                      <span>{isAr ? 'رفع صورة' : 'Upload'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          const url = await uploadStoreAsset(f, 'categories');
-                          setDraftDesignBanner(url);
-                        }}
-                      />
-                    </label>
-                    <input
-                      type="text"
-                      value={draftDesignBanner}
-                      onChange={(e) => setDraftDesignBanner(e.target.value)}
-                      placeholder={isAr ? 'رابط صورة البانر أو safqa-visual://...' : 'Banner URL or safqa-visual://...'}
-                      className="flex-1 min-w-[180px] px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
-                    />
-                    {draftDesignBanner && (
-                      <div className="w-16 h-10 rounded-xl overflow-hidden bg-[#F5F5F7] border border-neutral-200 shrink-0">
-                        <SneakerImage src={draftDesignBanner} alt="Banner" className="w-full h-full object-cover" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Department Background Studio */}
-              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-display font-bold text-base sm:text-lg text-[#111114] flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-[#DF1B33]" />
-                      <span>{isAr ? 'خلفية القسم' : 'Department Storefront Background'}</span>
-                    </h3>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                      {isAr
-                        ? 'اختر خلفية خفيفة من SVG/CSS أو ارفع صورة مضغوطة أو رابطاً أو لوناً سادة مع ضبط الشفافية والتمويه.'
-                        : 'Choose a lightweight SVG/CSS pattern, compressed image upload, image URL, or solid color with live opacity & blur.'}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleResetBackground}
-                    className="px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{isAr ? 'رجوع للخلفية الأصلية' : 'Reset to Default'}</span>
-                  </button>
-                </div>
-
-                {/* Source Mode Switcher */}
-                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#F5F5F7]">
-                  {(
-                    [
-                      {
-                        id: 'preset',
-                        ar: 'خلفيات جاهزة (SVG/CSS)',
-                        en: 'Built-in SVG/CSS',
-                      },
-                      {
-                        id: 'image',
-                        ar: 'صورة مخصصة (رفع/رابط)',
-                        en: 'Custom Image',
-                      },
-                      {
-                        id: 'color',
-                        ar: 'لون سادة',
-                        en: 'Solid Color',
-                      },
-                    ] as const
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => {
-                        setDraftBgMode(m.id);
-                        if (m.id === 'image' && draftBgOpacity > 70) {
-                          setDraftBgOpacity(38);
-                        } else if (m.id === 'preset' && draftBgOpacity < 50) {
-                          setDraftBgOpacity(88);
-                        } else if (m.id === 'color') {
-                          if (!draftBgValue || !draftBgValue.startsWith('#')) {
-                            setDraftBgValue(CURATED_BACKGROUND_COLORS[0].hex);
-                          }
-                          if (draftBgOpacity < 50) setDraftBgOpacity(80);
-                        }
-                      }}
-                      className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer truncate ${
-                        draftBgMode === m.id
-                          ? 'bg-[#111114] text-white shadow-2xs'
-                          : 'text-neutral-600 hover:text-[#111114]'
-                      }`}
-                    >
-                      {isAr ? m.ar : m.en}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Main Editor Split: Source Options (Left) + Live Mini Preview & Sliders (Right) */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                  <div className="lg:col-span-7 space-y-4">
-                    {draftBgMode === 'preset' && (
-                      <div className="space-y-3">
-                        <button
-                          type="button"
-                          onClick={() => setDraftBgPreset('auto')}
-                          style={{
-                            borderColor: draftBgPreset === 'auto' ? draftDesignAccent : undefined,
-                          }}
-                          className={`w-full rounded-2xl border-2 p-3 flex items-center justify-between gap-3 text-start transition-all cursor-pointer ${
-                            draftBgPreset === 'auto'
-                              ? 'bg-[#FAFAFB] shadow-2xs'
-                              : 'border-neutral-100 hover:border-neutral-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className="w-12 h-12 rounded-xl border border-neutral-200/80 shrink-0"
-                              style={resolvedAutoPreset.buildStyle(draftDesignAccent)}
-                            />
-                            <div className="min-w-0">
-                              <p className="font-display font-bold text-xs sm:text-sm text-[#111114]">
-                                {isAr
-                                  ? `تلقائي حسب التصميم المختار (${resolvedAutoPreset.nameAr})`
-                                  : `Auto-Match Selected Layout (${resolvedAutoPreset.nameEn})`}
-                              </p>
-                              <p className="text-[11px] text-neutral-500 truncate">
-                                {isAr
-                                  ? 'تتغير الخلفية تلقائياً عند التبديل بين التصميمات الثلاثة.'
-                                  : 'Automatically switches background to fit layout 1, 2, or 3.'}
-                              </p>
-                            </div>
-                          </div>
-                          {draftBgPreset === 'auto' && (
-                            <span
-                              style={{ backgroundColor: draftDesignAccent }}
-                              className="w-5 h-5 rounded-full text-white flex items-center justify-center shrink-0"
-                            >
-                              <Check className="w-3 h-3 stroke-[3]" />
-                            </span>
-                          )}
-                        </button>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                          {bgPresets.map((bp) => {
-                            const picked = draftBgPreset === bp.id;
-                            return (
-                              <button
-                                key={bp.id}
-                                type="button"
-                                onClick={() => setDraftBgPreset(bp.id)}
-                                style={{
-                                  borderColor: picked ? draftDesignAccent : undefined,
-                                }}
-                                className={`rounded-2xl border-2 p-2.5 text-start transition-all flex flex-col gap-2 cursor-pointer ${
-                                  picked
-                                    ? 'bg-[#FAFAFB] shadow-2xs'
-                                    : 'border-neutral-100 hover:border-neutral-300'
-                                }`}
-                              >
-                                <div
-                                  className="h-20 rounded-xl border border-neutral-200/70 relative overflow-hidden"
-                                  style={bp.buildStyle(draftDesignAccent)}
-                                >
-                                  {picked && (
-                                    <span
-                                      style={{ backgroundColor: draftDesignAccent }}
-                                      className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full text-white flex items-center justify-center"
-                                    >
-                                      <Check className="w-3 h-3 stroke-[3]" />
-                                    </span>
-                                  )}
-                                </div>
-                                <div>
-                                  <p className="font-display font-bold text-xs text-[#111114] truncate">
-                                    {isAr ? bp.nameAr : bp.nameEn}
-                                  </p>
-                                  <p className="text-[10px] text-neutral-500 line-clamp-2 mt-0.5">
-                                    {isAr ? bp.descAr : bp.descEn}
-                                  </p>
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {draftBgMode === 'image' && (
-                      <div className="space-y-3 bg-[#F5F5F7] rounded-2xl p-4">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <label className="px-4 py-2.5 rounded-xl bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shrink-0">
-                            <Upload className="w-3.5 h-3.5" />
-                            <span>
-                              {bgUploadPct !== null
-                                ? `${isAr ? 'جاري الضغط والرفع' : 'Uploading'} ${bgUploadPct}%`
-                                : isAr
-                                ? 'رفع صورة من الجهاز (ضغط تلقائي)'
-                                : 'Upload Image (Auto-Compressed)'}
-                            </span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              disabled={bgUploadPct !== null}
-                              onChange={handleBgFileUpload}
-                            />
-                          </label>
-
-                          {draftBgValue && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDraftBgValue('');
-                                setBgCompressNote(null);
-                              }}
-                              className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-neutral-700 hover:text-[#DF1B33] border border-neutral-200 cursor-pointer"
-                            >
-                              {isAr ? 'مسح الصورة' : 'Clear Image'}
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-bold text-neutral-600 block">
-                            {isAr ? 'أو ضع رابط صورة الخلفية:' : 'Or paste image URL:'}
-                          </label>
-                          <input
-                            type="text"
-                            value={draftBgValue}
-                            onChange={(e) => setDraftBgValue(e.target.value)}
-                            placeholder={
-                              isAr
-                                ? 'https://example.com/bg.jpg أو رابط صورة...'
-                                : 'https://example.com/bg.jpg...'
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-200 text-xs focus:outline-none focus:border-[#111114]"
-                          />
-                        </div>
-
-                        {bgCompressNote && (
-                          <p className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 rounded-xl px-3 py-2">
-                            {bgCompressNote}
-                          </p>
-                        )}
-
-                        <p className="text-[11px] text-neutral-500 leading-relaxed">
-                          {isAr
-                            ? 'يتم ضغط الصورة المرفوعة تلقائياً على جهازك (WebP بحجم خفيف) وحفظها أونلاين داخل قاعدة بيانات Firestore الحالية مجاناً بدون خدمة تخزين مدفوعة.'
-                            : 'Uploaded images are compressed client-side (lightweight WebP) and saved in existing Firestore without needing any paid Storage bucket.'}
-                        </p>
-                      </div>
-                    )}
-
-                    {draftBgMode === 'color' && (
-                      <div className="space-y-3 bg-[#F5F5F7] rounded-2xl p-4">
-                        <span className="text-xs font-bold text-neutral-600 block">
-                          {isAr ? 'اختر لوناً سادة للخلفية:' : 'Select Solid Background Color:'}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          {CURATED_BACKGROUND_COLORS.map((swatch) => {
-                            const active =
-                              (draftBgValue || '').toLowerCase() === swatch.hex.toLowerCase();
-                            return (
-                              <button
-                                key={swatch.hex}
-                                type="button"
-                                title={isAr ? swatch.labelAr : swatch.labelEn}
-                                onClick={() => setDraftBgValue(swatch.hex)}
-                                style={{ backgroundColor: swatch.hex }}
-                                className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                                  swatch.hex === '#14171F' ? 'text-white' : 'text-[#111114]'
-                                } ${
-                                  active
-                                    ? 'border-[#DF1B33] ring-2 ring-[#DF1B33]/30 scale-105'
-                                    : 'border-neutral-300/80'
-                                }`}
-                              >
-                                <span>{isAr ? swatch.labelAr : swatch.labelEn}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div className="flex items-center gap-2.5 pt-1">
-                          <label className="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-neutral-200 cursor-pointer">
-                            <input
-                              type="color"
-                              value={
-                                /^#[0-9a-fA-F]{6}$/.test(draftBgValue)
-                                  ? draftBgValue
-                                  : '#F6FAF7'
-                              }
-                              onChange={(e) => setDraftBgValue(e.target.value)}
-                              className="w-6 h-6 rounded border-0 cursor-pointer bg-transparent"
-                            />
-                            <span className="text-xs font-mono text-neutral-700">
-                              {draftBgValue || '#F6FAF7'}
-                            </span>
-                          </label>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Opacity & Blur Sliders */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#F5F5F7] rounded-2xl p-4">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-bold text-[#111114]">
-                          <span>{isAr ? 'شفافية الخلفية' : 'Background Opacity'}</span>
-                          <span className="font-mono tabular-nums text-[#DF1B33]">
-                            {draftBgOpacity}%
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={draftBgOpacity}
-                          onChange={(e) => setDraftBgOpacity(Number(e.target.value))}
-                          className="w-full accent-[#DF1B33] cursor-pointer"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-bold text-[#111114]">
-                          <span>{isAr ? 'درجة التمويه (Blur)' : 'Background Blur'}</span>
-                          <span className="font-mono tabular-nums text-[#DF1B33]">
-                            {draftBgBlur} px
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={24}
-                          step={1}
-                          value={draftBgBlur}
-                          onChange={(e) => setDraftBgBlur(Number(e.target.value))}
-                          className="w-full accent-[#DF1B33] cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Instant Live Swatch & Contrast Preview Box */}
-                  <div className="lg:col-span-5 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-neutral-600">
-                        {isAr ? 'معاينة فورية للخلفية ووضوح النصوص' : 'Instant Contrast & Background Preview'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setDesignPreviewOpen(true)}
-                        className="text-[11px] font-bold text-[#DF1B33] hover:underline cursor-pointer"
-                      >
-                        {isAr ? 'فتح المعاينة الكاملة' : 'Full Preview'}
-                      </button>
-                    </div>
-
-                    <div className="relative h-56 rounded-3xl border border-neutral-200/80 overflow-hidden p-4 flex flex-col justify-between">
-                      <DepartmentBackgroundLayer
-                        category={draftPreviewCategory}
-                        variant="contained"
-                      />
-                      <div className="relative z-10 flex items-center justify-between">
-                        <span className="px-2.5 py-1 rounded-full bg-white/95 text-[10px] font-bold text-[#111114] shadow-2xs">
-                          {isAr ? selectedDesignCat.nameAr : selectedDesignCat.nameEn}
-                        </span>
-                        <span
-                          style={{ backgroundColor: draftDesignAccent }}
-                          className="px-2.5 py-1 rounded-full text-[10px] font-bold text-white"
-                        >
-                          {draftBgOpacity}% · {draftBgBlur}px
-                        </span>
-                      </div>
-
-                      <div className="relative z-10 grid grid-cols-2 gap-2.5">
-                        {[1, 2].map((cardIdx) => (
-                          <div
-                            key={cardIdx}
-                            className="bg-white/95 rounded-2xl p-2.5 border border-neutral-100 shadow-xs space-y-1.5"
-                          >
-                            <div
-                              className="h-12 rounded-xl"
-                              style={{ backgroundColor: `${draftDesignAccent}1A` }}
-                            />
-                            <div className="h-2 w-3/4 rounded bg-[#111114]/80" />
-                            <div className="flex items-center justify-between">
-                              <div className="h-2 w-8 rounded bg-neutral-400" />
-                              <span
-                                style={{ backgroundColor: draftDesignAccent }}
-                                className="w-4 h-4 rounded-full block"
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Pre-Save Live Preview Modal */}
-              {designPreviewOpen && (
-                <div
-                  className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
-                  onClick={() => setDesignPreviewOpen(false)}
-                >
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-6xl max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-neutral-100"
-                  >
-                    <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-md px-5 py-3.5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          style={{ backgroundColor: draftDesignAccent }}
-                          className="w-3 h-3 rounded-full"
-                        />
-                        <h3 className="font-display font-extrabold text-sm sm:text-base text-[#111114]">
-                          {isAr
-                            ? `معاينة حية قبل الحفظ — ${selectedDesignCat.nameAr}`
-                            : `Pre-Save Live Preview — ${selectedDesignCat.nameEn}`}
-                        </h3>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={savingCategoryDesign}
-                          onClick={async () => {
-                            await handleSaveDesign();
-                            setDesignPreviewOpen(false);
-                          }}
-                          className="px-4 py-2 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-                        >
-                          {savingCategoryDesign
-                            ? isAr
-                              ? 'جاري الحفظ...'
-                              : 'Saving...'
-                            : isAr
-                            ? 'اعتماد وحفظ التصميم'
-                            : 'Save & Publish'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDesignPreviewOpen(false)}
-                          aria-label={isAr ? 'إغلاق' : 'Close'}
-                          className="w-9 h-9 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="p-4 sm:p-6">
-                      <DepartmentStorefront category={draftPreviewCategory} isPreview />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })()}
 
       {/* TAB 4: OFFERS (CREATE & EDIT + MULTI-PRODUCT / STANDALONE) */}
       {tab === 'offers' && (
@@ -4756,7 +4085,13 @@ export const AdminDashboard: React.FC = () => {
 
                         <p className="text-xs text-neutral-600 line-clamp-1">
                           {ord.items
-                            .map((i) => `${i.name} (${i.size} · ${i.colorName}) ×${i.quantity}`)
+                            .map((i) => {
+                              const vp = formatCartItemVariantParts(i, isAr);
+                              const opts = [vp.showSize ? vp.sizeText : '', vp.showColor ? vp.colorName : '']
+                                .filter(Boolean)
+                                .join(' · ');
+                              return `${i.name}${opts ? ` (${opts})` : ''} ×${i.quantity}`;
+                            })
                             .join(' · ')}
                         </p>
 
@@ -6375,21 +5710,30 @@ export const AdminDashboard: React.FC = () => {
                                 SKU: {catalogProduct.sku}
                               </p>
                             )}
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-[#111114]">
-                                {isAr ? 'المقاس / الخيار:' : 'Option:'} {item.size}
-                              </span>
-                              <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-[#111114] inline-flex items-center gap-1.5">
-                                <span
-                                  className="w-3 h-3 rounded-full border border-black/15 shrink-0"
-                                  style={{ backgroundColor: item.colorHex || '#111114' }}
-                                />
-                                <span>{item.colorName}</span>
-                              </span>
-                              <span className="px-2.5 py-1 rounded-lg bg-red-50 text-[#DF1B33] text-xs font-bold tabular-nums">
-                                {isAr ? 'الكمية:' : 'Qty:'} ×{item.quantity}
-                              </span>
-                            </div>
+                            {(() => {
+                              const vp = formatCartItemVariantParts(item, isAr);
+                              return (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {vp.showSize && (
+                                    <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-[#111114]">
+                                      {isAr ? 'المقاس / الخيار:' : 'Option:'} {vp.sizeText}
+                                    </span>
+                                  )}
+                                  {vp.showColor && (
+                                    <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-[#111114] inline-flex items-center gap-1.5">
+                                      <span
+                                        className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                                        style={{ backgroundColor: vp.colorHex }}
+                                      />
+                                      <span>{vp.colorName}</span>
+                                    </span>
+                                  )}
+                                  <span className="px-2.5 py-1 rounded-lg bg-red-50 text-[#DF1B33] text-xs font-bold tabular-nums">
+                                    {isAr ? 'الكمية:' : 'Qty:'} ×{item.quantity}
+                                  </span>
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
 

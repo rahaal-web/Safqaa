@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { formatCartItemVariantParts } from '../utils/categoryFields';
 import { buildWhatsAppUrl, formatCartWhatsAppMessage } from '../utils/whatsapp';
 import { SneakerImage } from './SneakerImage';
 
@@ -130,6 +131,7 @@ export const CartPage: React.FC = () => {
             <AnimatePresence mode="popLayout">
               {cart.map((item) => {
                 const isWishlisted = wishlistIds.includes(item.productId);
+                const variant = formatCartItemVariantParts(item, isRtl);
                 return (
                   <motion.div
                     layout
@@ -163,18 +165,26 @@ export const CartPage: React.FC = () => {
                             {item.name}
                           </button>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 mt-0.5">
-                            <span>
-                              {t.cart.size}: {item.size}
-                            </span>
-                            <span aria-hidden="true">|</span>
-                            <span className="inline-flex items-center gap-1.5">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full border border-black/15 inline-block shrink-0"
-                                style={{ backgroundColor: item.colorHex || '#111114' }}
-                              />
-                              <span>{item.colorName}</span>
-                            </span>
-                            <span aria-hidden="true">·</span>
+                            {variant.showSize && (
+                              <span>
+                                {t.cart.size}: {variant.sizeText}
+                              </span>
+                            )}
+                            {variant.showSize && variant.showColor && (
+                              <span aria-hidden="true">|</span>
+                            )}
+                            {variant.showColor && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full border border-black/15 inline-block shrink-0"
+                                  style={{ backgroundColor: variant.colorHex }}
+                                />
+                                <span>{variant.colorName}</span>
+                              </span>
+                            )}
+                            {(variant.showSize || variant.showColor) && (
+                              <span aria-hidden="true">·</span>
+                            )}
                             <span className="tabular-nums text-neutral-400">
                               {formatPrice(item.price)}
                             </span>

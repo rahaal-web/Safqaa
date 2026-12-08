@@ -50,6 +50,7 @@ import {
   upsertUserProfile,
 } from '../services/firestoreService';
 import { getTranslations, TranslationBundle } from '../i18n/translations';
+import { NO_COLOR_SENTINEL, NO_SIZE_SENTINEL } from '../utils/categoryFields';
 import {
   isSyntheticPhoneEmail,
   SYNTHETIC_PHONE_EMAIL_DOMAIN,
@@ -129,8 +130,6 @@ interface StoreContextValue {
   selectedProductId: string | null;
   selectedOfferId: string | null;
   selectedCategory: 'All' | SneakerCategory;
-  activeDepartmentId: 'All' | SneakerCategory;
-  activeDepartment: Category | null;
   categoriesSheetOpen: boolean;
   setCategoriesSheetOpen: (open: boolean) => void;
   selectedSubcategory: string;
@@ -272,7 +271,6 @@ const LANG_STORAGE_KEY = 'safqa_lang_v1';
 const COUNTRY_STORAGE_KEY = 'safqa_country_v1';
 const ZONE_STORAGE_KEY = 'safqa_zone_v1';
 const PENDING_PHONE_KEY = 'safqa_pending_phone_v1';
-const ACTIVE_DEPT_STORAGE_KEY = 'safqa_active_department_v1';
 
 const VALID_PAGES: AppPage[] = [
   'splash',
@@ -433,17 +431,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const isRtl = lang === 'ar';
   const t = useMemo(() => getTranslations(lang), [lang]);
 
-  // Remembered active department & sheet state
-  const [activeDepartmentId, setActiveDepartmentIdState] = useState<string>(() => {
-    if (initialUrl.category && initialUrl.category !== 'All') {
-      return initialUrl.category;
-    }
-    try {
-      return localStorage.getItem(ACTIVE_DEPT_STORAGE_KEY) || 'All';
-    } catch {
-      return 'All';
-    }
-  });
   const [categoriesSheetOpen, setCategoriesSheetOpen] = useState(false);
 
   // Navigation & preserved filter state
@@ -454,8 +441,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(
     initialUrl.offerId || null
   );
-  const [selectedCategory, setSelectedCategoryState] = useState<string>(
-    initialUrl.category || activeDepartmentId || 'All'
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    initialUrl.category || 'All'
   );
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>(
     initialUrl.subcategory || 'All'
@@ -469,16 +456,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [profileSubView, setProfileSubView] = useState<ProfileSubView>(
     initialUrl.profileSubView || 'menu'
   );
-
-  const setSelectedCategory = useCallback((cat: string) => {
-    setSelectedCategoryState(cat);
-    setActiveDepartmentIdState(cat);
-    try {
-      localStorage.setItem(ACTIVE_DEPT_STORAGE_KEY, cat);
-    } catch {
-      // ignore
-    }
-  }, []);
 
   // History management refs
   const snapshotsRef = useRef<Record<number, NavSnapshot>>({});
@@ -756,7 +733,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (targetPage !== 'product') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, [setSelectedCategory]);
+  }, []);
 
   const selectDepartment = useCallback(
     (
@@ -766,14 +743,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setSelectedCategory(categoryId);
       setSelectedSubcategory(opts?.subcategory || 'All');
       setCategoriesSheetOpen(false);
-      if (opts?.navigateTo) {
-        navigate(opts.navigateTo, {
-          category: categoryId,
-          subcategory: opts?.subcategory || 'All',
-        });
-      }
+      const targetPage = opts?.navigateTo || (categoryId === 'All' ? 'home' : 'collections');
+      navigate(targetPage, {
+        category: categoryId,
+        subcategory: opts?.subcategory || 'All',
+      });
     },
-    [navigate, setSelectedCategory]
+    [navigate]
   );
 
   const goBack = useCallback(() => {
@@ -835,12 +811,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ? offers.find((o) => o.id === selectedOfferId)
         : undefined;
 
-    const viewedDeptKey =
-      currentPage === 'collections'
-        ? selectedCategory
-        : currentPage === 'home'
-        ? activeDepartmentId
-        : 'All';
+    const viewedDeptKey = currentPage === 'collections' ? selectedCategory : 'All';
     const viewedDeptObj =
       viewedDeptKey !== 'All'
         ? categories.find(
@@ -960,7 +931,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       cancelled = true;
     };
   }, [
-    activeDepartmentId,
     categories,
     currentPage,
     isRtl,
@@ -1100,19 +1070,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const activeCategories = useMemo(
     () => categories.filter((c) => c.active).sort((a, b) => a.sortOrder - b.sortOrder),
     [categories]
-  );
-
-  const activeDepartment = useMemo(
-    () =>
-      activeDepartmentId === 'All'
-        ? null
-        : categories.find(
-            (c) =>
-              c.id === activeDepartmentId ||
-              c.nameEn.toLowerCase() === activeDepartmentId.toLowerCase() ||
-              c.nameAr === activeDepartmentId
-          ) || null,
-    [activeDepartmentId, categories]
   );
 
   const autoSeededDeptsRef = useRef(false);
@@ -1792,8 +1749,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showToast(isRtl ? 'هذا المنتج غير متوفر حالياً.' : 'This product is currently out of stock.', 'error');
         return;
       }
-      const cleanColorId = color.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'default';
-      const cleanSizeId = (size || 'STD').replace(/[^a-zA-Z0-9]/g, '_');
+      const cleanColorName = (color?.name || NO_COLOR_SENTINEL.name).trim();
+      const cleanColorHex = (color?.hex || NO_COLOR_SENTINEL.hex).trim();
+      const cleanSize = (size || NO_SIZE_SENTINEL).trim();
+      const cleanColorId = cleanColorName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'default';
+      const cleanSizeId = cleanSize.replace(/[^a-zA-Z0-9]/g, '_') || 'na';
       const itemId = `${product.id}_${cleanSizeId}_${cleanColorId}`;
 
       const existing = cart.find((c) => c.id === itemId);
@@ -1806,9 +1766,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         name: product.name,
         image: product.images[0] || '',
         price: product.price,
-        size: size || 'Standard',
-        colorName: color.name,
-        colorHex: color.hex,
+        size: cleanSize,
+        colorName: cleanColorName,
+        colorHex: cleanColorHex,
         quantity: nextQty,
       };
 
@@ -2111,8 +2071,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     selectedProductId,
     selectedOfferId,
     selectedCategory,
-    activeDepartmentId,
-    activeDepartment,
     categoriesSheetOpen,
     setCategoriesSheetOpen,
     selectedSubcategory,

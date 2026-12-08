@@ -5,7 +5,6 @@ import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category } from '../types/store';
 import { renderCategoryIcon } from '../utils/categoryIcons';
-import { getDesignOptionsForType } from '../utils/categoryDesigns';
 import { SneakerImage } from './SneakerImage';
 
 const CategoryTileVisual: React.FC<{ cat: Category }> = ({ cat }) => {
@@ -52,12 +51,16 @@ export const SafqaCategoriesSheet: React.FC = () => {
     activeCategories,
     products,
     productMatchesCategory,
-    activeDepartmentId,
+    currentPage,
+    selectedCategory,
     selectDepartment,
     storeConfig,
     isRtl,
     t,
   } = useStore();
+
+  const currentSelectionId =
+    currentPage === 'collections' ? selectedCategory : 'All';
 
   const activeProducts = useMemo(
     () => products.filter((p) => p.active && p.status !== 'draft'),
@@ -118,8 +121,8 @@ export const SafqaCategoriesSheet: React.FC = () => {
                     </h2>
                     <p className="text-[11px] text-neutral-500">
                       {isRtl
-                        ? `${activeCategories.length} أقسام متاحة · اختر القسم لتتحول واجهة المتجر`
-                        : `${activeCategories.length} departments · pick a store theme`}
+                        ? `${activeCategories.length} أقسام متاحة للتصفح`
+                        : `${activeCategories.length} active departments`}
                     </p>
                   </div>
                 </div>
@@ -140,9 +143,9 @@ export const SafqaCategoriesSheet: React.FC = () => {
               {/* All Departments Card */}
               <button
                 type="button"
-                onClick={() => selectDepartment('All', { navigateTo: 'home' })}
+                onClick={() => selectDepartment('All', { navigateTo: 'collections' })}
                 className={`w-full rounded-2xl p-3.5 border-2 transition-all flex items-center justify-between gap-3 cursor-pointer ${
-                  activeDepartmentId === 'All'
+                  currentSelectionId === 'All' && currentPage === 'collections'
                     ? 'border-[#111114] bg-[#111114] text-white shadow-md'
                     : 'border-neutral-100 bg-[#F5F5F7] hover:bg-neutral-200/70 text-[#111114]'
                 }`}
@@ -150,7 +153,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      activeDepartmentId === 'All'
+                      currentSelectionId === 'All' && currentPage === 'collections'
                         ? 'bg-white/15 text-white'
                         : 'bg-white text-[#DF1B33]'
                     }`}
@@ -159,16 +162,18 @@ export const SafqaCategoriesSheet: React.FC = () => {
                   </div>
                   <div className="text-start min-w-0">
                     <span className="font-display font-bold text-sm block truncate">
-                      {isRtl ? 'المتجر الشامل — جميع الأقسام' : 'Safqa All Departments'}
+                      {isRtl ? 'عرض جميع المنتجات والأقسام' : 'Browse All Categories & Products'}
                     </span>
                     <span
                       className={`text-[11px] block ${
-                        activeDepartmentId === 'All' ? 'text-white/75' : 'text-neutral-500'
+                        currentSelectionId === 'All' && currentPage === 'collections'
+                          ? 'text-white/75'
+                          : 'text-neutral-500'
                       }`}
                     >
                       {isRtl
-                        ? 'الواجهة الرئيسية المجمعة لكل العروض والمنتجات'
-                        : 'Unified storefront with all departments'}
+                        ? 'استعرض كل المنتجات المتاحة في المتجر'
+                        : 'Explore all products across all departments'}
                     </span>
                   </div>
                 </div>
@@ -176,14 +181,16 @@ export const SafqaCategoriesSheet: React.FC = () => {
                 <div className="flex items-center gap-2 shrink-0">
                   <span
                     className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums ${
-                      activeDepartmentId === 'All'
+                      currentSelectionId === 'All' && currentPage === 'collections'
                         ? 'bg-[#DF1B33] text-white'
                         : 'bg-white text-[#111114]'
                     }`}
                   >
                     {activeProducts.length}
                   </span>
-                  {activeDepartmentId === 'All' && <Check className="w-4 h-4 text-white" />}
+                  {currentSelectionId === 'All' && currentPage === 'collections' && (
+                    <Check className="w-4 h-4 text-white" />
+                  )}
                 </div>
               </button>
 
@@ -199,13 +206,10 @@ export const SafqaCategoriesSheet: React.FC = () => {
                       productMatchesCategory(p, cat.id)
                     ).length;
                     const isSelected =
-                      activeDepartmentId === cat.id ||
-                      activeDepartmentId === cat.nameEn ||
-                      activeDepartmentId === cat.nameAr;
+                      currentSelectionId === cat.id ||
+                      currentSelectionId === cat.nameEn ||
+                      currentSelectionId === cat.nameAr;
                     const accent = cat.accentColor || '#DF1B33';
-                    const designPreset = getDesignOptionsForType(cat.productType).find(
-                      (d) => d.id === (cat.designVariant || 'layout_1')
-                    );
 
                     return (
                       <div
@@ -222,7 +226,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                       >
                         <button
                           type="button"
-                          onClick={() => selectDepartment(cat.id, { navigateTo: 'home' })}
+                          onClick={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
                           className="w-full text-start space-y-2.5 cursor-pointer"
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -257,13 +261,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                               {isRtl ? cat.nameAr : cat.nameEn}
                             </h3>
                             <p className="text-[10px] text-neutral-500 mt-0.5 line-clamp-1">
-                              {designPreset
-                                ? isRtl
-                                  ? designPreset.nameAr
-                                  : designPreset.nameEn
-                                : isRtl
-                                ? cat.descriptionAr
-                                : cat.descriptionEn}
+                              {isRtl ? cat.descriptionAr : cat.descriptionEn}
                             </p>
                           </div>
                         </button>
@@ -277,7 +275,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                                 type="button"
                                 onClick={() =>
                                   selectDepartment(cat.id, {
-                                    navigateTo: 'home',
+                                    navigateTo: 'collections',
                                     subcategory: sub,
                                   })
                                 }

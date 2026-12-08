@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ArrowUpDown } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { DepartmentStorefront } from './DepartmentStorefront';
+import { getDefaultCartVariant, resolveCategoryForProduct } from '../utils/categoryFields';
 import { ProductCard } from './ProductCard';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
@@ -11,6 +11,7 @@ import { SneakerImage } from './SneakerImage';
 export const CollectionsPage: React.FC = () => {
   const {
     products,
+    categories,
     activeCategories,
     selectedCategory,
     setSelectedCategory,
@@ -32,7 +33,7 @@ export const CollectionsPage: React.FC = () => {
 
   const categoriesTitle = isRtl
     ? storeConfig.categoriesBtnLabelAr?.trim() || 'أقسام صفقة'
-    : storeConfig.categoriesBtnLabelEn?.trim() || 'Shoes & Drops';
+    : storeConfig.categoriesBtnLabelEn?.trim() || 'Categories';
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
@@ -88,13 +89,7 @@ export const CollectionsPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-7">
       {/* Desktop Top Header */}
-      <div
-        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-          currentCatObj
-            ? 'bg-white/90 backdrop-blur-xs rounded-2xl px-4 py-3 border border-neutral-100/90 shadow-2xs'
-            : ''
-        }`}
-      >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1.5">
           <button
             type="button"
@@ -178,8 +173,8 @@ export const CollectionsPage: React.FC = () => {
         })}
       </div>
 
-      {/* Subcategory Chips (if viewing All or no DepartmentStorefront active) */}
-      {!currentCatObj && availableSubcategories.length > 0 && (
+      {/* Subcategory Chips */}
+      {availableSubcategories.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
           <button
             type="button"
@@ -209,13 +204,7 @@ export const CollectionsPage: React.FC = () => {
         </div>
       )}
 
-      {currentCatObj ? (
-        <AnimatePresence mode="wait">
-          <DepartmentStorefront key={currentCatObj.id} category={currentCatObj} hideExitBar />
-        </AnimatePresence>
-      ) : null}
-
-      {currentCatObj ? null : filteredProducts.length === 0 ? (
+      {filteredProducts.length === 0 ? (
         <div className="bg-[#F5F5F7] rounded-3xl p-12 text-center space-y-3">
           <p className="font-display font-bold text-lg text-[#111114]">
             {t.collections.emptyTitle}
@@ -263,13 +252,11 @@ export const CollectionsPage: React.FC = () => {
             ) : (
               <div className="divide-y divide-neutral-100 bg-white rounded-3xl border border-neutral-100 px-3 sm:px-5 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
                 {filteredProducts.map((product) => {
-                  const defaultColor = product.colors[0] || {
-                    name: 'Default',
-                    hex: '#111114',
-                  };
-                  const defaultSize = product.sizes.includes('10')
-                    ? '10'
-                    : product.sizes[0] || 'Standard';
+                  const category = resolveCategoryForProduct(product, categories);
+                  const { size: defaultSize, color: defaultColor } = getDefaultCartVariant(
+                    product,
+                    category
+                  );
 
                   return (
                     <motion.div

@@ -52,7 +52,7 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
     productMatchesCategory,
     storeConfig,
     currentPage,
-    activeDepartmentId,
+    selectedCategory,
     selectDepartment,
     navigate,
     isAdmin,
@@ -99,11 +99,11 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
   const handleSelectCategory = (categoryId: string, subcategory = 'All') => {
     setOpen(false);
     onAfterSelect?.();
-    selectDepartment(categoryId, { navigateTo: 'home', subcategory });
+    selectDepartment(categoryId, { navigateTo: 'collections', subcategory });
   };
 
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
-  const isCollectionsActive = currentPage === 'collections' || (currentPage === 'home' && activeDepartmentId !== 'All');
+  const isCollectionsActive = currentPage === 'collections';
 
   const buttonInlineStyle: React.CSSProperties =
     styleMode === 'accent'
@@ -248,7 +248,7 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                 type="button"
                 onClick={() => handleSelectCategory('All')}
                 className={`w-full px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                  activeDepartmentId === 'All'
+                  currentPage === 'collections' && selectedCategory === 'All'
                     ? 'bg-[#111114] text-white'
                     : 'bg-[#F5F5F7] hover:bg-neutral-200/80 text-[#111114]'
                 }`}
@@ -272,9 +272,10 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                       productMatchesCategory(p, cat.id)
                     ).length;
                     const isSelected =
-                      activeDepartmentId === cat.id ||
-                      activeDepartmentId === cat.nameEn ||
-                      activeDepartmentId === cat.nameAr;
+                      currentPage === 'collections' &&
+                      (selectedCategory === cat.id ||
+                        selectedCategory === cat.nameEn ||
+                        selectedCategory === cat.nameAr);
 
                     return (
                       <div

@@ -14,7 +14,6 @@ import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category, HomeSectionId } from '../types/store';
 import { renderCategoryIcon } from '../utils/categoryIcons';
-import { DepartmentStorefront } from './DepartmentStorefront';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
@@ -48,7 +47,6 @@ export const HomePage: React.FC = () => {
     publishLaunchCatalog,
     getCategoryLabel,
     productMatchesCategory,
-    activeDepartment,
     selectDepartment,
     formatPrice,
     navigate,
@@ -243,7 +241,7 @@ export const HomePage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            selectDepartment(currentOffer.category!, { navigateTo: 'home' })
+                            selectDepartment(currentOffer.category!, { navigateTo: 'collections' })
                           }
                           className="px-4 py-3 rounded-full bg-white/70 text-neutral-700 text-xs font-semibold hover:bg-white transition-colors cursor-pointer"
                         >
@@ -326,7 +324,7 @@ export const HomePage: React.FC = () => {
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => selectDepartment(cat.id, { navigateTo: 'home' })}
+                    onClick={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
                     className="bg-white border border-neutral-200/80 hover:border-[#DF1B33] rounded-2xl p-4 text-start transition-all hover:shadow-sm cursor-pointer flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -536,7 +534,7 @@ export const HomePage: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => selectDepartment(cat.id, { navigateTo: 'home' })}
+                      onClick={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
                       className="inline-flex items-center gap-1 text-sm font-medium text-[#111114] hover:text-[#DF1B33] transition-colors cursor-pointer shrink-0"
                     >
                       <span>{t.home.seeAll}</span>
@@ -620,23 +618,10 @@ export const HomePage: React.FC = () => {
         </div>
       )}
 
-      {/* Dynamic Storefront: Selected Department Theme vs Multi-Category Home */}
-      <AnimatePresence mode="wait">
-        {activeDepartment ? (
-          <DepartmentStorefront key={activeDepartment.id} category={activeDepartment} />
-        ) : (
-          <motion.div
-            key="all-departments-home"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="space-y-8"
-          >
-            {orderedSections.map((sec) => renderSection(sec.id))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Unified Multi-Category Home Storefront */}
+      <div className="space-y-8">
+        {orderedSections.map((sec) => renderSection(sec.id))}
+      </div>
     </div>
   );
 };

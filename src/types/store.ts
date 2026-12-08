@@ -29,14 +29,41 @@ export interface ProductColor {
 }
 
 export interface ProductAttributes {
+  gender?: string;
   material?: string;
   weight?: string;
   volume?: string;
+  unit?: string;
   expiryDate?: string;
+  ram?: string;
+  storage?: string;
+  condition?: string;
   model?: string;
   specs?: string;
   warranty?: string;
   customTypeId?: string;
+  [key: string]: string | undefined;
+}
+
+export type CategoryFieldType =
+  | 'sizes'
+  | 'colors'
+  | 'brand'
+  | 'text'
+  | 'number'
+  | 'select'
+  | 'date';
+
+export interface CategoryFieldDefinition {
+  id: string;
+  labelEn: string;
+  labelAr: string;
+  type: CategoryFieldType;
+  options?: string[];
+  required?: boolean;
+  placeholderEn?: string;
+  placeholderAr?: string;
+  isBuiltIn?: boolean;
 }
 
 export interface ProductTypeFields {
@@ -92,10 +119,6 @@ export interface Product {
   updatedAt?: unknown;
 }
 
-export type CategoryDesignVariant = 'layout_1' | 'layout_2' | 'layout_3';
-
-export type CategoryBackgroundMode = 'preset' | 'image' | 'color';
-
 export interface Category {
   id: string;
   nameEn: string;
@@ -107,12 +130,7 @@ export interface Category {
   bannerImage?: string;
   accentColor: string;
   productType?: ProductType;
-  designVariant?: CategoryDesignVariant;
-  backgroundMode?: CategoryBackgroundMode;
-  backgroundPreset?: string;
-  backgroundValue?: string;
-  backgroundOpacity?: number;
-  backgroundBlur?: number;
+  fieldSchema?: CategoryFieldDefinition[];
   subcategories?: string[];
   sortOrder: number;
   active: boolean;

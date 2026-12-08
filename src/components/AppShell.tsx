@@ -24,7 +24,6 @@ import {
 import { CartToastData, useStore } from '../context/StoreContext';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
-import { DepartmentBackgroundLayer } from './DepartmentBackgroundLayer';
 import { LiquidBottomNav } from './LiquidBottomNav';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SafqaCategoriesSheet } from './SafqaCategoriesSheet';
@@ -53,8 +52,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     selectedZone,
     needsRegionSelection,
     activeCategories,
-    activeDepartment,
-    selectedCategory,
     selectDepartment,
     setCategoriesSheetOpen,
     storeConfig,
@@ -138,21 +135,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     ? storeConfig.brandNameAr || 'صفقة'
     : storeConfig.brandNameEn || 'Safqa';
 
-  const activeViewportDepartment =
-    currentPage === 'home'
-      ? activeDepartment
-      : currentPage === 'collections' && selectedCategory !== 'All'
-      ? activeCategories.find(
-          (c) =>
-            c.id === selectedCategory ||
-            c.nameEn.toLowerCase() === selectedCategory.toLowerCase() ||
-            c.nameAr === selectedCategory
-        ) || null
-      : null;
-
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#111114] relative">
-      <DepartmentBackgroundLayer category={activeViewportDepartment} variant="viewport" />
 
       {/* Desktop Header */}
       <header className="hidden md:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
@@ -572,7 +556,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => selectDepartment(cat.id, { navigateTo: 'home' })}
+                onClick={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
                 className="hover:text-[#111114] cursor-pointer"
               >
                 {isRtl ? cat.nameAr : cat.nameEn}

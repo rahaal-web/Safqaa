@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Order, PaymentMethod } from '../types/store';
+import { formatCartItemVariantParts } from '../utils/categoryFields';
 import {
   buildWhatsAppUrl,
   formatCartWhatsAppMessage,
@@ -769,31 +770,40 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
 
           {/* Itemized Product Summary */}
           <div className="space-y-2.5 max-h-56 overflow-y-auto pe-1">
-            {cart.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#FAFAFB] border border-neutral-100"
-              >
-                <div className="w-12 h-10 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0">
-                  <SneakerImage
-                    src={item.image}
-                    alt={item.name}
-                    className="w-full h-full object-cover"
-                  />
+            {cart.map((item) => {
+              const variant = formatCartItemVariantParts(item, isRtl);
+              const variantMeta = [
+                variant.showSize ? variant.sizeText : '',
+                variant.showColor ? variant.colorName : '',
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <div
+                  key={item.id}
+                  className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#FAFAFB] border border-neutral-100"
+                >
+                  <div className="w-12 h-10 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                    <SneakerImage
+                      src={item.image}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-display font-bold text-xs text-[#111114] truncate">
+                      {item.name}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 truncate tabular-nums">
+                      {variantMeta ? `${variantMeta} × ${item.quantity}` : `× ${item.quantity}`}
+                    </p>
+                  </div>
+                  <span className="font-display font-bold text-xs text-[#111114] tabular-nums shrink-0">
+                    {formatPrice(item.price * item.quantity)}
+                  </span>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-display font-bold text-xs text-[#111114] truncate">
-                    {item.name}
-                  </p>
-                  <p className="text-[11px] text-neutral-500 truncate tabular-nums">
-                    {item.size} · {item.colorName} × {item.quantity}
-                  </p>
-                </div>
-                <span className="font-display font-bold text-xs text-[#111114] tabular-nums shrink-0">
-                  {formatPrice(item.price * item.quantity)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-2">

@@ -3,6 +3,12 @@ import { motion } from 'motion/react';
 import { Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Product } from '../types/store';
+import {
+  getDefaultCartVariant,
+  getMeaningfulProductColors,
+  getVisibleSpecsForProduct,
+  resolveCategoryForProduct,
+} from '../utils/categoryFields';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerImage } from './SneakerImage';
 
@@ -14,23 +20,26 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'grid' }) => {
   const {
     navigate,
+    categories,
     wishlistIds,
     toggleWishlist,
     getCategoryLabel,
     formatPrice,
     t,
+    isRtl,
   } = useStore();
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
 
   const isWishlisted = wishlistIds.includes(product.id);
-  const activeColor = product.colors[selectedColorIdx] ||
-    product.colors[0] || {
-      name: 'Default',
-      hex: '#111114',
-    };
-  const defaultSize = product.sizes.includes('10')
-    ? '10'
-    : product.sizes[0] || 'Standard';
+  const category = resolveCategoryForProduct(product, categories);
+  const meaningfulColors = getMeaningfulProductColors(product, category);
+  const defaultVariant = getDefaultCartVariant(product, category);
+  const activeColor = meaningfulColors[selectedColorIdx] || defaultVariant.color;
+  const defaultSize = defaultVariant.size;
+  const specSummary = getVisibleSpecsForProduct(product, category, isRtl)
+    .slice(0, 2)
+    .map((r) => r.value)
+    .join(' · ');
 
   const discountPct =
     product.compareAtPrice && product.compareAtPrice > product.price
@@ -71,6 +80,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
               <span aria-hidden="true"> · </span>
               {product.stock > 0 ? `${product.stock} ${t.card.inStock}` : t.card.outOfStock}
             </p>
+            {specSummary && (
+              <p className="text-[11px] font-medium text-neutral-600 mt-0.5 truncate">
+                {specSummary}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -90,27 +104,29 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
           </button>
         </div>
 
-        {/* Color Swatches */}
-        <div className="flex items-center gap-1.5 mt-2 min-h-[12px]">
-          {product.colors.slice(0, 5).map((col, idx) => (
-            <button
-              key={`${col.name}-${idx}`}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedColorIdx(idx);
-              }}
-              aria-label={`Select color ${col.name}`}
-              title={col.name}
-              className={`w-2.5 h-2.5 rounded-full transition-transform cursor-pointer ${
-                idx === selectedColorIdx
-                  ? 'ring-2 ring-offset-1 ring-[#111114] scale-110'
-                  : 'opacity-85 hover:opacity-100'
-              }`}
-              style={{ backgroundColor: col.hex }}
-            />
-          ))}
-        </div>
+        {/* Color Swatches (only rendered when category/product supports colors) */}
+        {meaningfulColors.length > 0 && (
+          <div className="flex items-center gap-1.5 mt-2 min-h-[12px]">
+            {meaningfulColors.slice(0, 5).map((col, idx) => (
+              <button
+                key={`${col.name}-${idx}`}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedColorIdx(idx);
+                }}
+                aria-label={`Select color ${col.name}`}
+                title={col.name}
+                className={`w-2.5 h-2.5 rounded-full transition-transform cursor-pointer ${
+                  idx === selectedColorIdx
+                    ? 'ring-2 ring-offset-1 ring-[#111114] scale-110'
+                    : 'opacity-85 hover:opacity-100'
+                }`}
+                style={{ backgroundColor: col.hex }}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Product Studio Visual */}

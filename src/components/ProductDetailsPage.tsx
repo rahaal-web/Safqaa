@@ -11,15 +11,22 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import {
+  getDefaultCartVariant,
+  getMeaningfulProductColors,
+  getMeaningfulProductSizes,
+  getVisibleSpecsForProduct,
+  resolveCategoryFields,
+  resolveCategoryForProduct,
+} from '../utils/categoryFields';
 import { getProductCardTheme } from '../utils/sneakerCutout';
 import { buildWhatsAppUrl, formatProductWhatsAppMessage } from '../utils/whatsapp';
 import { SneakerImage } from './SneakerImage';
 
-const STANDARD_SHOE_SIZES = ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'];
-
 export const ProductDetailsPage: React.FC = () => {
   const {
     products,
+    categories,
     selectedProductId,
     layoutOrigin,
     wishlistIds,
@@ -41,14 +48,31 @@ export const ProductDetailsPage: React.FC = () => {
 
   const product = products.find((p) => p.id === selectedProductId) || products[0];
 
-  const [selectedImageIdx, setSelectedImageIdx] = useState(0);
-  const [selectedSize, setSelectedSize] = useState(
-    product?.sizes?.includes('10')
-      ? '10'
-      : product?.sizes?.includes('8')
-      ? '8'
-      : product?.sizes?.[0] || 'Standard'
+  const category = useMemo(
+    () => (product ? resolveCategoryForProduct(product, categories) : undefined),
+    [categories, product]
   );
+
+  const meaningfulSizes = useMemo(
+    () => (product ? getMeaningfulProductSizes(product, category) : []),
+    [category, product]
+  );
+
+  const meaningfulColors = useMemo(
+    () => (product ? getMeaningfulProductColors(product, category) : []),
+    [category, product]
+  );
+
+  const defaultVariant = useMemo(
+    () =>
+      product
+        ? getDefaultCartVariant(product, category)
+        : { size: 'N/A', color: { name: 'Default', hex: '#111114' } },
+    [category, product]
+  );
+
+  const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [selectedSize, setSelectedSize] = useState(defaultVariant.size);
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
   const [expandedDesc, setExpandedDesc] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -57,17 +81,11 @@ export const ProductDetailsPage: React.FC = () => {
   useEffect(() => {
     if (!product) return;
     setSelectedImageIdx(0);
-    setSelectedSize(
-      product.sizes?.includes('10')
-        ? '10'
-        : product.sizes?.includes('8')
-        ? '8'
-        : product.sizes?.[0] || 'Standard'
-    );
+    setSelectedSize(defaultVariant.size);
     setSelectedColorIdx(0);
     setExpandedDesc(false);
     setAddedSuccess(false);
-  }, [product?.id]);
+  }, [defaultVariant.size, product?.id]);
 
   const productIndex = useMemo(
     () => Math.max(0, products.findIndex((p) => p.id === product?.id)),
@@ -90,61 +108,71 @@ export const ProductDetailsPage: React.FC = () => {
   }
 
   const isWishlisted = wishlistIds.includes(product.id);
-  const safeColors =
-    product.colors && product.colors.length > 0
-      ? product.colors
-      : [{ name: isRtl ? 'افتراضي' : 'Default', hex: '#111114' }];
-  const activeColor = safeColors[selectedColorIdx] || safeColors[0];
-  const safeSizes = product.sizes && product.sizes.length > 0 ? product.sizes : ['Standard'];
+  const hasColors = meaningfulColors.length > 0;
+  const hasSizes = meaningfulSizes.length > 0;
+  const activeColor = hasColors
+    ? meaningfulColors[selectedColorIdx] || meaningfulColors[0]
+    : defaultVariant.color;
 
-  const customTypeDef =
-    (product.attributes?.customTypeId
-      ? storeConfig.productTypes?.find((pt) => pt.id === product.attributes?.customTypeId)
-      : undefined) || storeConfig.productTypes?.find((pt) => pt.id === product.productType);
-  const isFootwear = customTypeDef
-    ? customTypeDef.baseType === 'shoes'
-    : !product.productType || product.productType === 'shoes';
+  const categoryFields = resolveCategoryFields(category, product.productType || 'general');
+  const sizeFieldDef = categoryFields.find((f) => f.type === 'sizes' || f.id === 'sizes');
+  const colorFieldDef = categoryFields.find((f) => f.type === 'colors' || f.id === 'colors');
+
+  const sizeSectionLabel = isRtl
+    ? sizeFieldDef?.labelAr || 'المقاس'
+    : sizeFieldDef?.labelEn || 'Size';
+  const colorSectionLabel = isRtl
+    ? colorFieldDef?.labelAr || 'اللون'
+    : colorFieldDef?.labelEn || t.product.color;
 
   const displayedSizes = useMemo(() => {
-    if (!isFootwear) return safeSizes;
-    const merged = Array.from(new Set([...STANDARD_SHOE_SIZES, ...safeSizes]));
-    return merged.sort((a, b) => {
+    return [...meaningfulSizes].sort((a, b) => {
       const na = parseFloat(a);
       const nb = parseFloat(b);
       if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
       return a.localeCompare(b);
     });
-  }, [isFootwear, safeSizes]);
+  }, [meaningfulSizes]);
 
-  // Style/color thumbnails (3+ thumbnails matching reference design)
   const styleThumbnails = useMemo(() => {
     const imgs = product.images.length > 0 ? product.images : [''];
-    const count = Math.max(imgs.length, Math.min(3, safeColors.length));
+    const count = hasColors ? Math.max(imgs.length, meaningfulColors.length) : imgs.length;
     return Array.from({ length: count }).map((_, idx) => ({
       idx,
       image: imgs[idx % imgs.length],
-      colorIdx: idx % safeColors.length,
-      color: safeColors[idx % safeColors.length],
+      colorIdx: hasColors ? idx % meaningfulColors.length : 0,
+      color: hasColors ? meaningfulColors[idx % meaningfulColors.length] : undefined,
     }));
-  }, [product.images, safeColors]);
+  }, [hasColors, meaningfulColors, product.images]);
 
-  // Active theme color dynamically updates when selecting thumbnail or color
   const activeTheme = getProductCardTheme(
     product,
     productIndex,
-    selectedColorIdx === 0 && selectedImageIdx === 0 ? undefined : activeColor?.hex
+    selectedColorIdx === 0 && selectedImageIdx === 0
+      ? undefined
+      : hasColors
+      ? activeColor?.hex
+      : undefined
   );
 
   const handleSelectThumbnail = (thumb: { idx: number; colorIdx: number }) => {
     setSelectedImageIdx(thumb.idx % Math.max(1, product.images.length));
-    setSelectedColorIdx(thumb.colorIdx);
+    if (hasColors) {
+      setSelectedColorIdx(thumb.colorIdx);
+    }
   };
+
+  const resolvedCartSize = hasSizes
+    ? meaningfulSizes.includes(selectedSize)
+      ? selectedSize
+      : meaningfulSizes[0]
+    : defaultVariant.size;
 
   const handleAddToBag = async () => {
     if (adding || product.stock <= 0) return;
     setAdding(true);
     try {
-      await addToCart(product, selectedSize || safeSizes[0], activeColor, 1);
+      await addToCart(product, resolvedCartSize, activeColor, 1);
       setAddedSuccess(true);
       setTimeout(() => setAddedSuccess(false), 1600);
     } finally {
@@ -165,7 +193,7 @@ export const ProductDetailsPage: React.FC = () => {
       isRtl,
       brandName,
       product,
-      size: selectedSize || safeSizes[0],
+      size: resolvedCartSize,
       color: activeColor,
       quantity: 1,
       formattedPrice: formatPrice(product.price),
@@ -177,16 +205,7 @@ export const ProductDetailsPage: React.FC = () => {
     })
   );
 
-  const attrs = product.attributes || {};
-  const specRows = [
-    { label: t.product.material, value: attrs.material },
-    { label: t.product.weight, value: attrs.weight },
-    { label: t.product.volume, value: attrs.volume },
-    { label: t.product.expiryDate, value: attrs.expiryDate },
-    { label: t.product.model, value: attrs.model },
-    { label: t.product.warranty, value: attrs.warranty },
-    { label: t.product.specs, value: attrs.specs },
-  ].filter((r) => Boolean(r.value && String(r.value).trim()));
+  const specRows = getVisibleSpecsForProduct(product, category, isRtl);
 
   const origin = layoutOrigin || 'carousel';
   const activeImgSrc = product.images[selectedImageIdx] || product.images[0] || '';
@@ -308,7 +327,7 @@ export const ProductDetailsPage: React.FC = () => {
                   >
                     <SneakerImage
                       src={activeImgSrc}
-                      alt={`${product.name} — ${activeColor?.name}`}
+                      alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
                       fallbackLabel={product.name}
                       className="w-full h-full object-cover select-none"
                     />
@@ -371,149 +390,167 @@ export const ProductDetailsPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Short Description with Inline MORE Toggle */}
-              <div className="space-y-2">
-                <div className="flex items-end justify-between gap-3">
-                  <p
-                    className={`text-sm text-neutral-500 leading-relaxed flex-1 ${
-                      expandedDesc ? '' : 'line-clamp-2'
-                    }`}
-                  >
-                    {product.description}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setExpandedDesc((v) => !v)}
-                    className="inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#111114] hover:text-[#DF1B33] shrink-0 pb-0.5 cursor-pointer"
-                  >
-                    <span>
-                      {expandedDesc
-                        ? isRtl
-                          ? 'أقل'
-                          : 'LESS'
-                        : isRtl
-                        ? 'المزيد'
-                        : 'MORE'}
-                    </span>
-                    {expandedDesc ? (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-
-                <AnimatePresence>
-                  {expandedDesc && specRows.length > 0 && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.25 }}
-                      className="overflow-hidden"
+              {/* Description with MORE toggle for long descriptions */}
+              {product.description && (
+                <div className="space-y-2">
+                  <div className="flex items-end justify-between gap-3">
+                    <p
+                      className={`text-sm text-neutral-500 leading-relaxed flex-1 ${
+                        expandedDesc ? '' : 'line-clamp-2'
+                      }`}
                     >
-                      <div className="rounded-2xl border border-neutral-100 bg-[#FAFAFB] p-3.5 mt-2 space-y-1.5 text-xs">
-                        {specRows.map((row) => (
-                          <div
-                            key={row.label}
-                            className="flex items-center justify-between gap-4 py-1 border-b last:border-b-0 border-neutral-200/50"
-                          >
-                            <span className="text-neutral-500">{row.label}</span>
-                            <span className="font-semibold text-[#111114] text-end">
-                              {row.value}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* 3+ Color / Style Thumbnails */}
-              <div className="space-y-2">
-                <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
-                  {styleThumbnails.map((thumb) => {
-                    const isSelected =
-                      selectedImageIdx === thumb.idx % Math.max(1, product.images.length) &&
-                      selectedColorIdx === thumb.colorIdx;
-                    const thumbTheme = getProductCardTheme(
-                      product,
-                      productIndex,
-                      thumb.idx === 0 && thumb.colorIdx === 0 ? undefined : thumb.color?.hex
-                    );
-                    return (
-                      <motion.button
-                        key={`${thumb.idx}-${thumb.colorIdx}`}
+                      {product.description}
+                    </p>
+                    {product.description.length > 90 && (
+                      <button
                         type="button"
-                        whileTap={{ scale: 0.94 }}
-                        onClick={() => handleSelectThumbnail(thumb)}
-                        aria-label={`Select ${thumb.color?.name || 'style'} thumbnail`}
-                        style={{
-                          borderColor: isSelected ? thumbTheme.accent : 'transparent',
-                        }}
-                        className={`relative w-[76px] h-[57px] rounded-2xl bg-[#F5F5F7] overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                          isSelected ? 'shadow-sm scale-[1.03]' : 'opacity-75 hover:opacity-100'
-                        }`}
+                        onClick={() => setExpandedDesc((v) => !v)}
+                        className="inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#111114] hover:text-[#DF1B33] shrink-0 pb-0.5 cursor-pointer"
                       >
-                        <SneakerImage
-                          src={thumb.image}
-                          alt={`${product.name} ${thumb.color?.name || ''}`}
-                          className="w-full h-full object-cover"
-                        />
-                        <span
-                          className="absolute bottom-1 end-1 w-2.5 h-2.5 rounded-full border border-white shadow-xs"
-                          style={{ backgroundColor: thumb.color?.hex || '#111114' }}
-                        />
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Size Selector Grid */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-display font-bold text-sm text-[#111114]">
-                    {isFootwear ? (isRtl ? 'المقاس' : 'Size') : t.product.size}
-                  </span>
-                  <span className="text-xs font-semibold text-neutral-400">
-                    {isFootwear ? `US ${selectedSize}` : selectedSize} · {activeColor?.name}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-5 gap-2">
-                  {displayedSizes.map((sz) => {
-                    const isAvailable = safeSizes.includes(sz) && product.stock > 0;
-                    const isSelected = selectedSize === sz;
-                    return (
-                      <motion.button
-                        key={sz}
-                        type="button"
-                        disabled={!isAvailable}
-                        onClick={() => isAvailable && setSelectedSize(sz)}
-                        whileTap={isAvailable ? { scale: 0.94 } : undefined}
-                        className={`relative h-11 rounded-xl text-xs sm:text-sm font-bold tabular-nums flex items-center justify-center transition-colors ${
-                          !isAvailable
-                            ? 'border border-neutral-100 bg-neutral-50 text-neutral-300 opacity-50 cursor-not-allowed'
-                            : isSelected
-                            ? 'text-[#111114] cursor-pointer'
-                            : 'border border-neutral-200 bg-white text-[#111114] hover:border-neutral-400 cursor-pointer'
-                        }`}
-                      >
-                        {isSelected && (
-                          <motion.span
-                            layoutId="pdp-active-size-border"
-                            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                            className="absolute inset-0 rounded-xl border-2 border-[#111114] bg-neutral-100/70 pointer-events-none"
-                          />
+                        <span>
+                          {expandedDesc
+                            ? isRtl
+                              ? 'أقل'
+                              : 'LESS'
+                            : isRtl
+                            ? 'المزيد'
+                            : 'MORE'}
+                        </span>
+                        {expandedDesc ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
                         )}
-                        <span className="relative z-10">{sz}</span>
-                      </motion.button>
-                    );
-                  })}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* Category-Specific Specifications (Always Visible) */}
+              {specRows.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {specRows.map((row) => (
+                    <div
+                      key={row.id}
+                      className="rounded-2xl border border-neutral-100 bg-[#FAFAFB] px-3 py-2 flex flex-col gap-0.5"
+                    >
+                      <span className="text-[10px] font-semibold text-neutral-400">
+                        {row.label}
+                      </span>
+                      <span className="text-xs font-bold text-[#111114] truncate">
+                        {row.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Gallery / Color Thumbnails (only shown when >1 image or category has colors) */}
+              {(styleThumbnails.length > 1 || hasColors) && (
+                <div className="space-y-2">
+                  {!hasSizes && hasColors && (
+                    <div className="flex items-center justify-between">
+                      <span className="font-display font-bold text-sm text-[#111114]">
+                        {colorSectionLabel}
+                      </span>
+                      <span className="text-xs font-semibold text-neutral-500">
+                        {activeColor?.name}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
+                    {styleThumbnails.map((thumb) => {
+                      const isSelected =
+                        selectedImageIdx === thumb.idx % Math.max(1, product.images.length) &&
+                        (!hasColors || selectedColorIdx === thumb.colorIdx);
+                      const thumbTheme = getProductCardTheme(
+                        product,
+                        productIndex,
+                        thumb.idx === 0 && thumb.colorIdx === 0 ? undefined : thumb.color?.hex
+                      );
+                      return (
+                        <motion.button
+                          key={`${thumb.idx}-${thumb.colorIdx}`}
+                          type="button"
+                          whileTap={{ scale: 0.94 }}
+                          onClick={() => handleSelectThumbnail(thumb)}
+                          aria-label={
+                            thumb.color?.name
+                              ? `Select ${thumb.color.name} thumbnail`
+                              : `View image ${thumb.idx + 1}`
+                          }
+                          style={{
+                            borderColor: isSelected ? thumbTheme.accent : 'transparent',
+                          }}
+                          className={`relative w-[76px] h-[57px] rounded-2xl bg-[#F5F5F7] overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
+                            isSelected ? 'shadow-sm scale-[1.03]' : 'opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          <SneakerImage
+                            src={thumb.image}
+                            alt={`${product.name} ${thumb.color?.name || ''}`}
+                            className="w-full h-full object-cover"
+                          />
+                          {hasColors && thumb.color && (
+                            <span
+                              className="absolute bottom-1 end-1 w-2.5 h-2.5 rounded-full border border-white shadow-xs"
+                              style={{ backgroundColor: thumb.color.hex }}
+                            />
+                          )}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Size Selector Grid (ONLY shown when category/product actually uses sizes) */}
+              {hasSizes && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display font-bold text-sm text-[#111114]">
+                      {sizeSectionLabel}
+                    </span>
+                    <span className="text-xs font-semibold text-neutral-400">
+                      {resolvedCartSize}
+                      {hasColors ? ` · ${activeColor?.name}` : ''}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-2">
+                    {displayedSizes.map((sz) => {
+                      const isAvailable = product.stock > 0;
+                      const isSelected = resolvedCartSize === sz;
+                      return (
+                        <motion.button
+                          key={sz}
+                          type="button"
+                          disabled={!isAvailable}
+                          onClick={() => isAvailable && setSelectedSize(sz)}
+                          whileTap={isAvailable ? { scale: 0.94 } : undefined}
+                          className={`relative h-11 rounded-xl text-xs sm:text-sm font-bold tabular-nums flex items-center justify-center transition-colors ${
+                            !isAvailable
+                              ? 'border border-neutral-100 bg-neutral-50 text-neutral-300 opacity-50 cursor-not-allowed'
+                              : isSelected
+                              ? 'text-[#111114] cursor-pointer'
+                              : 'border border-neutral-200 bg-white text-[#111114] hover:border-neutral-400 cursor-pointer'
+                          }`}
+                        >
+                          {isSelected && (
+                            <motion.span
+                              layoutId="pdp-active-size-border"
+                              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                              className="absolute inset-0 rounded-xl border-2 border-[#111114] bg-neutral-100/70 pointer-events-none"
+                            />
+                          )}
+                          <span className="relative z-10">{sz}</span>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Bottom Action Bar: Full-Width Dark Add to Bag + Optional WhatsApp */}

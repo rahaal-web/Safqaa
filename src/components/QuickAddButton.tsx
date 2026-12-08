@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Check, Plus } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Product, ProductColor } from '../types/store';
+import { getDefaultCartVariant, resolveCategoryForProduct } from '../utils/categoryFields';
 
 interface QuickAddButtonProps {
   product: Product;
@@ -19,7 +20,7 @@ export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
   variant = 'dark',
   className = '',
 }) => {
-  const { addToCart } = useStore();
+  const { addToCart, categories } = useStore();
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
@@ -28,16 +29,10 @@ export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
     return () => clearTimeout(timer);
   }, [added]);
 
-  const resolvedColor = color ||
-    product.colors?.[0] || {
-      name: 'Default',
-      hex: '#111114',
-    };
-  const resolvedSize =
-    size ||
-    (product.sizes?.includes('10')
-      ? '10'
-      : product.sizes?.[0] || 'Standard');
+  const category = resolveCategoryForProduct(product, categories);
+  const defaultVariant = getDefaultCartVariant(product, category);
+  const resolvedColor = color || defaultVariant.color;
+  const resolvedSize = size || defaultVariant.size;
 
   const handleClick = async (e: React.MouseEvent) => {
     e.stopPropagation();

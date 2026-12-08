@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { OrderStatus } from '../types/store';
+import { formatCartItemVariantParts } from '../utils/categoryFields';
 import { SneakerImage } from './SneakerImage';
 
 const TRACKING_STEPS: OrderStatus[] = ['Pending', 'Confirmed', 'Shipped', 'Delivered'];
@@ -151,29 +152,36 @@ export const OrdersPage: React.FC = () => {
 
                 {/* Items */}
                 <div className="divide-y divide-neutral-100">
-                  {order.items.map((item, idx) => (
-                    <div key={`${item.productId}-${idx}`} className="py-3 flex items-center gap-3.5">
-                      <div className="w-16 h-14 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0">
-                        <SneakerImage
-                          src={item.image}
-                          alt={item.name}
-                          className="w-full h-full object-cover"
-                        />
+                  {order.items.map((item, idx) => {
+                    const variant = formatCartItemVariantParts(item, isRtl);
+                    const meta = [
+                      variant.showSize ? `${t.cart.size} ${variant.sizeText}` : '',
+                      variant.showColor ? variant.colorName : '',
+                      `${t.orders.qty} ${item.quantity}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+                    return (
+                      <div key={`${item.productId}-${idx}`} className="py-3 flex items-center gap-3.5">
+                        <div className="w-16 h-14 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                          <SneakerImage
+                            src={item.image}
+                            alt={item.name}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-sm text-[#111114] truncate">
+                            {item.name}
+                          </p>
+                          <p className="text-xs text-neutral-500">{meta}</p>
+                        </div>
+                        <span className="font-bold text-sm text-[#111114] tabular-nums">
+                          {formatOrderAmt(item.price * item.quantity)}
+                        </span>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-sm text-[#111114] truncate">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-neutral-500">
-                          {t.cart.size} {item.size} · {item.colorName} · {t.orders.qty}{' '}
-                          {item.quantity}
-                        </p>
-                      </div>
-                      <span className="font-bold text-sm text-[#111114] tabular-nums">
-                        {formatOrderAmt(item.price * item.quantity)}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-neutral-100">

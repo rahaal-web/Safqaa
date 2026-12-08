@@ -29,7 +29,7 @@ export const SplashScreen: React.FC = () => {
       id: 'slide-1',
       headline: t.splash.slide1Title,
       sub: t.splash.slide1Sub,
-      modelName: products[0]?.name || 'JMDA Max Lift 001',
+      modelName: products[0]?.name || (isRtl ? 'مختارات صفقة' : 'Safqa Featured'),
       price: products[0]?.price || 200,
       image:
         products[0]?.images[0] ||
@@ -39,17 +39,17 @@ export const SplashScreen: React.FC = () => {
       id: 'slide-2',
       headline: t.splash.slide2Title,
       sub: t.splash.slide2Sub,
-      modelName: products[3]?.name || 'JMDA Sport',
-      price: products[3]?.price || 220,
+      modelName: products[1]?.name || (isRtl ? 'الأكثر طلباً' : 'Top Picks'),
+      price: products[1]?.price || 220,
       image:
-        products[3]?.images[0] ||
+        products[1]?.images[0] ||
         '/src/assets/images/jmda_sport_crimson_1796546386414.jpg',
     },
     {
       id: 'slide-3',
       headline: t.splash.slide3Title,
       sub: t.splash.slide3Sub,
-      modelName: products[2]?.name || 'JMDA Fly',
+      modelName: products[2]?.name || (isRtl ? 'توصيل سريع' : 'Express Delivery'),
       price: products[2]?.price || 200,
       image:
         products[2]?.images[0] ||

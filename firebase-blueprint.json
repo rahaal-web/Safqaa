@@ -163,6 +163,10 @@
           "type": "string",
           "enum": ["shoes", "clothing", "supermarket", "electronics", "home", "beauty", "accessories", "general"]
         },
+        "fieldSchema": {
+          "type": "array",
+          "description": "Per-category customizable product field definitions (up to 25 fields)."
+        },
         "designVariant": {
           "type": "string",
           "enum": ["layout_1", "layout_2", "layout_3"],

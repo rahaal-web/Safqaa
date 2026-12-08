@@ -466,9 +466,9 @@ export async function saveCartItem(uid: string, item: Omit<CartItem, 'updatedAt'
       name: clampString(item.name, 140),
       image: clampString(item.image, 1000),
       price: Number(item.price),
-      size: clampString(item.size, 40),
-      colorName: clampString(item.colorName, 40),
-      colorHex: clampString(item.colorHex, 20),
+      size: clampString(item.size || 'N/A', 40) || 'N/A',
+      colorName: clampString(item.colorName || 'Default', 40) || 'Default',
+      colorHex: clampString(item.colorHex || '#111114', 20) || '#111114',
       quantity: Math.min(20, Math.max(1, Math.floor(item.quantity))),
       updatedAt: serverTimestamp(),
     });
@@ -557,8 +557,20 @@ export async function createOrderWithStockUpdate(
     cleanAddress.lng = orderInput.shippingAddress.lng;
   }
 
+  const cleanItems = (orderInput.items || []).slice(0, 30).map((it) => ({
+    productId: clampString(it.productId, 128),
+    name: clampString(it.name, 140),
+    image: clampString(it.image, 1000),
+    size: clampString(it.size || 'N/A', 40) || 'N/A',
+    colorName: clampString(it.colorName || 'Default', 40) || 'Default',
+    colorHex: clampString(it.colorHex || '#111114', 20) || '#111114',
+    price: Number(it.price),
+    quantity: Math.min(20, Math.max(1, Math.floor(Number(it.quantity) || 1))),
+  }));
+
   const orderData: Order = {
     ...orderInput,
+    items: cleanItems,
     id: orderId,
     orderNumber,
     status: 'Pending',
@@ -718,6 +730,26 @@ export async function saveProductAdmin(
   const path = `products/${product.id}`;
   try {
     const status = product.status || (product.active ? 'published' : 'draft');
+    const cleanAttrs: Record<string, string> = {};
+    if (product.attributes && typeof product.attributes === 'object') {
+      Object.entries(product.attributes)
+        .slice(0, 25)
+        .forEach(([rawKey, rawVal]) => {
+          const cleanKey = clampString(rawKey.replace(/[^a-zA-Z0-9_-]/g, ''), 40);
+          const cleanVal = clampString(typeof rawVal === 'string' ? rawVal : String(rawVal ?? ''), 240);
+          if (cleanKey && cleanVal) {
+            cleanAttrs[cleanKey] = cleanVal;
+          }
+        });
+    }
+
+    const cleanColors = (product.colors || [])
+      .slice(0, 10)
+      .map((c) => ({
+        name: clampString(c.name || 'Default', 40) || 'Default',
+        hex: clampString(c.hex || '#111114', 20) || '#111114',
+      }));
+
     const cleanData: Record<string, unknown> = {
       id: product.id,
       name: clampString(product.name, 140),
@@ -729,7 +761,7 @@ export async function saveProductAdmin(
       brand: clampString(product.brand || '', 80),
       sku: clampString(product.sku || '', 64),
       productType: product.productType || 'general',
-      attributes: product.attributes || {},
+      attributes: cleanAttrs,
       status,
       availability: product.availability || (Number(product.stock) > 0 ? 'in_stock' : 'out_of_stock'),
       sortOrder: Math.max(0, Math.floor(Number(product.sortOrder ?? 100))),
@@ -740,7 +772,7 @@ export async function saveProductAdmin(
       compareAtPrice: Number(product.compareAtPrice || 0),
       stock: Math.max(0, Math.floor(Number(product.stock))),
       images: product.images.slice(0, 8).map((u) => clampString(u, 1000)),
-      colors: product.colors.slice(0, 10),
+      colors: cleanColors,
       sizes: product.sizes.slice(0, 20).map((s) => clampString(s, 40)).filter(Boolean),
       featured: Boolean(product.featured),
       bestSeller: Boolean(product.bestSeller),
@@ -787,23 +819,8 @@ export async function saveCategoryAdmin(
 ): Promise<void> {
   const path = `categories/${cat.id}`;
   try {
-    const validVariant =
-      cat.designVariant === 'layout_2' || cat.designVariant === 'layout_3'
-        ? cat.designVariant
-        : 'layout_1';
-    const validBgMode =
-      cat.backgroundMode === 'image' || cat.backgroundMode === 'color'
-        ? cat.backgroundMode
-        : 'preset';
-    const bgOpacityRaw = Number(cat.backgroundOpacity);
-    const cleanBgOpacity = Number.isFinite(bgOpacityRaw)
-      ? Math.min(100, Math.max(0, Math.round(bgOpacityRaw)))
-      : 85;
-    const bgBlurRaw = Number(cat.backgroundBlur);
-    const cleanBgBlur = Number.isFinite(bgBlurRaw)
-      ? Math.min(24, Math.max(0, Math.round(bgBlurRaw)))
-      : 0;
-    const cleanData = {
+    const validFieldTypes = ['sizes', 'colors', 'brand', 'text', 'number', 'select', 'date'] as const;
+    const cleanData: Record<string, unknown> = {
       id: cat.id,
       nameEn: clampString(cat.nameEn, 80),
       nameAr: clampString(cat.nameAr, 80),
@@ -814,18 +831,33 @@ export async function saveCategoryAdmin(
       bannerImage: clampString(cat.bannerImage || '', 1000),
       accentColor: clampString(cat.accentColor || '#DF1B33', 20),
       productType: cat.productType || 'general',
-      designVariant: validVariant,
-      backgroundMode: validBgMode,
-      backgroundPreset: clampString(cat.backgroundPreset || 'auto', 60),
-      backgroundValue: clampString(cat.backgroundValue || '', 1000),
-      backgroundOpacity: cleanBgOpacity,
-      backgroundBlur: cleanBgBlur,
       subcategories: (cat.subcategories || []).slice(0, 30).map((s) => clampString(s, 60)).filter(Boolean),
       sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(cat.sortOrder ?? 1)))),
       active: Boolean(cat.active),
       showOnHome: Boolean(cat.showOnHome),
       updatedAt: serverTimestamp(),
     };
+
+    if (Array.isArray(cat.fieldSchema)) {
+      cleanData.fieldSchema = cat.fieldSchema.slice(0, 25).map((f) => {
+        const fType = validFieldTypes.includes(f.type) ? f.type : 'text';
+        const entry: Record<string, unknown> = {
+          id: clampString(f.id.replace(/[^a-zA-Z0-9_-]/g, ''), 60) || `field_${Date.now()}`,
+          labelEn: clampString(f.labelEn || f.labelAr || f.id, 80) || f.id,
+          labelAr: clampString(f.labelAr || f.labelEn || f.id, 80) || f.id,
+          type: fType,
+          required: Boolean(f.required),
+          isBuiltIn: Boolean(f.isBuiltIn),
+        };
+        if (Array.isArray(f.options) && f.options.length > 0) {
+          entry.options = f.options.slice(0, 30).map((o) => clampString(o, 60)).filter(Boolean);
+        }
+        if (f.placeholderEn) entry.placeholderEn = clampString(f.placeholderEn, 100);
+        if (f.placeholderAr) entry.placeholderAr = clampString(f.placeholderAr, 100);
+        return entry;
+      });
+    }
+
     const catRef = doc(db, 'categories', cat.id);
     if (isNew) {
       await setDoc(catRef, {
@@ -1382,75 +1414,6 @@ export async function uploadStoreAsset(
   } catch {
     return await saveAssetToFirestore(file, folder, onProgress);
   }
-}
-
-export async function compressBackgroundImageFile(
-  file: File,
-  maxDim = 1280
-): Promise<{ file: File; originalBytes: number; compressedBytes: number }> {
-  const originalBytes = file.size;
-  const mime = inferAssetMimeType(file);
-  if (!mime.startsWith('image/') || mime === 'image/svg+xml' || mime === 'image/x-icon') {
-    return { file, originalBytes, compressedBytes: originalBytes };
-  }
-  try {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = reject;
-      image.src = dataUrl;
-    });
-    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-    const width = Math.max(1, Math.round(img.width * scale));
-    const height = Math.max(1, Math.round(img.height * scale));
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return { file, originalBytes, compressedBytes: originalBytes };
-    ctx.drawImage(img, 0, 0, width, height);
-
-    const encode = (type: string, quality: number) =>
-      new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
-
-    let blob = await encode('image/webp', 0.78);
-    if (blob && blob.size > 380 * 1024) {
-      const smaller = await encode('image/webp', 0.62);
-      if (smaller && smaller.size < blob.size) blob = smaller;
-    }
-    if (!blob || blob.type === 'image/png') {
-      const jpegBlob = await encode('image/jpeg', 0.78);
-      if (jpegBlob && (!blob || jpegBlob.size < blob.size)) blob = jpegBlob;
-    }
-
-    if (!blob || blob.size >= originalBytes) {
-      return { file, originalBytes, compressedBytes: originalBytes };
-    }
-
-    const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
-    const baseName = file.name.replace(/\.[^.]+$/, '') || 'background';
-    const compressedFile = new File([blob], `${baseName}.${ext}`, { type: blob.type });
-    return { file: compressedFile, originalBytes, compressedBytes: compressedFile.size };
-  } catch {
-    return { file, originalBytes, compressedBytes: originalBytes };
-  }
-}
-
-export async function uploadCompressedCategoryBackground(
-  file: File,
-  onProgress?: (pct: number) => void
-): Promise<{ url: string; originalBytes: number; compressedBytes: number }> {
-  onProgress?.(10);
-  const { file: compressed, originalBytes, compressedBytes } = await compressBackgroundImageFile(file, 1280);
-  // Save directly in existing Firestore storeAssets collection (no paid Firebase Storage plan needed)
-  const url = await saveAssetToFirestore(compressed, 'categories', onProgress);
-  return { url, originalBytes, compressedBytes };
 }
 
 export async function createSupportTicket(params: {

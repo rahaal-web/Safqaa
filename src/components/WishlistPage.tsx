@@ -1,12 +1,18 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, Heart, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import {
+  getDefaultCartVariant,
+  getMeaningfulProductColors,
+  resolveCategoryForProduct,
+} from '../utils/categoryFields';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerImage } from './SneakerImage';
 
 export const WishlistPage: React.FC = () => {
   const {
     products,
+    categories,
     wishlistIds,
     toggleWishlist,
     formatPrice,
@@ -83,10 +89,12 @@ export const WishlistPage: React.FC = () => {
       ) : (
         <div className="space-y-4">
           {savedProducts.map((product) => {
-            const defaultColor = product.colors[0] || { name: 'Default', hex: '#111114' };
-            const defaultSize = product.sizes.includes('10')
-              ? '10'
-              : product.sizes[0] || 'Standard';
+            const category = resolveCategoryForProduct(product, categories);
+            const meaningfulColors = getMeaningfulProductColors(product, category);
+            const { size: defaultSize, color: defaultColor } = getDefaultCartVariant(
+              product,
+              category
+            );
             return (
               <div
                 key={product.id}
@@ -107,15 +115,17 @@ export const WishlistPage: React.FC = () => {
                       <h3 className="font-display font-bold text-base sm:text-lg text-[#111114] truncate">
                         {product.name}
                       </h3>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        {product.colors.slice(0, 4).map((c, idx) => (
-                          <span
-                            key={`${c.name}-${idx}`}
-                            className="w-2.5 h-2.5 rounded-full border border-black/10"
-                            style={{ backgroundColor: c.hex }}
-                          />
-                        ))}
-                      </div>
+                      {meaningfulColors.length > 0 && (
+                        <div className="flex items-center gap-1.5 mt-1">
+                          {meaningfulColors.slice(0, 4).map((c, idx) => (
+                            <span
+                              key={`${c.name}-${idx}`}
+                              className="w-2.5 h-2.5 rounded-full border border-black/10"
+                              style={{ backgroundColor: c.hex }}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <button

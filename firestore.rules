@@ -119,6 +119,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
           'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
+          'fieldSchema',
           'designVariant', 'backgroundMode', 'backgroundPreset', 'backgroundValue',
           'backgroundOpacity', 'backgroundBlur', 'subcategories', 'sortOrder',
           'active', 'showOnHome', 'createdAt', 'updatedAt'
@@ -133,6 +134,18 @@ service cloud.firestore {
         && (!('bannerImage' in data) || (data.bannerImage is string && data.bannerImage.size() <= 1000))
         && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 20
         && (!('productType' in data) || data.productType in ['shoes', 'clothing', 'supermarket', 'electronics', 'home', 'beauty', 'accessories', 'general'])
+        && (!('fieldSchema' in data) || (
+          data.fieldSchema is list &&
+          data.fieldSchema.size() <= 25 &&
+          (data.fieldSchema.size() == 0 || (
+            data.fieldSchema[0] is map &&
+            data.fieldSchema[0].keys().hasAll(['id', 'labelEn', 'labelAr', 'type']) &&
+            data.fieldSchema[0].id is string && data.fieldSchema[0].id.size() >= 1 && data.fieldSchema[0].id.size() <= 60 &&
+            data.fieldSchema[0].labelEn is string && data.fieldSchema[0].labelEn.size() >= 1 && data.fieldSchema[0].labelEn.size() <= 80 &&
+            data.fieldSchema[0].labelAr is string && data.fieldSchema[0].labelAr.size() >= 1 && data.fieldSchema[0].labelAr.size() <= 80 &&
+            data.fieldSchema[0].type in ['sizes', 'colors', 'brand', 'text', 'number', 'select', 'date']
+          ))
+        ))
         && (!('designVariant' in data) || data.designVariant in ['layout_1', 'layout_2', 'layout_3'])
         && (!('backgroundMode' in data) || data.backgroundMode in ['preset', 'image', 'color'])
         && (!('backgroundPreset' in data) || (data.backgroundPreset is string && data.backgroundPreset.size() <= 60))
@@ -207,7 +220,7 @@ service cloud.firestore {
         && (!('brand' in data) || (data.brand is string && data.brand.size() <= 80))
         && (!('sku' in data) || (data.sku is string && data.sku.size() <= 64))
         && (!('productType' in data) || data.productType in ['shoes', 'clothing', 'supermarket', 'electronics', 'home', 'beauty', 'accessories', 'general'])
-        && (!('attributes' in data) || (data.attributes is map && data.attributes.size() <= 20))
+        && (!('attributes' in data) || (data.attributes is map && data.attributes.size() <= 30))
         && (!('status' in data) || data.status in ['published', 'draft'])
         && (!('availability' in data) || data.availability in ['in_stock', 'out_of_stock', 'preorder'])
         && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000))

@@ -89,7 +89,6 @@ export const LiquidBottomNav: React.FC = () => {
     isRtl,
     categoriesSheetOpen,
     setCategoriesSheetOpen,
-    activeDepartment,
   } = useStore();
 
   const barRef = useRef<HTMLDivElement>(null);
@@ -109,7 +108,7 @@ export const LiquidBottomNav: React.FC = () => {
     return () => ro.disconnect();
   }, []);
 
-  const accentColor = activeDepartment?.accentColor || '#DF1B33';
+  const accentColor = '#DF1B33';
 
   const handleToggleSwitcher = () => {
     setSwitchSpinCount((c) => c + 1);

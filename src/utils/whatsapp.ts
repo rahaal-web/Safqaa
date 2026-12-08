@@ -1,4 +1,9 @@
 import { Address, CartItem, CountrySetting, Order, Product, ProductColor, StoreConfig } from '../types/store';
+import {
+  formatCartItemVariantParts,
+  isHiddenColorName,
+  isHiddenOptionValue,
+} from './categoryFields';
 
 export const SYNTHETIC_PHONE_EMAIL_DOMAIN = '@phone.safqa.local';
 
@@ -68,13 +73,16 @@ export function formatProductWhatsAppMessage(params: {
     addressSummary,
   } = params;
 
+  const showSize = !isHiddenOptionValue(size);
+  const showColor = !isHiddenColorName(color?.name);
+
   if (isRtl) {
     return [
       `مرحباً ${brandName}، أرغب في طلب المنتج التالي:`,
       `• المنتج: ${product.name}`,
       product.sku ? `• الكود (SKU): ${product.sku}` : '',
-      `• المقاس / الخيار: ${size || 'قياسي'}`,
-      `• اللون: ${color?.name || 'افتراضي'}`,
+      showSize ? `• المقاس / الخيار: ${size}` : '',
+      showColor ? `• اللون: ${color.name}` : '',
       `• الكمية: ${quantity}`,
       `• السعر: ${formattedPrice}`,
       `• الدولة: ${country.flag} ${country.nameAr}`,
@@ -91,8 +99,8 @@ export function formatProductWhatsAppMessage(params: {
     `Hello ${brandName}, I would like to order:`,
     `• Product: ${product.name}`,
     product.sku ? `• SKU: ${product.sku}` : '',
-    `• Option / Size: ${size || 'Standard'}`,
-    `• Color: ${color?.name || 'Default'}`,
+    showSize ? `• Option / Size: ${size}` : '',
+    showColor ? `• Color: ${color.name}` : '',
     `• Quantity: ${quantity}`,
     `• Price: ${formattedPrice}`,
     `• Country: ${country.flag} ${country.nameEn}`,
@@ -138,15 +146,20 @@ export function formatCartWhatsAppMessage(params: {
     address,
   } = params;
 
-  const lines = items.map((item, idx) =>
-    isRtl
-      ? `${idx + 1}. ${item.name} (${item.size} · ${item.colorName}) × ${item.quantity} = ${formatPrice(
+  const lines = items.map((item, idx) => {
+    const v = formatCartItemVariantParts(item, isRtl);
+    const details = [v.showSize ? v.sizeText : '', v.showColor ? v.colorName : '']
+      .filter(Boolean)
+      .join(' · ');
+    const detailsSuffix = details ? ` (${details})` : '';
+    return isRtl
+      ? `${idx + 1}. ${item.name}${detailsSuffix} × ${item.quantity} = ${formatPrice(
           item.price * item.quantity
         )}`
-      : `${idx + 1}. ${item.name} (${item.size} · ${item.colorName}) x${item.quantity} = ${formatPrice(
+      : `${idx + 1}. ${item.name}${detailsSuffix} x${item.quantity} = ${formatPrice(
           item.price * item.quantity
-        )}`
-  );
+        )}`;
+  });
 
   const addrParts = [
     address?.street,
@@ -211,7 +224,13 @@ export function formatConfirmedOrderWhatsAppMessage(params: {
   const { isRtl, brandName, order, zone } = params;
   const symbol = order.currencySymbol || '$';
   const itemsText = order.items
-    .map((item, idx) => `${idx + 1}. ${item.name} (${item.size}) x${item.quantity}`)
+    .map((item, idx) => {
+      const v = formatCartItemVariantParts(item, isRtl);
+      const details = [v.showSize ? v.sizeText : '', v.showColor ? v.colorName : '']
+        .filter(Boolean)
+        .join(' · ');
+      return `${idx + 1}. ${item.name}${details ? ` (${details})` : ''} x${item.quantity}`;
+    })
     .join('\n');
   const mapPin =
     typeof order.shippingAddress.lat === 'number' && typeof order.shippingAddress.lng === 'number'

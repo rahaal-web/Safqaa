@@ -7,13 +7,17 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import {
+  categoryHasSizesField,
+  getMeaningfulProductSizes,
+  resolveCategoryForProduct,
+} from '../utils/categoryFields';
 import { ProductCard } from './ProductCard';
-
-const ALL_SIZES = ['All', '8', '8.5', '9', '9.5', '10', '10.5', '11', '11.5', '12', 'S', 'M', 'L', 'XL'];
 
 export const SearchPage: React.FC = () => {
   const {
     products,
+    categories,
     activeCategories,
     searchQuery,
     setSearchQuery,
@@ -35,6 +39,47 @@ export const SearchPage: React.FC = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
+  const selectedCatObj = useMemo(
+    () =>
+      searchCategory === 'All'
+        ? undefined
+        : activeCategories.find(
+            (c) =>
+              c.id === searchCategory ||
+              c.nameEn.toLowerCase() === searchCategory.toLowerCase() ||
+              c.nameAr === searchCategory
+          ),
+    [activeCategories, searchCategory]
+  );
+
+  const availableSizes = useMemo(() => {
+    if (selectedCatObj && !categoryHasSizesField(selectedCatObj, selectedCatObj.productType)) {
+      return [];
+    }
+    const sizeSet = new Set<string>();
+    const active = products.filter((p) => p.active && p.status !== 'draft');
+    const scoped =
+      searchCategory === 'All'
+        ? active
+        : active.filter((p) => productMatchesCategory(p, searchCategory));
+    scoped.forEach((p) => {
+      const cat = resolveCategoryForProduct(p, categories);
+      getMeaningfulProductSizes(p, cat).forEach((s) => sizeSet.add(s));
+    });
+    return Array.from(sizeSet).sort((a, b) => {
+      const na = parseFloat(a);
+      const nb = parseFloat(b);
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+      return a.localeCompare(b);
+    });
+  }, [categories, productMatchesCategory, products, searchCategory, selectedCatObj]);
+
+  const showSizeFilter = availableSizes.length > 0;
+  const effectiveSizeFilter =
+    showSizeFilter && (searchSizeFilter === 'All' || availableSizes.includes(searchSizeFilter))
+      ? searchSizeFilter
+      : 'All';
+
   const priceCeiling = useMemo(
     () =>
       Math.max(
@@ -52,9 +97,17 @@ export const SearchPage: React.FC = () => {
     const list = products.filter((p) => {
       if (!p.active || p.status === 'draft') return false;
       if (searchCategory !== 'All' && !productMatchesCategory(p, searchCategory)) return false;
-      if (searchSizeFilter !== 'All' && !p.sizes.includes(searchSizeFilter)) return false;
+      if (effectiveSizeFilter !== 'All') {
+        const cat = resolveCategoryForProduct(p, categories);
+        if (!getMeaningfulProductSizes(p, cat).includes(effectiveSizeFilter)) return false;
+      }
       if (p.price > effectiveMaxLimit) return false;
       if (!q) return true;
+      const attrMatch = p.attributes
+        ? Object.values(p.attributes).some(
+            (v) => typeof v === 'string' && v.toLowerCase().includes(q)
+          )
+        : false;
       return (
         p.name.toLowerCase().includes(q) ||
         p.subtitle.toLowerCase().includes(q) ||
@@ -63,6 +116,7 @@ export const SearchPage: React.FC = () => {
         (p.sku || '').toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
         (p.subcategory || '').toLowerCase().includes(q) ||
+        attrMatch ||
         p.colors.some((c) => c.name.toLowerCase().includes(q))
       );
     });
@@ -73,14 +127,20 @@ export const SearchPage: React.FC = () => {
       return (b.soldCount || 0) - (a.soldCount || 0);
     });
   }, [
+    categories,
     effectiveMaxLimit,
+    effectiveSizeFilter,
     productMatchesCategory,
     products,
     searchCategory,
     searchQuery,
-    searchSizeFilter,
     searchSortBy,
   ]);
+
+  const handleSelectSearchCategory = (catId: string) => {
+    setSearchCategory(catId);
+    setSearchSizeFilter('All');
+  };
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -144,7 +204,7 @@ export const SearchPage: React.FC = () => {
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button
             type="button"
-            onClick={() => setSearchCategory('All')}
+            onClick={() => handleSelectSearchCategory('All')}
             className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
               searchCategory === 'All'
                 ? 'bg-[#DF1B33] text-white'
@@ -160,7 +220,7 @@ export const SearchPage: React.FC = () => {
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setSearchCategory(cat.id)}
+                onClick={() => handleSelectSearchCategory(cat.id)}
                 className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
                   active
                     ? 'bg-[#DF1B33] text-white'
@@ -188,7 +248,11 @@ export const SearchPage: React.FC = () => {
       </div>
 
       {filtersOpen && (
-        <div className="bg-[#F5F5F7] rounded-3xl p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div
+          className={`bg-[#F5F5F7] rounded-3xl p-5 grid grid-cols-1 ${
+            showSizeFilter ? 'md:grid-cols-2' : ''
+          } gap-6`}
+        >
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs font-semibold text-neutral-600">
               <span>{t.search.maxPrice}</span>
@@ -207,27 +271,29 @@ export const SearchPage: React.FC = () => {
             />
           </div>
 
-          <div className="space-y-2.5">
-            <span className="text-xs font-semibold text-neutral-600 block">
-              {t.search.usSize}
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {ALL_SIZES.map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  onClick={() => setSearchSizeFilter(sz)}
-                  className={`px-3 py-1 rounded-xl text-xs font-semibold tabular-nums cursor-pointer ${
-                    searchSizeFilter === sz
-                      ? 'bg-[#111114] text-white'
-                      : 'bg-white text-neutral-700 border border-neutral-200'
-                  }`}
-                >
-                  {sz === 'All' ? t.categories.All : sz}
-                </button>
-              ))}
+          {showSizeFilter && (
+            <div className="space-y-2.5">
+              <span className="text-xs font-semibold text-neutral-600 block">
+                {t.search.usSize}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {['All', ...availableSizes].map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setSearchSizeFilter(sz)}
+                    className={`px-3 py-1 rounded-xl text-xs font-semibold tabular-nums cursor-pointer ${
+                      effectiveSizeFilter === sz
+                        ? 'bg-[#111114] text-white'
+                        : 'bg-white text-neutral-700 border border-neutral-200'
+                    }`}
+                  >
+                    {sz === 'All' ? t.categories.All : sz}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
