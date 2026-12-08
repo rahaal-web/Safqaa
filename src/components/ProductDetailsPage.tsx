@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -95,6 +96,8 @@ export const ProductDetailsPage: React.FC = () => {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const reviewsSectionRef = useRef<HTMLElement | null>(null);
+  const commentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     if (!product) return;
@@ -270,17 +273,32 @@ export const ProductDetailsPage: React.FC = () => {
   );
 
   const reviewStats = useMemo(() => {
-    if (approvedReviews.length === 0) return { avg: 0, count: 0 };
+    if (approvedReviews.length === 0) {
+      const fallbackAvg =
+        typeof product.rating === 'number' && product.rating > 0
+          ? Math.round(product.rating * 10) / 10
+          : 0;
+      return { avg: fallbackAvg, count: 0 };
+    }
     const sum = approvedReviews.reduce((acc, r) => acc + r.rating, 0);
     return {
       avg: Math.round((sum / approvedReviews.length) * 10) / 10,
       count: approvedReviews.length,
     };
-  }, [approvedReviews]);
+  }, [approvedReviews, product.rating]);
+
+  const scrollToReviews = (focusInput = false) => {
+    reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (focusInput && user) {
+      setTimeout(() => {
+        commentTextareaRef.current?.focus();
+      }, 360);
+    }
+  };
 
   const handleSubmitProductReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !eligibleOrderForReview || submittingReview) return;
+    if (!user || submittingReview) return;
     const clean = reviewComment.trim();
     if (clean.length < 2) {
       showToast(
@@ -292,8 +310,8 @@ export const ProductDetailsPage: React.FC = () => {
     setSubmittingReview(true);
     try {
       const created = await submitProductReview({
-        orderId: eligibleOrderForReview.id,
-        orderNumber: eligibleOrderForReview.orderNumber,
+        orderId: eligibleOrderForReview?.id || 'general',
+        orderNumber: eligibleOrderForReview?.orderNumber || '',
         productId: product.id,
         productName: product.name,
         productImage: product.images[0] || '',
@@ -467,6 +485,22 @@ export const ProductDetailsPage: React.FC = () => {
                     />
                   </motion.div>
                 </AnimatePresence>
+
+                <button
+                  type="button"
+                  onClick={() => scrollToReviews(true)}
+                  className="absolute bottom-3 start-3 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 backdrop-blur-xs shadow-md border border-black/5 text-xs font-bold text-[#111114] hover:scale-[1.03] transition-transform cursor-pointer"
+                >
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                  {reviewStats.avg > 0 ? (
+                    <span className="tabular-nums">
+                      {reviewStats.avg.toFixed(1)}
+                      {reviewStats.count > 0 ? ` (${reviewStats.count})` : ''}
+                    </span>
+                  ) : (
+                    <span>{isRtl ? 'قيّم المنتج' : 'Rate'}</span>
+                  )}
+                </button>
               </motion.div>
             </div>
           </div>
@@ -514,33 +548,64 @@ export const ProductDetailsPage: React.FC = () => {
                   {product.name}
                 </motion.h1>
 
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-baseline gap-3">
-                    <motion.span
-                      layoutId={`${origin}-price-${product.id}`}
-                      style={{ color: activeTheme.accent }}
-                      transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-                      className="font-display font-extrabold text-2xl tabular-nums"
-                    >
-                      {formatPrice(product.price)}
-                    </motion.span>
-                    {product.compareAtPrice && product.compareAtPrice > product.price && (
-                      <span className="text-sm text-neutral-400 line-through tabular-nums">
-                        {formatPrice(product.compareAtPrice)}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-xs font-bold text-amber-800">
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                    {reviewStats.count > 0 ? (
-                      <span className="tabular-nums">
-                        {reviewStats.avg.toFixed(1)} · ({reviewStats.count})
+                {/* Prominent Top Rating Bar */}
+                <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => scrollToReviews(false)}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50/90 hover:bg-amber-100/80 border border-amber-200/80 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star
+                          key={n}
+                          className={`w-3.5 h-3.5 ${
+                            n <= Math.round(reviewStats.avg)
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-amber-200'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    {reviewStats.avg > 0 ? (
+                      <span className="text-xs font-extrabold text-amber-900 tabular-nums">
+                        {reviewStats.avg.toFixed(1)}
+                        {reviewStats.count > 0 && (
+                          <span className="font-semibold text-amber-700 ms-1">
+                            ({reviewStats.count} {isRtl ? 'تقييم' : reviewStats.count === 1 ? 'review' : 'reviews'})
+                          </span>
+                        )}
                       </span>
                     ) : (
-                      <span>{isRtl ? 'بدون تقييمات' : 'No ratings'}</span>
+                      <span className="text-xs font-bold text-amber-800">
+                        {isRtl ? 'بدون تقييمات بعد' : 'No ratings yet'}
+                      </span>
                     )}
-                  </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollToReviews(true)}
+                    className="text-xs font-bold text-[#DF1B33] hover:underline cursor-pointer"
+                  >
+                    {isRtl ? 'أضف تقييمك ←' : 'Write a review →'}
+                  </button>
+                </div>
+
+                <div className="flex items-baseline gap-3 pt-1">
+                  <motion.span
+                    layoutId={`${origin}-price-${product.id}`}
+                    style={{ color: activeTheme.accent }}
+                    transition={{ type: 'spring', stiffness: 220, damping: 26 }}
+                    className="font-display font-extrabold text-2xl tabular-nums"
+                  >
+                    {formatPrice(product.price)}
+                  </motion.span>
+                  {product.compareAtPrice && product.compareAtPrice > product.price && (
+                    <span className="text-sm text-neutral-400 line-through tabular-nums">
+                      {formatPrice(product.compareAtPrice)}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -775,7 +840,11 @@ export const ProductDetailsPage: React.FC = () => {
         </div>
 
         {/* Customer Ratings & Reviews Section */}
-        <section className="mt-6 bg-white md:rounded-[32px] border-t md:border border-neutral-100 md:shadow-sm px-5 sm:px-8 py-6 sm:py-8 space-y-5">
+        <section
+          id="product-reviews-section"
+          ref={reviewsSectionRef}
+          className="mt-6 bg-white md:rounded-[32px] border-t md:border border-neutral-100 md:shadow-sm px-5 sm:px-8 py-6 sm:py-8 space-y-5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
               <h2 className="font-display font-extrabold text-lg sm:text-xl text-[#111114]">
@@ -783,8 +852,8 @@ export const ProductDetailsPage: React.FC = () => {
               </h2>
               <p className="text-xs text-neutral-500">
                 {isRtl
-                  ? 'تقييمات موثقة من عملاء استلموا هذا المنتج.'
-                  : 'Verified reviews from customers after order delivery.'}
+                  ? 'يمكن لأي عميل تقييم المنتج من 1 إلى 5 نجوم وكتابة تعليقه.'
+                  : 'Anyone can rate this product from 1 to 5 stars and share a comment.'}
               </p>
             </div>
 
@@ -844,8 +913,8 @@ export const ProductDetailsPage: React.FC = () => {
               </div>
             ))}
 
-          {/* Eligible Delivered-Order Review Form */}
-          {eligibleOrderForReview ? (
+          {/* Open Review Form for Any Signed-In User (or Sign-In Prompt for Guests) */}
+          {user ? (
             <form
               onSubmit={handleSubmitProductReview}
               className="rounded-2xl bg-[#F5F5F7] p-4 sm:p-5 space-y-3 border border-neutral-200/70"
@@ -854,9 +923,12 @@ export const ProductDetailsPage: React.FC = () => {
                 <p className="font-display font-bold text-sm text-[#111114]">
                   {isRtl ? 'أضف تقييمك للمنتج' : 'Write Your Review'}
                 </p>
-                <span className="text-[11px] font-mono text-neutral-500">
-                  {isRtl ? 'طلب مستلم:' : 'Delivered order:'} {eligibleOrderForReview.orderNumber}
-                </span>
+                {eligibleOrderForReview && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                    <CheckCircle2 className="w-3 h-3" />
+                    {isRtl ? 'شراء مؤكد:' : 'Verified order:'} {eligibleOrderForReview.orderNumber}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -883,6 +955,7 @@ export const ProductDetailsPage: React.FC = () => {
               </div>
 
               <textarea
+                ref={commentTextareaRef}
                 rows={3}
                 required
                 maxLength={1000}
@@ -890,8 +963,8 @@ export const ProductDetailsPage: React.FC = () => {
                 onChange={(e) => setReviewComment(e.target.value)}
                 placeholder={
                   isRtl
-                    ? 'اكتب تعليقك عن المنتج بعد الاستلام...'
-                    : 'Write your review after receiving the product...'
+                    ? 'اكتب تعليقك ورأيك في المنتج...'
+                    : 'Share your thoughts and review about this product...'
                 }
                 className="w-full px-4 py-3 rounded-2xl bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
               />
@@ -913,13 +986,25 @@ export const ProductDetailsPage: React.FC = () => {
               </div>
             </form>
           ) : (
-            myReviews.length === 0 && (
-              <p className="text-xs text-neutral-500 bg-[#F5F5F7] rounded-2xl px-4 py-3">
-                {isRtl
-                  ? 'يمكنك إضافة تقييم (من 1 إلى 5 نجوم) وكتابة تعليق فقط بعد استلام طلب يحتوي على هذا المنتج (حالة الطلب: تم التوصيل).'
-                  : 'You can submit a 1–5 star rating and comment only after an order containing this product is marked Delivered.'}
-              </p>
-            )
+            <div className="rounded-2xl bg-[#F5F5F7] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border border-neutral-200/70">
+              <div className="space-y-0.5">
+                <p className="font-display font-bold text-sm text-[#111114]">
+                  {isRtl ? 'أضف تقييمك للمنتج' : 'Rate & Review This Product'}
+                </p>
+                <p className="text-xs text-neutral-500">
+                  {isRtl
+                    ? 'سجّل الدخول بحسابك لإضافة تقييم (1–5 نجوم) وكتابة تعليقك فوراً.'
+                    : 'Sign in to leave a 1–5 star rating and comment on this product.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('auth')}
+                className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                {isRtl ? 'تسجيل الدخول للتقييم' : 'Sign In to Review'}
+              </button>
+            </div>
           )}
 
           {/* Approved Reviews List */}
@@ -941,8 +1026,14 @@ export const ProductDetailsPage: React.FC = () => {
                   className="rounded-2xl border border-neutral-100 bg-[#FAFAFB] p-4 space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-sm text-[#111114]">{rev.customerName}</span>
+                      {rev.orderId && rev.orderId !== 'general' && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                          <CheckCircle2 className="w-3 h-3" />
+                          {isRtl ? 'شراء مؤكد' : 'Verified Purchase'}
+                        </span>
+                      )}
                       <div className="flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((n) => (
                           <Star

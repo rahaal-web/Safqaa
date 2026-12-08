@@ -1058,7 +1058,11 @@ service cloud.firestore {
         && !('repliedAt' in incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && reviewOrderIsDeliveredByUser(incoming().orderId);
+        && exists(/databases/$(database)/documents/products/$(incoming().productId))
+        && (
+          incoming().orderId == 'general' ||
+          reviewOrderIsDeliveredByUser(incoming().orderId)
+        );
       allow update: if hasAnyPermission(['manageProducts', 'manageCustomers', 'manageMerchants'])
         && isValidId(reviewId)
         && isValidReview(incoming())

@@ -942,7 +942,7 @@
     },
     "Review": {
       "title": "Review",
-      "description": "Verified-delivery customer ratings (1-5) and comments on products, moderated by admins.",
+      "description": "Customer ratings (1-5) and comments on products (verified order or general), moderated by admins.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -1033,7 +1033,7 @@
     },
     "/reviews/{reviewId}": {
       "schema": { "$ref": "#/entities/Review" },
-      "description": "Verified delivered-order product reviews and admin replies/moderation."
+      "description": "Customer product reviews and admin replies/moderation."
     }
   }
 }

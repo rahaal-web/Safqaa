@@ -2740,7 +2740,7 @@ export async function fetchAllReviewsAdmin(): Promise<ProductReview[]> {
 }
 
 export async function submitProductReview(params: {
-  orderId: string;
+  orderId?: string;
   orderNumber?: string;
   productId: string;
   productName?: string;
@@ -2751,9 +2751,14 @@ export async function submitProductReview(params: {
   rating: number;
   comment: string;
 }): Promise<ProductReview> {
-  const safeOrderId = clampString(params.orderId.replace(/[^a-zA-Z0-9_-]/g, ''), 60);
-  const safeProdId = clampString(params.productId.replace(/[^a-zA-Z0-9_-]/g, ''), 60);
-  const reviewId = `${safeOrderId}-${safeProdId}`;
+  const effectiveOrderId =
+    params.orderId && params.orderId.trim() ? params.orderId.trim() : 'general';
+  const safeOrderId = clampString(effectiveOrderId.replace(/[^a-zA-Z0-9_-]/g, ''), 60) || 'general';
+  const safeProdId = clampString(params.productId.replace(/[^a-zA-Z0-9_-]/g, ''), 50) || 'product';
+  const reviewId =
+    safeOrderId !== 'general'
+      ? `${safeOrderId}-${safeProdId}`
+      : `rev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}-${safeProdId.slice(0, 24)}`;
   const path = `reviews/${reviewId}`;
   const cleanRating = Math.min(5, Math.max(1, Math.round(Number(params.rating) || 5)));
   const cleanComment = clampString(params.comment, 1000);
@@ -2763,7 +2768,7 @@ export async function submitProductReview(params: {
     productName: clampString(params.productName || '', 140),
     productImage: clampString(params.productImage || '', 1000),
     merchantId: clampString(params.merchantId || 'store', 128) || 'store',
-    orderId: params.orderId,
+    orderId: effectiveOrderId,
     orderNumber: clampString(params.orderNumber || '', 32),
     userId: params.userId,
     customerName: clampString(params.customerName || 'Safqa Customer', 120) || 'Safqa Customer',

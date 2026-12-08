@@ -164,8 +164,8 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
           </h2>
           <p className="text-xs text-neutral-500 mt-0.5">
             {isAr
-              ? 'مراجعة تقييمات العملاء بعد استلام الطلبات، الموافقة، الإخفاء، الرد، أو الحذف.'
-              : 'Moderate verified post-delivery customer reviews: approve, hide, reply, or delete.'}
+              ? 'مراجعة تقييمات وتعليقات العملاء على المنتجات: الموافقة، الإخفاء، الرد، أو الحذف.'
+              : 'Moderate customer product reviews: approve, hide, reply, or delete.'}
           </p>
         </div>
 
@@ -288,9 +288,13 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                         <span className="font-semibold text-[#111114]">
                           {review.customerName}
                         </span>
-                        {review.orderNumber && (
+                        {review.orderNumber ? (
                           <span className="font-mono text-[11px]">
                             · {review.orderNumber}
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-neutral-400">
+                            · {isAr ? 'تقييم عام' : 'General review'}
                           </span>
                         )}
                         {formatReviewDate(review.createdAt, isAr) && (
