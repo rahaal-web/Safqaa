@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -143,16 +142,13 @@ export const HomePage: React.FC = () => {
     catalogSeeded,
     hasPermission,
     publishLaunchCatalog,
-    getCategoryLabel,
     productMatchesCategory,
     selectDepartment,
-    formatPrice,
     navigate,
     t,
     isRtl,
   } = useStore();
 
-  const [offerIdx, setOfferIdx] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const [homeQuery, setHomeQuery] = useState('');
 
@@ -163,20 +159,6 @@ export const HomePage: React.FC = () => {
         .sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99)),
     [offers]
   );
-
-  const currentOffer = activeOffers[offerIdx] || activeOffers[0];
-  const heroProduct = useMemo(() => {
-    if (!currentOffer) return products[0];
-    if (currentOffer.productId) {
-      const match = products.find((p) => p.id === currentOffer.productId);
-      if (match) return match;
-    }
-    if (currentOffer.productIds && currentOffer.productIds.length > 0) {
-      const match = products.find((p) => currentOffer.productIds?.includes(p.id));
-      if (match) return match;
-    }
-    return currentOffer.offerType === 'standalone' ? undefined : products[0];
-  }, [currentOffer, products]);
 
   const activeProducts = useMemo(
     () =>
@@ -300,133 +282,10 @@ export const HomePage: React.FC = () => {
             </div>
 
             {activeProducts.length > 0 && (
-              <div className="mb-6">
-                <SneakerCarouselShowcase
-                  products={activeProducts.slice(0, 8)}
-                  originId="home-carousel"
-                />
-              </div>
-            )}
-
-            <div className="bg-[#F5F5F7] rounded-3xl p-6 sm:p-10 relative overflow-hidden">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentOffer?.id || 'default-hero'}
-                  initial={{ opacity: 0, x: isRtl ? -18 : 18 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: isRtl ? 18 : -18 }}
-                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                  className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center"
-                >
-                  <div className="space-y-4 z-10">
-                    <p className="text-xs font-medium text-neutral-500">
-                      {currentOffer?.code
-                        ? `${t.home.featuredDrop} · ${t.home.code} ${currentOffer.code} (${currentOffer.discountPercent}% ${t.home.off})`
-                        : currentOffer?.discountPercent
-                        ? `${t.home.featuredDrop} · ${currentOffer.discountPercent}% ${t.home.off}`
-                        : t.home.featuredDrop}
-                    </p>
-                    <h2 className="font-display font-extrabold text-2xl sm:text-4xl text-[#111114] tracking-tight text-balance">
-                      {currentOffer?.title || heroProduct?.name || 'Safqa Featured'}
-                    </h2>
-                    <p className="text-sm sm:text-base text-neutral-600 max-w-md">
-                      {currentOffer?.subtitle || heroProduct?.subtitle}
-                    </p>
-                    {currentOffer?.specialPrice ? (
-                      <p className="font-display font-extrabold text-lg text-[#DF1B33] tabular-nums">
-                        {t.offer.specialPrice}: {formatPrice(currentOffer.specialPrice)}
-                      </p>
-                    ) : null}
-
-                    <div className="pt-2 flex flex-wrap items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (heroProduct) {
-                            navigate('product', {
-                              productId: heroProduct.id,
-                              layoutOrigin: 'home-carousel',
-                            });
-                          } else if (currentOffer) {
-                            navigate('offer', { offerId: currentOffer.id });
-                          } else {
-                            navigate('collections');
-                          }
-                        }}
-                        className="px-6 py-3 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <span>{t.home.shopNow}</span>
-                        <ArrowIcon className="w-4 h-4" />
-                      </button>
-
-                      {currentOffer && (
-                        <button
-                          type="button"
-                          onClick={() => navigate('offer', { offerId: currentOffer.id })}
-                          className="px-5 py-3 rounded-full bg-white text-[#111114] text-sm font-semibold border border-neutral-200 hover:border-[#DF1B33] hover:text-[#DF1B33] transition-colors cursor-pointer"
-                        >
-                          {t.home.viewOffer}
-                        </button>
-                      )}
-
-                      {currentOffer?.category && currentOffer.category !== 'All' && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            selectDepartment(currentOffer.category!, {
-                              navigateTo: 'collections',
-                            })
-                          }
-                          className="px-4 py-3 rounded-full bg-white/70 text-neutral-700 text-xs font-semibold hover:bg-white transition-colors cursor-pointer"
-                        >
-                          {t.home.viewCat} {getCategoryLabel(currentOffer.category)}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div
-                    onClick={() => {
-                      if (currentOffer) {
-                        navigate('offer', { offerId: currentOffer.id });
-                      } else if (heroProduct) {
-                        navigate('product', {
-                          productId: heroProduct.id,
-                          layoutOrigin: 'home-carousel',
-                        });
-                      }
-                    }}
-                    className="flex items-center justify-center cursor-pointer"
-                  >
-                    <div className="w-full max-w-md aspect-[4/3] rounded-3xl overflow-hidden bg-[#EAECEF] shadow-sm">
-                      <SneakerImage
-                        src={currentOffer?.bannerImage || heroProduct?.images[0] || ''}
-                        alt={currentOffer?.title || 'Safqa Featured Offer'}
-                        fallbackLabel={currentOffer?.title || 'Safqa'}
-                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                      />
-                    </div>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
-            {activeOffers.length > 1 && (
-              <div className="flex items-center justify-center gap-2 mt-4">
-                {activeOffers.map((offer, idx) => (
-                  <button
-                    key={offer.id}
-                    type="button"
-                    onClick={() => setOfferIdx(idx)}
-                    aria-label={`View offer ${offer.title}`}
-                    className={`h-2 rounded-full transition-all cursor-pointer ${
-                      idx === offerIdx
-                        ? 'w-5 bg-[#DF1B33]'
-                        : 'w-2 bg-neutral-300 hover:bg-neutral-400'
-                    }`}
-                  />
-                ))}
-              </div>
+              <SneakerCarouselShowcase
+                products={activeProducts.slice(0, 8)}
+                originId="home-carousel"
+              />
             )}
           </section>
         );
