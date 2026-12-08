@@ -38,62 +38,143 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isSignedIn()
-        && ('email_verified' in request.auth.token)
+      return ('email_verified' in request.auth.token)
         && request.auth.token.email_verified == true
         && ('email' in request.auth.token)
         && request.auth.token.email in ['mfeshmeny2@gmail.com', 'voar44@gmail.com'];
     }
 
-    function hasAdminDoc() {
-      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    function adminGrantAllowsAny(grant, perms) {
+      return grant.get('role', 'admin') == 'super_admin'
+        || !('permissions' in grant)
+        || (grant.permissions is list && grant.permissions.hasAny(perms));
     }
 
-    function adminGrantData() {
-      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
-    }
-
-    function isSuperAdmin() {
+    function hasAnyPermission(perms) {
+      let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
       return isVerifiedUser() && (
         isBootstrappedAdmin() ||
-        (hasAdminDoc() && adminGrantData().get('role', 'admin') == 'super_admin')
-      );
-    }
-
-    function isAdmin() {
-      return isVerifiedUser() && (
-        isBootstrappedAdmin() ||
-        hasAdminDoc()
+        (exists(adminPath) && adminGrantAllowsAny(get(adminPath).data, perms))
       );
     }
 
     function hasPermission(perm) {
-      return isSuperAdmin() || (
-        isAdmin() &&
-        (!('permissions' in adminGrantData()) || (adminGrantData().permissions is list && adminGrantData().permissions.hasAny([perm])))
+      return hasAnyPermission([perm]);
+    }
+
+    function isSuperAdmin() {
+      let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
+      return isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        (exists(adminPath) && get(adminPath).data.get('role', 'admin') == 'super_admin')
       );
     }
 
-    function hasMerchantDoc() {
-      return isSignedIn() && exists(/databases/$(database)/documents/merchants/$(request.auth.uid));
+    function isAdmin() {
+      let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
+      return isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        exists(adminPath)
+      );
     }
 
-    function merchantData() {
-      return get(/databases/$(database)/documents/merchants/$(request.auth.uid)).data;
+    function merchantDocAllowsCategory(mData, catId) {
+      let cats = mData.get('allowedCategoryIds', []);
+      return catId is string
+        && cats is list
+        && cats.hasAny([catId]);
     }
 
     function isActiveMerchant() {
+      let mPath = /databases/$(database)/documents/merchants/$(request.auth.uid);
       return isVerifiedUser()
-        && hasMerchantDoc()
-        && merchantData().get('status', '') == 'active';
+        && exists(mPath)
+        && get(mPath).data.get('status', '') == 'active';
     }
 
-    function merchantAllowsCategory(catId) {
-      return isActiveMerchant()
-        && catId is string
-        && ('allowedCategoryIds' in merchantData())
-        && merchantData().allowedCategoryIds is list
-        && merchantData().allowedCategoryIds.hasAny([catId]);
+    function merchantCanCreateProduct(data) {
+      let mPath = /databases/$(database)/documents/merchants/$(request.auth.uid);
+      return data.get('merchantId', '') == request.auth.uid
+        && data.get('isDemo', false) == false
+        && data.get('approvalStatus', '') == 'pending'
+        && data.active == false
+        && data.get('hasPendingEdit', false) == false
+        && !('pendingEdit' in data)
+        && ('categoryId' in data)
+        && exists(mPath)
+        && merchantCanCreateWithDoc(get(mPath).data, data.categoryId);
+    }
+
+    function merchantCanCreateWithDoc(mData, catId) {
+      return mData.get('status', '') == 'active'
+        && merchantDocAllowsCategory(mData, catId);
+    }
+
+    function merchantDocCanUpdate(mData, data, old) {
+      return mData.get('status', '') == 'active' && (
+        (
+          old.get('approvalStatus', 'approved') == 'approved' &&
+          data.diff(old).affectedKeys().hasOnly(['pendingEdit', 'hasPendingEdit', 'updatedAt']) &&
+          data.get('hasPendingEdit', false) == true &&
+          ('pendingEdit' in data) &&
+          (!('categoryId' in data.pendingEdit) || merchantDocAllowsCategory(mData, data.pendingEdit.categoryId))
+        ) || (
+          old.get('approvalStatus', '') in ['pending', 'rejected'] &&
+          data.get('approvalStatus', '') == 'pending' &&
+          data.active == false &&
+          data.get('isDemo', false) == false &&
+          data.get('hasPendingEdit', false) == false &&
+          !('pendingEdit' in data) &&
+          ('categoryId' in data) &&
+          merchantDocAllowsCategory(mData, data.categoryId)
+        )
+      );
+    }
+
+    function merchantCanUpdateProduct(data, old) {
+      let mPath = /databases/$(database)/documents/merchants/$(request.auth.uid);
+      return old.get('merchantId', '') == request.auth.uid
+        && data.get('merchantId', '') == request.auth.uid
+        && exists(mPath)
+        && merchantDocCanUpdate(get(mPath).data, data, old);
+    }
+
+    function canCreateProduct(productId) {
+      let data = request.resource.data;
+      return isVerifiedUser()
+        && isValidId(productId)
+        && data.id == productId
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && isValidProduct(data)
+        && (
+          hasAnyPermission(['manageProducts']) ||
+          merchantCanCreateProduct(data)
+        );
+    }
+
+    function canUpdateProduct(productId) {
+      let data = request.resource.data;
+      let old = resource.data;
+      return isVerifiedUser()
+        && isValidId(productId)
+        && data.id == old.id
+        && data.createdAt == old.createdAt
+        && data.updatedAt == request.time
+        && isValidProduct(data)
+        && (
+          hasAnyPermission(['manageProducts', 'manageMerchants']) ||
+          merchantCanUpdateProduct(data, old) ||
+          (
+            old.active == true &&
+            old.get('approvalStatus', 'approved') == 'approved' &&
+            old.get('merchantActive', true) == true &&
+            data.diff(old).affectedKeys().hasOnly(['stock', 'soldCount', 'updatedAt']) &&
+            data.stock < old.stock &&
+            (old.stock - data.stock) <= 20 &&
+            data.soldCount == old.soldCount + (old.stock - data.stock)
+          )
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -296,6 +377,12 @@ service cloud.firestore {
     }
 
     function isValidProduct(data) {
+      let cId = data.get('categoryId', '');
+      let mId = data.get('merchantId', '');
+      let mName = data.get('merchantName', '');
+      let attrs = data.get('attributes', {});
+      let compareP = data.get('compareAtPrice', 0);
+      let pEdit = data.get('pendingEdit', {});
       return data.keys().hasAll([
           'id', 'name', 'subtitle', 'description', 'category', 'price',
           'stock', 'images', 'colors', 'sizes', 'featured', 'bestSeller',
@@ -316,40 +403,29 @@ service cloud.firestore {
         && data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 160
         && data.description is string && data.description.size() >= 1 && data.description.size() <= 3000
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
-        && (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128))
-        && (!('subcategory' in data) || (data.subcategory is string && data.subcategory.size() <= 80))
-        && (!('brand' in data) || (data.brand is string && data.brand.size() <= 80))
-        && (!('sku' in data) || (data.sku is string && data.sku.size() <= 64))
-        && (!('productType' in data) || data.productType in ['shoes', 'clothing', 'supermarket', 'electronics', 'home', 'beauty', 'accessories', 'general'])
-        && (!('attributes' in data) || (data.attributes is map && data.attributes.size() <= 30))
-        && (!('status' in data) || data.status in ['published', 'draft'])
-        && (!('availability' in data) || data.availability in ['in_stock', 'out_of_stock', 'preorder'])
-        && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000))
-        && (!('seoTitle' in data) || (data.seoTitle is string && data.seoTitle.size() <= 160))
-        && (!('seoDescription' in data) || (data.seoDescription is string && data.seoDescription.size() <= 320))
-        && (!('seoKeywords' in data) || (data.seoKeywords is string && data.seoKeywords.size() <= 240))
+        && cId is string && cId.size() <= 128
+        && mId is string && mId.size() <= 128
+        && mName is string && mName.size() <= 120
+        && attrs is map && attrs.size() <= 30
+        && pEdit is map && pEdit.size() <= 25
         && data.price is number && data.price > 0 && data.price <= 1000000
-        && (!('compareAtPrice' in data) || (data.compareAtPrice is number && data.compareAtPrice >= 0 && data.compareAtPrice <= 1000000))
+        && compareP is number && compareP >= 0 && compareP <= 1000000
         && data.stock is int && data.stock >= 0 && data.stock <= 100000
         && data.images is list && data.images.size() >= 1 && data.images.size() <= 8
         && data.images[0] is string && data.images[0].size() >= 1 && data.images[0].size() <= 1000
         && data.colors is list && data.colors.size() <= 10
-        && (data.colors.size() == 0 || (data.colors[0] is map && data.colors[0].keys().hasAll(['name', 'hex']) && data.colors[0].name is string && data.colors[0].hex is string))
+        && (data.colors.size() == 0 || (data.colors[0] is map && data.colors[0].keys().hasAll(['name', 'hex'])))
         && data.sizes is list && data.sizes.size() <= 20
         && (data.sizes.size() == 0 || (data.sizes[0] is string && data.sizes[0].size() >= 1 && data.sizes[0].size() <= 40))
-        && data.featured is bool
-        && data.bestSeller is bool
-        && data.active is bool
-        && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
+        && data.featured is bool && data.bestSeller is bool && data.active is bool
         && data.soldCount is int && data.soldCount >= 0 && data.soldCount <= 10000000
-        && (!('isDemo' in data) || data.isDemo is bool)
-        && (!('merchantId' in data) || (data.merchantId is string && data.merchantId.size() <= 128))
-        && (!('merchantName' in data) || (data.merchantName is string && data.merchantName.size() <= 120))
-        && (!('merchantActive' in data) || data.merchantActive is bool)
-        && (!('approvalStatus' in data) || data.approvalStatus in ['approved', 'pending', 'rejected'])
-        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 400))
-        && (!('hasPendingEdit' in data) || data.hasPendingEdit is bool)
-        && (!('pendingEdit' in data) || (data.pendingEdit is map && data.pendingEdit.size() <= 25))
+        && data.get('isDemo', false) is bool
+        && data.get('merchantActive', true) is bool
+        && data.get('hasPendingEdit', false) is bool
+        && data.get('approvalStatus', 'approved') in ['approved', 'pending', 'rejected']
+        && data.get('status', 'draft') in ['published', 'draft']
+        && data.get('availability', 'in_stock') in ['in_stock', 'out_of_stock', 'preorder']
+        && data.get('productType', 'general') in ['shoes', 'clothing', 'supermarket', 'electronics', 'home', 'beauty', 'accessories', 'general']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -581,8 +657,8 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || hasPermission('manageCustomers') || hasPermission('manageMerchants') || isSuperAdmin());
-      allow list: if hasPermission('manageCustomers') || hasPermission('manageMerchants') || isSuperAdmin();
+      allow get: if isValidId(userId) && (isOwner(userId) || hasAnyPermission(['manageCustomers', 'manageMerchants']));
+      allow list: if hasAnyPermission(['manageCustomers', 'manageMerchants']);
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && isOwner(userId)
@@ -667,7 +743,7 @@ service cloud.firestore {
       match /notifications/{notificationId} {
         allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
         allow list: if isValidId(userId) && (isOwner(userId) && resource.data.userId == request.auth.uid);
-        allow create: if (hasPermission('manageMerchants') || hasPermission('manageProducts') || hasPermission('manageOrders') || isSuperAdmin())
+        allow create: if hasAnyPermission(['manageMerchants', 'manageProducts', 'manageOrders'])
           && isValidId(userId)
           && isValidId(notificationId)
           && isValidUserNotification(incoming())
@@ -688,8 +764,8 @@ service cloud.firestore {
     }
 
     match /admins/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin() || hasPermission('manageAdmins'));
-      allow list: if isSuperAdmin() || hasPermission('manageAdmins');
+      allow get: if isValidId(userId) && (isOwner(userId) || hasPermission('manageAdmins'));
+      allow list: if hasPermission('manageAdmins');
       allow create: if isSuperAdmin()
         && isValidId(userId)
         && isValidAdminGrant(incoming())
@@ -704,8 +780,8 @@ service cloud.firestore {
     }
 
     match /merchantApplications/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || hasPermission('manageMerchants') || isSuperAdmin());
-      allow list: if hasPermission('manageMerchants') || isSuperAdmin();
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || hasPermission('manageMerchants'));
+      allow list: if hasPermission('manageMerchants');
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && isOwner(userId)
@@ -725,7 +801,6 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           hasPermission('manageMerchants') ||
-          isSuperAdmin() ||
           (
             isOwner(userId) &&
             !isActiveMerchant() &&
@@ -735,25 +810,25 @@ service cloud.firestore {
             !('reviewedBy' in incoming())
           )
         );
-      allow delete: if (hasPermission('manageMerchants') || isSuperAdmin()) && isValidId(userId);
+      allow delete: if hasPermission('manageMerchants') && isValidId(userId);
     }
 
     match /merchants/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || hasPermission('manageMerchants') || isSuperAdmin());
-      allow list: if hasPermission('manageMerchants') || isSuperAdmin();
-      allow create: if (hasPermission('manageMerchants') || isSuperAdmin())
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || hasPermission('manageMerchants'));
+      allow list: if hasPermission('manageMerchants');
+      allow create: if hasPermission('manageMerchants')
         && isValidId(userId)
         && isValidMerchantAccount(incoming())
         && incoming().userId == userId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if (hasPermission('manageMerchants') || isSuperAdmin())
+      allow update: if hasPermission('manageMerchants')
         && isValidId(userId)
         && isValidMerchantAccount(incoming())
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if (hasPermission('manageMerchants') || isSuperAdmin()) && isValidId(userId);
+      allow delete: if hasPermission('manageMerchants') && isValidId(userId);
     }
 
     match /categories/{categoryId} {
@@ -795,72 +870,8 @@ service cloud.firestore {
     match /products/{productId} {
       allow get: if isValidId(productId);
       allow list: if true;
-      allow create: if isValidId(productId)
-        && isValidProduct(incoming())
-        && incoming().id == productId
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && (
-          hasPermission('manageProducts') ||
-          (
-            isActiveMerchant() &&
-            incoming().get('merchantId', '') == request.auth.uid &&
-            incoming().get('isDemo', false) == false &&
-            incoming().get('approvalStatus', '') == 'pending' &&
-            incoming().active == false &&
-            incoming().get('hasPendingEdit', false) == false &&
-            !('pendingEdit' in incoming()) &&
-            ('categoryId' in incoming()) &&
-            merchantAllowsCategory(incoming().categoryId)
-          )
-        );
-      allow update: if isVerifiedUser()
-        && isValidId(productId)
-        && isValidProduct(incoming())
-        && incoming().id == existing().id
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          hasPermission('manageProducts') ||
-          hasPermission('manageMerchants') ||
-          (
-            isActiveMerchant() &&
-            existing().get('merchantId', '') == request.auth.uid &&
-            incoming().get('merchantId', '') == request.auth.uid &&
-            existing().get('approvalStatus', 'approved') == 'approved' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['pendingEdit', 'hasPendingEdit', 'updatedAt']) &&
-            incoming().get('hasPendingEdit', false) == true &&
-            ('pendingEdit' in incoming()) &&
-            incoming().pendingEdit is map &&
-            incoming().pendingEdit.size() <= 25 &&
-            (
-              !('categoryId' in incoming().pendingEdit) ||
-              merchantAllowsCategory(incoming().pendingEdit.categoryId)
-            )
-          ) ||
-          (
-            isActiveMerchant() &&
-            existing().get('merchantId', '') == request.auth.uid &&
-            incoming().get('merchantId', '') == request.auth.uid &&
-            existing().get('approvalStatus', '') in ['pending', 'rejected'] &&
-            incoming().get('approvalStatus', '') == 'pending' &&
-            incoming().active == false &&
-            incoming().get('isDemo', false) == false &&
-            incoming().get('hasPendingEdit', false) == false &&
-            !('pendingEdit' in incoming()) &&
-            ('categoryId' in incoming()) &&
-            merchantAllowsCategory(incoming().categoryId)
-          ) ||
-          (
-            existing().active == true &&
-            existing().get('approvalStatus', 'approved') == 'approved' &&
-            existing().get('merchantActive', true) == true &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'soldCount', 'updatedAt']) &&
-            incoming().stock < existing().stock &&
-            (existing().stock - incoming().stock) <= 20 &&
-            incoming().soldCount == existing().soldCount + (existing().stock - incoming().stock)
-          )
-        );
+      allow create: if canCreateProduct(productId);
+      allow update: if canUpdateProduct(productId);
       allow delete: if isValidId(productId) && (
         hasPermission('manageProducts') ||
         (isActiveMerchant() && existing().get('merchantId', '') == request.auth.uid)
@@ -980,7 +991,7 @@ service cloud.firestore {
     match /storeConfig/{configId} {
       allow get: if isValidId(configId);
       allow list: if true;
-      allow create, update: if (hasPermission('manageWebsiteSettings') || hasPermission('manageProducts') || hasPermission('managePayments'))
+      allow create, update: if hasAnyPermission(['manageWebsiteSettings', 'manageProducts', 'managePayments'])
         && isValidId(configId)
         && isValidStoreConfig(incoming())
         && incoming().updatedAt == request.time;
@@ -995,7 +1006,8 @@ service cloud.firestore {
         (isSignedIn() && existing().get('ownerId', '') == request.auth.uid)
       );
       allow list: if isAdmin() || (isSignedIn() && resource.data.get('ownerId', '') == request.auth.uid);
-      allow create: if isValidId(assetId)
+      allow create: if isVerifiedUser()
+        && isValidId(assetId)
         && isValidStoreAsset(incoming())
         && incoming().id == assetId
         && incoming().createdAt == request.time
@@ -1007,7 +1019,6 @@ service cloud.firestore {
             incoming().get('ownerId', '') == request.auth.uid
           ) ||
           (
-            isVerifiedUser() &&
             incoming().folder == 'receipts' &&
             incoming().get('ownerId', '') == request.auth.uid &&
             incoming().chunkCount <= 5
