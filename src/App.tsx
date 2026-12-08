@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AppShell } from './components/AppShell';
 import { AuthPage } from './components/AuthPage';
@@ -19,10 +19,12 @@ import { SearchPage } from './components/SearchPage';
 import { SplashScreen } from './components/SplashScreen';
 import { WishlistPage } from './components/WishlistPage';
 import { StoreProvider, useStore } from './context/StoreContext';
+import { AppPage } from './types/store';
 
 const StoreRouter: React.FC = () => {
   const {
     currentPage,
+    selectedProductId,
     clearCart,
     wishlistIds,
     toggleWishlist,
@@ -32,6 +34,15 @@ const StoreRouter: React.FC = () => {
     isRtl,
   } = useStore();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [basePage, setBasePage] = useState<AppPage>(
+    currentPage === 'product' ? 'home' : currentPage
+  );
+
+  useEffect(() => {
+    if (currentPage !== 'product') {
+      setBasePage(currentPage);
+    }
+  }, [currentPage]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setQuotaExceeded(true);
@@ -58,20 +69,18 @@ const StoreRouter: React.FC = () => {
     );
   }
 
-  const renderPage = () => {
-    if (currentPage === 'splash') {
+  const renderPage = (page: AppPage) => {
+    if (page === 'splash') {
       return <SplashScreen />;
     }
     if (!user || needsRegionSelection) {
       return <AuthPage quotaExceeded={quotaExceeded} />;
     }
-    switch (currentPage) {
+    switch (page) {
       case 'home':
         return <HomePage />;
       case 'collections':
         return <CollectionsPage />;
-      case 'product':
-        return <ProductDetailsPage />;
       case 'offer':
         return <OfferDetailsPage />;
       case 'search':
@@ -97,8 +106,11 @@ const StoreRouter: React.FC = () => {
     }
   };
 
+  const showProductOverlay =
+    currentPage === 'product' && Boolean(user) && !needsRegionSelection;
+
   return (
-    <>
+    <LayoutGroup>
       {quotaExceeded && (
         <div className="sticky top-0 z-50 bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-900">
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -126,17 +138,23 @@ const StoreRouter: React.FC = () => {
       <AppShell onHeaderTrash={handleHeaderTrash}>
         <AnimatePresence mode="wait">
           <motion.div
-            key={currentPage}
+            key={basePage}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           >
-            {renderPage()}
+            {renderPage(basePage)}
           </motion.div>
         </AnimatePresence>
+
+        <AnimatePresence>
+          {showProductOverlay && (
+            <ProductDetailsPage key={selectedProductId || 'product-detail'} />
+          )}
+        </AnimatePresence>
       </AppShell>
-    </>
+    </LayoutGroup>
   );
 };
 

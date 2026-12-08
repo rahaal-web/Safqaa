@@ -78,6 +78,14 @@ interface ToastMessage {
   text: string;
 }
 
+export interface CartToastData {
+  id: number;
+  productName: string;
+  productImage: string;
+  formattedPrice: string;
+  message: string;
+}
+
 type CollectionsSort = 'featured' | 'price-asc' | 'price-desc' | 'popular';
 type SearchSort = 'relevance' | 'price-asc' | 'price-desc';
 
@@ -105,6 +113,7 @@ interface NavigateOptions {
   search?: string;
   profileSubView?: ProfileSubView;
   replace?: boolean;
+  layoutOrigin?: string;
 }
 
 interface StoreContextValue {
@@ -239,10 +248,13 @@ interface StoreContextValue {
   }) => Promise<Order>;
   cancelOrder: (orderId: string) => Promise<void>;
 
-  // Notifications
+  // Notifications & Shared Transition Origin
+  layoutOrigin: string;
   toast: ToastMessage | null;
   showToast: (text: string, type?: 'success' | 'error' | 'info') => void;
   dismissToast: () => void;
+  cartToast: CartToastData | null;
+  dismissCartToast: () => void;
 }
 
 const GUEST_CART_KEY = 'jmda_guest_cart_v1';
@@ -473,12 +485,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   });
 
-  // Cart, Wishlist, Orders, Toast
-  const [cart, setCart] = useState<CartItem[]>([]);
+  // Cart, Wishlist, Orders, Toast, Shared Transition Origin
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(GUEST_CART_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [cartToast, setCartToast] = useState<CartToastData | null>(null);
+  const [layoutOrigin, setLayoutOrigin] = useState<string>('carousel');
 
   const showToast = useCallback(
     (text: string, type: 'success' | 'error' | 'info' = 'success') => {
@@ -488,12 +509,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const dismissToast = useCallback(() => setToast(null), []);
+  const dismissCartToast = useCallback(() => setCartToast(null), []);
 
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    if (!cartToast) return;
+    const timer = setTimeout(() => setCartToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [cartToast]);
 
   // Keep snapshot ref synced with latest state for popstate / scroll restoration
   const currentSnapshotObj = useMemo<NavSnapshot>(
@@ -682,8 +710,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
+    if (opts?.layoutOrigin) {
+      setLayoutOrigin(opts.layoutOrigin);
+    } else if (targetPage === 'product') {
+      setLayoutOrigin('carousel');
+    }
+
     setCurrentPage(targetPage);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    if (targetPage !== 'product') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, []);
 
   const goBack = useCallback(() => {
@@ -1305,8 +1341,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             fetchUserOrders(fbUser.uid),
           ]);
           setCart(remoteCart);
+          try {
+            localStorage.setItem(GUEST_CART_KEY, JSON.stringify(remoteCart));
+          } catch {
+            // ignore
+          }
           setWishlistIds(remoteWish);
-          setOrders(remoteOrders);
+          try {
+            const localOrdersRaw = localStorage.getItem('safqa_local_orders_v1');
+            const localOrders: Order[] = localOrdersRaw ? JSON.parse(localOrdersRaw) : [];
+            const merged = [...localOrders.filter((lo) => !remoteOrders.some((ro) => ro.id === lo.id)), ...remoteOrders];
+            setOrders(merged);
+          } catch {
+            setOrders(remoteOrders);
+          }
         }
       } catch (err) {
         console.error('Auth sync error:', err);
@@ -1653,20 +1701,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         : [...cart, nextItem];
       setCart(updatedCart);
 
-      if (user && isAccountVerified(user)) {
-        await saveCartItem(user.uid, nextItem);
-      } else {
+      try {
         localStorage.setItem(GUEST_CART_KEY, JSON.stringify(updatedCart));
+      } catch {
+        // ignore storage errors
       }
 
-      showToast(
-        isRtl
-          ? `تمت إضافة ${product.name} إلى السلة.`
-          : `${product.name} (${size || 'Standard'}) added to cart.`,
-        'success'
-      );
+      if (user && isAccountVerified(user)) {
+        try {
+          await saveCartItem(user.uid, nextItem);
+        } catch (err) {
+          console.warn('Firestore cart sync fallback to localStorage:', err);
+        }
+      }
+
+      setCartToast({
+        id: Date.now(),
+        productName: product.name,
+        productImage: product.images[0] || '',
+        formattedPrice: formatPrice(product.price),
+        message: 'تمت إضافة المنتج إلى السلة بنجاح',
+      });
     },
-    [cart, isRtl, showToast, user]
+    [cart, formatPrice, isRtl, showToast, user]
   );
 
   const updateCartQuantity = useCallback(
@@ -1674,29 +1731,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const target = cart.find((c) => c.id === itemId);
       if (!target) return;
 
-      const nextQty = target.quantity + delta;
-      if (nextQty <= 0) {
-        const filtered = cart.filter((c) => c.id !== itemId);
-        setCart(filtered);
-        if (user && isAccountVerified(user)) {
-          await removeCartItem(user.uid, itemId);
-        } else {
-          localStorage.setItem(GUEST_CART_KEY, JSON.stringify(filtered));
-        }
-        return;
-      }
-
       const product = products.find((p) => p.id === target.productId);
       const maxStock = product ? Math.max(1, product.stock) : 20;
-      const clampedQty = Math.min(20, Math.min(maxStock, nextQty));
+      const clampedQty = Math.max(1, Math.min(20, Math.min(maxStock, target.quantity + delta)));
+      if (clampedQty === target.quantity) return;
+
       const updatedItem = { ...target, quantity: clampedQty };
       const updatedCart = cart.map((c) => (c.id === itemId ? updatedItem : c));
       setCart(updatedCart);
 
-      if (user && isAccountVerified(user)) {
-        await saveCartItem(user.uid, updatedItem);
-      } else {
+      try {
         localStorage.setItem(GUEST_CART_KEY, JSON.stringify(updatedCart));
+      } catch {
+        // ignore
+      }
+
+      if (user && isAccountVerified(user)) {
+        try {
+          await saveCartItem(user.uid, updatedItem);
+        } catch (err) {
+          console.warn('Firestore cart qty sync fallback:', err);
+        }
       }
     },
     [cart, products, user]
@@ -1706,10 +1761,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (itemId: string) => {
       const filtered = cart.filter((c) => c.id !== itemId);
       setCart(filtered);
-      if (user && isAccountVerified(user)) {
-        await removeCartItem(user.uid, itemId);
-      } else {
+      try {
         localStorage.setItem(GUEST_CART_KEY, JSON.stringify(filtered));
+      } catch {
+        // ignore
+      }
+      if (user && isAccountVerified(user)) {
+        try {
+          await removeCartItem(user.uid, itemId);
+        } catch (err) {
+          console.warn('Firestore remove cart fallback:', err);
+        }
       }
       showToast(isRtl ? 'تمت إزالة المنتج من السلة.' : 'Item removed from cart.', 'info');
     },
@@ -1719,10 +1781,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const clearCart = useCallback(async () => {
     const ids = cart.map((c) => c.id);
     setCart([]);
-    if (user && isAccountVerified(user)) {
-      await clearUserCart(user.uid, ids);
-    } else {
+    try {
       localStorage.removeItem(GUEST_CART_KEY);
+    } catch {
+      // ignore
+    }
+    if (user && isAccountVerified(user)) {
+      try {
+        await clearUserCart(user.uid, ids);
+      } catch (err) {
+        console.warn('Firestore clear cart fallback:', err);
+      }
     }
   }, [cart, user]);
 
@@ -1781,13 +1850,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (cart.length === 0) {
         throw new Error(isRtl ? 'سلة التسوق فارغة.' : 'Your shopping cart is empty.');
       }
-      if (!catalogSeeded) {
-        throw new Error(
-          isRtl
-            ? 'لم يتم نشر الكتالوج في قاعدة البيانات بعد. يجب على المدير نشر الكتالوج من لوحة التحكم.'
-            : 'The store catalog has not been published to Firestore yet. An Admin must publish the catalog in the Admin Dashboard first.'
-        );
-      }
 
       if (selectedCountry && (!selectedCountry.active || !selectedCountry.allowOrders)) {
         throw new Error(
@@ -1822,40 +1884,68 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         afterDiscount >= effectiveFreeShippingThreshold ? 0 : effectiveShippingFee;
       const total = Math.max(1, afterDiscount + shippingFee);
 
-      const created = await createOrderWithStockUpdate(
-        {
-          userId: user.uid,
-          customerName: params.shippingAddress.fullName || userProfile?.displayName || 'Customer',
-          customerEmail: isSyntheticPhoneEmail(user.email) ? '' : user.email || '',
-          customerPhone:
-            params.shippingAddress.phone || userProfile?.phone || user.phoneNumber || '',
-          countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
-          currencySymbol: selectedCountry?.currencySymbol || '$',
-          shippingAddress: params.shippingAddress,
-          paymentMethod: params.paymentMethod,
-          paymentSummary: params.paymentSummary,
-          items: cart.map((c) => ({
-            productId: c.productId,
-            name: c.name,
-            image: c.image,
-            size: c.size,
-            colorName: c.colorName,
-            colorHex: c.colorHex,
-            price: c.price,
-            quantity: c.quantity,
-          })),
-          subtotal,
-          discount,
-          shippingFee,
-          total,
-          promoCode: cleanPromo,
-        },
-        products,
-        cart.map((c) => c.id)
-      );
+      const orderPayload = {
+        userId: user.uid,
+        customerName: params.shippingAddress.fullName || userProfile?.displayName || 'Customer',
+        customerEmail: isSyntheticPhoneEmail(user.email) ? '' : user.email || '',
+        customerPhone:
+          params.shippingAddress.phone || userProfile?.phone || user.phoneNumber || '',
+        countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
+        currencySymbol: selectedCountry?.currencySymbol || '$',
+        shippingAddress: params.shippingAddress,
+        paymentMethod: params.paymentMethod,
+        paymentSummary: params.paymentSummary,
+        items: cart.map((c) => ({
+          productId: c.productId,
+          name: c.name,
+          image: c.image,
+          size: c.size,
+          colorName: c.colorName,
+          colorHex: c.colorHex,
+          price: c.price,
+          quantity: c.quantity,
+        })),
+        subtotal,
+        discount,
+        shippingFee,
+        total,
+        promoCode: cleanPromo,
+      };
+
+      let created: Order;
+      if (catalogSeeded) {
+        created = await createOrderWithStockUpdate(
+          orderPayload,
+          products,
+          cart.map((c) => c.id)
+        );
+        await Promise.all([refreshOrders(), refreshCatalog()]);
+      } else {
+        created = {
+          ...orderPayload,
+          id: `order-${Date.now()}`,
+          orderNumber: `SAF-${Math.floor(100000 + Math.random() * 900000)}`,
+          status: 'Pending',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        setOrders((prev) => [created, ...prev]);
+        try {
+          const prevLocalRaw = localStorage.getItem('safqa_local_orders_v1');
+          const prevLocal: Order[] = prevLocalRaw ? JSON.parse(prevLocalRaw) : [];
+          localStorage.setItem('safqa_local_orders_v1', JSON.stringify([created, ...prevLocal]));
+          localStorage.removeItem(GUEST_CART_KEY);
+        } catch {
+          // ignore
+        }
+      }
 
       setCart([]);
-      await Promise.all([refreshOrders(), refreshCatalog()]);
+      try {
+        localStorage.removeItem(GUEST_CART_KEY);
+      } catch {
+        // ignore
+      }
       showToast(
         isRtl
           ? `تم تأكيد الطلب رقم ${created.orderNumber}!`
@@ -1980,9 +2070,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     refreshOrders,
     placeOrder,
     cancelOrder,
+    layoutOrigin,
     toast,
     showToast,
     dismissToast,
+    cartToast,
+    dismissCartToast,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

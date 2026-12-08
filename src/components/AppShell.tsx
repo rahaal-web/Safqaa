@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Heart,
   Home,
@@ -19,10 +21,12 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { useStore } from '../context/StoreContext';
+import { CartToastData, useStore } from '../context/StoreContext';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
+import { LiquidBottomNav } from './LiquidBottomNav';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
+import { SneakerImage } from './SneakerImage';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -50,6 +54,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     storeConfig,
     toast,
     dismissToast,
+    cartToast,
+    dismissCartToast,
   } = useStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -245,9 +251,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             >
               <ShoppingBag className="w-5 h-5" />
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <motion.span
+                  key={cartCount}
+                  initial={{ scale: 0.55 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                  className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                >
                   {cartCount}
-                </span>
+                </motion.span>
               )}
             </button>
 
@@ -339,9 +351,15 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               >
                 <ShoppingBag className="w-4 h-4" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  <motion.span
+                    key={cartCount}
+                    initial={{ scale: 0.55 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                  >
                     {cartCount}
-                  </span>
+                  </motion.span>
                 )}
               </button>
             )}
@@ -510,7 +528,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       )}
 
       {/* Main Content */}
-      <main className="flex-1 pb-24 md:pb-12">{children}</main>
+      <main className="flex-1 pb-28 md:pb-12">{children}</main>
 
       {/* Clean Desktop Footer */}
       <footer className="hidden md:block border-t border-neutral-100 bg-[#FAFAFB] mt-auto">
@@ -594,64 +612,102 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation Bar */}
-      {currentPage !== 'product' && currentPage !== 'checkout' && (
-        <nav
-          aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-neutral-100 px-6 h-16 flex items-center justify-around"
-        >
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            className={`p-2 rounded-xl transition-colors cursor-pointer ${
-              currentPage === 'home' ? 'text-[#DF1B33]' : 'text-neutral-500'
-            }`}
-            aria-label="Home"
-          >
-            <Home className="w-6 h-6" />
-          </button>
+      {/* Mobile Liquid Morphing Bottom Navigation Bar */}
+      {currentPage !== 'product' && currentPage !== 'checkout' && <LiquidBottomNav />}
 
-          <button
-            type="button"
-            onClick={() => navigate('search')}
-            className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors shadow-sm cursor-pointer ${
-              currentPage === 'search' || currentPage === 'collections'
-                ? 'bg-[#DF1B33] text-white'
-                : 'bg-[#111114] text-white'
-            }`}
-            aria-label="Search"
-          >
-            <Search className="w-5 h-5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('wishlist')}
-            className={`relative p-2 rounded-xl transition-colors cursor-pointer ${
-              currentPage === 'wishlist' ? 'text-[#DF1B33]' : 'text-neutral-500'
-            }`}
-            aria-label="Wishlist"
-          >
-            <Heart className={`w-6 h-6 ${currentPage === 'wishlist' ? 'fill-[#DF1B33]' : ''}`} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate(user ? 'profile' : 'auth')}
-            className={`p-2 rounded-xl transition-colors cursor-pointer ${
-              currentPage === 'profile' || currentPage === 'orders'
-                ? 'text-[#DF1B33]'
-                : 'text-neutral-500'
-            }`}
-            aria-label="Profile"
-          >
-            <User className="w-6 h-6" />
-          </button>
-        </nav>
-      )}
+      <CartToastBanner
+        cartToast={cartToast}
+        onDismiss={dismissCartToast}
+        onViewCart={() => {
+          dismissCartToast();
+          navigate('cart');
+        }}
+        isRtl={isRtl}
+      />
 
       <ToastBanner toast={toast} onDismiss={dismissToast} />
     </div>
+  );
+};
+
+const CartToastBanner: React.FC<{
+  cartToast: CartToastData | null;
+  onDismiss: () => void;
+  onViewCart: () => void;
+  isRtl: boolean;
+}> = ({ cartToast, onDismiss, onViewCart, isRtl }) => {
+  return (
+    <AnimatePresence>
+      {cartToast && (
+        <motion.div
+          key={cartToast.id}
+          initial={{ opacity: 0, y: 40, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 28, scale: 0.94 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          className="fixed bottom-24 md:bottom-6 inset-x-4 md:inset-x-auto md:end-6 z-[60] md:w-[410px] pointer-events-none flex justify-center md:justify-end"
+        >
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-auto w-full bg-[#111114] text-white rounded-3xl p-3.5 shadow-[0_18px_44px_rgba(0,0,0,0.28)] border border-white/10 flex items-center gap-3"
+          >
+            {/* Product Thumbnail */}
+            <div className="relative w-12 h-12 rounded-2xl bg-white/10 p-1 shrink-0 flex items-center justify-center overflow-hidden">
+              <SneakerImage
+                src={cartToast.productImage}
+                alt={cartToast.productName}
+                cutout
+                className="w-full h-full object-contain"
+              />
+              <motion.span
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 20, delay: 0.08 }}
+                className="absolute -bottom-0.5 -end-0.5 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-[#111114]"
+              >
+                <Check className="w-3 h-3 stroke-[3]" />
+              </motion.span>
+            </div>
+
+            {/* Product Details & Confirmation */}
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-semibold text-emerald-400 truncate">
+                {cartToast.message}
+              </p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="font-display font-bold text-xs sm:text-sm text-white truncate">
+                  {cartToast.productName}
+                </span>
+                <span className="text-xs font-extrabold text-white/80 tabular-nums shrink-0">
+                  {cartToast.formattedPrice}
+                </span>
+              </div>
+            </div>
+
+            {/* Action & Dismiss */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={onViewCart}
+                className="px-3.5 py-2 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+              >
+                {isRtl ? 'عرض السلة' : 'عرض السلة'}
+              </motion.button>
+              <button
+                type="button"
+                onClick={onDismiss}
+                aria-label="Dismiss notification"
+                className="w-8 h-8 rounded-full hover:bg-white/10 text-white/60 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };
 
@@ -671,7 +727,7 @@ const ToastBanner: React.FC<{
     toast.type === 'success' ? CheckCircle2 : toast.type === 'error' ? AlertCircle : Info;
 
   return (
-    <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-sm w-[calc(100%-2rem)] sm:w-auto">
+    <div className="fixed bottom-24 md:bottom-6 right-4 sm:right-6 z-[60] max-w-sm w-[calc(100%-2rem)] sm:w-auto">
       <div
         role="status"
         className={`flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-sm font-medium ${styles}`}

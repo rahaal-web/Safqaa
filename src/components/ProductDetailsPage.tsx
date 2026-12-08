@@ -1,21 +1,27 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
-  ChevronRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Heart,
   MessageCircle,
   ShoppingBag,
-  Star,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { getProductCardTheme } from '../utils/sneakerCutout';
 import { buildWhatsAppUrl, formatProductWhatsAppMessage } from '../utils/whatsapp';
 import { SneakerImage } from './SneakerImage';
+
+const STANDARD_SHOE_SIZES = ['7', '7.5', '8', '8.5', '9', '9.5', '10', '10.5', '11', '12'];
 
 export const ProductDetailsPage: React.FC = () => {
   const {
     products,
     selectedProductId,
+    layoutOrigin,
     wishlistIds,
     toggleWishlist,
     addToCart,
@@ -37,26 +43,40 @@ export const ProductDetailsPage: React.FC = () => {
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState(
-    product?.sizes?.includes('10') ? '10' : product?.sizes?.[0] || 'Standard'
+    product?.sizes?.includes('10')
+      ? '10'
+      : product?.sizes?.includes('8')
+      ? '8'
+      : product?.sizes?.[0] || 'Standard'
   );
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
-  const [swipeProgress, setSwipeProgress] = useState(0);
+  const [expandedDesc, setExpandedDesc] = useState(false);
   const [adding, setAdding] = useState(false);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const draggingRef = useRef(false);
+  const [addedSuccess, setAddedSuccess] = useState(false);
 
   useEffect(() => {
     if (!product) return;
     setSelectedImageIdx(0);
     setSelectedSize(
-      product.sizes?.includes('10') ? '10' : product.sizes?.[0] || 'Standard'
+      product.sizes?.includes('10')
+        ? '10'
+        : product.sizes?.includes('8')
+        ? '8'
+        : product.sizes?.[0] || 'Standard'
     );
     setSelectedColorIdx(0);
+    setExpandedDesc(false);
+    setAddedSuccess(false);
   }, [product?.id]);
+
+  const productIndex = useMemo(
+    () => Math.max(0, products.findIndex((p) => p.id === product?.id)),
+    [product?.id, products]
+  );
 
   if (!product) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-4">
+      <div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center p-6 text-center space-y-4">
         <p className="font-display font-bold text-xl">{t.product.notFound}</p>
         <button
           type="button"
@@ -76,6 +96,7 @@ export const ProductDetailsPage: React.FC = () => {
       : [{ name: isRtl ? 'افتراضي' : 'Default', hex: '#111114' }];
   const activeColor = safeColors[selectedColorIdx] || safeColors[0];
   const safeSizes = product.sizes && product.sizes.length > 0 ? product.sizes : ['Standard'];
+
   const customTypeDef =
     (product.attributes?.customTypeId
       ? storeConfig.productTypes?.find((pt) => pt.id === product.attributes?.customTypeId)
@@ -83,38 +104,52 @@ export const ProductDetailsPage: React.FC = () => {
   const isFootwear = customTypeDef
     ? customTypeDef.baseType === 'shoes'
     : !product.productType || product.productType === 'shoes';
-  const optionLabelText =
-    (isRtl ? customTypeDef?.optionLabelAr : customTypeDef?.optionLabelEn)?.trim() ||
-    t.product.size;
 
-  const triggerAddToCart = async (goToCart = false) => {
+  const displayedSizes = useMemo(() => {
+    if (!isFootwear) return safeSizes;
+    const merged = Array.from(new Set([...STANDARD_SHOE_SIZES, ...safeSizes]));
+    return merged.sort((a, b) => {
+      const na = parseFloat(a);
+      const nb = parseFloat(b);
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+      return a.localeCompare(b);
+    });
+  }, [isFootwear, safeSizes]);
+
+  // Style/color thumbnails (3+ thumbnails matching reference design)
+  const styleThumbnails = useMemo(() => {
+    const imgs = product.images.length > 0 ? product.images : [''];
+    const count = Math.max(imgs.length, Math.min(3, safeColors.length));
+    return Array.from({ length: count }).map((_, idx) => ({
+      idx,
+      image: imgs[idx % imgs.length],
+      colorIdx: idx % safeColors.length,
+      color: safeColors[idx % safeColors.length],
+    }));
+  }, [product.images, safeColors]);
+
+  // Active theme color dynamically updates when selecting thumbnail or color
+  const activeTheme = getProductCardTheme(
+    product,
+    productIndex,
+    selectedColorIdx === 0 && selectedImageIdx === 0 ? undefined : activeColor?.hex
+  );
+
+  const handleSelectThumbnail = (thumb: { idx: number; colorIdx: number }) => {
+    setSelectedImageIdx(thumb.idx % Math.max(1, product.images.length));
+    setSelectedColorIdx(thumb.colorIdx);
+  };
+
+  const handleAddToBag = async () => {
     if (adding || product.stock <= 0) return;
     setAdding(true);
     try {
       await addToCart(product, selectedSize || safeSizes[0], activeColor, 1);
-      if (goToCart) {
-        navigate('cart');
-      }
+      setAddedSuccess(true);
+      setTimeout(() => setAddedSuccess(false), 1600);
     } finally {
       setAdding(false);
-      setSwipeProgress(0);
     }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!draggingRef.current || !trackRef.current) return;
-    const rect = trackRef.current.getBoundingClientRect();
-    const pct = Math.min(1, Math.max(0, (e.clientX - rect.left - 24) / (rect.width - 56)));
-    setSwipeProgress(pct);
-    if (pct >= 0.85) {
-      draggingRef.current = false;
-      void triggerAddToCart(false);
-    }
-  };
-
-  const handlePointerUp = () => {
-    draggingRef.current = false;
-    setSwipeProgress(0);
   };
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
@@ -141,6 +176,7 @@ export const ProductDetailsPage: React.FC = () => {
       addressSummary,
     })
   );
+
   const attrs = product.attributes || {};
   const specRows = [
     { label: t.product.material, value: attrs.material },
@@ -152,347 +188,416 @@ export const ProductDetailsPage: React.FC = () => {
     { label: t.product.specs, value: attrs.specs },
   ].filter((r) => Boolean(r.value && String(r.value).trim()));
 
+  const origin = layoutOrigin || 'carousel';
+  const activeImgSrc = product.images[selectedImageIdx] || product.images[0] || '';
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
-      <div className="flex items-center justify-between mb-5">
-        <button
-          type="button"
-          onClick={goBack}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
-        >
-          <BackIcon className="w-4 h-4" />
-          <span>{t.product.back}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('cart')}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F5F5F7] text-sm font-semibold text-[#111114] cursor-pointer"
-        >
-          <ShoppingBag className="w-4 h-4" />
-          <span className="tabular-nums">
-            {t.product.bag} ({cartCount})
-          </span>
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Mobile Title */}
-        <div className="lg:hidden flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 mb-0.5">
-              <span>{getCategoryLabel(product.categoryId || product.category)}</span>
-              {product.brand && <span>· {product.brand}</span>}
-              {product.sku && <span className="font-mono">· {product.sku}</span>}
-            </div>
-            <h1 className="font-display font-extrabold text-2xl text-[#111114] truncate">
-              {product.name}
-            </h1>
-            <p className="text-xs text-neutral-500">{product.subtitle}</p>
-          </div>
-          <div className="flex items-center gap-1 text-xs font-semibold text-neutral-700 shrink-0">
-            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-            <span className="tabular-nums">{product.rating || 4.8}</span>
-          </div>
-        </div>
-
-        {/* Left/Center Visual Stage */}
-        <div className="lg:col-span-7 bg-[#F5F5F7] rounded-3xl p-4 sm:p-6 relative">
-          <div className="grid grid-cols-[auto_1fr_auto] gap-3 sm:gap-5 items-center">
-            {safeSizes.length > 0 && !(safeSizes.length === 1 && safeSizes[0] === 'Standard') ? (
-              <div className="flex flex-col items-center gap-2 z-10">
-                <span className="text-[11px] font-semibold text-neutral-500 mb-1 text-center">
-                  {optionLabelText}
-                </span>
-                {safeSizes.slice(0, 6).map((sz) => {
-                  const active = selectedSize === sz;
-                  return (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => setSelectedSize(sz)}
-                      className={`min-w-[40px] px-2 h-9 rounded-xl text-xs font-bold tabular-nums transition-all cursor-pointer ${
-                        active
-                          ? 'bg-[#111114] text-white shadow-md scale-105'
-                          : 'bg-white text-[#111114] border border-neutral-200 hover:border-neutral-400'
-                      }`}
-                    >
-                      {sz}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div />
-            )}
-
-            <div className="aspect-[4/3] w-full flex items-center justify-center overflow-hidden rounded-2xl">
-              <SneakerImage
-                src={product.images[selectedImageIdx] || product.images[0] || ''}
-                alt={`${product.name} — ${activeColor?.name}`}
-                fallbackLabel={product.name}
-                className={`w-full h-full object-contain ${
-                  isFootwear ? '-rotate-6 hover:rotate-0' : ''
-                } transition-transform duration-300`}
+    <motion.div
+      initial={{ opacity: 0.98 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.35 }}
+      className="fixed inset-0 z-50 bg-white overflow-y-auto"
+    >
+      <div className="min-h-screen w-full max-w-5xl mx-auto md:py-6 md:px-6 flex flex-col">
+        <div className="flex-1 bg-white md:rounded-[36px] md:shadow-2xl md:border md:border-neutral-100 overflow-hidden flex flex-col lg:grid lg:grid-cols-12">
+          {/* Colorful Curved Hero Section (Morphs from Card Background) */}
+          <div className="relative lg:col-span-6 min-h-[340px] sm:min-h-[410px] lg:min-h-[600px] flex flex-col justify-between overflow-visible pb-6">
+            {/* Shared-Element Morphing Curved Background */}
+            <motion.div
+              layoutId={`${origin}-bg-${product.id}`}
+              animate={{ background: activeTheme.bgGradient }}
+              transition={{
+                type: 'spring',
+                stiffness: 210,
+                damping: 25,
+                mass: 0.9,
+              }}
+              style={{
+                borderBottomLeftRadius: '54% 36%',
+                borderBottomRightRadius: '54% 36%',
+              }}
+              className="absolute inset-x-0 top-0 h-[88%] lg:h-full lg:rounded-b-none lg:rounded-e-[44px] shadow-[0_20px_50px_-15px_rgba(0,0,0,0.2)] overflow-hidden"
+            >
+              {/* Soft Studio Radial Lighting */}
+              <div
+                className="absolute -top-24 -end-20 w-72 h-72 rounded-full bg-white/15 blur-3xl pointer-events-none"
+                aria-hidden="true"
               />
-            </div>
+              <div
+                className="absolute bottom-4 start-1/2 -translate-x-1/2 w-64 h-32 rounded-full bg-black/10 blur-2xl pointer-events-none"
+                aria-hidden="true"
+              />
+            </motion.div>
 
-            <div className="flex flex-col items-center justify-between self-stretch py-2 z-10">
-              <div className="flex flex-col items-center gap-1.5">
-                <span className="text-xs font-semibold text-neutral-500">{t.product.fav}</span>
-                <button
-                  type="button"
-                  onClick={() => toggleWishlist(product.id)}
-                  aria-label="Toggle wishlist"
-                  className="w-10 h-10 rounded-xl bg-white border border-neutral-200 flex items-center justify-center shadow-xs hover:border-[#DF1B33] cursor-pointer"
-                >
-                  <Heart
-                    className={`w-4 h-4 ${
-                      isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-[#111114]'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <div className="flex flex-col items-center gap-2 mt-6">
-                {safeColors.map((col, idx) => {
-                  const active = idx === selectedColorIdx;
-                  return (
-                    <button
-                      key={`${col.name}-${idx}`}
-                      type="button"
-                      onClick={() => setSelectedColorIdx(idx)}
-                      title={col.name}
-                      aria-label={`Color ${col.name}`}
-                      className={`w-8 h-8 rounded-xl bg-white border flex items-center justify-center transition-all cursor-pointer ${
-                        active
-                          ? 'border-[#111114] ring-2 ring-[#111114]/20 scale-105'
-                          : 'border-neutral-200 hover:border-neutral-400'
-                      }`}
-                    >
-                      <span
-                        className="w-3.5 h-3.5 rounded-full border border-black/10"
-                        style={{ backgroundColor: col.hex }}
-                      />
-                    </button>
-                  );
-                })}
-                <span className="text-[11px] font-medium text-neutral-500 mt-0.5">
-                  {t.product.color}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {product.images.length > 1 && (
-            <div className="flex items-center justify-center gap-3 mt-5 pt-4 border-t border-neutral-200/70">
-              {product.images.map((img, idx) => (
-                <button
-                  key={`${img}-${idx}`}
-                  type="button"
-                  onClick={() => setSelectedImageIdx(idx)}
-                  className={`w-16 h-12 rounded-xl overflow-hidden border-2 transition-all cursor-pointer bg-white ${
-                    idx === selectedImageIdx
-                      ? 'border-[#DF1B33] shadow-sm'
-                      : 'border-transparent opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <SneakerImage
-                    src={img}
-                    alt={`${product.name} angle ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Right Purchase Module */}
-        <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-100 shadow-[0_10px_30px_rgba(0,0,0,0.04)] space-y-5">
-          <div className="hidden lg:block space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-neutral-500">
-              <span>
-                {getCategoryLabel(product.categoryId || product.category)}
-                {product.subcategory && product.subcategory !== product.category
-                  ? ` · ${product.subcategory}`
-                  : ''}{' '}
-                ·{' '}
-                {product.stock > 0 ? `${product.stock} ${t.product.inStock}` : t.product.soldOut}
-              </span>
-              <span className="inline-flex items-center gap-1 font-semibold text-neutral-700">
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                {product.rating || 4.8}
-              </span>
-            </div>
-            <h1 className="font-display font-extrabold text-3xl text-[#111114] tracking-tight">
-              {product.name}
-            </h1>
-            <p className="text-sm text-neutral-500">{product.subtitle}</p>
-            {(product.brand || product.sku) && (
-              <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-neutral-500">
-                {product.brand && (
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#F5F5F7] font-semibold text-[#111114]">
-                    {t.product.brand}: {product.brand}
-                  </span>
-                )}
-                {product.sku && (
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#F5F5F7] font-mono">
-                    {t.product.sku}: {product.sku}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between bg-[#F5F5F7] rounded-2xl px-4 py-3 text-sm">
-            <div>
-              <span className="text-xs text-neutral-500 block">{t.product.selectedVariant}</span>
-              <span className="font-semibold text-[#111114]">
-                {isFootwear ? `US ${selectedSize}` : selectedSize} · {activeColor?.name}
-              </span>
-            </div>
-            <div className="text-end">
-              <span className="text-xs text-neutral-500 block">{t.product.availability}</span>
-              <span
-                className={`text-xs font-semibold ${
-                  product.stock > 0 ? 'text-emerald-700' : 'text-[#DF1B33]'
-                }`}
+            {/* Top Hero Navigation Bar (Back Left, Heart + Bag Right) */}
+            <motion.div
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.12 }}
+              className="relative z-20 flex items-center justify-between px-5 pt-5 sm:px-7 sm:pt-7"
+            >
+              <motion.button
+                type="button"
+                onClick={goBack}
+                whileTap={{ scale: 0.88 }}
+                aria-label={t.product.back}
+                className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
               >
-                {product.stock > 0
-                  ? product.availability === 'preorder'
-                    ? t.product.preorder
-                    : t.product.readyToShip
-                  : t.product.soldOut}
-              </span>
-            </div>
+                <BackIcon className="w-5 h-5" />
+              </motion.button>
+
+              <div className="flex items-center gap-2.5">
+                <motion.button
+                  type="button"
+                  onClick={() => navigate('cart')}
+                  whileTap={{ scale: 0.9 }}
+                  aria-label={t.nav.cart}
+                  className="relative w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
+                >
+                  <ShoppingBag className="w-5 h-5" />
+                  {cartCount > 0 && (
+                    <motion.span
+                      key={cartCount}
+                      initial={{ scale: 0.5 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                      className="absolute -top-1 -end-1 min-w-[19px] h-[19px] px-1 rounded-full bg-[#111114] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                    >
+                      {cartCount}
+                    </motion.span>
+                  )}
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  onClick={() => void toggleWishlist(product.id)}
+                  whileTap={{ scale: 0.84 }}
+                  aria-label="Toggle favorite"
+                  className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
+                >
+                  <motion.div
+                    animate={isWishlisted ? { scale: [1, 1.3, 1] } : { scale: 1 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <Heart
+                      className={`w-5 h-5 ${
+                        isWishlisted ? 'fill-white text-white' : 'text-white'
+                      }`}
+                    />
+                  </motion.div>
+                </motion.button>
+              </div>
+            </motion.div>
+
+            {/* Centered Large Sneaker Image with Shared-Element Morph */}
+            <motion.div
+              layoutId={`${origin}-img-${product.id}`}
+              transition={{
+                type: 'spring',
+                stiffness: 200,
+                damping: 24,
+                mass: 0.9,
+              }}
+              className="relative z-20 flex-1 flex items-center justify-center px-6 py-2 sm:py-4"
+            >
+              <div className="relative w-full max-w-[360px] sm:max-w-[420px] aspect-[4/3] flex items-center justify-center">
+                {/* Realistic Grounded Shadow */}
+                <div
+                  className="absolute bottom-2 w-[74%] h-7 bg-black/30 blur-xl rounded-full pointer-events-none"
+                  aria-hidden="true"
+                />
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`${activeImgSrc}-${selectedColorIdx}`}
+                    initial={{ opacity: 0, scale: 0.92, rotate: -10 }}
+                    animate={{ opacity: 1, scale: 1, rotate: -6 }}
+                    exit={{ opacity: 0, scale: 0.94, rotate: -2 }}
+                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                    className="w-full h-full flex items-center justify-center"
+                  >
+                    <SneakerImage
+                      src={activeImgSrc}
+                      alt={`${product.name} — ${activeColor?.name}`}
+                      fallbackLabel={product.name}
+                      cutout
+                      className="w-full h-full object-contain select-none"
+                      style={{
+                        filter: 'drop-shadow(0 26px 26px rgba(0, 0, 0, 0.32))',
+                      }}
+                    />
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </motion.div>
           </div>
 
-          {safeSizes.length > 6 && (
-            <div className="space-y-2">
-              <span className="text-xs font-semibold text-neutral-500">{t.product.allSizes}</span>
-              <div className="flex flex-wrap gap-2">
-                {safeSizes.map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => setSelectedSize(sz)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold tabular-nums cursor-pointer ${
-                      selectedSize === sz
-                        ? 'bg-[#111114] text-white'
-                        : 'bg-[#F5F5F7] text-[#111114]'
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <p className="text-sm text-neutral-600 leading-relaxed">{product.description}</p>
-
-          {/* Dynamic Product-Type Attributes / Specifications */}
-          {specRows.length > 0 && (
-            <div className="rounded-2xl border border-neutral-100 bg-[#FAFAFB] p-4 space-y-2">
-              <h2 className="text-xs font-bold text-[#111114] uppercase tracking-wider">
-                {t.product.specs}
-              </h2>
-              <div className="divide-y divide-neutral-200/60 text-xs">
-                {specRows.map((row) => (
-                  <div key={row.label} className="py-1.5 flex items-center justify-between gap-4">
-                    <span className="text-neutral-500">{row.label}</span>
-                    <span className="font-semibold text-[#111114] text-end">{row.value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="pt-2 space-y-4">
-            <div className="flex items-baseline justify-between">
-              <div>
-                <div className="flex items-baseline gap-2.5">
-                  <span className="font-display font-extrabold text-3xl text-[#111114] tabular-nums">
-                    {formatPrice(product.price)}
+          {/* White Product Details Section Revealing Smoothly From Bottom */}
+          <motion.div
+            initial={{ opacity: 0, y: 52 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 40 }}
+            transition={{
+              type: 'spring',
+              stiffness: 220,
+              damping: 26,
+              delay: 0.06,
+            }}
+            className="lg:col-span-6 px-5 sm:px-8 pb-8 pt-1 lg:pt-8 flex flex-col justify-between gap-6"
+          >
+            <div className="space-y-5">
+              {/* Product Name + Colored Price */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
+                  <span>
+                    {getCategoryLabel(product.categoryId || product.category)}
+                    {product.brand ? ` · ${product.brand}` : ''}
                   </span>
+                  <span className="tabular-nums">
+                    {product.stock > 0
+                      ? `${product.stock} ${t.product.inStock}`
+                      : t.product.soldOut}
+                  </span>
+                </div>
+
+                <motion.h1
+                  layoutId={`${origin}-title-${product.id}`}
+                  transition={{ type: 'spring', stiffness: 220, damping: 26 }}
+                  className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114] tracking-tight"
+                >
+                  {product.name}
+                </motion.h1>
+
+                <div className="flex items-baseline gap-3">
+                  <motion.span
+                    layoutId={`${origin}-price-${product.id}`}
+                    style={{ color: activeTheme.accent }}
+                    transition={{ type: 'spring', stiffness: 220, damping: 26 }}
+                    className="font-display font-extrabold text-2xl tabular-nums"
+                  >
+                    {formatPrice(product.price)}
+                  </motion.span>
                   {product.compareAtPrice && product.compareAtPrice > product.price && (
-                    <span className="text-base text-neutral-400 line-through tabular-nums">
+                    <span className="text-sm text-neutral-400 line-through tabular-nums">
                       {formatPrice(product.compareAtPrice)}
                     </span>
                   )}
                 </div>
-                <span className="text-xs text-neutral-400">{t.product.price}</span>
               </div>
-              <button
+
+              {/* Short Description with Inline MORE Toggle */}
+              <div className="space-y-2">
+                <div className="flex items-end justify-between gap-3">
+                  <p
+                    className={`text-sm text-neutral-500 leading-relaxed flex-1 ${
+                      expandedDesc ? '' : 'line-clamp-2'
+                    }`}
+                  >
+                    {product.description}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedDesc((v) => !v)}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#111114] hover:text-[#DF1B33] shrink-0 pb-0.5 cursor-pointer"
+                  >
+                    <span>
+                      {expandedDesc
+                        ? isRtl
+                          ? 'أقل'
+                          : 'LESS'
+                        : isRtl
+                        ? 'المزيد'
+                        : 'MORE'}
+                    </span>
+                    {expandedDesc ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                <AnimatePresence>
+                  {expandedDesc && specRows.length > 0 && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.25 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="rounded-2xl border border-neutral-100 bg-[#FAFAFB] p-3.5 mt-2 space-y-1.5 text-xs">
+                        {specRows.map((row) => (
+                          <div
+                            key={row.label}
+                            className="flex items-center justify-between gap-4 py-1 border-b last:border-b-0 border-neutral-200/50"
+                          >
+                            <span className="text-neutral-500">{row.label}</span>
+                            <span className="font-semibold text-[#111114] text-end">
+                              {row.value}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 3+ Color / Style Thumbnails */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
+                  {styleThumbnails.map((thumb) => {
+                    const isSelected =
+                      selectedImageIdx === thumb.idx % Math.max(1, product.images.length) &&
+                      selectedColorIdx === thumb.colorIdx;
+                    const thumbTheme = getProductCardTheme(
+                      product,
+                      productIndex,
+                      thumb.idx === 0 && thumb.colorIdx === 0 ? undefined : thumb.color?.hex
+                    );
+                    return (
+                      <motion.button
+                        key={`${thumb.idx}-${thumb.colorIdx}`}
+                        type="button"
+                        whileTap={{ scale: 0.94 }}
+                        onClick={() => handleSelectThumbnail(thumb)}
+                        aria-label={`Select ${thumb.color?.name || 'style'} thumbnail`}
+                        style={{
+                          borderColor: isSelected ? thumbTheme.accent : 'transparent',
+                        }}
+                        className={`relative w-[72px] h-[54px] rounded-2xl bg-[#F5F5F7] p-1.5 border-2 flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                          isSelected ? 'shadow-sm scale-[1.03]' : 'opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <SneakerImage
+                          src={thumb.image}
+                          alt={`${product.name} ${thumb.color?.name || ''}`}
+                          cutout
+                          className="w-full h-full object-contain"
+                        />
+                        <span
+                          className="absolute bottom-1 end-1 w-2.5 h-2.5 rounded-full border border-white shadow-xs"
+                          style={{ backgroundColor: thumb.color?.hex || '#111114' }}
+                        />
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Size Selector Grid */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-display font-bold text-sm text-[#111114]">
+                    {isFootwear ? (isRtl ? 'المقاس' : 'Size') : t.product.size}
+                  </span>
+                  <span className="text-xs font-semibold text-neutral-400">
+                    {isFootwear ? `US ${selectedSize}` : selectedSize} · {activeColor?.name}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-5 gap-2">
+                  {displayedSizes.map((sz) => {
+                    const isAvailable = safeSizes.includes(sz) && product.stock > 0;
+                    const isSelected = selectedSize === sz;
+                    return (
+                      <motion.button
+                        key={sz}
+                        type="button"
+                        disabled={!isAvailable}
+                        onClick={() => isAvailable && setSelectedSize(sz)}
+                        whileTap={isAvailable ? { scale: 0.94 } : undefined}
+                        className={`relative h-11 rounded-xl text-xs sm:text-sm font-bold tabular-nums flex items-center justify-center transition-colors ${
+                          !isAvailable
+                            ? 'border border-neutral-100 bg-neutral-50 text-neutral-300 opacity-50 cursor-not-allowed'
+                            : isSelected
+                            ? 'text-[#111114] cursor-pointer'
+                            : 'border border-neutral-200 bg-white text-[#111114] hover:border-neutral-400 cursor-pointer'
+                        }`}
+                      >
+                        {isSelected && (
+                          <motion.span
+                            layoutId="pdp-active-size-border"
+                            transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                            className="absolute inset-0 rounded-xl border-2 border-[#111114] bg-neutral-100/70 pointer-events-none"
+                          />
+                        )}
+                        <span className="relative z-10">{sz}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Action Bar: Full-Width Dark Add to Bag + Optional WhatsApp */}
+            <div className="pt-2 space-y-2.5">
+              <motion.button
                 type="button"
                 disabled={product.stock <= 0 || adding}
-                onClick={() => triggerAddToCart(true)}
-                className="text-xs font-semibold text-[#DF1B33] hover:underline cursor-pointer disabled:opacity-40"
+                onClick={() => void handleAddToBag()}
+                whileTap={product.stock > 0 ? { scale: 0.97 } : undefined}
+                transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                className={`w-full h-14 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-lg transition-colors cursor-pointer ${
+                  product.stock <= 0
+                    ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed shadow-none'
+                    : addedSuccess
+                    ? 'bg-emerald-600 text-white shadow-emerald-600/25'
+                    : 'bg-[#111114] hover:bg-[#1F1F25] text-white shadow-black/15'
+                }`}
               >
-                {t.product.buyNow}
-              </button>
-            </div>
+                <AnimatePresence mode="wait" initial={false}>
+                  {addedSuccess ? (
+                    <motion.span
+                      key="added"
+                      initial={{ scale: 0.7, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.8, opacity: 0 }}
+                      transition={{ type: 'spring', stiffness: 460, damping: 22 }}
+                      className="flex items-center gap-2"
+                    >
+                      <Check className="w-5 h-5 stroke-[2.5]" />
+                      <span>{isRtl ? 'تمت الإضافة للسلة' : 'Added to Bag'}</span>
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="add"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="flex items-center gap-2"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>
+                        {product.stock <= 0
+                          ? t.product.outOfStockBtn
+                          : adding
+                          ? t.product.adding
+                          : isRtl
+                          ? 'أضف إلى الحقيبة'
+                          : 'Add to Bag'}
+                      </span>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
 
-            <div
-              ref={trackRef}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerLeave={handlePointerUp}
-              onClick={() => triggerAddToCart(false)}
-              role="button"
-              tabIndex={0}
-              dir="ltr"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  void triggerAddToCart(false);
-                }
-              }}
-              aria-label={t.product.addToCart}
-              className={`relative h-14 rounded-full bg-[#111114] text-white flex items-center justify-center px-4 select-none overflow-hidden cursor-pointer transition-colors hover:bg-[#1C1C22] ${
-                product.stock <= 0 ? 'opacity-50 pointer-events-none' : ''
-              }`}
-            >
-              <div
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  draggingRef.current = true;
-                }}
-                style={{
-                  transform: `translateX(${swipeProgress * 180}px)`,
-                }}
-                className="absolute left-2 w-10 h-10 rounded-full bg-[#DF1B33] flex items-center justify-center text-white shadow-md transition-transform duration-75"
-              >
-                <ShoppingBag className="w-4 h-4" />
-              </div>
-              <span className="font-semibold text-sm flex items-center gap-1.5 pl-8">
-                <span>
-                  {product.stock <= 0
-                    ? t.product.outOfStockBtn
-                    : adding
-                    ? t.product.adding
-                    : t.product.addToCart}
-                </span>
-                <ChevronRight className="w-4 h-4 opacity-70" />
-                <ChevronRight className="w-4 h-4 -ml-3 opacity-85" />
-                <ChevronRight className="w-4 h-4 -ml-3" />
-              </span>
+              {whatsappUrl && product.stock > 0 && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-11 rounded-2xl bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#15803D] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>{t.whatsapp.orderProduct}</span>
+                </a>
+              )}
             </div>
-
-            {whatsappUrl && product.stock > 0 && (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full h-12 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>{t.whatsapp.orderProduct}</span>
-              </a>
-            )}
-          </div>
+          </motion.div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 };

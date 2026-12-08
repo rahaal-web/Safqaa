@@ -16,6 +16,7 @@ import { Category, HomeSectionId } from '../types/store';
 import { renderCategoryIcon } from '../utils/categoryIcons';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
+import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
 import { SneakerImage } from './SneakerImage';
 
 const CategoryCardVisual: React.FC<{ cat: Category }> = ({ cat }) => {
@@ -164,6 +165,16 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
 
+            {/* Nike-Style Interactive Colored Sneaker Carousel */}
+            {activeProducts.length > 0 && (
+              <div className="mb-6">
+                <SneakerCarouselShowcase
+                  products={activeProducts.slice(0, 8)}
+                  originId="home-carousel"
+                />
+              </div>
+            )}
+
             <div className="bg-[#F5F5F7] rounded-3xl p-6 sm:p-10 relative overflow-hidden">
               <AnimatePresence mode="wait">
                 <motion.div
@@ -199,7 +210,10 @@ export const HomePage: React.FC = () => {
                         type="button"
                         onClick={() => {
                           if (heroProduct) {
-                            navigate('product', { productId: heroProduct.id });
+                            navigate('product', {
+                              productId: heroProduct.id,
+                              layoutOrigin: 'home-carousel',
+                            });
                           } else if (currentOffer) {
                             navigate('offer', { offerId: currentOffer.id });
                           } else {
@@ -241,7 +255,10 @@ export const HomePage: React.FC = () => {
                       if (currentOffer) {
                         navigate('offer', { offerId: currentOffer.id });
                       } else if (heroProduct) {
-                        navigate('product', { productId: heroProduct.id });
+                        navigate('product', {
+                          productId: heroProduct.id,
+                          layoutOrigin: 'home-carousel',
+                        });
                       }
                     }}
                     className="flex items-center justify-center cursor-pointer"
@@ -251,6 +268,7 @@ export const HomePage: React.FC = () => {
                         src={currentOffer?.bannerImage || heroProduct?.images[0] || ''}
                         alt={currentOffer?.title || 'Safqa Featured Offer'}
                         fallbackLabel={currentOffer?.title || 'Safqa'}
+                        cutout
                         className="w-full h-full object-contain -rotate-6 hover:rotate-0 transition-transform duration-300"
                       />
                     </div>
@@ -422,7 +440,7 @@ export const HomePage: React.FC = () => {
             ) : (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
                 {latestProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard key={product.id} product={product} originId="home-latest" />
                 ))}
               </div>
             )}
@@ -451,7 +469,7 @@ export const HomePage: React.FC = () => {
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               {bestSellers.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard key={product.id} product={product} originId="home-bestsellers" />
               ))}
             </div>
           </section>
@@ -479,7 +497,7 @@ export const HomePage: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               {featuredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
+                <ProductCard key={product.id} product={product} originId="home-featured" />
               ))}
             </div>
           </section>
@@ -525,7 +543,11 @@ export const HomePage: React.FC = () => {
                   </div>
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
                     {catProducts.map((product) => (
-                      <ProductCard key={product.id} product={product} />
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        originId={`home-shelf-${cat.id}`}
+                      />
                     ))}
                   </div>
                 </section>

@@ -1,6 +1,7 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, Heart, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Heart, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { QuickAddButton } from './QuickAddButton';
 import { SneakerImage } from './SneakerImage';
 
 export const WishlistPage: React.FC = () => {
@@ -8,7 +9,6 @@ export const WishlistPage: React.FC = () => {
     products,
     wishlistIds,
     toggleWishlist,
-    addToCart,
     formatPrice,
     navigate,
     goBack,
@@ -135,18 +135,12 @@ export const WishlistPage: React.FC = () => {
                     <span className="font-display font-extrabold text-base sm:text-lg text-[#111114] tabular-nums">
                       {formatPrice(product.price)}
                     </span>
-                    <button
-                      type="button"
-                      disabled={product.stock <= 0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void addToCart(product, defaultSize, defaultColor, 1);
-                      }}
-                      aria-label={`Add ${product.name} to cart`}
-                      className="w-9 h-9 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] hover:bg-[#DF1B33] hover:text-white hover:border-[#DF1B33] transition-colors cursor-pointer disabled:opacity-40"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
+                    <QuickAddButton
+                      product={product}
+                      size={defaultSize}
+                      color={defaultColor}
+                      variant="light"
+                    />
                   </div>
                 </div>
               </div>

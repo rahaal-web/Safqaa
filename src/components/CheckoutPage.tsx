@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -18,7 +19,7 @@ import {
   isSyntheticPhoneEmail,
 } from '../utils/whatsapp';
 import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
-import { SwipeToOrder } from './SwipeToOrder';
+import { SneakerImage } from './SneakerImage';
 
 interface CheckoutPageProps {
   quotaExceeded?: boolean;
@@ -116,10 +117,20 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     );
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
-        <div className="bg-white rounded-3xl p-8 border border-neutral-100 shadow-[0_12px_36px_rgba(0,0,0,0.06)] text-center space-y-5">
-          <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.94, y: 18 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+          className="bg-white rounded-3xl p-8 border border-neutral-100 shadow-[0_12px_36px_rgba(0,0,0,0.06)] text-center space-y-5"
+        >
+          <motion.div
+            initial={{ scale: 0, rotate: -20 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.08 }}
+            className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center"
+          >
             <CheckCircle2 className="w-8 h-8" />
-          </div>
+          </motion.div>
           <div>
             <h1 className="font-display font-extrabold text-2xl text-[#111114]">
               {t.checkout.confirmedTitle} · {confirmedOrder.orderNumber}
@@ -180,7 +191,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
               {t.checkout.continueShopping}
             </button>
           </div>
-        </div>
+        </motion.div>
       </div>
     );
   }
@@ -750,11 +761,41 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           </section>
         </div>
 
-        {/* Right Column: Order Summary & Interactive Swipe to Order */}
+        {/* Right Column: Itemized Order Summary & Confirm Order */}
         <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-100 shadow-[0_8px_30px_rgba(0,0,0,0.05)] space-y-5">
           <h2 className="font-display font-bold text-lg text-[#111114]">
             {t.cart.orderSummary}
           </h2>
+
+          {/* Itemized Product Summary */}
+          <div className="space-y-2.5 max-h-56 overflow-y-auto pe-1">
+            {cart.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#FAFAFB] border border-neutral-100"
+              >
+                <div className="w-12 h-10 rounded-xl bg-white p-1 shrink-0 flex items-center justify-center">
+                  <SneakerImage
+                    src={item.image}
+                    alt={item.name}
+                    cutout
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-display font-bold text-xs text-[#111114] truncate">
+                    {item.name}
+                  </p>
+                  <p className="text-[11px] text-neutral-500 truncate tabular-nums">
+                    {item.size} · {item.colorName} × {item.quantity}
+                  </p>
+                </div>
+                <span className="font-display font-bold text-xs text-[#111114] tabular-nums shrink-0">
+                  {formatPrice(item.price * item.quantity)}
+                </span>
+              </div>
+            ))}
+          </div>
 
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -817,16 +858,30 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             </div>
           </div>
 
-          <SwipeToOrder
-            label={t.checkout.placeOrder}
-            hint={t.checkout.swipeHint}
-            confirmingLabel={t.checkout.confirming}
-            confirmedLabel={t.checkout.confirmedSwipe}
-            disabled={countryOrdersDisabled || belowMinimum || !withinZone}
-            submitting={submitting}
-            onValidateBeforeConfirm={validateBeforeSwipe}
-            onConfirm={executeOrderConfirmation}
-          />
+          <motion.button
+            type="button"
+            disabled={countryOrdersDisabled || belowMinimum || !withinZone || submitting}
+            whileTap={
+              countryOrdersDisabled || belowMinimum || !withinZone || submitting
+                ? undefined
+                : { scale: 0.97 }
+            }
+            onClick={() => void executeOrderConfirmation()}
+            className={`w-full py-4 px-6 rounded-full font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer ${
+              countryOrdersDisabled || belowMinimum || !withinZone
+                ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed shadow-none'
+                : 'bg-[#DF1B33] hover:bg-[#C21429] text-white shadow-[#DF1B33]/25'
+            }`}
+          >
+            {submitting ? (
+              <>
+                <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                <span>{t.checkout.confirming}</span>
+              </>
+            ) : (
+              <span>{t.checkout.placeOrder}</span>
+            )}
+          </motion.button>
 
           <a
             href={
