@@ -92,6 +92,8 @@ export interface Product {
   updatedAt?: unknown;
 }
 
+export type CategoryDesignVariant = 'layout_1' | 'layout_2' | 'layout_3';
+
 export interface Category {
   id: string;
   nameEn: string;
@@ -103,6 +105,7 @@ export interface Category {
   bannerImage?: string;
   accentColor: string;
   productType?: ProductType;
+  designVariant?: CategoryDesignVariant;
   subcategories?: string[];
   sortOrder: number;
   active: boolean;

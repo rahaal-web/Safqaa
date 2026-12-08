@@ -44,6 +44,7 @@ import {
   resolveStoreAssetUrl,
   saveCartItem,
   seedInitialCatalog,
+  seedMissingDepartmentProductsAdmin,
   toggleWishlistDoc,
   updateUserProfile,
   upsertUserProfile,
@@ -128,6 +129,10 @@ interface StoreContextValue {
   selectedProductId: string | null;
   selectedOfferId: string | null;
   selectedCategory: 'All' | SneakerCategory;
+  activeDepartmentId: 'All' | SneakerCategory;
+  activeDepartment: Category | null;
+  categoriesSheetOpen: boolean;
+  setCategoriesSheetOpen: (open: boolean) => void;
   selectedSubcategory: string;
   collectionsSort: CollectionsSort;
   searchQuery: string;
@@ -137,6 +142,10 @@ interface StoreContextValue {
   searchSortBy: SearchSort;
   profileSubView: ProfileSubView;
   navigate: (page: AppPage, opts?: NavigateOptions) => void;
+  selectDepartment: (
+    categoryId: 'All' | SneakerCategory,
+    opts?: { navigateTo?: 'home' | 'collections'; subcategory?: string }
+  ) => void;
   setSelectedCategory: (cat: 'All' | SneakerCategory) => void;
   setSelectedSubcategory: (sub: string) => void;
   setCollectionsSort: (sort: CollectionsSort) => void;
@@ -263,6 +272,7 @@ const LANG_STORAGE_KEY = 'safqa_lang_v1';
 const COUNTRY_STORAGE_KEY = 'safqa_country_v1';
 const ZONE_STORAGE_KEY = 'safqa_zone_v1';
 const PENDING_PHONE_KEY = 'safqa_pending_phone_v1';
+const ACTIVE_DEPT_STORAGE_KEY = 'safqa_active_department_v1';
 
 const VALID_PAGES: AppPage[] = [
   'splash',
@@ -287,14 +297,14 @@ const DEFAULT_CONFIG: StoreConfig = {
   seeded: false,
   brandNameEn: 'Safqa',
   brandNameAr: 'صفقة',
-  browserTitleEn: 'Safqa · Multi-Category Store',
-  browserTitleAr: 'صفقة · متجر صفقة الشامل',
-  defaultPageTitleEn: 'Shop Smart Deals',
-  defaultPageTitleAr: 'تسوق أفضل العروض',
+  browserTitleEn: 'Safqa - Shop Everything You Need',
+  browserTitleAr: 'صفقة | Safqa - تسوق كل اللي تحتاجه',
+  defaultPageTitleEn: 'Footwear, Fashion, Supermarket & Mobiles',
+  defaultPageTitleAr: 'أحذية وملابس وسوبر ماركت وموبايلات',
   siteDescriptionEn:
-    'Safqa (صفقة) — Multi-category shopping across Footwear, Fashion, Electronics, Supermarket & Daily Deals.',
+    'Safqa — your store for footwear, fashion, supermarket, and mobiles in one place.',
   siteDescriptionAr:
-    'صفقة — متجر شامل للأحذية والملابس والإلكترونيات والسوبر ماركت مع توصيل سريع.',
+    'صفقة، متجرك للأحذية والملابس والسوبر ماركت والموبايلات في مكان واحد.',
   logoUrl: '',
   faviconUrl: '',
   contactEmail: 'support@safqa.store',
@@ -311,7 +321,7 @@ const DEFAULT_CONFIG: StoreConfig = {
   categoriesBtnLabelAr: 'أقسام صفقة',
   categoriesBtnColor: '#DF1B33',
   categoriesBtnStyle: 'accent',
-  defaultLanguage: 'en',
+  defaultLanguage: 'ar',
   allowLanguageSwitch: true,
   productTypes: DEFAULT_PRODUCT_TYPES,
 };
@@ -402,9 +412,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [lang, setLangState] = useState<AppLanguage>(() => {
     try {
       const saved = localStorage.getItem(LANG_STORAGE_KEY);
-      return saved === 'ar' ? 'ar' : 'en';
+      if (saved === 'en' || saved === 'ar') return saved;
+      return 'ar';
     } catch {
-      return 'en';
+      return 'ar';
     }
   });
 
@@ -422,6 +433,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const isRtl = lang === 'ar';
   const t = useMemo(() => getTranslations(lang), [lang]);
 
+  // Remembered active department & sheet state
+  const [activeDepartmentId, setActiveDepartmentIdState] = useState<string>(() => {
+    if (initialUrl.category && initialUrl.category !== 'All') {
+      return initialUrl.category;
+    }
+    try {
+      return localStorage.getItem(ACTIVE_DEPT_STORAGE_KEY) || 'All';
+    } catch {
+      return 'All';
+    }
+  });
+  const [categoriesSheetOpen, setCategoriesSheetOpen] = useState(false);
+
   // Navigation & preserved filter state
   const [currentPage, setCurrentPage] = useState<AppPage>(initialUrl.page || 'splash');
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
@@ -430,7 +454,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(
     initialUrl.offerId || null
   );
-  const [selectedCategory, setSelectedCategory] = useState<string>(initialUrl.category || 'All');
+  const [selectedCategory, setSelectedCategoryState] = useState<string>(
+    initialUrl.category || activeDepartmentId || 'All'
+  );
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>(
     initialUrl.subcategory || 'All'
   );
@@ -443,6 +469,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [profileSubView, setProfileSubView] = useState<ProfileSubView>(
     initialUrl.profileSubView || 'menu'
   );
+
+  const setSelectedCategory = useCallback((cat: string) => {
+    setSelectedCategoryState(cat);
+    setActiveDepartmentIdState(cat);
+    try {
+      localStorage.setItem(ACTIVE_DEPT_STORAGE_KEY, cat);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // History management refs
   const snapshotsRef = useRef<Record<number, NavSnapshot>>({});
@@ -720,7 +756,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (targetPage !== 'product') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, []);
+  }, [setSelectedCategory]);
+
+  const selectDepartment = useCallback(
+    (
+      categoryId: 'All' | SneakerCategory,
+      opts?: { navigateTo?: 'home' | 'collections'; subcategory?: string }
+    ) => {
+      setSelectedCategory(categoryId);
+      setSelectedSubcategory(opts?.subcategory || 'All');
+      setCategoriesSheetOpen(false);
+      if (opts?.navigateTo) {
+        navigate(opts.navigateTo, {
+          category: categoryId,
+          subcategory: opts?.subcategory || 'All',
+        });
+      }
+    },
+    [navigate, setSelectedCategory]
+  );
 
   const goBack = useCallback(() => {
     const gate = authGateRef.current;
@@ -767,12 +821,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const brandEn = storeConfig.brandNameEn || 'Safqa';
     const brandAr = storeConfig.brandNameAr || 'صفقة';
-    const baseTitle = isRtl
-      ? storeConfig.browserTitleAr || `${brandAr} · ${brandEn}`
-      : storeConfig.browserTitleEn || `${brandEn} · ${brandAr}`;
-    const defaultSubTitle = isRtl
-      ? storeConfig.defaultPageTitleAr || t.nav.footerTagline
-      : storeConfig.defaultPageTitleEn || t.nav.footerTagline;
+    const baseTitle = isRtl ? `${brandAr} | ${brandEn}` : `${brandEn} | ${brandAr}`;
+    const homeFullTitle = isRtl
+      ? storeConfig.browserTitleAr || 'صفقة | Safqa - تسوق كل اللي تحتاجه'
+      : storeConfig.browserTitleEn || 'Safqa - Shop Everything You Need';
 
     const viewedProduct =
       currentPage === 'product' && selectedProductId
@@ -783,18 +835,45 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ? offers.find((o) => o.id === selectedOfferId)
         : undefined;
 
+    const viewedDeptKey =
+      currentPage === 'collections'
+        ? selectedCategory
+        : currentPage === 'home'
+        ? activeDepartmentId
+        : 'All';
+    const viewedDeptObj =
+      viewedDeptKey !== 'All'
+        ? categories.find(
+            (c) =>
+              c.id === viewedDeptKey ||
+              c.nameEn.toLowerCase() === viewedDeptKey.toLowerCase() ||
+              c.nameAr === viewedDeptKey
+          )
+        : undefined;
+
     if (viewedProduct) {
       document.title = viewedProduct.seoTitle || `${viewedProduct.name} | ${baseTitle}`;
     } else if (viewedOffer) {
       document.title = `${viewedOffer.title} | ${baseTitle}`;
+    } else if (viewedDeptObj) {
+      const deptTitle = isRtl ? viewedDeptObj.nameAr : viewedDeptObj.nameEn;
+      document.title = `${deptTitle} | ${baseTitle}`;
     } else {
-      document.title = `${baseTitle} — ${defaultSubTitle}`;
+      document.title = homeFullTitle;
     }
 
     const descriptionText =
       viewedProduct?.seoDescription ||
-      (isRtl ? storeConfig.siteDescriptionAr : storeConfig.siteDescriptionEn) ||
-      t.nav.footerTagline;
+      (viewedDeptObj
+        ? isRtl
+          ? viewedDeptObj.descriptionAr || `${viewedDeptObj.nameAr} — تسوق الآن في صفقة`
+          : viewedDeptObj.descriptionEn || `${viewedDeptObj.nameEn} — Shop on Safqa`
+        : '') ||
+      (isRtl
+        ? storeConfig.siteDescriptionAr ||
+          'صفقة، متجرك للأحذية والملابس والسوبر ماركت والموبايلات في مكان واحد.'
+        : storeConfig.siteDescriptionEn ||
+          'Safqa — your store for footwear, fashion, supermarket, and mobiles in one place.');
 
     const updateMeta = (selector: string, content: string) => {
       const el = document.querySelector(selector);
@@ -803,6 +882,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     updateMeta('meta[name="description"]', descriptionText);
     updateMeta('meta[property="og:title"]', document.title);
     updateMeta('meta[property="og:description"]', descriptionText);
+    updateMeta('meta[name="twitter:title"]', document.title);
+    updateMeta('meta[name="twitter:description"]', descriptionText);
 
     const arFontName = storeConfig.arabicFontName?.trim() || 'Cairo';
     const enFontName = storeConfig.englishFontName?.trim() || 'Outfit';
@@ -879,15 +960,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       cancelled = true;
     };
   }, [
+    activeDepartmentId,
+    categories,
     currentPage,
     isRtl,
     lang,
     offers,
     products,
+    selectedCategory,
     selectedOfferId,
     selectedProductId,
     storeConfig,
-    t.nav.footerTagline,
   ]);
 
   const refreshCatalog = useCallback(async () => {
@@ -926,9 +1009,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           remoteSections.find((s) => s.id === 'hero_offers');
 
         const resolvedDefaultLang: AppLanguage =
-          langSec?.defaultLanguage === 'ar' || remoteConfig.defaultLanguage === 'ar'
-            ? 'ar'
-            : 'en';
+          langSec?.defaultLanguage === 'en' || remoteConfig.defaultLanguage === 'en'
+            ? 'en'
+            : 'ar';
         const resolvedAllowSwitch =
           typeof langSec?.allowLanguageSwitch === 'boolean'
             ? langSec.allowLanguageSwitch
@@ -1018,6 +1101,39 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     () => categories.filter((c) => c.active).sort((a, b) => a.sortOrder - b.sortOrder),
     [categories]
   );
+
+  const activeDepartment = useMemo(
+    () =>
+      activeDepartmentId === 'All'
+        ? null
+        : categories.find(
+            (c) =>
+              c.id === activeDepartmentId ||
+              c.nameEn.toLowerCase() === activeDepartmentId.toLowerCase() ||
+              c.nameAr === activeDepartmentId
+          ) || null,
+    [activeDepartmentId, categories]
+  );
+
+  const autoSeededDeptsRef = useRef(false);
+  useEffect(() => {
+    if (autoSeededDeptsRef.current) return;
+    if (!authReady || !isAdmin || !adminPermissions.includes('manageProducts')) return;
+    if (!catalogSeeded || products.length === 0) return;
+    const hasNonShoe = products.some((p) => p.categoryId && p.categoryId !== 'cat-shoes');
+    if (hasNonShoe) return;
+    autoSeededDeptsRef.current = true;
+    const existingIds = new Set(products.map((p) => p.id));
+    void seedMissingDepartmentProductsAdmin(existingIds)
+      .then((added) => {
+        if (added > 0) {
+          void refreshCatalog();
+        }
+      })
+      .catch(() => {
+        // Admin can still click publish manually if needed
+      });
+  }, [adminPermissions, authReady, catalogSeeded, isAdmin, products, refreshCatalog]);
 
   const getCategoryLabel = useCallback(
     (catKeyOrId: string): string => {
@@ -1995,6 +2111,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     selectedProductId,
     selectedOfferId,
     selectedCategory,
+    activeDepartmentId,
+    activeDepartment,
+    categoriesSheetOpen,
+    setCategoriesSheetOpen,
     selectedSubcategory,
     collectionsSort,
     searchQuery,
@@ -2004,6 +2124,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     searchSortBy,
     profileSubView,
     navigate,
+    selectDepartment,
     setSelectedCategory,
     setSelectedSubcategory,
     setCollectionsSort,

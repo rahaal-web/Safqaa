@@ -119,7 +119,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
           'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
-          'subcategories', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
+          'designVariant', 'subcategories', 'sortOrder', 'active', 'showOnHome',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
@@ -131,6 +132,7 @@ service cloud.firestore {
         && (!('bannerImage' in data) || (data.bannerImage is string && data.bannerImage.size() <= 1000))
         && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 20
         && (!('productType' in data) || data.productType in ['shoes', 'clothing', 'supermarket', 'electronics', 'home', 'beauty', 'accessories', 'general'])
+        && (!('designVariant' in data) || data.designVariant in ['layout_1', 'layout_2', 'layout_3'])
         && (!('subcategories' in data) || (data.subcategories is list && data.subcategories.size() <= 30))
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.active is bool

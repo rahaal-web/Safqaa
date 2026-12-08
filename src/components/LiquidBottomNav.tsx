@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { animate, motion, useReducedMotion } from 'motion/react';
-import { Home, LayoutGrid, List, ShoppingBag, User } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
+import { ArrowLeftRight, Home, List, ShoppingBag, User } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { AppPage } from '../types/store';
 
-interface NavTabItem {
-  id: string;
+interface SideNavTab {
+  id: 'home' | 'orders' | 'cart' | 'profile';
   page: AppPage;
   labelEn: string;
   labelAr: string;
@@ -13,14 +13,14 @@ interface NavTabItem {
   matchPages: AppPage[];
 }
 
-const NAV_TABS: NavTabItem[] = [
+const LEFT_TABS: SideNavTab[] = [
   {
-    id: 'collections',
-    page: 'collections',
-    labelEn: 'Categories',
-    labelAr: 'الأقسام',
-    icon: LayoutGrid,
-    matchPages: ['collections', 'search'],
+    id: 'home',
+    page: 'home',
+    labelEn: 'Home',
+    labelAr: 'الرئيسية',
+    icon: Home,
+    matchPages: ['home', 'offer', 'wishlist', 'location'],
   },
   {
     id: 'orders',
@@ -30,14 +30,9 @@ const NAV_TABS: NavTabItem[] = [
     icon: List,
     matchPages: ['orders'],
   },
-  {
-    id: 'home',
-    page: 'home',
-    labelEn: 'Home',
-    labelAr: 'الرئيسية',
-    icon: Home,
-    matchPages: ['home', 'offer', 'wishlist', 'location'],
-  },
+];
+
+const RIGHT_TABS: SideNavTab[] = [
   {
     id: 'cart',
     page: 'cart',
@@ -56,89 +51,57 @@ const NAV_TABS: NavTabItem[] = [
   },
 ];
 
-function clamp01(v: number): number {
-  return Math.max(0, Math.min(1, v));
-}
-
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
-}
-
 /**
- * Generates an organic liquid morphing ribbon path along the bottom inner track
- * of the pill bar without rendering any circle around the icon.
+ * Generates a white pill bar SVG with a smooth concave curved cradle
+ * carved at the top-center for the protruding circular category switcher button.
  */
-function buildLiquidIndicatorPath(
-  fromX: number,
-  toX: number,
-  progress: number,
-  baseY: number
-): string {
-  const t = smoothstep(0, 1, progress);
-  const midWave = Math.sin(Math.PI * t);
-  const dist = Math.abs(toX - fromX);
-
-  // Leading and trailing edges travel at staggered speeds for organic stretch-and-snap
-  const leadT = smoothstep(0.0, 0.72, progress);
-  const trailT = smoothstep(0.24, 1.0, progress);
-
-  const leadX = fromX + (toX - fromX) * leadT;
-  const trailX = fromX + (toX - fromX) * trailT;
-
-  const restHalfWidth = 14;
-  const minX = Math.min(leadX, trailX) - restHalfWidth;
-  const maxX = Math.max(leadX, trailX) + restHalfWidth;
-  const span = maxX - minX;
-  const centerX = (minX + maxX) / 2;
-
-  // Height swells gently mid-flight and settles into a sleek flat-bottom liquid dome
-  const peakHeight = 4.5 + Math.min(5.5, dist * 0.03) * midWave;
-  const topY = baseY - peakHeight;
-  const shoulder = Math.min(12, span * 0.28);
+function buildNotchedBarPath(width: number): string {
+  const W = Math.max(240, width);
+  const cx = W / 2;
+  const topY = 16;
+  const bottomY = 76;
+  const r = 24;
+  const notchHalf = 42;
+  const dipDepth = 43;
 
   return [
-    `M ${minX.toFixed(1)} ${baseY.toFixed(1)}`,
-    `C ${(minX + shoulder * 0.6).toFixed(1)} ${baseY.toFixed(1)}, ${(centerX - span * 0.28).toFixed(1)} ${topY.toFixed(1)}, ${centerX.toFixed(1)} ${topY.toFixed(1)}`,
-    `C ${(centerX + span * 0.28).toFixed(1)} ${topY.toFixed(1)}, ${(maxX - shoulder * 0.6).toFixed(1)} ${baseY.toFixed(1)}, ${maxX.toFixed(1)} ${baseY.toFixed(1)}`,
+    `M ${r} ${topY}`,
+    `L ${(cx - notchHalf).toFixed(1)} ${topY}`,
+    `C ${(cx - 28).toFixed(1)} ${topY}, ${(cx - 28).toFixed(1)} ${dipDepth}, ${cx.toFixed(1)} ${dipDepth}`,
+    `C ${(cx + 28).toFixed(1)} ${dipDepth}, ${(cx + 28).toFixed(1)} ${topY}, ${(cx + notchHalf).toFixed(1)} ${topY}`,
+    `L ${W - r} ${topY}`,
+    `Q ${W} ${topY}, ${W} ${topY + r}`,
+    `L ${W} ${bottomY - r}`,
+    `Q ${W} ${bottomY}, ${W - r} ${bottomY}`,
+    `L ${r} ${bottomY}`,
+    `Q 0 ${bottomY}, 0 ${bottomY - r}`,
+    `L 0 ${topY + r}`,
+    `Q 0 ${topY}, ${r} ${topY}`,
     `Z`,
   ].join(' ');
 }
 
 export const LiquidBottomNav: React.FC = () => {
-  const { currentPage, navigate, cartCount, isRtl } = useStore();
-  const prefersReduced = useReducedMotion();
+  const {
+    currentPage,
+    navigate,
+    cartCount,
+    isRtl,
+    categoriesSheetOpen,
+    setCategoriesSheetOpen,
+    activeDepartment,
+  } = useStore();
 
-  const activeTabIdx = useMemo(() => {
-    const found = NAV_TABS.findIndex((tab) => tab.matchPages.includes(currentPage));
-    return found >= 0 ? found : 2;
-  }, [currentPage]);
-
-  const visualActiveIdx = isRtl ? NAV_TABS.length - 1 - activeTabIdx : activeTabIdx;
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const liquidPathRef = useRef<SVGPathElement>(null);
-  const [barWidth, setBarWidth] = useState(344);
-
-  const prevVisualIdxRef = useRef(visualActiveIdx);
-  const animControlsRef = useRef<ReturnType<typeof animate> | null>(null);
-
-  const slotCenterX = (vIdx: number, width: number) => {
-    const usable = Math.max(120, width - 16);
-    const step = usable / NAV_TABS.length;
-    return 8 + step * (vIdx + 0.5);
-  };
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barWidth, setBarWidth] = useState(360);
+  const [switchSpinCount, setSwitchSpinCount] = useState(0);
 
   useEffect(() => {
-    const el = containerRef.current;
+    const el = barRef.current;
     if (!el) return;
     const measure = () => {
-      const nextW = Math.round(el.getBoundingClientRect().width);
-      if (nextW > 120) {
-        setBarWidth(nextW);
-        const cx = slotCenterX(prevVisualIdxRef.current, nextW);
-        liquidPathRef.current?.setAttribute('d', buildLiquidIndicatorPath(cx, cx, 1, 58));
-      }
+      const next = Math.round(el.getBoundingClientRect().width);
+      if (next >= 240) setBarWidth(next);
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -146,118 +109,131 @@ export const LiquidBottomNav: React.FC = () => {
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
-    const fromIdx = prevVisualIdxRef.current;
-    const toIdx = visualActiveIdx;
-    const fromX = slotCenterX(fromIdx, barWidth);
-    const toX = slotCenterX(toIdx, barWidth);
+  const accentColor = activeDepartment?.accentColor || '#DF1B33';
 
-    if (fromIdx === toIdx) {
-      liquidPathRef.current?.setAttribute('d', buildLiquidIndicatorPath(toX, toX, 1, 58));
-      return;
-    }
+  const handleToggleSwitcher = () => {
+    setSwitchSpinCount((c) => c + 1);
+    setCategoriesSheetOpen(!categoriesSheetOpen);
+  };
 
-    prevVisualIdxRef.current = toIdx;
-    animControlsRef.current?.stop();
+  const renderSideTab = (tab: SideNavTab) => {
+    const Icon = tab.icon;
+    const isActive = !categoriesSheetOpen && tab.matchPages.includes(currentPage);
 
-    if (prefersReduced) {
-      liquidPathRef.current?.setAttribute('d', buildLiquidIndicatorPath(toX, toX, 1, 58));
-      return;
-    }
+    return (
+      <motion.button
+        key={tab.id}
+        type="button"
+        onClick={() => {
+          setCategoriesSheetOpen(false);
+          navigate(tab.page);
+        }}
+        whileTap={{ scale: 0.88 }}
+        transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+        aria-label={isRtl ? tab.labelAr : tab.labelEn}
+        aria-current={isActive ? 'page' : undefined}
+        className="relative flex flex-col items-center justify-center h-[58px] cursor-pointer focus:outline-none"
+      >
+        <motion.div
+          animate={{ y: isActive ? -2 : 0, scale: isActive ? 1.1 : 1 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+          style={{ color: isActive ? accentColor : undefined }}
+          className={`relative flex items-center justify-center transition-colors duration-200 ${
+            isActive ? '' : 'text-neutral-400 hover:text-neutral-700'
+          }`}
+        >
+          <Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.35 : 1.85} />
+          {tab.id === 'cart' && cartCount > 0 && (
+            <motion.span
+              key={cartCount}
+              initial={{ scale: 0.5, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+              style={{ backgroundColor: accentColor }}
+              className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full text-white text-[9px] font-extrabold flex items-center justify-center tabular-nums"
+            >
+              {cartCount}
+            </motion.span>
+          )}
+        </motion.div>
+        <span
+          style={{
+            backgroundColor: isActive ? accentColor : 'transparent',
+            opacity: isActive ? 1 : 0,
+          }}
+          className="w-4 h-1 rounded-full mt-1 transition-all duration-200"
+        />
+      </motion.button>
+    );
+  };
 
-    // Update SVG path attribute directly on each frame without triggering React re-renders
-    animControlsRef.current = animate(0, 1, {
-      duration: 0.44,
-      ease: [0.22, 1, 0.36, 1],
-      onUpdate: (latest) => {
-        liquidPathRef.current?.setAttribute(
-          'd',
-          buildLiquidIndicatorPath(fromX, toX, latest, 58)
-        );
-      },
-    });
-
-    return () => {
-      animControlsRef.current?.stop();
-    };
-  }, [barWidth, prefersReduced, visualActiveIdx]);
-
-  const initialX = slotCenterX(visualActiveIdx, barWidth);
+  // Symmetrical 5-slot arrangement: [Home, Orders] [CENTER SWITCHER] [Cart, Profile]
+  // In RTL we reverse sides visually while keeping Switcher dead-center at slot 2
+  const firstPair = isRtl ? [...RIGHT_TABS].reverse() : LEFT_TABS;
+  const secondPair = isRtl ? [...LEFT_TABS].reverse() : RIGHT_TABS;
 
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-3 inset-x-3 z-40 select-none pointer-events-none"
+      className="md:hidden fixed bottom-2.5 inset-x-3 z-40 select-none pointer-events-none"
     >
       <div
-        ref={containerRef}
+        ref={barRef}
         dir="ltr"
-        className="pointer-events-auto relative mx-auto w-full max-w-md h-[60px] bg-white rounded-full border border-neutral-200/80 shadow-[0_12px_32px_rgba(17,17,20,0.12)] overflow-hidden"
+        className="pointer-events-auto relative mx-auto w-full max-w-md h-[76px]"
       >
-        {/* Hardware-friendly Liquid Morphing Wave Track (No Circle Around Active Icon) */}
+        {/* Crisp White Pill Bar with Smooth Concave Center Notch */}
         <svg
           width={barWidth}
-          height={60}
-          viewBox={`0 0 ${barWidth} 60`}
-          className="absolute inset-0 w-full h-full pointer-events-none"
+          height={76}
+          viewBox={`0 0 ${barWidth} 76`}
+          className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_12px_28px_rgba(17,17,20,0.14)]"
           aria-hidden="true"
         >
           <path
-            ref={liquidPathRef}
-            d={buildLiquidIndicatorPath(initialX, initialX, 1, 58)}
-            fill="#DF1B33"
+            d={buildNotchedBarPath(barWidth)}
+            fill="#FFFFFF"
+            stroke="#E5E7EB"
+            strokeWidth="1"
           />
         </svg>
 
-        {/* 5 Evenly Distributed Clean Interactive Buttons */}
-        <div className="relative grid grid-cols-5 items-center px-2 h-full">
-          {NAV_TABS.map((tab, rawIdx) => {
-            const tabIdx = isRtl ? NAV_TABS.length - 1 - rawIdx : rawIdx;
-            const orderedTab = NAV_TABS[tabIdx];
-            const Icon = orderedTab.icon;
-            const isActive = tabIdx === activeTabIdx;
+        {/* Center Raised Circular Category Switcher Button */}
+        <div className="absolute left-1/2 -translate-x-1/2 top-[2px] z-20">
+          <motion.button
+            type="button"
+            onClick={handleToggleSwitcher}
+            whileTap={{ scale: 0.9 }}
+            whileHover={{ scale: 1.04 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+            aria-label={isRtl ? 'تبديل الأقسام' : 'Switch Categories'}
+            aria-expanded={categoriesSheetOpen}
+            style={{
+              borderColor: categoriesSheetOpen ? accentColor : '#F3F4F6',
+              color: categoriesSheetOpen ? accentColor : '#111114',
+              boxShadow: categoriesSheetOpen
+                ? `0 12px 26px -6px ${accentColor}55`
+                : '0 10px 24px rgba(17,17,20,0.16)',
+            }}
+            className="w-[52px] h-[52px] rounded-full bg-white border-2 flex items-center justify-center cursor-pointer focus:outline-none"
+          >
+            <motion.div
+              animate={{
+                rotate: switchSpinCount * 180 + (categoriesSheetOpen ? 180 : 0),
+              }}
+              transition={{ type: 'spring', stiffness: 280, damping: 20 }}
+              className="flex items-center justify-center"
+            >
+              <ArrowLeftRight className="w-[22px] h-[22px]" strokeWidth={2.2} />
+            </motion.div>
+          </motion.button>
+        </div>
 
-            return (
-              <motion.button
-                key={orderedTab.id}
-                type="button"
-                onClick={() => navigate(orderedTab.page)}
-                whileTap={{ scale: 0.88 }}
-                transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-                aria-label={isRtl ? orderedTab.labelAr : orderedTab.labelEn}
-                aria-current={isActive ? 'page' : undefined}
-                className="relative flex items-center justify-center h-[58px] min-w-[44px] cursor-pointer focus:outline-none focus-visible:bg-neutral-100 rounded-2xl"
-              >
-                <motion.div
-                  animate={{
-                    y: isActive ? -3 : 0,
-                    scale: isActive ? 1.12 : 1,
-                  }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 420,
-                    damping: 22,
-                  }}
-                  className={`relative flex items-center justify-center transition-colors duration-200 ${
-                    isActive ? 'text-[#DF1B33]' : 'text-neutral-400 hover:text-neutral-600'
-                  }`}
-                >
-                  <Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.3 : 1.85} />
-                  {orderedTab.id === 'cart' && cartCount > 0 && (
-                    <motion.span
-                      key={cartCount}
-                      initial={{ scale: 0.5, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-                      className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#DF1B33] text-white text-[9px] font-extrabold flex items-center justify-center tabular-nums"
-                    >
-                      {cartCount}
-                    </motion.span>
-                  )}
-                </motion.div>
-              </motion.button>
-            );
-          })}
+        {/* Side Navigation Icons Inside the Bar */}
+        <div className="relative z-10 grid grid-cols-5 items-center h-[60px] mt-[16px] px-2">
+          {firstPair.map(renderSideTab)}
+          <div aria-hidden="true" />
+          {secondPair.map(renderSideTab)}
         </div>
       </div>
     </nav>

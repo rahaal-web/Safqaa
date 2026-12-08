@@ -258,6 +258,25 @@ export async function seedCategoriesAndCountriesAdmin(): Promise<void> {
   }
 }
 
+export async function seedMissingDepartmentProductsAdmin(existingIds: Set<string>): Promise<number> {
+  const missing = LAUNCH_PRODUCTS.filter((p) => !existingIds.has(p.id));
+  if (missing.length === 0) return 0;
+  const batch = writeBatch(db);
+  for (const prod of missing) {
+    batch.set(doc(db, 'products', prod.id), {
+      ...prod,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  try {
+    await batch.commit();
+    return missing.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'products');
+  }
+}
+
 export async function upsertUserProfile(params: {
   uid: string;
   displayName: string;
@@ -768,6 +787,10 @@ export async function saveCategoryAdmin(
 ): Promise<void> {
   const path = `categories/${cat.id}`;
   try {
+    const validVariant =
+      cat.designVariant === 'layout_2' || cat.designVariant === 'layout_3'
+        ? cat.designVariant
+        : 'layout_1';
     const cleanData = {
       id: cat.id,
       nameEn: clampString(cat.nameEn, 80),
@@ -779,6 +802,7 @@ export async function saveCategoryAdmin(
       bannerImage: clampString(cat.bannerImage || '', 1000),
       accentColor: clampString(cat.accentColor || '#DF1B33', 20),
       productType: cat.productType || 'general',
+      designVariant: validVariant,
       subcategories: (cat.subcategories || []).slice(0, 30).map((s) => clampString(s, 60)).filter(Boolean),
       sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(cat.sortOrder ?? 1)))),
       active: Boolean(cat.active),

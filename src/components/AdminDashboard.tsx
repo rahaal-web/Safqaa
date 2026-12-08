@@ -25,6 +25,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Tag,
   Trash2,
   Type,
@@ -65,6 +66,7 @@ import {
   AdminPermissionKey,
   CategoriesButtonStyle,
   Category,
+  CategoryDesignVariant,
   CountrySetting,
   HomeSectionConfig,
   HomeSectionId,
@@ -81,9 +83,11 @@ import {
   UserProfile,
   UserRole,
 } from '../types/store';
+import { getDesignOptionsForType } from '../utils/categoryDesigns';
 import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
+import { DepartmentStorefront } from './DepartmentStorefront';
 import { StatusLabel } from './OrdersPage';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
@@ -92,11 +96,196 @@ type AdminTab =
   | 'analytics'
   | 'products'
   | 'categories'
+  | 'categoryDesigns'
   | 'offers'
   | 'orders'
   | 'customers'
   | 'countries'
   | 'website';
+
+const LayoutMiniWireframe: React.FC<{
+  productType: ProductType;
+  variant: CategoryDesignVariant;
+  accent: string;
+}> = ({ productType, variant, accent }) => {
+  if (variant === 'layout_2') {
+    if (productType === 'electronics') {
+      return (
+        <div className="h-24 rounded-2xl bg-[#0F172A] p-2.5 flex flex-col gap-1.5 border border-slate-800">
+          <div className="flex gap-1.5 items-center">
+            <div className="w-6 h-2 rounded bg-slate-600" />
+            <div className="flex-1 h-2.5 rounded bg-slate-700" />
+            <div className="flex-1 h-2.5 rounded bg-slate-700" />
+          </div>
+          <div className="grid grid-cols-3 gap-1 flex-1">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n} className="rounded bg-white/10" />
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-1.5 h-4">
+            <div className="rounded bg-white/20" />
+            <div className="rounded bg-white/20" />
+            <div className="rounded bg-white/20" />
+          </div>
+        </div>
+      );
+    }
+    if (productType === 'clothing') {
+      return (
+        <div className="h-24 rounded-2xl bg-[#FAF7FB] p-2.5 grid grid-cols-12 gap-1.5 border border-neutral-200/70">
+          <div className="col-span-7 rounded-xl relative overflow-hidden" style={{ backgroundColor: `${accent}30` }}>
+            <div className="absolute bottom-1.5 inset-x-1.5 h-2.5 rounded bg-black/55" />
+          </div>
+          <div className="col-span-5 flex flex-col gap-1.5">
+            <div className="flex-1 rounded-lg bg-white border border-neutral-200/70" />
+            <div className="flex-1 rounded-lg bg-white border border-neutral-200/70" />
+          </div>
+        </div>
+      );
+    }
+    if (productType === 'shoes') {
+      return (
+        <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 grid grid-cols-2 gap-2 border border-neutral-200/70">
+          {[1, 2].map((n) => (
+            <div key={n} className="rounded-xl bg-white p-1.5 flex flex-col justify-between">
+              <div className="h-9 rounded-lg" style={{ backgroundColor: `${accent}22` }} />
+              <div className="grid grid-cols-4 gap-0.5">
+                {[1, 2, 3, 4].map((s) => (
+                  <div key={s} className="h-2 rounded-xs bg-neutral-200" />
+                ))}
+              </div>
+              <div className="h-2.5 rounded-full" style={{ backgroundColor: accent }} />
+            </div>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 flex flex-col gap-1.5 border border-neutral-200/70">
+        <div className="h-4 rounded-lg" style={{ backgroundColor: `${accent}30` }} />
+        {[1, 2].map((row) => (
+          <div key={row} className="flex-1 grid grid-cols-4 gap-1.5">
+            {[1, 2, 3, 4].map((c) => (
+              <div key={c} className="rounded-lg bg-white border border-neutral-200/70" />
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (variant === 'layout_3') {
+    if (productType === 'shoes') {
+      return (
+        <div className="h-24 rounded-2xl bg-[#111114] p-2.5 flex flex-col gap-1.5 border border-neutral-800">
+          <div className="flex items-center justify-between">
+            <div className="w-16 h-2 rounded-full" style={{ backgroundColor: accent }} />
+            <div className="w-6 h-2 rounded-full bg-amber-400/70" />
+          </div>
+          <div className="flex-1 grid grid-cols-3 gap-1.5">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="rounded-xl bg-white/10 p-1 flex flex-col justify-between">
+                <div className="flex-1 rounded-lg bg-white/15" />
+                <div className="h-2 mt-1 rounded bg-white/30" />
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    if (productType === 'clothing') {
+      return (
+        <div className="h-24 rounded-2xl bg-white p-2.5 grid grid-cols-3 gap-2 border border-neutral-200/70">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="flex flex-col gap-1">
+              <div className="flex-1 rounded-lg" style={{ backgroundColor: `${accent}20` }} />
+              <div className="flex gap-1">
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: accent }} />
+                <span className="w-2 h-2 rounded-full bg-neutral-900" />
+                <span className="w-2 h-2 rounded-full bg-neutral-300" />
+              </div>
+              <div className="h-1.5 w-3/4 rounded bg-neutral-200" />
+            </div>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 flex flex-col justify-between gap-1.5 border border-neutral-200/70">
+        {[1, 2, 3].map((row) => (
+          <div key={row} className="flex-1 rounded-xl bg-white px-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <div className="w-4 h-4 rounded-md" style={{ backgroundColor: `${accent}28` }} />
+              <div className="w-16 h-2 rounded bg-neutral-300" />
+            </div>
+            <div className="w-8 h-3 rounded-full" style={{ backgroundColor: accent }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // layout_1 default wireframes per type
+  if (productType === 'supermarket') {
+    return (
+      <div className="h-24 rounded-2xl bg-[#F2FAF4] p-2 flex flex-col gap-1.5 border border-emerald-200/60">
+        <div className="flex gap-1">
+          {[1, 2, 3, 4].map((p) => (
+            <div key={p} className="h-2.5 flex-1 rounded-full bg-white border border-emerald-200" />
+          ))}
+        </div>
+        <div className="flex-1 grid grid-cols-4 gap-1.5">
+          {[1, 2, 3, 4].map((c) => (
+            <div key={c} className="rounded-lg bg-white p-1 flex flex-col justify-between">
+              <div className="h-7 rounded bg-emerald-50" />
+              <div className="w-3 h-3 rounded-full ms-auto" style={{ backgroundColor: accent }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (productType === 'clothing') {
+    return (
+      <div className="h-24 rounded-2xl bg-[#FAF7FB] p-2.5 grid grid-cols-4 gap-1.5 border border-neutral-200/70">
+        {[1, 2, 3, 4].map((c) => (
+          <div key={c} className="rounded-xl bg-white p-1 flex flex-col gap-1 border border-neutral-100">
+            <div className="flex-1 rounded-lg" style={{ backgroundColor: `${accent}24` }} />
+            <div className="h-1.5 rounded bg-neutral-300" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (productType === 'shoes') {
+    return (
+      <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 flex flex-col gap-1.5 border border-neutral-200/70">
+        <div className="h-10 rounded-xl p-1.5 flex items-center justify-between" style={{ backgroundColor: accent }}>
+          <div className="w-12 h-2.5 rounded bg-white/80" />
+          <div className="w-8 h-6 rounded-lg bg-white/30" />
+        </div>
+        <div className="flex-1 grid grid-cols-3 gap-1.5">
+          {[1, 2, 3].map((c) => (
+            <div key={c} className="rounded-lg bg-white" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="h-24 rounded-2xl bg-[#F5F5F7] p-2.5 flex flex-col gap-1.5 border border-neutral-200/70">
+      <div className="h-5 rounded-lg" style={{ backgroundColor: accent }} />
+      <div className="flex-1 grid grid-cols-3 gap-1.5">
+        {[1, 2, 3].map((c) => (
+          <div key={c} className="rounded-lg bg-white border border-neutral-200/70 p-1 flex flex-col justify-between">
+            <div className="h-5 rounded bg-neutral-100" />
+            <div className="h-1.5 w-2/3 rounded bg-neutral-300" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 const BASE_PRODUCT_TYPE_LABELS: Record<ProductType, { en: string; ar: string }> = {
   shoes: { en: 'Footwear / Shoes', ar: 'أحذية' },
@@ -175,6 +364,12 @@ export const AdminDashboard: React.FC = () => {
           id: 'categories' as const,
           label: `${t.admin.tabCategories} (${categories.length})`,
           icon: LayoutGrid,
+          allowed: hasPermission('manageCategories'),
+        },
+        {
+          id: 'categoryDesigns' as const,
+          label: t.admin.tabCategoryDesigns,
+          icon: Sparkles,
           allowed: hasPermission('manageCategories'),
         },
         {
@@ -324,10 +519,19 @@ export const AdminDashboard: React.FC = () => {
   const [cProdType, setCProdType] = useState<ProductType>('general');
   const [cSubcategoriesText, setCSubcategoriesText] = useState('');
   const [cSortOrder, setCSortOrder] = useState('1');
+  const [cDesignVariant, setCDesignVariant] = useState<CategoryDesignVariant>('layout_1');
   const [cActive, setCActive] = useState(true);
   const [cShowOnHome, setCShowOnHome] = useState(true);
   const [savingCat, setSavingCat] = useState(false);
   const [seedingTaxonomy, setSeedingTaxonomy] = useState(false);
+
+  // Category Designs Studio State
+  const [designCatId, setDesignCatId] = useState<string>(() => categories[0]?.id || '');
+  const [draftDesignVariant, setDraftDesignVariant] = useState<CategoryDesignVariant>('layout_1');
+  const [draftDesignAccent, setDraftDesignAccent] = useState('#DF1B33');
+  const [draftDesignBanner, setDraftDesignBanner] = useState('');
+  const [savingCategoryDesign, setSavingCategoryDesign] = useState(false);
+  const [designPreviewOpen, setDesignPreviewOpen] = useState(false);
 
   // -------------------------------------------------------------------------
   // Offer Editor State (Create + Edit)
@@ -528,6 +732,17 @@ export const AdminDashboard: React.FC = () => {
         : DEFAULT_HOME_SECTIONS
     );
   }, [storeConfig]);
+
+  useEffect(() => {
+    if (categories.length === 0) return;
+    const match = categories.find((c) => c.id === designCatId) || categories[0];
+    if (match.id !== designCatId) {
+      setDesignCatId(match.id);
+    }
+    setDraftDesignVariant(match.designVariant || 'layout_1');
+    setDraftDesignAccent(match.accentColor || '#DF1B33');
+    setDraftDesignBanner(match.bannerImage || '');
+  }, [categories, designCatId]);
 
   const analytics = useMemo(() => {
     const validOrders = adminOrders.filter((o) => o.status !== 'Cancelled');
@@ -1006,6 +1221,7 @@ export const AdminDashboard: React.FC = () => {
     setCProdType('general');
     setCSubcategoriesText('');
     setCSortOrder(String(categories.length + 1));
+    setCDesignVariant('layout_1');
     setCActive(true);
     setCShowOnHome(true);
     setShowCatForm(true);
@@ -1024,6 +1240,7 @@ export const AdminDashboard: React.FC = () => {
     setCProdType(cat.productType || 'general');
     setCSubcategoriesText((cat.subcategories || []).join(', '));
     setCSortOrder(String(cat.sortOrder ?? 1));
+    setCDesignVariant(cat.designVariant || 'layout_1');
     setCActive(cat.active);
     setCShowOnHome(cat.showOnHome);
     setShowCatForm(true);
@@ -1053,6 +1270,7 @@ export const AdminDashboard: React.FC = () => {
           bannerImage: cBannerUrl.trim(),
           accentColor: cAccent,
           productType: cProdType,
+          designVariant: cDesignVariant,
           subcategories: cSubcategoriesText
             .split(',')
             .map((s) => s.trim())
@@ -3269,6 +3487,371 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* TAB 3B: CATEGORY DESIGNS STUDIO ("تصميم الأقسام") */}
+      {tab === 'categoryDesigns' &&
+        (() => {
+          const selectedDesignCat =
+            categories.find((c) => c.id === designCatId) || categories[0];
+          if (!selectedDesignCat) {
+            return (
+              <div className="bg-[#F5F5F7] rounded-3xl p-10 text-center text-sm text-neutral-500">
+                {isAr ? 'أضف قسماً أولاً لتخصيص تصميمه.' : 'Add a category first to customize its layout.'}
+              </div>
+            );
+          }
+
+          const layoutOptions = getDesignOptionsForType(selectedDesignCat.productType);
+          const draftPreviewCategory: Category = {
+            ...selectedDesignCat,
+            designVariant: draftDesignVariant,
+            accentColor: draftDesignAccent || '#DF1B33',
+            bannerImage: draftDesignBanner.trim(),
+          };
+          const hasUnsavedChanges =
+            draftDesignVariant !== (selectedDesignCat.designVariant || 'layout_1') ||
+            draftDesignAccent.toLowerCase() !== (selectedDesignCat.accentColor || '#DF1B33').toLowerCase() ||
+            draftDesignBanner.trim() !== (selectedDesignCat.bannerImage || '').trim();
+
+          const handleSaveDesign = async () => {
+            setSavingCategoryDesign(true);
+            try {
+              await saveCategoryAdmin(
+                {
+                  ...selectedDesignCat,
+                  designVariant: draftDesignVariant,
+                  accentColor: draftDesignAccent.trim() || '#DF1B33',
+                  bannerImage: draftDesignBanner.trim(),
+                },
+                false
+              );
+              await refreshCatalog();
+              showToast(
+                isAr
+                  ? `تم حفظ تصميم قسم «${selectedDesignCat.nameAr}» أونلاين بنجاح.`
+                  : `Saved "${selectedDesignCat.nameEn}" design online in Firestore.`,
+                'success'
+              );
+            } catch (err) {
+              console.error('Failed saving category design:', err);
+              showToast(
+                isAr
+                  ? 'تعذر حفظ التصميم. تأكد من صلاحية إدارة الأقسام في Firestore.'
+                  : 'Failed to save design. Verify admin Firestore permissions.',
+                'error'
+              );
+            } finally {
+              setSavingCategoryDesign(false);
+            }
+          };
+
+          return (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display font-bold text-xl text-[#111114] flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-[#DF1B33]" />
+                    <span>{t.admin.tabCategoryDesigns}</span>
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {isAr
+                      ? 'اختر القالب الهيكلي واللون الأساسي والبانر لكل قسم واحفظه أونلاين ليظهر لجميع العملاء فوراً.'
+                      : 'Choose the structural layout, accent color & banner for each category and save live to Firestore.'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDesignPreviewOpen(true)}
+                    className="px-4 py-2.5 rounded-full bg-white border border-neutral-200 hover:border-[#111114] text-[#111114] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>{isAr ? 'معاينة قبل الحفظ' : 'Live Preview'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingCategoryDesign}
+                    onClick={() => void handleSaveDesign()}
+                    className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>
+                      {savingCategoryDesign
+                        ? isAr
+                          ? 'جاري الحفظ...'
+                          : 'Saving...'
+                        : isAr
+                        ? 'حفظ التصميم'
+                        : 'Save Design'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Category Selector Row */}
+              <div className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs space-y-3">
+                <span className="text-xs font-bold text-neutral-500 block">
+                  {isAr ? 'اختر القسم المطلوب تخصيصه:' : 'Select Department to Customize:'}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((cat) => {
+                    const selected = cat.id === selectedDesignCat.id;
+                    const catAccent = cat.accentColor || '#DF1B33';
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setDesignCatId(cat.id);
+                          setDraftDesignVariant(cat.designVariant || 'layout_1');
+                          setDraftDesignAccent(cat.accentColor || '#DF1B33');
+                          setDraftDesignBanner(cat.bannerImage || '');
+                        }}
+                        style={{
+                          backgroundColor: selected ? '#111114' : '#F5F5F7',
+                          color: selected ? '#FFFFFF' : '#111114',
+                          borderColor: selected ? catAccent : 'transparent',
+                        }}
+                        className="px-4 py-2.5 rounded-2xl border-2 text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer"
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: catAccent }}
+                        />
+                        <span>{isAr ? cat.nameAr : cat.nameEn}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3 Distinct Structural Design Cards with Wireframes */}
+              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display font-bold text-base sm:text-lg text-[#111114]">
+                      {isAr
+                        ? `التصميمات المتاحة لقسم «${selectedDesignCat.nameAr}»`
+                        : `3 Structural Layouts for ${selectedDesignCat.nameEn}`}
+                    </h3>
+                    <p className="text-xs text-neutral-500">
+                      {isAr
+                        ? 'كل تصميم يغيّر شكل الكروت وترتيب الصفحة وتجربة العميل بالكامل.'
+                        : 'Each layout changes product card anatomy, shelf structure & buyer flow.'}
+                    </p>
+                  </div>
+                  {hasUnsavedChanges && (
+                    <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-[11px] font-bold">
+                      {isAr ? 'تغييرات غير محفوظة — اضغط معاينة أو حفظ' : 'Unsaved draft'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {layoutOptions.map((opt) => {
+                    const isPicked = draftDesignVariant === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setDraftDesignVariant(opt.id)}
+                        style={{
+                          borderColor: isPicked ? draftDesignAccent : undefined,
+                          backgroundColor: isPicked ? `${draftDesignAccent}08` : undefined,
+                        }}
+                        className={`text-start rounded-3xl border-2 p-4 transition-all flex flex-col justify-between gap-3 cursor-pointer ${
+                          isPicked
+                            ? 'shadow-sm'
+                            : 'border-neutral-100 bg-[#FAFAFB] hover:bg-white hover:border-neutral-300'
+                        }`}
+                      >
+                        <div className="space-y-3">
+                          <LayoutMiniWireframe
+                            productType={selectedDesignCat.productType || 'general'}
+                            variant={opt.id}
+                            accent={draftDesignAccent}
+                          />
+
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <span
+                                style={{
+                                  backgroundColor: isPicked ? draftDesignAccent : '#E5E7EB',
+                                  color: isPicked ? '#FFFFFF' : '#374151',
+                                }}
+                                className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold mb-1"
+                              >
+                                {isAr ? opt.badgeAr : opt.badgeEn}
+                              </span>
+                              <h4 className="font-display font-extrabold text-sm text-[#111114]">
+                                {isAr ? opt.nameAr : opt.nameEn}
+                              </h4>
+                            </div>
+                            <span
+                              style={{
+                                borderColor: isPicked ? draftDesignAccent : '#D1D5DB',
+                                backgroundColor: isPicked ? draftDesignAccent : '#FFFFFF',
+                              }}
+                              className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1"
+                            >
+                              {isPicked && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                            </span>
+                          </div>
+
+                          <p className="text-xs text-neutral-600 leading-relaxed">
+                            {isAr ? opt.descAr : opt.descEn}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Color Accent & Banner Customization */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs space-y-3">
+                  <h3 className="font-display font-bold text-sm sm:text-base text-[#111114] flex items-center gap-2">
+                    <Palette className="w-4 h-4 text-[#DF1B33]" />
+                    <span>{isAr ? 'اللون الأساسي للقسم' : 'Department Accent Color'}</span>
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2.5 bg-[#F5F5F7] p-3 rounded-2xl">
+                    {[
+                      '#DF1B33',
+                      '#16A34A',
+                      '#9333EA',
+                      '#2563EB',
+                      '#EA580C',
+                      '#DB2777',
+                      '#0F172A',
+                      '#0D9488',
+                    ].map((sw) => (
+                      <button
+                        key={sw}
+                        type="button"
+                        onClick={() => setDraftDesignAccent(sw)}
+                        style={{ backgroundColor: sw }}
+                        aria-label={sw}
+                        className={`w-7 h-7 rounded-full cursor-pointer transition-transform ${
+                          draftDesignAccent.toLowerCase() === sw.toLowerCase()
+                            ? 'ring-2 ring-offset-2 ring-[#111114] scale-110'
+                            : 'opacity-85 hover:opacity-100'
+                        }`}
+                      />
+                    ))}
+                    <div className="flex items-center gap-2 ms-auto bg-white px-2.5 py-1 rounded-xl border border-neutral-200">
+                      <input
+                        type="color"
+                        value={draftDesignAccent}
+                        onChange={(e) => setDraftDesignAccent(e.target.value)}
+                        className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
+                      />
+                      <span className="text-xs font-mono text-neutral-600">{draftDesignAccent}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs space-y-3">
+                  <h3 className="font-display font-bold text-sm sm:text-base text-[#111114] flex items-center gap-2">
+                    <ImagePlus className="w-4 h-4 text-[#DF1B33]" />
+                    <span>{isAr ? 'صورة بانر القسم' : 'Department Hero Banner'}</span>
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="px-3.5 py-2.5 rounded-xl bg-[#111114] text-white text-xs font-semibold cursor-pointer shrink-0">
+                      <Upload className="w-3.5 h-3.5 inline me-1.5" />
+                      <span>{isAr ? 'رفع صورة' : 'Upload'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const url = await uploadStoreAsset(f, 'categories');
+                          setDraftDesignBanner(url);
+                        }}
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={draftDesignBanner}
+                      onChange={(e) => setDraftDesignBanner(e.target.value)}
+                      placeholder={isAr ? 'رابط صورة البانر أو safqa-visual://...' : 'Banner URL or safqa-visual://...'}
+                      className="flex-1 min-w-[180px] px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
+                    />
+                    {draftDesignBanner && (
+                      <div className="w-16 h-10 rounded-xl overflow-hidden bg-[#F5F5F7] border border-neutral-200 shrink-0">
+                        <SneakerImage src={draftDesignBanner} alt="Banner" className="w-full h-full object-cover" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Pre-Save Live Preview Modal */}
+              {designPreviewOpen && (
+                <div
+                  className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+                  onClick={() => setDesignPreviewOpen(false)}
+                >
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-6xl max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-neutral-100"
+                  >
+                    <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-md px-5 py-3.5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          style={{ backgroundColor: draftDesignAccent }}
+                          className="w-3 h-3 rounded-full"
+                        />
+                        <h3 className="font-display font-extrabold text-sm sm:text-base text-[#111114]">
+                          {isAr
+                            ? `معاينة حية قبل الحفظ — ${selectedDesignCat.nameAr}`
+                            : `Pre-Save Live Preview — ${selectedDesignCat.nameEn}`}
+                        </h3>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={savingCategoryDesign}
+                          onClick={async () => {
+                            await handleSaveDesign();
+                            setDesignPreviewOpen(false);
+                          }}
+                          className="px-4 py-2 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          {savingCategoryDesign
+                            ? isAr
+                              ? 'جاري الحفظ...'
+                              : 'Saving...'
+                            : isAr
+                            ? 'اعتماد وحفظ التصميم'
+                            : 'Save & Publish'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDesignPreviewOpen(false)}
+                          aria-label={isAr ? 'إغلاق' : 'Close'}
+                          className="w-9 h-9 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-4 sm:p-6">
+                      <DepartmentStorefront category={draftPreviewCategory} isPreview />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
       {/* TAB 4: OFFERS (CREATE & EDIT + MULTI-PRODUCT / STANDALONE) */}
       {tab === 'offers' && (

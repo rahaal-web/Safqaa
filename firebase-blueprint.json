@@ -163,6 +163,11 @@
           "type": "string",
           "enum": ["shoes", "clothing", "supermarket", "electronics", "home", "beauty", "accessories", "general"]
         },
+        "designVariant": {
+          "type": "string",
+          "enum": ["layout_1", "layout_2", "layout_3"],
+          "description": "Storefront layout design preset chosen for this category."
+        },
         "subcategories": {
           "type": "array",
           "description": "Subcategories belonging to this department."

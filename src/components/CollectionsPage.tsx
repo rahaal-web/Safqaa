@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ArrowUpDown } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { DepartmentStorefront } from './DepartmentStorefront';
 import { ProductCard } from './ProductCard';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
@@ -171,8 +172,8 @@ export const CollectionsPage: React.FC = () => {
         })}
       </div>
 
-      {/* Subcategory Chips (if applicable) */}
-      {availableSubcategories.length > 0 && (
+      {/* Subcategory Chips (if viewing All or no DepartmentStorefront active) */}
+      {!currentCatObj && availableSubcategories.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
           <button
             type="button"
@@ -202,7 +203,13 @@ export const CollectionsPage: React.FC = () => {
         </div>
       )}
 
-      {filteredProducts.length === 0 ? (
+      {currentCatObj ? (
+        <AnimatePresence mode="wait">
+          <DepartmentStorefront key={currentCatObj.id} category={currentCatObj} hideExitBar />
+        </AnimatePresence>
+      ) : null}
+
+      {currentCatObj ? null : filteredProducts.length === 0 ? (
         <div className="bg-[#F5F5F7] rounded-3xl p-12 text-center space-y-3">
           <p className="font-display font-bold text-lg text-[#111114]">
             {t.collections.emptyTitle}

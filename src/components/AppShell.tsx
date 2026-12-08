@@ -26,6 +26,7 @@ import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp'
 import { BrandLogo } from './BrandLogo';
 import { LiquidBottomNav } from './LiquidBottomNav';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
+import { SafqaCategoriesSheet } from './SafqaCategoriesSheet';
 import { SneakerImage } from './SneakerImage';
 
 interface AppShellProps {
@@ -51,6 +52,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     selectedZone,
     needsRegionSelection,
     activeCategories,
+    selectDepartment,
+    setCategoriesSheetOpen,
     storeConfig,
     toast,
     dismissToast,
@@ -411,7 +414,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 type="button"
                 onClick={() => {
                   setDrawerOpen(false);
-                  navigate('collections', { category: 'All' });
+                  setCategoriesSheetOpen(true);
                 }}
                 style={{ backgroundColor: categoriesBtnColor }}
                 className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-white shadow-sm cursor-pointer"
@@ -552,7 +555,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => navigate('collections', { category: cat.id })}
+                onClick={() => selectDepartment(cat.id, { navigateTo: 'home' })}
                 className="hover:text-[#111114] cursor-pointer"
               >
                 {isRtl ? cat.nameAr : cat.nameEn}
@@ -612,8 +615,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
         </div>
       </footer>
 
-      {/* Mobile Liquid Morphing Bottom Navigation Bar */}
+      {/* Mobile Navigation Bar & Categories Bottom Sheet */}
       {currentPage !== 'product' && currentPage !== 'checkout' && <LiquidBottomNav />}
+      <SafqaCategoriesSheet />
 
       <CartToastBanner
         cartToast={cartToast}
