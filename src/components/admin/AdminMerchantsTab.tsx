@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Edit3,
   Package,
+  Percent,
   RefreshCw,
   ShieldAlert,
   Store,
@@ -11,6 +14,11 @@ import {
   UserPlus,
   XCircle,
 } from 'lucide-react';
+import {
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_PAYMENT_METHODS,
+  DEFAULT_PRODUCT_TYPES,
+} from '../../data/catalogSeed';
 import { useHistoryOverlay, useStore } from '../../context/StoreContext';
 import {
   approveMerchantApplicationAdmin,
@@ -21,41 +29,69 @@ import {
   rejectMerchantApplicationAdmin,
   rejectMerchantProductAdmin,
   updateMerchantAccountAdmin,
+  updateStoreConfigAdmin,
 } from '../../services/firestoreService';
 import {
   MerchantAccount,
   MerchantApplication,
+  Order,
   Product,
+  ProductReview,
   UserProfile,
 } from '../../types/store';
 import { SneakerImage } from '../SneakerImage';
+import { AdminMerchantDetailView } from './AdminMerchantDetailView';
 
 interface AdminMerchantsTabProps {
   adminUsers: UserProfile[];
+  adminOrders: Order[];
+  adminReviews: ProductReview[];
   onRefreshUsers: () => Promise<void>;
+  onRequestDeleteProduct: (product: Product) => void;
 }
 
 export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
   adminUsers,
+  adminOrders,
+  adminReviews,
   onRefreshUsers,
+  onRequestDeleteProduct,
 }) => {
   const {
     user,
     allProducts,
     categories,
+    storeConfig,
+    catalogSeeded,
     refreshCatalog,
     getCategoryLabel,
     formatPrice,
     showToast,
+    isRtl,
     lang,
   } = useStore();
   const isAr = lang === 'ar';
   const adminUid = user?.uid || 'admin';
+  const ViewArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
   const [applications, setApplications] = useState<MerchantApplication[]>([]);
   const [merchants, setMerchants] = useState<MerchantAccount[]>([]);
   const [loading, setLoading] = useState(false);
-  const [subTab, setSubTab] = useState<'apps' | 'merchants' | 'reviews'>('apps');
+  const [subTab, setSubTab] = useState<'apps' | 'merchants' | 'reviews'>('merchants');
+  const [selectedMerchantId, setSelectedMerchantId] = useState<string | null>(null);
+  const [commissionDraft, setCommissionDraft] = useState(
+    String(storeConfig.merchantCommissionPercent ?? 10)
+  );
+  const [savingCommission, setSavingCommission] = useState(false);
+
+  useEffect(() => {
+    setCommissionDraft(String(storeConfig.merchantCommissionPercent ?? 10));
+  }, [storeConfig.merchantCommissionPercent]);
+
+  const selectedMerchant = useMemo(
+    () => merchants.find((m) => m.userId === selectedMerchantId) || null,
+    [merchants, selectedMerchantId]
+  );
 
   const loadMerchantsData = useCallback(async () => {
     setLoading(true);
@@ -332,6 +368,48 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
     }
   };
 
+  const handleSaveCommissionRate = async (nextPercent: number) => {
+    const cleanPercent = Number.isFinite(nextPercent)
+      ? Math.min(100, Math.max(0, Math.round(nextPercent * 100) / 100))
+      : 10;
+    setSavingCommission(true);
+    try {
+      await updateStoreConfigAdmin({
+        ...storeConfig,
+        shippingFee: storeConfig.shippingFee,
+        freeShippingThreshold: storeConfig.freeShippingThreshold,
+        seeded: catalogSeeded,
+        homeSections:
+          storeConfig.homeSections && storeConfig.homeSections.length > 0
+            ? storeConfig.homeSections
+            : DEFAULT_HOME_SECTIONS,
+        productTypes:
+          storeConfig.productTypes && storeConfig.productTypes.length > 0
+            ? storeConfig.productTypes
+            : DEFAULT_PRODUCT_TYPES,
+        paymentMethods:
+          storeConfig.paymentMethods && storeConfig.paymentMethods.length > 0
+            ? storeConfig.paymentMethods
+            : DEFAULT_PAYMENT_METHODS,
+        merchantCommissionPercent: cleanPercent,
+      });
+      await refreshCatalog();
+      showToast(
+        isAr
+          ? `تم حفظ نسبة العمولة (${cleanPercent}%) بنجاح.`
+          : `Commission rate (${cleanPercent}%) saved.`,
+        'success'
+      );
+    } catch {
+      showToast(
+        isAr ? 'تعذر حفظ نسبة العمولة.' : 'Failed to save commission rate.',
+        'error'
+      );
+    } finally {
+      setSavingCommission(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -509,8 +587,68 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
 
       {/* SUB-TAB 2: MERCHANTS & MANUAL PROMOTE */}
       {subTab === 'merchants' && (
+        selectedMerchant ? (
+          <AdminMerchantDetailView
+            merchant={selectedMerchant}
+            allProducts={allProducts}
+            orders={adminOrders}
+            reviews={adminReviews}
+            commissionPercent={storeConfig.merchantCommissionPercent ?? 10}
+            savingCommission={savingCommission}
+            onSaveCommission={handleSaveCommissionRate}
+            onBack={() => setSelectedMerchantId(null)}
+            onEditCategories={(m) => {
+              setEditMerchantTarget(m);
+              setEditMerchantCats(m.allowedCategoryIds || []);
+            }}
+            onSuspendOrRevoke={(m, nextStatus) => {
+              setSuspendMerchantTarget({ merchant: m, nextStatus });
+              setSuspendReason('');
+            }}
+            onReactivate={(m) => void handleReactivateMerchant(m)}
+            onApproveProduct={handleApproveProduct}
+            onRejectProduct={(prod) => {
+              setRejectProductTarget(prod);
+              setRejectProductReason('');
+            }}
+            onDeleteProduct={onRequestDeleteProduct}
+          />
+        ) : (
         <div className="space-y-5">
-          <div className="flex justify-end">
+          {/* Commission Setting Bar + Promote Button */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#F5F5F7] rounded-3xl p-4 border border-neutral-200/70">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSaveCommissionRate(Number(commissionDraft));
+              }}
+              className="flex flex-wrap items-center gap-2.5"
+            >
+              <span className="text-xs font-bold text-[#111114] inline-flex items-center gap-1.5">
+                <Percent className="w-4 h-4 text-[#DF1B33]" />
+                <span>{isAr ? 'نسبة عمولة الموقع من التجار:' : 'Merchant Commission Rate:'}</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  value={commissionDraft}
+                  onChange={(e) => setCommissionDraft(e.target.value)}
+                  className="w-20 px-3 py-1.5 rounded-xl bg-white text-xs font-bold tabular-nums border border-neutral-200"
+                />
+                <span className="text-xs font-bold text-neutral-600">%</span>
+                <button
+                  type="submit"
+                  disabled={savingCommission}
+                  className="px-4 py-1.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {savingCommission ? '...' : isAr ? 'حفظ' : 'Save'}
+                </button>
+              </div>
+            </form>
+
             <button
               type="button"
               onClick={() => {
@@ -520,7 +658,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                   setPromoteStoreName(`${promotableUsers[0].displayName} Store`);
                 }
               }}
-              className="px-4 py-2.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               <span>{isAr ? 'ترقية مستخدم مسجل إلى تاجر' : 'Promote User to Merchant'}</span>
@@ -621,10 +759,13 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              {merchants.map((m) => (
+              {merchants.map((m) => {
+                const mProdCount = allProducts.filter((p) => p.merchantId === m.userId).length;
+                return (
                 <div
                   key={m.userId}
-                  className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs space-y-3"
+                  onClick={() => setSelectedMerchantId(m.userId)}
+                  className="bg-white rounded-3xl p-5 border border-neutral-100 hover:border-neutral-300 shadow-xs hover:shadow-md transition-all space-y-3 cursor-pointer"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -653,6 +794,9 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                             ? 'صلاحية ملغاة'
                             : 'Revoked'}
                         </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-neutral-700 tabular-nums">
+                          {mProdCount} {isAr ? 'منتج' : 'products'}
+                        </span>
                       </div>
                       <p className="text-xs text-neutral-500 mt-0.5">
                         {m.ownerName}
@@ -660,7 +804,19 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div
+                      className="flex flex-wrap items-center gap-2 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMerchantId(m.userId)}
+                        className="px-3.5 py-1.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <span>{isAr ? 'صفحة التاجر والإحصائيات' : 'Stats & Products'}</span>
+                        <ViewArrowIcon className="w-3.5 h-3.5" />
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
@@ -728,10 +884,12 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                     </p>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
+        )
       )}
 
       {/* SUB-TAB 3: PRODUCT & EDIT REVIEWS */}

@@ -825,6 +825,7 @@
         "gridColsMobile": { "type": "integer" },
         "gridColsDesktop": { "type": "integer" },
         "paymentMethods": { "type": "array" },
+        "merchantCommissionPercent": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shippingFee", "freeShippingThreshold", "seeded", "updatedAt"]
@@ -938,6 +939,31 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "titleAr", "titleEn", "messageAr", "messageEn", "type", "read", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified-delivery customer ratings (1-5) and comments on products, moderated by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 140 },
+        "productImage": { "type": "string", "maxLength": 1000 },
+        "merchantId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 32 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "hidden"] },
+        "adminReply": { "type": "string", "maxLength": 1000 },
+        "repliedBy": { "type": "string", "maxLength": 128 },
+        "repliedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "orderId", "userId", "customerName", "rating", "comment", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1004,6 +1030,10 @@
     "/storeAssets/{assetId}": {
       "schema": { "$ref": "#/entities/StoreAsset" },
       "description": "Store assets (public) and customer receipts (isolated to owner + admins)."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Verified delivered-order product reviews and admin replies/moderation."
     }
   }
 }

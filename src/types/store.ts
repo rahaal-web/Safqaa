@@ -446,6 +446,28 @@ export interface SupportTicket {
   updatedAt?: unknown;
 }
 
+export type ReviewStatus = 'pending' | 'approved' | 'hidden';
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  productName?: string;
+  productImage?: string;
+  merchantId?: string;
+  orderId: string;
+  orderNumber?: string;
+  userId: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  status: ReviewStatus;
+  adminReply?: string;
+  repliedBy?: string;
+  repliedAt?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export type AppLanguage = 'en' | 'ar';
 
 export type HomeSectionId =
@@ -516,6 +538,7 @@ export interface StoreConfig {
   gridColsMobile?: 2 | 3;
   gridColsDesktop?: 3 | 4 | 5 | 6;
   paymentMethods?: PaymentMethodConfig[];
+  merchantCommissionPercent?: number;
   updatedAt?: unknown;
 }
 

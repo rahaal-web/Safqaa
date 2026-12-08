@@ -1,18 +1,24 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Clock,
   Eye,
+  MessageSquareReply,
   Package,
+  Star,
   Truck,
   X,
   XCircle,
 } from 'lucide-react';
 import { useHistoryOverlay, useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
-import { OrderStatus } from '../types/store';
+import {
+  fetchUserProductReviews,
+  submitProductReview,
+} from '../services/firestoreService';
+import { OrderStatus, ProductReview } from '../types/store';
 import { formatCartItemVariantParts } from '../utils/categoryFields';
 import { SneakerImage } from './SneakerImage';
 
@@ -41,12 +47,15 @@ const ReceiptThumbnail: React.FC<{
 export const OrdersPage: React.FC = () => {
   const {
     user,
+    userProfile,
+    products,
     orders,
     ordersLoading,
     cancelOrder,
     formatPrice,
     navigate,
     goBack,
+    showToast,
     t,
     isRtl,
   } = useStore();
@@ -57,6 +66,100 @@ export const OrdersPage: React.FC = () => {
   useHistoryOverlay('order-receipt-modal', Boolean(previewReceiptUrl), () =>
     setPreviewReceiptUrl(null)
   );
+
+  const [myReviews, setMyReviews] = useState<ProductReview[]>([]);
+  const [reviewTarget, setReviewTarget] = useState<{
+    orderId: string;
+    orderNumber: string;
+    productId: string;
+    productName: string;
+    productImage: string;
+    merchantId: string;
+  } | null>(null);
+  const [ratingInput, setRatingInput] = useState<number>(5);
+  const [commentInput, setCommentInput] = useState<string>('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  useHistoryOverlay('order-rate-product-modal', Boolean(reviewTarget), () => {
+    if (!submittingReview) setReviewTarget(null);
+  });
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setMyReviews([]);
+      return;
+    }
+    let active = true;
+    void fetchUserProductReviews(user.uid).then((list) => {
+      if (active) setMyReviews(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
+
+  const handleOpenRateModal = (params: {
+    orderId: string;
+    orderNumber: string;
+    productId: string;
+    productName: string;
+    productImage: string;
+  }) => {
+    const matchedProd = products.find((p) => p.id === params.productId);
+    setRatingInput(5);
+    setCommentInput('');
+    setReviewTarget({
+      ...params,
+      merchantId: matchedProd?.merchantId || 'store',
+    });
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !reviewTarget || submittingReview) return;
+    const cleanComment = commentInput.trim();
+    if (cleanComment.length < 2) {
+      showToast(
+        isRtl ? 'يرجى كتابة تعليق قصير حول تجربتك مع المنتج.' : 'Please write a short comment about the product.',
+        'error'
+      );
+      return;
+    }
+    setSubmittingReview(true);
+    try {
+      const created = await submitProductReview({
+        orderId: reviewTarget.orderId,
+        orderNumber: reviewTarget.orderNumber,
+        productId: reviewTarget.productId,
+        productName: reviewTarget.productName,
+        productImage: reviewTarget.productImage,
+        merchantId: reviewTarget.merchantId,
+        userId: user.uid,
+        customerName:
+          userProfile?.displayName ||
+          user.displayName ||
+          user.email?.split('@')[0] ||
+          (isRtl ? 'عميل صفقة' : 'Safqa Customer'),
+        rating: ratingInput,
+        comment: cleanComment,
+      });
+      setMyReviews((prev) => [created, ...prev]);
+      setReviewTarget(null);
+      showToast(
+        isRtl
+          ? 'تم إرسال تقييمك بنجاح، وسيظهر بعد مراجعة الإدارة.'
+          : 'Your review was submitted and awaits admin approval.',
+        'success'
+      );
+    } catch {
+      showToast(
+        isRtl ? 'تعذر إرسال التقييم. حاول مرة أخرى.' : 'Failed to submit review.',
+        'error'
+      );
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   if (!user) {
     return (
@@ -204,24 +307,123 @@ export const OrdersPage: React.FC = () => {
                     ]
                       .filter(Boolean)
                       .join(' · ');
+                    const isDelivered = order.status === 'Delivered';
+                    const existingReview = myReviews.find(
+                      (r) => r.orderId === order.id && r.productId === item.productId
+                    );
                     return (
-                      <div key={`${item.productId}-${idx}`} className="py-3 flex items-center gap-3.5">
-                        <div className="w-16 h-14 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0">
-                          <SneakerImage
-                            src={item.image}
-                            alt={item.name}
-                            className="w-full h-full object-cover"
-                          />
+                      <div key={`${item.productId}-${idx}`} className="py-3 space-y-2.5">
+                        <div className="flex items-center gap-3.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate('product', {
+                                productId: item.productId,
+                                layoutOrigin: 'orders',
+                              })
+                            }
+                            className="w-16 h-14 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0 cursor-pointer"
+                          >
+                            <SneakerImage
+                              src={item.image}
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                          <div className="flex-1 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate('product', {
+                                  productId: item.productId,
+                                  layoutOrigin: 'orders',
+                                })
+                              }
+                              className="font-semibold text-sm text-[#111114] hover:text-[#DF1B33] truncate block text-start cursor-pointer"
+                            >
+                              {item.name}
+                            </button>
+                            <p className="text-xs text-neutral-500">{meta}</p>
+                          </div>
+                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                            <span className="font-bold text-sm text-[#111114] tabular-nums">
+                              {formatOrderAmt(item.price * item.quantity)}
+                            </span>
+                            {isDelivered && !existingReview && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleOpenRateModal({
+                                    orderId: order.id,
+                                    orderNumber: order.orderNumber,
+                                    productId: item.productId,
+                                    productName: item.name,
+                                    productImage: item.image,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-bold text-amber-800 cursor-pointer transition-colors"
+                              >
+                                <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                <span>{isRtl ? 'تقييم المنتج' : 'Rate Product'}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-sm text-[#111114] truncate">
-                            {item.name}
-                          </p>
-                          <p className="text-xs text-neutral-500">{meta}</p>
-                        </div>
-                        <span className="font-bold text-sm text-[#111114] tabular-nums">
-                          {formatOrderAmt(item.price * item.quantity)}
-                        </span>
+
+                        {isDelivered && existingReview && (
+                          <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-1.5 border border-neutral-200/60">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1">
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                  <Star
+                                    key={n}
+                                    className={`w-3.5 h-3.5 ${
+                                      n <= existingReview.rating
+                                        ? 'fill-amber-400 text-amber-400'
+                                        : 'text-neutral-300'
+                                    }`}
+                                  />
+                                ))}
+                                <span className="text-[11px] font-bold text-[#111114] ms-1 tabular-nums">
+                                  ({existingReview.rating}/5)
+                                </span>
+                              </div>
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                  existingReview.status === 'approved'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : existingReview.status === 'hidden'
+                                    ? 'bg-neutral-200 text-neutral-600'
+                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                }`}
+                              >
+                                {existingReview.status === 'approved'
+                                  ? isRtl
+                                    ? 'منشور'
+                                    : 'Published'
+                                  : existingReview.status === 'hidden'
+                                  ? isRtl
+                                    ? 'مخفي'
+                                    : 'Hidden'
+                                  : isRtl
+                                  ? 'بانتظار موافقة الإدارة'
+                                  : 'Pending Approval'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-neutral-700">{existingReview.comment}</p>
+                            {existingReview.adminReply && (
+                              <div className="mt-1.5 ps-2.5 border-s-2 border-[#DF1B33] text-[11px] text-neutral-600 flex items-start gap-1.5">
+                                <MessageSquareReply className="w-3.5 h-3.5 text-[#DF1B33] shrink-0 mt-0.5" />
+                                <div>
+                                  <span className="font-bold text-[#111114]">
+                                    {isRtl ? 'رد الإدارة: ' : 'Store Reply: '}
+                                  </span>
+                                  <span>{existingReview.adminReply}</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -294,6 +496,125 @@ export const OrdersPage: React.FC = () => {
               />
             </div>
           </div>
+        </div>
+      )}
+      {/* Rate Delivered Product Modal */}
+      {reviewTarget && (
+        <div
+          className="fixed inset-0 z-[85] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !submittingReview && setReviewTarget(null)}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            onSubmit={handleSubmitReview}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-4"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display font-bold text-lg text-[#111114]">
+                {isRtl ? 'تقييم المنتج' : 'Rate Product'}
+              </h2>
+              <button
+                type="button"
+                disabled={submittingReview}
+                onClick={() => setReviewTarget(null)}
+                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+                aria-label={isRtl ? 'إغلاق' : 'Close'}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-[#F5F5F7] p-3 flex items-center gap-3">
+              <div className="w-14 h-14 rounded-xl bg-white overflow-hidden shrink-0 border border-neutral-200">
+                <SneakerImage
+                  src={reviewTarget.productImage}
+                  alt={reviewTarget.productName}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-sm text-[#111114] truncate">
+                  {reviewTarget.productName}
+                </p>
+                <p className="text-[11px] font-mono text-neutral-500">
+                  {reviewTarget.orderNumber}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-neutral-600 block">
+                {isRtl ? 'اختر تقييمك (من 1 إلى 5 نجوم)' : 'Select Rating (1 to 5 Stars)'}
+              </label>
+              <div className="flex items-center gap-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRatingInput(star)}
+                    className="p-1.5 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
+                    aria-label={`${star} stars`}
+                  >
+                    <Star
+                      className={`w-7 h-7 transition-transform ${
+                        star <= ratingInput
+                          ? 'fill-amber-400 text-amber-400 scale-105'
+                          : 'text-neutral-300'
+                      }`}
+                    />
+                  </button>
+                ))}
+                <span className="text-sm font-extrabold text-[#111114] ms-2 tabular-nums">
+                  {ratingInput}/5
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-neutral-600 block">
+                {isRtl ? 'تعليقك حول المنتج' : 'Your Comment'}
+              </label>
+              <textarea
+                rows={3}
+                required
+                maxLength={1000}
+                value={commentInput}
+                onChange={(e) => setCommentInput(e.target.value)}
+                placeholder={
+                  isRtl
+                    ? 'شاركنا رأيك في جودة المنتج وتجربة الشراء...'
+                    : 'Share your thoughts about quality and delivery...'
+                }
+                className="w-full px-4 py-3 rounded-2xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={submittingReview}
+                onClick={() => setReviewTarget(null)}
+                className="px-4 py-2.5 rounded-full bg-[#F5F5F7] text-xs font-bold text-[#111114] cursor-pointer"
+              >
+                {isRtl ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReview}
+                className="px-6 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {submittingReview
+                  ? isRtl
+                    ? 'جاري الإرسال...'
+                    : 'Submitting...'
+                  : isRtl
+                  ? 'إرسال التقييم'
+                  : 'Submit Review'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

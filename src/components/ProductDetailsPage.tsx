@@ -6,11 +6,20 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Heart,
   MessageCircle,
+  MessageSquareReply,
   ShoppingBag,
+  Star,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import {
+  fetchApprovedProductReviews,
+  fetchUserProductReviews,
+  submitProductReview,
+} from '../services/firestoreService';
+import { ProductReview } from '../types/store';
 import {
   getDefaultCartVariant,
   getMeaningfulProductColors,
@@ -42,6 +51,8 @@ export const ProductDetailsPage: React.FC = () => {
     storeConfig,
     user,
     userProfile,
+    orders,
+    showToast,
     t,
     isRtl,
   } = useStore();
@@ -78,6 +89,13 @@ export const ProductDetailsPage: React.FC = () => {
   const [adding, setAdding] = useState(false);
   const [addedSuccess, setAddedSuccess] = useState(false);
 
+  const [approvedReviews, setApprovedReviews] = useState<ProductReview[]>([]);
+  const [myReviews, setMyReviews] = useState<ProductReview[]>([]);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
   useEffect(() => {
     if (!product) return;
     setSelectedImageIdx(0);
@@ -85,7 +103,30 @@ export const ProductDetailsPage: React.FC = () => {
     setSelectedColorIdx(0);
     setExpandedDesc(false);
     setAddedSuccess(false);
+    setReviewRating(5);
+    setReviewComment('');
   }, [defaultVariant.size, product?.id]);
+
+  useEffect(() => {
+    if (!product?.id) return;
+    let active = true;
+    setLoadingReviews(true);
+    void Promise.all([
+      fetchApprovedProductReviews(product.id),
+      user?.uid ? fetchUserProductReviews(user.uid) : Promise.resolve([]),
+    ])
+      .then(([pubList, userList]) => {
+        if (!active) return;
+        setApprovedReviews(pubList);
+        setMyReviews(userList.filter((r) => r.productId === product.id));
+      })
+      .finally(() => {
+        if (active) setLoadingReviews(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [product?.id, user?.uid]);
 
   const productIndex = useMemo(
     () => Math.max(0, products.findIndex((p) => p.id === product?.id)),
@@ -209,6 +250,99 @@ export const ProductDetailsPage: React.FC = () => {
 
   const origin = layoutOrigin || 'carousel';
   const activeImgSrc = product.images[selectedImageIdx] || product.images[0] || '';
+
+  const deliveredOrdersForProduct = useMemo(
+    () =>
+      orders.filter(
+        (o) =>
+          o.status === 'Delivered' &&
+          o.items.some((item) => item.productId === product.id)
+      ),
+    [orders, product.id]
+  );
+
+  const eligibleOrderForReview = useMemo(
+    () =>
+      deliveredOrdersForProduct.find(
+        (o) => !myReviews.some((r) => r.orderId === o.id && r.productId === product.id)
+      ) || null,
+    [deliveredOrdersForProduct, myReviews, product.id]
+  );
+
+  const reviewStats = useMemo(() => {
+    if (approvedReviews.length === 0) return { avg: 0, count: 0 };
+    const sum = approvedReviews.reduce((acc, r) => acc + r.rating, 0);
+    return {
+      avg: Math.round((sum / approvedReviews.length) * 10) / 10,
+      count: approvedReviews.length,
+    };
+  }, [approvedReviews]);
+
+  const handleSubmitProductReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !eligibleOrderForReview || submittingReview) return;
+    const clean = reviewComment.trim();
+    if (clean.length < 2) {
+      showToast(
+        isRtl ? 'يرجى كتابة تعليق قبل الإرسال.' : 'Please write a comment before submitting.',
+        'error'
+      );
+      return;
+    }
+    setSubmittingReview(true);
+    try {
+      const created = await submitProductReview({
+        orderId: eligibleOrderForReview.id,
+        orderNumber: eligibleOrderForReview.orderNumber,
+        productId: product.id,
+        productName: product.name,
+        productImage: product.images[0] || '',
+        merchantId: product.merchantId || 'store',
+        userId: user.uid,
+        customerName:
+          userProfile?.displayName ||
+          user.displayName ||
+          user.email?.split('@')[0] ||
+          (isRtl ? 'عميل صفقة' : 'Safqa Customer'),
+        rating: reviewRating,
+        comment: clean,
+      });
+      setMyReviews((prev) => [created, ...prev]);
+      setReviewComment('');
+      showToast(
+        isRtl
+          ? 'تم إرسال تقييمك بنجاح، وسيظهر بعد مراجعة الإدارة.'
+          : 'Review submitted! It will appear once approved by admin.',
+        'success'
+      );
+    } catch {
+      showToast(
+        isRtl ? 'تعذر إرسال التقييم. حاول مرة أخرى.' : 'Failed to submit review.',
+        'error'
+      );
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const formatReviewDate = (val: unknown) => {
+    if (!val) return '';
+    let d: Date | null = null;
+    if (typeof val === 'object' && val !== null) {
+      const maybe = val as { toDate?: () => Date; seconds?: number };
+      if (typeof maybe.toDate === 'function') d = maybe.toDate();
+      else if (typeof maybe.seconds === 'number') d = new Date(maybe.seconds * 1000);
+    } else if (typeof val === 'string' || typeof val === 'number') {
+      const parsed = new Date(val);
+      if (!Number.isNaN(parsed.getTime())) d = parsed;
+    }
+    if (!d) return '';
+    return d.toLocaleDateString(isRtl ? 'ar-EG' : 'en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  };
 
   return (
     <motion.div
@@ -380,20 +514,33 @@ export const ProductDetailsPage: React.FC = () => {
                   {product.name}
                 </motion.h1>
 
-                <div className="flex items-baseline gap-3">
-                  <motion.span
-                    layoutId={`${origin}-price-${product.id}`}
-                    style={{ color: activeTheme.accent }}
-                    transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-                    className="font-display font-extrabold text-2xl tabular-nums"
-                  >
-                    {formatPrice(product.price)}
-                  </motion.span>
-                  {product.compareAtPrice && product.compareAtPrice > product.price && (
-                    <span className="text-sm text-neutral-400 line-through tabular-nums">
-                      {formatPrice(product.compareAtPrice)}
-                    </span>
-                  )}
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-baseline gap-3">
+                    <motion.span
+                      layoutId={`${origin}-price-${product.id}`}
+                      style={{ color: activeTheme.accent }}
+                      transition={{ type: 'spring', stiffness: 220, damping: 26 }}
+                      className="font-display font-extrabold text-2xl tabular-nums"
+                    >
+                      {formatPrice(product.price)}
+                    </motion.span>
+                    {product.compareAtPrice && product.compareAtPrice > product.price && (
+                      <span className="text-sm text-neutral-400 line-through tabular-nums">
+                        {formatPrice(product.compareAtPrice)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-xs font-bold text-amber-800">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    {reviewStats.count > 0 ? (
+                      <span className="tabular-nums">
+                        {reviewStats.avg.toFixed(1)} · ({reviewStats.count})
+                      </span>
+                    ) : (
+                      <span>{isRtl ? 'بدون تقييمات' : 'No ratings'}</span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -626,6 +773,214 @@ export const ProductDetailsPage: React.FC = () => {
             </div>
           </motion.div>
         </div>
+
+        {/* Customer Ratings & Reviews Section */}
+        <section className="mt-6 bg-white md:rounded-[32px] border-t md:border border-neutral-100 md:shadow-sm px-5 sm:px-8 py-6 sm:py-8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="font-display font-extrabold text-lg sm:text-xl text-[#111114]">
+                {isRtl ? 'تقييمات وآراء العملاء' : 'Customer Ratings & Reviews'}
+              </h2>
+              <p className="text-xs text-neutral-500">
+                {isRtl
+                  ? 'تقييمات موثقة من عملاء استلموا هذا المنتج.'
+                  : 'Verified reviews from customers after order delivery.'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5 bg-[#F5F5F7] px-4 py-2.5 rounded-2xl">
+              <div className="flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Star
+                    key={n}
+                    className={`w-4 h-4 ${
+                      n <= Math.round(reviewStats.avg)
+                        ? 'fill-amber-400 text-amber-400'
+                        : 'text-neutral-300'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="font-display font-extrabold text-base text-[#111114] tabular-nums">
+                {reviewStats.count > 0 ? reviewStats.avg.toFixed(1) : '—'}
+              </span>
+              <span className="text-xs text-neutral-500 tabular-nums">
+                ({reviewStats.count} {isRtl ? 'تقييم' : reviewStats.count === 1 ? 'review' : 'reviews'})
+              </span>
+            </div>
+          </div>
+
+          {/* Pending / Hidden user review preview */}
+          {myReviews
+            .filter((r) => r.status !== 'approved')
+            .map((r) => (
+              <div
+                key={r.id}
+                className="rounded-2xl bg-amber-50/70 border border-amber-200 p-4 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Star
+                        key={n}
+                        className={`w-3.5 h-3.5 ${
+                          n <= r.rating ? 'fill-amber-400 text-amber-400' : 'text-neutral-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800">
+                    <Clock className="w-3 h-3" />
+                    {r.status === 'hidden'
+                      ? isRtl
+                        ? 'تم إخفاء تقييمك'
+                        : 'Hidden by admin'
+                      : isRtl
+                      ? 'تقييمك بانتظار موافقة الإدارة'
+                      : 'Your review is pending approval'}
+                  </span>
+                </div>
+                <p className="text-xs text-[#111114]">{r.comment}</p>
+              </div>
+            ))}
+
+          {/* Eligible Delivered-Order Review Form */}
+          {eligibleOrderForReview ? (
+            <form
+              onSubmit={handleSubmitProductReview}
+              className="rounded-2xl bg-[#F5F5F7] p-4 sm:p-5 space-y-3 border border-neutral-200/70"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-display font-bold text-sm text-[#111114]">
+                  {isRtl ? 'أضف تقييمك للمنتج' : 'Write Your Review'}
+                </p>
+                <span className="text-[11px] font-mono text-neutral-500">
+                  {isRtl ? 'طلب مستلم:' : 'Delivered order:'} {eligibleOrderForReview.orderNumber}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="p-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
+                    aria-label={`${star} stars`}
+                  >
+                    <Star
+                      className={`w-6 h-6 ${
+                        star <= reviewRating
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-neutral-300'
+                      }`}
+                    />
+                  </button>
+                ))}
+                <span className="text-xs font-bold text-[#111114] ms-2 tabular-nums">
+                  {reviewRating}/5
+                </span>
+              </div>
+
+              <textarea
+                rows={3}
+                required
+                maxLength={1000}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder={
+                  isRtl
+                    ? 'اكتب تعليقك عن المنتج بعد الاستلام...'
+                    : 'Write your review after receiving the product...'
+                }
+                className="w-full px-4 py-3 rounded-2xl bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+              />
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={submittingReview}
+                  className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {submittingReview
+                    ? isRtl
+                      ? 'جاري الإرسال...'
+                      : 'Submitting...'
+                    : isRtl
+                    ? 'إرسال التقييم'
+                    : 'Submit Review'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            myReviews.length === 0 && (
+              <p className="text-xs text-neutral-500 bg-[#F5F5F7] rounded-2xl px-4 py-3">
+                {isRtl
+                  ? 'يمكنك إضافة تقييم (من 1 إلى 5 نجوم) وكتابة تعليق فقط بعد استلام طلب يحتوي على هذا المنتج (حالة الطلب: تم التوصيل).'
+                  : 'You can submit a 1–5 star rating and comment only after an order containing this product is marked Delivered.'}
+              </p>
+            )
+          )}
+
+          {/* Approved Reviews List */}
+          {loadingReviews ? (
+            <div className="space-y-3">
+              {[1, 2].map((n) => (
+                <div key={n} className="h-20 rounded-2xl bg-[#F5F5F7] animate-pulse" />
+              ))}
+            </div>
+          ) : approvedReviews.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-neutral-200 p-6 text-center text-xs sm:text-sm text-neutral-500">
+              {isRtl ? 'لا توجد تقييمات منشورة لهذا المنتج بعد.' : 'No published reviews for this product yet.'}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {approvedReviews.map((rev) => (
+                <article
+                  key={rev.id}
+                  className="rounded-2xl border border-neutral-100 bg-[#FAFAFB] p-4 space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-bold text-sm text-[#111114]">{rev.customerName}</span>
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            className={`w-3.5 h-3.5 ${
+                              n <= rev.rating
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-neutral-300'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    {formatReviewDate(rev.createdAt) && (
+                      <span className="text-[11px] text-neutral-400">
+                        {formatReviewDate(rev.createdAt)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm text-neutral-700 leading-relaxed">
+                    {rev.comment}
+                  </p>
+                  {rev.adminReply && (
+                    <div className="rounded-xl bg-white border border-neutral-200/80 p-3 flex items-start gap-2 text-xs">
+                      <MessageSquareReply className="w-4 h-4 text-[#DF1B33] shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <span className="font-bold text-[#111114] block">
+                          {isRtl ? 'رد الإدارة' : 'Store Reply'}
+                        </span>
+                        <p className="text-neutral-600 leading-relaxed">{rev.adminReply}</p>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </motion.div>
   );

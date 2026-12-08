@@ -54,7 +54,9 @@ import {
   PaymentMethodConfig,
   Product,
   ProductPendingEdit,
+  ProductReview,
   ProductTypeDefinition,
+  ReviewStatus,
   StoreConfig,
   SupportTicket,
   UserNotification,
@@ -398,6 +400,10 @@ export async function seedInitialCatalog(force = false): Promise<void> {
     gridColsMobile: existingConfig?.gridColsMobile ?? 2,
     gridColsDesktop: existingConfig?.gridColsDesktop ?? 4,
     paymentMethods: sanitizePaymentMethods(existingConfig?.paymentMethods),
+    merchantCommissionPercent:
+      typeof existingConfig?.merchantCommissionPercent === 'number'
+        ? Math.min(100, Math.max(0, existingConfig.merchantCommissionPercent))
+        : 10,
     updatedAt: serverTimestamp(),
   });
   try {
@@ -471,6 +477,7 @@ async function markDemoSeededAdmin(demoSeeded: boolean): Promise<void> {
     gridColsMobile: 2,
     gridColsDesktop: 4,
     paymentMethods: sanitizePaymentMethods(DEFAULT_PAYMENT_METHODS),
+    merchantCommissionPercent: 10,
     updatedAt: serverTimestamp(),
   });
 }
@@ -1437,6 +1444,11 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
     const gridColsDesktop = Math.min(6, Math.max(3, rawDesktop)) as 3 | 4 | 5 | 6;
     const defaultProductView = config.defaultProductView === 'grid' ? 'grid' : 'list';
 
+    const rawCommission = Number(config.merchantCommissionPercent);
+    const merchantCommissionPercent = Number.isFinite(rawCommission)
+      ? Math.min(100, Math.max(0, Math.round(rawCommission * 100) / 100))
+      : 10;
+
     await setDoc(doc(db, 'storeConfig', 'general'), {
       shippingFee: Number(config.shippingFee),
       freeShippingThreshold: Number(config.freeShippingThreshold),
@@ -1473,6 +1485,7 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       gridColsMobile,
       gridColsDesktop,
       paymentMethods: sanitizePaymentMethods(config.paymentMethods),
+      merchantCommissionPercent,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -2666,3 +2679,183 @@ export async function uploadProductImage(
     return await saveAssetToFirestore(file, 'products', onProgress);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Verified Product Reviews & Ratings
+// ---------------------------------------------------------------------------
+
+function toTimestampMillis(val: unknown): number {
+  if (!val) return 0;
+  if (typeof val === 'object' && val !== null) {
+    const maybe = val as { toMillis?: () => number; seconds?: number };
+    if (typeof maybe.toMillis === 'function') return maybe.toMillis();
+    if (typeof maybe.seconds === 'number') return maybe.seconds * 1000;
+  }
+  if (typeof val === 'string' || typeof val === 'number') {
+    const parsed = new Date(val).getTime();
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+export async function fetchApprovedProductReviews(productId: string): Promise<ProductReview[]> {
+  try {
+    const q = query(
+      collection(db, 'reviews'),
+      where('productId', '==', productId),
+      where('status', '==', 'approved'),
+      limit(120)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as ProductReview), id: d.id }))
+      .sort((a, b) => toTimestampMillis(b.createdAt) - toTimestampMillis(a.createdAt));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchUserProductReviews(userId: string): Promise<ProductReview[]> {
+  try {
+    const q = query(collection(db, 'reviews'), where('userId', '==', userId), limit(150));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as ProductReview), id: d.id }))
+      .sort((a, b) => toTimestampMillis(b.createdAt) - toTimestampMillis(a.createdAt));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAllReviewsAdmin(): Promise<ProductReview[]> {
+  try {
+    const q = query(collection(db, 'reviews'), limit(250));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as ProductReview), id: d.id }))
+      .sort((a, b) => toTimestampMillis(b.createdAt) - toTimestampMillis(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'reviews');
+  }
+}
+
+export async function submitProductReview(params: {
+  orderId: string;
+  orderNumber?: string;
+  productId: string;
+  productName?: string;
+  productImage?: string;
+  merchantId?: string;
+  userId: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+}): Promise<ProductReview> {
+  const safeOrderId = clampString(params.orderId.replace(/[^a-zA-Z0-9_-]/g, ''), 60);
+  const safeProdId = clampString(params.productId.replace(/[^a-zA-Z0-9_-]/g, ''), 60);
+  const reviewId = `${safeOrderId}-${safeProdId}`;
+  const path = `reviews/${reviewId}`;
+  const cleanRating = Math.min(5, Math.max(1, Math.round(Number(params.rating) || 5)));
+  const cleanComment = clampString(params.comment, 1000);
+  const payload: Record<string, unknown> = {
+    id: reviewId,
+    productId: params.productId,
+    productName: clampString(params.productName || '', 140),
+    productImage: clampString(params.productImage || '', 1000),
+    merchantId: clampString(params.merchantId || 'store', 128) || 'store',
+    orderId: params.orderId,
+    orderNumber: clampString(params.orderNumber || '', 32),
+    userId: params.userId,
+    customerName: clampString(params.customerName || 'Safqa Customer', 120) || 'Safqa Customer',
+    rating: cleanRating,
+    comment: cleanComment,
+    status: 'pending' as ReviewStatus,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'reviews', reviewId), payload);
+    return {
+      ...(payload as unknown as ProductReview),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function recalculateProductRatingAdmin(productId: string): Promise<number> {
+  try {
+    const approvedSnap = await getDocs(
+      query(
+        collection(db, 'reviews'),
+        where('productId', '==', productId),
+        where('status', '==', 'approved'),
+        limit(250)
+      )
+    );
+    const ratings = approvedSnap.docs
+      .map((d) => Number((d.data() as ProductReview).rating))
+      .filter((n) => Number.isFinite(n) && n >= 1 && n <= 5);
+    const avg =
+      ratings.length > 0
+        ? Math.round((ratings.reduce((acc, r) => acc + r, 0) / ratings.length) * 10) / 10
+        : 0;
+    const prodRef = doc(db, 'products', productId);
+    const prodSnap = await getDoc(prodRef);
+    if (prodSnap.exists()) {
+      await updateDoc(prodRef, {
+        rating: avg,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return avg;
+  } catch {
+    return 0;
+  }
+}
+
+export async function moderateReviewAdmin(params: {
+  reviewId: string;
+  productId: string;
+  status: ReviewStatus;
+  adminReply?: string;
+  adminUid?: string;
+}): Promise<void> {
+  const path = `reviews/${params.reviewId}`;
+  try {
+    const updates: Record<string, unknown> = {
+      status: params.status,
+      updatedAt: serverTimestamp(),
+    };
+    if (params.adminReply !== undefined) {
+      const cleanReply = clampString(params.adminReply, 1000);
+      if (cleanReply) {
+        updates.adminReply = cleanReply;
+        updates.repliedBy = clampString(params.adminUid || 'admin', 128);
+        updates.repliedAt = new Date().toISOString();
+      } else {
+        updates.adminReply = deleteField();
+        updates.repliedBy = deleteField();
+        updates.repliedAt = deleteField();
+      }
+    }
+    await updateDoc(doc(db, 'reviews', params.reviewId), updates);
+    await recalculateProductRatingAdmin(params.productId);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteReviewAdmin(reviewId: string, productId: string): Promise<void> {
+  const path = `reviews/${reviewId}`;
+  try {
+    await deleteDoc(doc(db, 'reviews', reviewId));
+    await recalculateProductRatingAdmin(productId);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+

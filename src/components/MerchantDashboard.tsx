@@ -37,6 +37,7 @@ import {
 } from '../types/store';
 import { formatCartItemVariantParts, resolveCategoryFields } from '../utils/categoryFields';
 import { StatusLabel } from './OrdersPage';
+import { ProductDeleteConfirmModal } from './ProductDeleteConfirmModal';
 import { SneakerImage } from './SneakerImage';
 
 type MerchantTab = 'products' | 'orders' | 'notifications';
@@ -148,9 +149,6 @@ export const MerchantDashboard: React.FC = () => {
 
   useHistoryOverlay('merchant-product-form', showProductForm, () =>
     setShowProductForm(false)
-  );
-  useHistoryOverlay('merchant-delete-confirm', Boolean(deleteTargetProduct), () =>
-    setDeleteTargetProduct(null)
   );
 
   useEffect(() => {
@@ -611,7 +609,7 @@ export const MerchantDashboard: React.FC = () => {
       await deleteProductAdmin(deleteTargetProduct.id);
       setDeleteTargetProduct(null);
       await Promise.all([loadMerchantWorkspace(), refreshCatalog()]);
-      showToast(isRtl ? 'تم حذف المنتج.' : 'Product deleted.', 'info');
+      showToast(isRtl ? 'تم حذف المنتج بنجاح.' : 'Product deleted successfully.', 'success');
     } catch {
       showToast(isRtl ? 'تعذر حذف المنتج.' : 'Failed to delete product.', 'error');
     } finally {
@@ -1485,50 +1483,16 @@ export const MerchantDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
-      {deleteTargetProduct && (
-        <div
-          className="fixed inset-0 z-[80] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setDeleteTargetProduct(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-sm w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4"
-          >
-            <h3 className="font-display font-bold text-lg text-[#111114]">
-              {isRtl ? 'تأكيد حذف المنتج' : 'Delete Product'}
-            </h3>
-            <p className="text-xs sm:text-sm text-neutral-600">
-              {isRtl
-                ? `هل تريد حذف "${deleteTargetProduct.name}" نهائياً؟`
-                : `Permanently delete "${deleteTargetProduct.name}"?`}
-            </p>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTargetProduct(null)}
-                className="px-4 py-2 rounded-full bg-[#F5F5F7] text-xs font-semibold cursor-pointer"
-              >
-                {isRtl ? 'إلغاء' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                disabled={deletingProduct}
-                onClick={() => void confirmDelete()}
-                className="px-5 py-2 rounded-full bg-[#DF1B33] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-              >
-                {deletingProduct
-                  ? t.auth.pleaseWait
-                  : isRtl
-                  ? 'حذف'
-                  : 'Delete'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ProductDeleteConfirmModal
+        product={deleteTargetProduct}
+        overlayId="merchant-delete-confirm"
+        deleting={deletingProduct}
+        isAr={isRtl}
+        formatPrice={formatPrice}
+        getCategoryLabel={getCategoryLabel}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTargetProduct(null)}
+      />
     </div>
   );
 };

@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Star,
   Store,
   Tag,
   Trash2,
@@ -62,6 +63,7 @@ import {
   deleteOfferAdmin,
   deleteProductAdmin,
   fetchAllOrdersAdmin,
+  fetchAllReviewsAdmin,
   fetchAllUsersAdmin,
   fetchSupportTicketsAdmin,
   saveCategoryAdmin,
@@ -92,6 +94,7 @@ import {
   ProductAttributes,
   ProductColor,
   ProductDisplayMode,
+  ProductReview,
   ProductType,
   ProductTypeDefinition,
   ProductTypeFields,
@@ -109,11 +112,13 @@ import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcon
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { StatusLabel } from './OrdersPage';
+import { ProductDeleteConfirmModal } from './ProductDeleteConfirmModal';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
 import { AdminCategoryDesignTab } from './admin/AdminCategoryDesignTab';
 import { AdminMerchantsTab } from './admin/AdminMerchantsTab';
 import { AdminPaymentsTab } from './admin/AdminPaymentsTab';
+import { AdminReviewsTab } from './admin/AdminReviewsTab';
 
 type AdminTab =
   | 'analytics'
@@ -124,6 +129,7 @@ type AdminTab =
   | 'orders'
   | 'payments'
   | 'merchants'
+  | 'reviews'
   | 'customers'
   | 'countries'
   | 'website';
@@ -232,10 +238,13 @@ export const AdminDashboard: React.FC = () => {
 
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [adminUsers, setAdminUsers] = useState<UserProfile[]>([]);
+  const [adminReviews, setAdminReviews] = useState<ProductReview[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
 
   const [productFilter, setProductFilter] = useState<'all' | 'store' | 'demo' | 'pending'>('all');
+  const [deleteProductTarget, setDeleteProductTarget] = useState<Product | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
   const [confirmDeleteDemo, setConfirmDeleteDemo] = useState(false);
   const [deletingDemo, setDeletingDemo] = useState(false);
   const [seedingDemo, setSeedingDemo] = useState(false);
@@ -255,6 +264,10 @@ export const AdminDashboard: React.FC = () => {
           (p.approvalStatus === 'pending' || p.hasPendingEdit)
       ).length,
     [allProducts]
+  );
+  const pendingReviewsCount = useMemo(
+    () => adminReviews.filter((r) => r.status === 'pending').length,
+    [adminReviews]
   );
   const awaitingOrdersCount = useMemo(
     () =>
@@ -315,6 +328,22 @@ export const AdminDashboard: React.FC = () => {
           allowed: hasPermission('manageMerchants') || hasPermission('manageAdmins'),
         },
         {
+          id: 'reviews' as const,
+          label: isAr ? 'التقييمات والتعليقات' : 'Reviews',
+          icon: Star,
+          badge:
+            pendingReviewsCount > 0
+              ? `${pendingReviewsCount}`
+              : adminReviews.length > 0
+              ? `${adminReviews.length}`
+              : '',
+          alert: pendingReviewsCount > 0,
+          allowed:
+            hasPermission('manageProducts') ||
+            hasPermission('manageCustomers') ||
+            hasPermission('manageMerchants'),
+        },
+        {
           id: 'offers' as const,
           label: isAr ? 'العروض' : 'Offers',
           icon: Tag,
@@ -357,6 +386,7 @@ export const AdminDashboard: React.FC = () => {
       ].filter((x) => x.allowed),
     [
       adminOrders.length,
+      adminReviews.length,
       adminUsers.length,
       allProducts.length,
       awaitingOrdersCount,
@@ -366,6 +396,7 @@ export const AdminDashboard: React.FC = () => {
       isAr,
       offers.length,
       pendingMerchantReviewsCount,
+      pendingReviewsCount,
       storeConfig.paymentMethods,
     ]
   );
@@ -551,6 +582,9 @@ export const AdminDashboard: React.FC = () => {
   const [freeThresholdInput, setFreeThresholdInput] = useState(
     String(storeConfig.freeShippingThreshold)
   );
+  const [commissionPercentInput, setCommissionPercentInput] = useState(
+    String(storeConfig.merchantCommissionPercent ?? 10)
+  );
   const [defaultCountryInput, setDefaultCountryInput] = useState(
     storeConfig.defaultCountryCode || 'EG'
   );
@@ -639,7 +673,12 @@ export const AdminDashboard: React.FC = () => {
     setLoadingAdminData(true);
     try {
       const promises: Promise<unknown>[] = [];
-      if (hasPermission('manageOrders') || hasPermission('viewAnalytics')) {
+      if (
+        hasPermission('manageOrders') ||
+        hasPermission('viewAnalytics') ||
+        hasPermission('manageMerchants') ||
+        hasPermission('manageAdmins')
+      ) {
         promises.push(fetchAllOrdersAdmin().then(setAdminOrders));
       }
       if (
@@ -649,6 +688,17 @@ export const AdminDashboard: React.FC = () => {
       ) {
         promises.push(fetchAllUsersAdmin().then(setAdminUsers));
         promises.push(fetchSupportTicketsAdmin().then(setTickets));
+      }
+      if (
+        hasPermission('manageProducts') ||
+        hasPermission('manageCustomers') ||
+        hasPermission('manageMerchants')
+      ) {
+        promises.push(
+          fetchAllReviewsAdmin()
+            .then(setAdminReviews)
+            .catch(() => setAdminReviews([]))
+        );
       }
       await Promise.all(promises);
     } catch (err) {
@@ -662,6 +712,27 @@ export const AdminDashboard: React.FC = () => {
     }
   }, [hasPermission, isAdmin, isAr, showToast]);
 
+  const handleConfirmDeleteProduct = async () => {
+    if (!deleteProductTarget || deletingProduct) return;
+    setDeletingProduct(true);
+    try {
+      await deleteProductAdmin(deleteProductTarget.id);
+      await refreshCatalog();
+      setDeleteProductTarget(null);
+      showToast(
+        isAr ? 'تم حذف المنتج بنجاح.' : 'Product deleted successfully.',
+        'success'
+      );
+    } catch {
+      showToast(
+        isAr ? 'تعذر حذف المنتج. حاول مرة أخرى.' : 'Failed to delete product.',
+        'error'
+      );
+    } finally {
+      setDeletingProduct(false);
+    }
+  };
+
   useEffect(() => {
     void loadAdminRecords();
   }, [loadAdminRecords]);
@@ -669,6 +740,7 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     setShippingFeeInput(String(storeConfig.shippingFee));
     setFreeThresholdInput(String(storeConfig.freeShippingThreshold));
+    setCommissionPercentInput(String(storeConfig.merchantCommissionPercent ?? 10));
     setDefaultCountryInput(storeConfig.defaultCountryCode || 'EG');
     setBrandNameEn(storeConfig.brandNameEn || 'Safqa');
     setBrandNameAr(storeConfig.brandNameAr || 'صفقة');
@@ -838,6 +910,7 @@ export const AdminDashboard: React.FC = () => {
         gridColsMobile,
         gridColsDesktop,
         paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
+        merchantCommissionPercent: storeConfig.merchantCommissionPercent ?? 10,
       });
       await refreshCatalog();
       showToast(isAr ? successMsgAr : successMsgEn, 'success');
@@ -3303,11 +3376,7 @@ export const AdminDashboard: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={async () => {
-                          await deleteProductAdmin(prod.id);
-                          await refreshCatalog();
-                          showToast(isAr ? 'تم حذف المنتج.' : 'Product deleted.', 'info');
-                        }}
+                        onClick={() => setDeleteProductTarget(prod)}
                         className="text-xs font-semibold text-neutral-400 hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -3550,6 +3619,7 @@ export const AdminDashboard: React.FC = () => {
                         gridColsMobile,
                         gridColsDesktop,
                         paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
+                        merchantCommissionPercent: storeConfig.merchantCommissionPercent ?? 10,
                       });
                       await refreshCatalog();
                       showToast(
@@ -4371,7 +4441,25 @@ export const AdminDashboard: React.FC = () => {
 
       {/* TAB: MERCHANTS & PRODUCT REVIEW */}
       {tab === 'merchants' && (
-        <AdminMerchantsTab adminUsers={adminUsers} onRefreshUsers={loadAdminRecords} />
+        <AdminMerchantsTab
+          adminUsers={adminUsers}
+          adminOrders={adminOrders}
+          adminReviews={adminReviews}
+          onRefreshUsers={loadAdminRecords}
+          onRequestDeleteProduct={(prod) => setDeleteProductTarget(prod)}
+        />
+      )}
+
+      {/* TAB: PRODUCT REVIEWS & MODERATION */}
+      {tab === 'reviews' && (
+        <AdminReviewsTab
+          reviews={adminReviews}
+          loading={loadingAdminData}
+          onRefreshReviews={async () => {
+            const list = await fetchAllReviewsAdmin();
+            setAdminReviews(list);
+          }}
+        />
       )}
 
       {/* TAB 5: ORDERS */}
@@ -5588,6 +5676,7 @@ export const AdminDashboard: React.FC = () => {
                       gridColsMobile,
                       gridColsDesktop,
                       paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
+                      merchantCommissionPercent: storeConfig.merchantCommissionPercent ?? 10,
                     });
                     await refreshCatalog();
                     if (allowLanguageSwitchInput && defaultLanguageInput !== prevDefault) {
@@ -5922,7 +6011,7 @@ export const AdminDashboard: React.FC = () => {
                 ))}
               </div>
 
-              <div className="grid grid-cols-3 gap-3 pt-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 <div>
                   <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
                     {isAr ? 'الدولة الافتراضية' : 'Default Country'}
@@ -5963,6 +6052,20 @@ export const AdminDashboard: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs tabular-nums"
                   />
                 </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                    {isAr ? 'عمولة الموقع (%)' : 'Commission (%)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.5"
+                    value={commissionPercentInput}
+                    onChange={(e) => setCommissionPercentInput(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-bold tabular-nums"
+                  />
+                </div>
               </div>
 
               <button
@@ -5971,6 +6074,10 @@ export const AdminDashboard: React.FC = () => {
                 onClick={async () => {
                   setSavingWebsite(true);
                   try {
+                    const parsedCommission = Math.min(
+                      100,
+                      Math.max(0, Number(commissionPercentInput) || 0)
+                    );
                     await updateStoreConfigAdmin({
                       shippingFee: Number(shippingFeeInput) || 20,
                       freeShippingThreshold: Number(freeThresholdInput) || 350,
@@ -6011,6 +6118,7 @@ export const AdminDashboard: React.FC = () => {
                       gridColsMobile,
                       gridColsDesktop,
                       paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
+                      merchantCommissionPercent: parsedCommission,
                     });
                     const prevDefault = storeConfig.defaultLanguage || 'en';
                     await refreshCatalog();
@@ -6562,6 +6670,17 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
+      {/* PRODUCT DELETE CONFIRMATION MODAL */}
+      <ProductDeleteConfirmModal
+        product={deleteProductTarget}
+        overlayId="admin-delete-product-modal"
+        deleting={deletingProduct}
+        isAr={isAr}
+        formatPrice={formatPrice}
+        getCategoryLabel={getCategoryLabel}
+        onConfirm={handleConfirmDeleteProduct}
+        onCancel={() => setDeleteProductTarget(null)}
+      />
     </div>
   );
 };

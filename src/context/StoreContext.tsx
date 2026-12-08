@@ -363,6 +363,7 @@ const DEFAULT_CONFIG: StoreConfig = {
   gridColsMobile: 2,
   gridColsDesktop: 4,
   paymentMethods: DEFAULT_PAYMENT_METHODS,
+  merchantCommissionPercent: 10,
 };
 
 const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
@@ -1264,6 +1265,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             Array.isArray(remoteConfig.paymentMethods) && remoteConfig.paymentMethods.length > 0
               ? remoteConfig.paymentMethods
               : DEFAULT_PAYMENT_METHODS,
+          merchantCommissionPercent:
+            typeof remoteConfig.merchantCommissionPercent === 'number' &&
+            Number.isFinite(remoteConfig.merchantCommissionPercent)
+              ? Math.min(100, Math.max(0, remoteConfig.merchantCommissionPercent))
+              : 10,
         });
       }
     } catch (err) {
