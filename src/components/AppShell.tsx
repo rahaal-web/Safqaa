@@ -24,6 +24,7 @@ import {
 import { CartToastData, useStore } from '../context/StoreContext';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
+import { DepartmentBackgroundLayer } from './DepartmentBackgroundLayer';
 import { LiquidBottomNav } from './LiquidBottomNav';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SafqaCategoriesSheet } from './SafqaCategoriesSheet';
@@ -52,6 +53,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     selectedZone,
     needsRegionSelection,
     activeCategories,
+    activeDepartment,
+    selectedCategory,
     selectDepartment,
     setCategoriesSheetOpen,
     storeConfig,
@@ -135,8 +138,22 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     ? storeConfig.brandNameAr || 'صفقة'
     : storeConfig.brandNameEn || 'Safqa';
 
+  const activeViewportDepartment =
+    currentPage === 'home'
+      ? activeDepartment
+      : currentPage === 'collections' && selectedCategory !== 'All'
+      ? activeCategories.find(
+          (c) =>
+            c.id === selectedCategory ||
+            c.nameEn.toLowerCase() === selectedCategory.toLowerCase() ||
+            c.nameAr === selectedCategory
+        ) || null
+      : null;
+
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111114]">
+    <div className="min-h-screen flex flex-col bg-white text-[#111114] relative">
+      <DepartmentBackgroundLayer category={activeViewportDepartment} variant="viewport" />
+
       {/* Desktop Header */}
       <header className="hidden md:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
@@ -531,10 +548,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       )}
 
       {/* Main Content */}
-      <main className="flex-1 pb-28 md:pb-12">{children}</main>
+      <main className="flex-1 pb-28 md:pb-12 relative z-10">{children}</main>
 
       {/* Clean Desktop Footer */}
-      <footer className="hidden md:block border-t border-neutral-100 bg-[#FAFAFB] mt-auto">
+      <footer className="hidden md:block relative z-10 border-t border-neutral-100 bg-[#FAFAFB]/95 backdrop-blur-xs mt-auto">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-10 flex flex-col lg:flex-row items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <BrandLogo size="sm" />

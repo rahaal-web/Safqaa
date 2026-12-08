@@ -168,6 +168,29 @@
           "enum": ["layout_1", "layout_2", "layout_3"],
           "description": "Storefront layout design preset chosen for this category."
         },
+        "backgroundMode": {
+          "type": "string",
+          "enum": ["preset", "image", "color"],
+          "description": "Background source mode: built-in SVG/CSS preset, custom image/upload, or solid color."
+        },
+        "backgroundPreset": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Preset key ('auto' to match layout, or explicit preset ID)."
+        },
+        "backgroundValue": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Custom image URL, firestore-asset URI, or hex color for department background."
+        },
+        "backgroundOpacity": {
+          "type": "number",
+          "description": "Background opacity percentage (0 to 100)."
+        },
+        "backgroundBlur": {
+          "type": "number",
+          "description": "Background blur radius in pixels (0 to 24)."
+        },
         "subcategories": {
           "type": "array",
           "description": "Subcategories belonging to this department."

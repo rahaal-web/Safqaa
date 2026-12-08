@@ -88,7 +88,13 @@ export const CollectionsPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-7">
       {/* Desktop Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          currentCatObj
+            ? 'bg-white/90 backdrop-blur-xs rounded-2xl px-4 py-3 border border-neutral-100/90 shadow-2xs'
+            : ''
+        }`}
+      >
         <div className="space-y-1.5">
           <button
             type="button"

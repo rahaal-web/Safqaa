@@ -119,8 +119,9 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
           'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
-          'designVariant', 'subcategories', 'sortOrder', 'active', 'showOnHome',
-          'createdAt', 'updatedAt'
+          'designVariant', 'backgroundMode', 'backgroundPreset', 'backgroundValue',
+          'backgroundOpacity', 'backgroundBlur', 'subcategories', 'sortOrder',
+          'active', 'showOnHome', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
         && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
@@ -133,6 +134,11 @@ service cloud.firestore {
         && data.accentColor is string && data.accentColor.size() >= 4 && data.accentColor.size() <= 20
         && (!('productType' in data) || data.productType in ['shoes', 'clothing', 'supermarket', 'electronics', 'home', 'beauty', 'accessories', 'general'])
         && (!('designVariant' in data) || data.designVariant in ['layout_1', 'layout_2', 'layout_3'])
+        && (!('backgroundMode' in data) || data.backgroundMode in ['preset', 'image', 'color'])
+        && (!('backgroundPreset' in data) || (data.backgroundPreset is string && data.backgroundPreset.size() <= 60))
+        && (!('backgroundValue' in data) || (data.backgroundValue is string && data.backgroundValue.size() <= 1000))
+        && (!('backgroundOpacity' in data) || (data.backgroundOpacity is number && data.backgroundOpacity >= 0 && data.backgroundOpacity <= 100))
+        && (!('backgroundBlur' in data) || (data.backgroundBlur is number && data.backgroundBlur >= 0 && data.backgroundBlur <= 24))
         && (!('subcategories' in data) || (data.subcategories is list && data.subcategories.size() <= 30))
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.active is bool

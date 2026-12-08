@@ -28,6 +28,7 @@ import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category, Product, ProductColor } from '../types/store';
 import { getDesignOptionsForType } from '../utils/categoryDesigns';
 import { renderCategoryIcon } from '../utils/categoryIcons';
+import { DepartmentBackgroundLayer } from './DepartmentBackgroundLayer';
 import { ProductCard } from './ProductCard';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
@@ -205,7 +206,7 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
     return renderCategoryIcon(category.iconName, sizeClass, { color });
   };
 
-  const renderSubcategoryBar = (pillBg = '#F5F5F7') => {
+  const renderSubcategoryBar = (pillBg = '#FFFFFF') => {
     if (subcats.length === 0) return null;
     return (
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -216,7 +217,7 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
             backgroundColor: activeSub === 'All' ? accent : pillBg,
             color: activeSub === 'All' ? '#FFFFFF' : '#111114',
           }}
-          className="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+          className="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border border-neutral-200/70 shadow-2xs"
         >
           {t.collections.allSubcategories} ({departmentProducts.length})
         </button>
@@ -236,7 +237,7 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
                 backgroundColor: isSubActive ? accent : pillBg,
                 color: isSubActive ? '#FFFFFF' : '#374151',
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer hover:opacity-90"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer hover:opacity-90 border border-neutral-200/70 shadow-2xs"
             >
               {SubIcon && <SubIcon className="w-3.5 h-3.5" />}
               <span>{t.categories[sub] || sub}</span>
@@ -410,10 +411,10 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
               return (
                 <section key={aisle} className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="inline-flex items-center gap-2 bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-2xl border border-neutral-100/80 shadow-2xs">
                       <span
                         style={{ backgroundColor: `${accent}18`, color: accent }}
-                        className="w-8 h-8 rounded-xl flex items-center justify-center"
+                        className="w-7 h-7 rounded-xl flex items-center justify-center"
                       >
                         <AisleIcon className="w-4 h-4" />
                       </span>
@@ -734,7 +735,7 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
             </div>
           </div>
 
-          <div className="px-1 space-y-1">
+          <div className="bg-white/95 backdrop-blur-xs rounded-2xl p-2.5 border border-neutral-100/90 shadow-2xs space-y-1">
             {showColorBar && product.colors && product.colors.length > 0 && (
               <div className="flex items-center gap-1.5 pb-0.5" onClick={(e) => e.stopPropagation()}>
                 {product.colors.map((c, idx) => (
@@ -910,7 +911,7 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
   const renderShoes = () => {
     const ShoesSizeFilterBar = () =>
       availableSizes.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 bg-white/90 backdrop-blur-xs border border-neutral-200/70 rounded-2xl px-3.5 py-2 shadow-2xs">
           <span className="text-xs font-extrabold text-[#111114] me-1">
             {isRtl ? 'مقاس الحذاء (US):' : 'Shoe Size (US):'}
           </span>
@@ -1278,8 +1279,8 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
         <div className="space-y-3">
           {renderSubcategoryBar('#EFF4FF')}
           {availableSizes.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-neutral-500">
+            <div className="flex flex-wrap items-center gap-2 bg-white/90 backdrop-blur-xs border border-neutral-200/70 rounded-2xl px-3.5 py-2 shadow-2xs">
+              <span className="text-xs font-bold text-neutral-600">
                 {isRtl ? 'السعة / الإصدار:' : 'Storage / Edition:'}
               </span>
               <button
@@ -1638,7 +1639,7 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
             if (items.length === 0) return null;
             return (
               <section key={sub} className="space-y-3">
-                <div className="flex items-center gap-2">
+                <div className="inline-flex items-center gap-2 bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-2xl border border-neutral-100/80 shadow-2xs">
                   <Layers style={{ color: accent }} className="w-4 h-4" />
                   <h3 className="font-display font-extrabold text-base sm:text-lg text-[#111114]">
                     {sub === 'All' ? deptName : t.categories[sub] || sub}
@@ -1721,18 +1722,18 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
     return renderGeneralLayouts();
   };
 
-  return (
+  const content = (
     <motion.div
       key={`${category.id}-${designVariant}`}
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-5"
+      className="relative z-10 space-y-5"
     >
       {/* Department Navigation Status Bar */}
       {!hideExitBar && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#F5F5F7] rounded-2xl px-3.5 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white/90 backdrop-blur-xs border border-neutral-100/90 shadow-2xs rounded-2xl px-3.5 py-2">
           <div className="flex items-center gap-2 min-w-0">
             <span
               className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
@@ -1767,4 +1768,15 @@ export const DepartmentStorefront: React.FC<DepartmentStorefrontProps> = ({
       {renderBody()}
     </motion.div>
   );
+
+  if (isPreview) {
+    return (
+      <div className="relative rounded-3xl overflow-hidden p-4 sm:p-6 border border-neutral-200/70">
+        <DepartmentBackgroundLayer category={category} variant="contained" />
+        {content}
+      </div>
+    );
+  }
+
+  return content;
 };

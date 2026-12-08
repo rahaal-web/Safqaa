@@ -22,6 +22,7 @@ import {
   Phone,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -59,6 +60,7 @@ import {
   updateOrderStatusAdmin,
   updateStoreConfigAdmin,
   updateUserRoleAndPermissionsAdmin,
+  uploadCompressedCategoryBackground,
   uploadProductImage,
   uploadStoreAsset,
 } from '../services/firestoreService';
@@ -66,6 +68,7 @@ import {
   AdminPermissionKey,
   CategoriesButtonStyle,
   Category,
+  CategoryBackgroundMode,
   CategoryDesignVariant,
   CountrySetting,
   HomeSectionConfig,
@@ -83,10 +86,18 @@ import {
   UserProfile,
   UserRole,
 } from '../types/store';
+import {
+  CURATED_BACKGROUND_COLORS,
+  getBackgroundPresetsForType,
+  resolveCategoryBackgroundBlur,
+  resolveCategoryBackgroundOpacity,
+  resolvePresetForCategory,
+} from '../utils/categoryBackgrounds';
 import { getDesignOptionsForType } from '../utils/categoryDesigns';
 import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
+import { DepartmentBackgroundLayer } from './DepartmentBackgroundLayer';
 import { DepartmentStorefront } from './DepartmentStorefront';
 import { StatusLabel } from './OrdersPage';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
@@ -530,6 +541,13 @@ export const AdminDashboard: React.FC = () => {
   const [draftDesignVariant, setDraftDesignVariant] = useState<CategoryDesignVariant>('layout_1');
   const [draftDesignAccent, setDraftDesignAccent] = useState('#DF1B33');
   const [draftDesignBanner, setDraftDesignBanner] = useState('');
+  const [draftBgMode, setDraftBgMode] = useState<CategoryBackgroundMode>('preset');
+  const [draftBgPreset, setDraftBgPreset] = useState<string>('auto');
+  const [draftBgValue, setDraftBgValue] = useState<string>('');
+  const [draftBgOpacity, setDraftBgOpacity] = useState<number>(88);
+  const [draftBgBlur, setDraftBgBlur] = useState<number>(0);
+  const [bgUploadPct, setBgUploadPct] = useState<number | null>(null);
+  const [bgCompressNote, setBgCompressNote] = useState<string | null>(null);
   const [savingCategoryDesign, setSavingCategoryDesign] = useState(false);
   const [designPreviewOpen, setDesignPreviewOpen] = useState(false);
 
@@ -742,6 +760,12 @@ export const AdminDashboard: React.FC = () => {
     setDraftDesignVariant(match.designVariant || 'layout_1');
     setDraftDesignAccent(match.accentColor || '#DF1B33');
     setDraftDesignBanner(match.bannerImage || '');
+    setDraftBgMode(match.backgroundMode || 'preset');
+    setDraftBgPreset(match.backgroundPreset || 'auto');
+    setDraftBgValue(match.backgroundValue || '');
+    setDraftBgOpacity(resolveCategoryBackgroundOpacity(match));
+    setDraftBgBlur(resolveCategoryBackgroundBlur(match));
+    setBgCompressNote(null);
   }, [categories, designCatId]);
 
   const analytics = useMemo(() => {
@@ -1258,6 +1282,9 @@ export const AdminDashboard: React.FC = () => {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'dept'}-${Date.now().toString().slice(-4)}`;
     try {
+      const existingCat = editingCatId
+        ? categories.find((c) => c.id === editingCatId)
+        : undefined;
       await saveCategoryAdmin(
         {
           id,
@@ -1271,6 +1298,11 @@ export const AdminDashboard: React.FC = () => {
           accentColor: cAccent,
           productType: cProdType,
           designVariant: cDesignVariant,
+          backgroundMode: existingCat?.backgroundMode || 'preset',
+          backgroundPreset: existingCat?.backgroundPreset || 'auto',
+          backgroundValue: existingCat?.backgroundValue || '',
+          backgroundOpacity: existingCat?.backgroundOpacity ?? 88,
+          backgroundBlur: existingCat?.backgroundBlur ?? 0,
           subcategories: cSubcategoriesText
             .split(',')
             .map((s) => s.trim())
@@ -3502,16 +3534,85 @@ export const AdminDashboard: React.FC = () => {
           }
 
           const layoutOptions = getDesignOptionsForType(selectedDesignCat.productType);
+          const bgPresets = getBackgroundPresetsForType(selectedDesignCat.productType);
           const draftPreviewCategory: Category = {
             ...selectedDesignCat,
             designVariant: draftDesignVariant,
             accentColor: draftDesignAccent || '#DF1B33',
             bannerImage: draftDesignBanner.trim(),
+            backgroundMode: draftBgMode,
+            backgroundPreset: draftBgPreset || 'auto',
+            backgroundValue: draftBgValue.trim(),
+            backgroundOpacity: draftBgOpacity,
+            backgroundBlur: draftBgBlur,
           };
+          const resolvedAutoPreset = resolvePresetForCategory({
+            productType: selectedDesignCat.productType,
+            designVariant: draftDesignVariant,
+            backgroundPreset: 'auto',
+          });
           const hasUnsavedChanges =
             draftDesignVariant !== (selectedDesignCat.designVariant || 'layout_1') ||
             draftDesignAccent.toLowerCase() !== (selectedDesignCat.accentColor || '#DF1B33').toLowerCase() ||
-            draftDesignBanner.trim() !== (selectedDesignCat.bannerImage || '').trim();
+            draftDesignBanner.trim() !== (selectedDesignCat.bannerImage || '').trim() ||
+            draftBgMode !== (selectedDesignCat.backgroundMode || 'preset') ||
+            draftBgPreset !== (selectedDesignCat.backgroundPreset || 'auto') ||
+            draftBgValue.trim() !== (selectedDesignCat.backgroundValue || '').trim() ||
+            draftBgOpacity !== resolveCategoryBackgroundOpacity(selectedDesignCat) ||
+            draftBgBlur !== resolveCategoryBackgroundBlur(selectedDesignCat);
+
+          const handleResetBackground = () => {
+            setDraftBgMode('preset');
+            setDraftBgPreset('auto');
+            setDraftBgValue('');
+            setDraftBgOpacity(88);
+            setDraftBgBlur(0);
+            setBgCompressNote(null);
+            showToast(
+              isAr
+                ? 'تمت استعادة الخلفية الأصلية للقسم. اضغط «حفظ التصميم» لتطبيقها.'
+                : 'Reset to default layout background. Click Save Design to publish.',
+              'info'
+            );
+          };
+
+          const handleBgFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            setBgUploadPct(5);
+            setBgCompressNote(null);
+            try {
+              const { url, originalBytes, compressedBytes } =
+                await uploadCompressedCategoryBackground(f, (pct) => setBgUploadPct(pct));
+              const origKb = Math.max(1, Math.round(originalBytes / 1024));
+              const compKb = Math.max(1, Math.round(compressedBytes / 1024));
+              setDraftBgMode('image');
+              setDraftBgValue(url);
+              if (draftBgOpacity > 70) {
+                setDraftBgOpacity(40);
+              }
+              setBgCompressNote(
+                isAr
+                  ? `تم ضغط الصورة تلقائياً: ${origKb} KB ← ${compKb} KB وحفظها في قاعدة البيانات`
+                  : `Auto-compressed: ${origKb} KB → ${compKb} KB (saved to Firestore)`
+              );
+              showToast(
+                isAr ? 'تم ضغط ورفع صورة الخلفية بنجاح.' : 'Background image compressed & uploaded.',
+                'success'
+              );
+            } catch (err) {
+              console.error('Background upload error:', err);
+              showToast(
+                isAr
+                  ? 'تعذر رفع صورة الخلفية. جرب صورة أصغر أو رابطاً مباشراً.'
+                  : 'Failed to upload background image.',
+                'error'
+              );
+            } finally {
+              setBgUploadPct(null);
+              e.target.value = '';
+            }
+          };
 
           const handleSaveDesign = async () => {
             setSavingCategoryDesign(true);
@@ -3522,14 +3623,19 @@ export const AdminDashboard: React.FC = () => {
                   designVariant: draftDesignVariant,
                   accentColor: draftDesignAccent.trim() || '#DF1B33',
                   bannerImage: draftDesignBanner.trim(),
+                  backgroundMode: draftBgMode,
+                  backgroundPreset: draftBgPreset || 'auto',
+                  backgroundValue: draftBgValue.trim(),
+                  backgroundOpacity: draftBgOpacity,
+                  backgroundBlur: draftBgBlur,
                 },
                 false
               );
               await refreshCatalog();
               showToast(
                 isAr
-                  ? `تم حفظ تصميم قسم «${selectedDesignCat.nameAr}» أونلاين بنجاح.`
-                  : `Saved "${selectedDesignCat.nameEn}" design online in Firestore.`,
+                  ? `تم حفظ تصميم وخلفية قسم «${selectedDesignCat.nameAr}» أونلاين بنجاح.`
+                  : `Saved "${selectedDesignCat.nameEn}" design & background online in Firestore.`,
                 'success'
               );
             } catch (err) {
@@ -3607,6 +3713,12 @@ export const AdminDashboard: React.FC = () => {
                           setDraftDesignVariant(cat.designVariant || 'layout_1');
                           setDraftDesignAccent(cat.accentColor || '#DF1B33');
                           setDraftDesignBanner(cat.bannerImage || '');
+                          setDraftBgMode(cat.backgroundMode || 'preset');
+                          setDraftBgPreset(cat.backgroundPreset || 'auto');
+                          setDraftBgValue(cat.backgroundValue || '');
+                          setDraftBgOpacity(resolveCategoryBackgroundOpacity(cat));
+                          setDraftBgBlur(resolveCategoryBackgroundBlur(cat));
+                          setBgCompressNote(null);
                         }}
                         style={{
                           backgroundColor: selected ? '#111114' : '#F5F5F7',
@@ -3785,6 +3897,382 @@ export const AdminDashboard: React.FC = () => {
                         <SneakerImage src={draftDesignBanner} alt="Banner" className="w-full h-full object-cover" />
                       </div>
                     )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Department Background Studio */}
+              <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display font-bold text-base sm:text-lg text-[#111114] flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-[#DF1B33]" />
+                      <span>{isAr ? 'خلفية القسم' : 'Department Storefront Background'}</span>
+                    </h3>
+                    <p className="text-xs text-neutral-500 mt-0.5">
+                      {isAr
+                        ? 'اختر خلفية خفيفة من SVG/CSS أو ارفع صورة مضغوطة أو رابطاً أو لوناً سادة مع ضبط الشفافية والتمويه.'
+                        : 'Choose a lightweight SVG/CSS pattern, compressed image upload, image URL, or solid color with live opacity & blur.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleResetBackground}
+                    className="px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'رجوع للخلفية الأصلية' : 'Reset to Default'}</span>
+                  </button>
+                </div>
+
+                {/* Source Mode Switcher */}
+                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#F5F5F7]">
+                  {(
+                    [
+                      {
+                        id: 'preset',
+                        ar: 'خلفيات جاهزة (SVG/CSS)',
+                        en: 'Built-in SVG/CSS',
+                      },
+                      {
+                        id: 'image',
+                        ar: 'صورة مخصصة (رفع/رابط)',
+                        en: 'Custom Image',
+                      },
+                      {
+                        id: 'color',
+                        ar: 'لون سادة',
+                        en: 'Solid Color',
+                      },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setDraftBgMode(m.id);
+                        if (m.id === 'image' && draftBgOpacity > 70) {
+                          setDraftBgOpacity(38);
+                        } else if (m.id === 'preset' && draftBgOpacity < 50) {
+                          setDraftBgOpacity(88);
+                        } else if (m.id === 'color') {
+                          if (!draftBgValue || !draftBgValue.startsWith('#')) {
+                            setDraftBgValue(CURATED_BACKGROUND_COLORS[0].hex);
+                          }
+                          if (draftBgOpacity < 50) setDraftBgOpacity(80);
+                        }
+                      }}
+                      className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer truncate ${
+                        draftBgMode === m.id
+                          ? 'bg-[#111114] text-white shadow-2xs'
+                          : 'text-neutral-600 hover:text-[#111114]'
+                      }`}
+                    >
+                      {isAr ? m.ar : m.en}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Main Editor Split: Source Options (Left) + Live Mini Preview & Sliders (Right) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  <div className="lg:col-span-7 space-y-4">
+                    {draftBgMode === 'preset' && (
+                      <div className="space-y-3">
+                        <button
+                          type="button"
+                          onClick={() => setDraftBgPreset('auto')}
+                          style={{
+                            borderColor: draftBgPreset === 'auto' ? draftDesignAccent : undefined,
+                          }}
+                          className={`w-full rounded-2xl border-2 p-3 flex items-center justify-between gap-3 text-start transition-all cursor-pointer ${
+                            draftBgPreset === 'auto'
+                              ? 'bg-[#FAFAFB] shadow-2xs'
+                              : 'border-neutral-100 hover:border-neutral-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className="w-12 h-12 rounded-xl border border-neutral-200/80 shrink-0"
+                              style={resolvedAutoPreset.buildStyle(draftDesignAccent)}
+                            />
+                            <div className="min-w-0">
+                              <p className="font-display font-bold text-xs sm:text-sm text-[#111114]">
+                                {isAr
+                                  ? `تلقائي حسب التصميم المختار (${resolvedAutoPreset.nameAr})`
+                                  : `Auto-Match Selected Layout (${resolvedAutoPreset.nameEn})`}
+                              </p>
+                              <p className="text-[11px] text-neutral-500 truncate">
+                                {isAr
+                                  ? 'تتغير الخلفية تلقائياً عند التبديل بين التصميمات الثلاثة.'
+                                  : 'Automatically switches background to fit layout 1, 2, or 3.'}
+                              </p>
+                            </div>
+                          </div>
+                          {draftBgPreset === 'auto' && (
+                            <span
+                              style={{ backgroundColor: draftDesignAccent }}
+                              className="w-5 h-5 rounded-full text-white flex items-center justify-center shrink-0"
+                            >
+                              <Check className="w-3 h-3 stroke-[3]" />
+                            </span>
+                          )}
+                        </button>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {bgPresets.map((bp) => {
+                            const picked = draftBgPreset === bp.id;
+                            return (
+                              <button
+                                key={bp.id}
+                                type="button"
+                                onClick={() => setDraftBgPreset(bp.id)}
+                                style={{
+                                  borderColor: picked ? draftDesignAccent : undefined,
+                                }}
+                                className={`rounded-2xl border-2 p-2.5 text-start transition-all flex flex-col gap-2 cursor-pointer ${
+                                  picked
+                                    ? 'bg-[#FAFAFB] shadow-2xs'
+                                    : 'border-neutral-100 hover:border-neutral-300'
+                                }`}
+                              >
+                                <div
+                                  className="h-20 rounded-xl border border-neutral-200/70 relative overflow-hidden"
+                                  style={bp.buildStyle(draftDesignAccent)}
+                                >
+                                  {picked && (
+                                    <span
+                                      style={{ backgroundColor: draftDesignAccent }}
+                                      className="absolute top-1.5 end-1.5 w-5 h-5 rounded-full text-white flex items-center justify-center"
+                                    >
+                                      <Check className="w-3 h-3 stroke-[3]" />
+                                    </span>
+                                  )}
+                                </div>
+                                <div>
+                                  <p className="font-display font-bold text-xs text-[#111114] truncate">
+                                    {isAr ? bp.nameAr : bp.nameEn}
+                                  </p>
+                                  <p className="text-[10px] text-neutral-500 line-clamp-2 mt-0.5">
+                                    {isAr ? bp.descAr : bp.descEn}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {draftBgMode === 'image' && (
+                      <div className="space-y-3 bg-[#F5F5F7] rounded-2xl p-4">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <label className="px-4 py-2.5 rounded-xl bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shrink-0">
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>
+                              {bgUploadPct !== null
+                                ? `${isAr ? 'جاري الضغط والرفع' : 'Uploading'} ${bgUploadPct}%`
+                                : isAr
+                                ? 'رفع صورة من الجهاز (ضغط تلقائي)'
+                                : 'Upload Image (Auto-Compressed)'}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              disabled={bgUploadPct !== null}
+                              onChange={handleBgFileUpload}
+                            />
+                          </label>
+
+                          {draftBgValue && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDraftBgValue('');
+                                setBgCompressNote(null);
+                              }}
+                              className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-neutral-700 hover:text-[#DF1B33] border border-neutral-200 cursor-pointer"
+                            >
+                              {isAr ? 'مسح الصورة' : 'Clear Image'}
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold text-neutral-600 block">
+                            {isAr ? 'أو ضع رابط صورة الخلفية:' : 'Or paste image URL:'}
+                          </label>
+                          <input
+                            type="text"
+                            value={draftBgValue}
+                            onChange={(e) => setDraftBgValue(e.target.value)}
+                            placeholder={
+                              isAr
+                                ? 'https://example.com/bg.jpg أو رابط صورة...'
+                                : 'https://example.com/bg.jpg...'
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-200 text-xs focus:outline-none focus:border-[#111114]"
+                          />
+                        </div>
+
+                        {bgCompressNote && (
+                          <p className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 rounded-xl px-3 py-2">
+                            {bgCompressNote}
+                          </p>
+                        )}
+
+                        <p className="text-[11px] text-neutral-500 leading-relaxed">
+                          {isAr
+                            ? 'يتم ضغط الصورة المرفوعة تلقائياً على جهازك (WebP بحجم خفيف) وحفظها أونلاين داخل قاعدة بيانات Firestore الحالية مجاناً بدون خدمة تخزين مدفوعة.'
+                            : 'Uploaded images are compressed client-side (lightweight WebP) and saved in existing Firestore without needing any paid Storage bucket.'}
+                        </p>
+                      </div>
+                    )}
+
+                    {draftBgMode === 'color' && (
+                      <div className="space-y-3 bg-[#F5F5F7] rounded-2xl p-4">
+                        <span className="text-xs font-bold text-neutral-600 block">
+                          {isAr ? 'اختر لوناً سادة للخلفية:' : 'Select Solid Background Color:'}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          {CURATED_BACKGROUND_COLORS.map((swatch) => {
+                            const active =
+                              (draftBgValue || '').toLowerCase() === swatch.hex.toLowerCase();
+                            return (
+                              <button
+                                key={swatch.hex}
+                                type="button"
+                                title={isAr ? swatch.labelAr : swatch.labelEn}
+                                onClick={() => setDraftBgValue(swatch.hex)}
+                                style={{ backgroundColor: swatch.hex }}
+                                className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
+                                  swatch.hex === '#14171F' ? 'text-white' : 'text-[#111114]'
+                                } ${
+                                  active
+                                    ? 'border-[#DF1B33] ring-2 ring-[#DF1B33]/30 scale-105'
+                                    : 'border-neutral-300/80'
+                                }`}
+                              >
+                                <span>{isAr ? swatch.labelAr : swatch.labelEn}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="flex items-center gap-2.5 pt-1">
+                          <label className="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-neutral-200 cursor-pointer">
+                            <input
+                              type="color"
+                              value={
+                                /^#[0-9a-fA-F]{6}$/.test(draftBgValue)
+                                  ? draftBgValue
+                                  : '#F6FAF7'
+                              }
+                              onChange={(e) => setDraftBgValue(e.target.value)}
+                              className="w-6 h-6 rounded border-0 cursor-pointer bg-transparent"
+                            />
+                            <span className="text-xs font-mono text-neutral-700">
+                              {draftBgValue || '#F6FAF7'}
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Opacity & Blur Sliders */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#F5F5F7] rounded-2xl p-4">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-bold text-[#111114]">
+                          <span>{isAr ? 'شفافية الخلفية' : 'Background Opacity'}</span>
+                          <span className="font-mono tabular-nums text-[#DF1B33]">
+                            {draftBgOpacity}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={draftBgOpacity}
+                          onChange={(e) => setDraftBgOpacity(Number(e.target.value))}
+                          className="w-full accent-[#DF1B33] cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs font-bold text-[#111114]">
+                          <span>{isAr ? 'درجة التمويه (Blur)' : 'Background Blur'}</span>
+                          <span className="font-mono tabular-nums text-[#DF1B33]">
+                            {draftBgBlur} px
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={24}
+                          step={1}
+                          value={draftBgBlur}
+                          onChange={(e) => setDraftBgBlur(Number(e.target.value))}
+                          className="w-full accent-[#DF1B33] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Instant Live Swatch & Contrast Preview Box */}
+                  <div className="lg:col-span-5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-neutral-600">
+                        {isAr ? 'معاينة فورية للخلفية ووضوح النصوص' : 'Instant Contrast & Background Preview'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDesignPreviewOpen(true)}
+                        className="text-[11px] font-bold text-[#DF1B33] hover:underline cursor-pointer"
+                      >
+                        {isAr ? 'فتح المعاينة الكاملة' : 'Full Preview'}
+                      </button>
+                    </div>
+
+                    <div className="relative h-56 rounded-3xl border border-neutral-200/80 overflow-hidden p-4 flex flex-col justify-between">
+                      <DepartmentBackgroundLayer
+                        category={draftPreviewCategory}
+                        variant="contained"
+                      />
+                      <div className="relative z-10 flex items-center justify-between">
+                        <span className="px-2.5 py-1 rounded-full bg-white/95 text-[10px] font-bold text-[#111114] shadow-2xs">
+                          {isAr ? selectedDesignCat.nameAr : selectedDesignCat.nameEn}
+                        </span>
+                        <span
+                          style={{ backgroundColor: draftDesignAccent }}
+                          className="px-2.5 py-1 rounded-full text-[10px] font-bold text-white"
+                        >
+                          {draftBgOpacity}% · {draftBgBlur}px
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 grid grid-cols-2 gap-2.5">
+                        {[1, 2].map((cardIdx) => (
+                          <div
+                            key={cardIdx}
+                            className="bg-white/95 rounded-2xl p-2.5 border border-neutral-100 shadow-xs space-y-1.5"
+                          >
+                            <div
+                              className="h-12 rounded-xl"
+                              style={{ backgroundColor: `${draftDesignAccent}1A` }}
+                            />
+                            <div className="h-2 w-3/4 rounded bg-[#111114]/80" />
+                            <div className="flex items-center justify-between">
+                              <div className="h-2 w-8 rounded bg-neutral-400" />
+                              <span
+                                style={{ backgroundColor: draftDesignAccent }}
+                                className="w-4 h-4 rounded-full block"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

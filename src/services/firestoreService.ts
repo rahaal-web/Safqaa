@@ -791,6 +791,18 @@ export async function saveCategoryAdmin(
       cat.designVariant === 'layout_2' || cat.designVariant === 'layout_3'
         ? cat.designVariant
         : 'layout_1';
+    const validBgMode =
+      cat.backgroundMode === 'image' || cat.backgroundMode === 'color'
+        ? cat.backgroundMode
+        : 'preset';
+    const bgOpacityRaw = Number(cat.backgroundOpacity);
+    const cleanBgOpacity = Number.isFinite(bgOpacityRaw)
+      ? Math.min(100, Math.max(0, Math.round(bgOpacityRaw)))
+      : 85;
+    const bgBlurRaw = Number(cat.backgroundBlur);
+    const cleanBgBlur = Number.isFinite(bgBlurRaw)
+      ? Math.min(24, Math.max(0, Math.round(bgBlurRaw)))
+      : 0;
     const cleanData = {
       id: cat.id,
       nameEn: clampString(cat.nameEn, 80),
@@ -803,6 +815,11 @@ export async function saveCategoryAdmin(
       accentColor: clampString(cat.accentColor || '#DF1B33', 20),
       productType: cat.productType || 'general',
       designVariant: validVariant,
+      backgroundMode: validBgMode,
+      backgroundPreset: clampString(cat.backgroundPreset || 'auto', 60),
+      backgroundValue: clampString(cat.backgroundValue || '', 1000),
+      backgroundOpacity: cleanBgOpacity,
+      backgroundBlur: cleanBgBlur,
       subcategories: (cat.subcategories || []).slice(0, 30).map((s) => clampString(s, 60)).filter(Boolean),
       sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(cat.sortOrder ?? 1)))),
       active: Boolean(cat.active),
@@ -1365,6 +1382,75 @@ export async function uploadStoreAsset(
   } catch {
     return await saveAssetToFirestore(file, folder, onProgress);
   }
+}
+
+export async function compressBackgroundImageFile(
+  file: File,
+  maxDim = 1280
+): Promise<{ file: File; originalBytes: number; compressedBytes: number }> {
+  const originalBytes = file.size;
+  const mime = inferAssetMimeType(file);
+  if (!mime.startsWith('image/') || mime === 'image/svg+xml' || mime === 'image/x-icon') {
+    return { file, originalBytes, compressedBytes: originalBytes };
+  }
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = dataUrl;
+    });
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { file, originalBytes, compressedBytes: originalBytes };
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const encode = (type: string, quality: number) =>
+      new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
+
+    let blob = await encode('image/webp', 0.78);
+    if (blob && blob.size > 380 * 1024) {
+      const smaller = await encode('image/webp', 0.62);
+      if (smaller && smaller.size < blob.size) blob = smaller;
+    }
+    if (!blob || blob.type === 'image/png') {
+      const jpegBlob = await encode('image/jpeg', 0.78);
+      if (jpegBlob && (!blob || jpegBlob.size < blob.size)) blob = jpegBlob;
+    }
+
+    if (!blob || blob.size >= originalBytes) {
+      return { file, originalBytes, compressedBytes: originalBytes };
+    }
+
+    const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'background';
+    const compressedFile = new File([blob], `${baseName}.${ext}`, { type: blob.type });
+    return { file: compressedFile, originalBytes, compressedBytes: compressedFile.size };
+  } catch {
+    return { file, originalBytes, compressedBytes: originalBytes };
+  }
+}
+
+export async function uploadCompressedCategoryBackground(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<{ url: string; originalBytes: number; compressedBytes: number }> {
+  onProgress?.(10);
+  const { file: compressed, originalBytes, compressedBytes } = await compressBackgroundImageFile(file, 1280);
+  // Save directly in existing Firestore storeAssets collection (no paid Firebase Storage plan needed)
+  const url = await saveAssetToFirestore(compressed, 'categories', onProgress);
+  return { url, originalBytes, compressedBytes };
 }
 
 export async function createSupportTicket(params: {

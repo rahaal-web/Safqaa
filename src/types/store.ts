@@ -94,6 +94,8 @@ export interface Product {
 
 export type CategoryDesignVariant = 'layout_1' | 'layout_2' | 'layout_3';
 
+export type CategoryBackgroundMode = 'preset' | 'image' | 'color';
+
 export interface Category {
   id: string;
   nameEn: string;
@@ -106,6 +108,11 @@ export interface Category {
   accentColor: string;
   productType?: ProductType;
   designVariant?: CategoryDesignVariant;
+  backgroundMode?: CategoryBackgroundMode;
+  backgroundPreset?: string;
+  backgroundValue?: string;
+  backgroundOpacity?: number;
+  backgroundBlur?: number;
   subcategories?: string[];
   sortOrder: number;
   active: boolean;
