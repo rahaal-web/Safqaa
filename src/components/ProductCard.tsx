@@ -80,6 +80,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               -{discountPct}%
             </span>
           )}
+          {product.isDemo && (
+            <span className="absolute bottom-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-amber-100/95 text-amber-800 text-[10px] font-bold border border-amber-200">
+              {isRtl ? 'تجريبي' : 'Demo'}
+            </span>
+          )}
           <motion.div layoutId={`${originId}-img-${product.id}`} className="w-full h-full">
             <SneakerImage
               src={product.images[0] || ''}
@@ -278,6 +283,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {discountPct > 0 && (
           <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[#DF1B33] text-white text-[10px] font-bold">
             -{discountPct}%
+          </span>
+        )}
+        {product.isDemo && (
+          <span className="absolute top-1.5 end-1.5 z-10 px-1.5 py-0.5 rounded-md bg-amber-100/95 text-amber-800 text-[10px] font-bold border border-amber-200">
+            {isRtl ? 'تجريبي' : 'Demo'}
           </span>
         )}
         <motion.div layoutId={`${originId}-img-${product.id}`} className="w-full h-full">

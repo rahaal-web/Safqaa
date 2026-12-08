@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import {
+  collectMissingDemoProducts,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
@@ -183,7 +184,7 @@ function buildCleanProductPayload(
 
 export async function fetchProducts(): Promise<Product[]> {
   try {
-    const q = query(collection(db, 'products'), limit(300));
+    const q = query(collection(db, 'products'), limit(500));
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => ({ ...(d.data() as Product), id: d.id }))
@@ -390,14 +391,70 @@ export async function seedCategoriesAndCountriesAdmin(): Promise<void> {
   }
 }
 
-export async function seedMissingDepartmentProductsAdmin(existingIds: Set<string>): Promise<number> {
-  const missing = LAUNCH_PRODUCTS.filter((p) => !existingIds.has(p.id));
-  if (missing.length === 0) return 0;
+async function markDemoSeededAdmin(demoSeeded: boolean): Promise<void> {
+  const refDoc = doc(db, 'storeConfig', 'general');
+  const snap = await getDoc(refDoc);
+  if (snap.exists()) {
+    await updateDoc(refDoc, {
+      demoSeeded,
+      updatedAt: serverTimestamp(),
+    });
+    return;
+  }
+  await setDoc(refDoc, {
+    shippingFee: 65,
+    freeShippingThreshold: 1500,
+    seeded: true,
+    demoSeeded,
+    brandNameEn: 'Safqa',
+    brandNameAr: 'صفقة',
+    browserTitleEn: 'Safqa - Shop Everything You Need',
+    browserTitleAr: 'صفقة | Safqa - تسوق كل اللي تحتاجه',
+    defaultPageTitleEn: 'Shop Smart Deals',
+    defaultPageTitleAr: 'تسوق أفضل العروض',
+    siteDescriptionEn:
+      'Safqa (صفقة) — Multi-category shopping across Footwear, Fashion, Electronics, Supermarket & Daily Deals.',
+    siteDescriptionAr:
+      'صفقة — متجر شامل للأحذية والملابس والإلكترونيات والسوبر ماركت مع توصيل سريع.',
+    logoUrl: '',
+    faviconUrl: '',
+    contactEmail: 'support@safqa.store',
+    contactPhone: '+20 100 000 0000',
+    contactAddress: 'Cairo · Riyadh · Dubai',
+    socialLinks: {},
+    homeSections: DEFAULT_HOME_SECTIONS,
+    defaultCountryCode: 'EG',
+    arabicFontName: 'Cairo',
+    arabicFontUrl: '',
+    englishFontName: 'Outfit',
+    englishFontUrl: '',
+    defaultProductView: 'list',
+    gridColsMobile: 2,
+    gridColsDesktop: 4,
+    paymentMethods: sanitizePaymentMethods(DEFAULT_PAYMENT_METHODS),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function seedMissingDepartmentProductsAdmin(
+  existingProducts: Product[],
+  targetCategories: Category[] = LAUNCH_CATEGORIES
+): Promise<number> {
+  const missing = collectMissingDemoProducts(existingProducts, targetCategories);
+  if (missing.length === 0) {
+    try {
+      await markDemoSeededAdmin(true);
+    } catch {
+      // ignore if storeConfig update fails when nothing was added
+    }
+    return 0;
+  }
   for (let i = 0; i < missing.length; i += 400) {
     const batch = writeBatch(db);
     for (const prod of missing.slice(i, i + 400)) {
       batch.set(doc(db, 'products', prod.id), {
-        ...prod,
+        ...buildCleanProductPayload(prod),
+        isDemo: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -409,12 +466,9 @@ export async function seedMissingDepartmentProductsAdmin(existingIds: Set<string
     }
   }
   try {
-    await updateDoc(doc(db, 'storeConfig', 'general'), {
-      demoSeeded: true,
-      updatedAt: serverTimestamp(),
-    });
-  } catch {
-    // storeConfig might not exist yet in partial setups
+    await markDemoSeededAdmin(true);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');
   }
   return missing.length;
 }
@@ -430,10 +484,7 @@ export async function deleteDemoProductsAdmin(): Promise<number> {
       }
       await batch.commit();
     }
-    await updateDoc(doc(db, 'storeConfig', 'general'), {
-      demoSeeded: true,
-      updatedAt: serverTimestamp(),
-    });
+    await markDemoSeededAdmin(true);
     return demoDocs.length;
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, 'products');
@@ -1351,7 +1402,7 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       shippingFee: Number(config.shippingFee),
       freeShippingThreshold: Number(config.freeShippingThreshold),
       seeded: Boolean(config.seeded),
-      demoSeeded: config.demoSeeded ?? true,
+      demoSeeded: Boolean(config.demoSeeded),
       brandNameEn: clampString(config.brandNameEn ?? 'Safqa', 60) || 'Safqa',
       brandNameAr: clampString(config.brandNameAr ?? 'صفقة', 60) || 'صفقة',
       browserTitleEn: clampString(config.browserTitleEn ?? 'Safqa · Multi-Category Store', 120),

@@ -44,9 +44,11 @@ import {
   X,
 } from 'lucide-react';
 import {
+  collectMissingDemoProducts,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
+  LAUNCH_CATEGORIES,
   STUDIO_SNEAKER_IMAGES,
 } from '../data/catalogSeed';
 import { useHistoryOverlay, useStore } from '../context/StoreContext';
@@ -67,6 +69,7 @@ import {
   saveOfferAdmin,
   saveProductAdmin,
   seedCategoriesAndCountriesAdmin,
+  seedMissingDepartmentProductsAdmin,
   updateOrderStatusAdmin,
   updateStoreConfigAdmin,
   updateUserRoleAndPermissionsAdmin,
@@ -235,9 +238,14 @@ export const AdminDashboard: React.FC = () => {
   const [productFilter, setProductFilter] = useState<'all' | 'store' | 'demo' | 'pending'>('all');
   const [confirmDeleteDemo, setConfirmDeleteDemo] = useState(false);
   const [deletingDemo, setDeletingDemo] = useState(false);
+  const [seedingDemo, setSeedingDemo] = useState(false);
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
 
   const demoCount = useMemo(() => allProducts.filter((p) => p.isDemo).length, [allProducts]);
+  const missingDemoCount = useMemo(() => {
+    const targetCats = categories.length > 0 ? categories : LAUNCH_CATEGORIES;
+    return collectMissingDemoProducts(catalogSeeded ? allProducts : [], targetCats).length;
+  }, [allProducts, catalogSeeded, categories]);
   const pendingMerchantReviewsCount = useMemo(
     () =>
       allProducts.filter(
@@ -2074,29 +2082,79 @@ export const AdminDashboard: React.FC = () => {
               <h2 className="font-display font-bold text-xl text-[#111114]">
                 {isAr ? `كتالوج المنتجات (${allProducts.length})` : `Products Catalog (${allProducts.length})`}
               </h2>
-              {demoCount > 0 && (
-                <p className="text-xs text-neutral-500 mt-0.5">
-                  {isAr
-                    ? `يحتوي الكتالوج على ${demoCount} منتج تجريبي يمكنك حذفه بنقرة واحدة دون المساس بمنتجاتك.`
-                    : `Includes ${demoCount} demo products that can be deleted without touching your own products.`}
-                </p>
-              )}
+              <p className="text-xs text-neutral-500 mt-0.5">
+                {demoCount > 0
+                  ? isAr
+                    ? `يحتوي الكتالوج على ${demoCount} منتج تجريبي (10 لكل قسم) يمكنك حذفها بنقرة واحدة دون المساس بمنتجاتك.`
+                    : `Catalog includes ${demoCount} demo products tagged as Demo so you can delete them without touching your own products.`
+                  : isAr
+                  ? 'لا توجد منتجات تجريبية مضافة حالياً. يمكنك إضافة 10 منتجات تجريبية في كل قسم للمعاينة أو حذفها في أي وقت.'
+                  : 'No demo products currently in Firestore. You can seed 10 demo products per category anytime.'}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {demoCount > 0 && (
+              {missingDemoCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setConfirmDeleteDemo(true)}
-                  className="px-4 py-2.5 rounded-full bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-red-200 transition-colors cursor-pointer"
+                  disabled={seedingDemo}
+                  onClick={async () => {
+                    setSeedingDemo(true);
+                    try {
+                      const targetCats = categories.length > 0 ? categories : LAUNCH_CATEGORIES;
+                      const added = await seedMissingDepartmentProductsAdmin(
+                        catalogSeeded ? allProducts : [],
+                        targetCats
+                      );
+                      await refreshCatalog();
+                      showToast(
+                        added > 0
+                          ? isAr
+                            ? `تمت إضافة ${added} منتج تجريبي بنجاح (10 لكل قسم).`
+                            : `Added ${added} demo products across categories.`
+                          : isAr
+                          ? 'جميع الأقسام تحتوي بالفعل على المنتجات التجريبية.'
+                          : 'All categories already contain demo products.',
+                        'success'
+                      );
+                    } catch (err) {
+                      console.error('Manual demo seed failed:', err);
+                      showToast(
+                        isAr
+                          ? 'تعذر إضافة المنتجات التجريبية. تأكد من صلاحيات الحساب وقواعد Firestore.'
+                          : 'Failed to seed demo products. Check account permissions & Firestore rules.',
+                        'error'
+                      );
+                    } finally {
+                      setSeedingDemo(false);
+                    }
+                  }}
+                  className="px-4 py-2.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-amber-200 transition-colors cursor-pointer disabled:opacity-60"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Sparkles className="w-4 h-4" />
                   <span>
-                    {isAr
-                      ? `حذف المنتجات التجريبية (${demoCount})`
-                      : `Delete Demo Products (${demoCount})`}
+                    {seedingDemo
+                      ? isAr
+                        ? 'جاري إضافة التجريبية...'
+                        : 'Seeding Demo...'
+                      : isAr
+                      ? `إضافة 10 منتجات تجريبية لكل قسم`
+                      : `Add 10 Demo Products / Category`}
                   </span>
                 </button>
               )}
+              <button
+                type="button"
+                disabled={demoCount === 0}
+                onClick={() => setConfirmDeleteDemo(true)}
+                className="px-4 py-2.5 rounded-full bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-red-200 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-red-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>
+                  {isAr
+                    ? `حذف المنتجات التجريبية (${demoCount})`
+                    : `Delete Demo Products (${demoCount})`}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => setShowTypesManager((prev) => !prev)}

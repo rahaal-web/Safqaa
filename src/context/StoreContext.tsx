@@ -18,6 +18,7 @@ import {
   User,
 } from 'firebase/auth';
 import {
+  collectMissingDemoProducts,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
@@ -1310,32 +1311,64 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const autoSeededDeptsRef = useRef(false);
   useEffect(() => {
     if (autoSeededDeptsRef.current) return;
+    if (catalogLoading || !authReady) return;
     if (storeConfig.demoSeeded) return;
-    if (!authReady || !isAdmin || !adminPermissions.includes('manageProducts')) return;
-    if (!catalogSeeded || allProducts.length === 0) return;
-    const hasAllDepts = LAUNCH_CATEGORIES.every((c) =>
-      allProducts.some((p) => p.categoryId === c.id)
-    );
-    if (hasAllDepts) return;
+    const canSeedDemo =
+      (isBootstrappedAdminEmail(user?.email) && Boolean(user?.emailVerified)) ||
+      isSuperAdmin ||
+      (isAdmin && adminPermissions.includes('manageProducts'));
+    if (!canSeedDemo) return;
+
+    const targetCategories = categories.length > 0 ? categories : LAUNCH_CATEGORIES;
+    const persistedProducts = catalogSeeded ? allProducts : [];
+    const missing = collectMissingDemoProducts(persistedProducts, targetCategories);
+    if (missing.length === 0 && catalogSeeded) return;
+
     autoSeededDeptsRef.current = true;
-    const existingIds = new Set(allProducts.map((p) => p.id));
-    void seedMissingDepartmentProductsAdmin(existingIds)
+    const runSeed = async () => {
+      if (!catalogSeeded) {
+        await seedInitialCatalog(false);
+        return missing.length;
+      }
+      return await seedMissingDepartmentProductsAdmin(persistedProducts, targetCategories);
+    };
+
+    void runSeed()
       .then((added) => {
         if (added > 0) {
           void refreshCatalog();
+          showToast(
+            isRtl
+              ? `تمت إضافة ${added} منتج تجريبي موزعة على الأقسام.`
+              : `Added ${added} demo products across categories.`,
+            'info'
+          );
         }
       })
-      .catch(() => {
-        // Admin can manually trigger publish if needed
+      .catch((err) => {
+        console.error('Demo auto-seed failed:', err);
+        showToast(
+          isRtl
+            ? 'تعذر إضافة المنتجات التجريبية تلقائياً. تأكد من تحديث قواعد Firestore أو أضفها من لوحة الإدارة.'
+            : 'Could not auto-seed demo products. Verify Firestore rules or trigger seeding from Admin.',
+          'error'
+        );
       });
   }, [
     adminPermissions,
     allProducts,
     authReady,
+    catalogLoading,
     catalogSeeded,
+    categories,
     isAdmin,
+    isRtl,
+    isSuperAdmin,
     refreshCatalog,
+    showToast,
     storeConfig.demoSeeded,
+    user?.email,
+    user?.emailVerified,
   ]);
 
   const getCategoryLabel = useCallback(

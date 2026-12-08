@@ -5,8 +5,11 @@ import {
   Offer,
   PaymentMethodConfig,
   Product,
+  ProductColor,
+  ProductType,
   ProductTypeDefinition,
 } from '../types/store';
+import { resolveCategoryFields } from '../utils/categoryFields';
 
 export const DEFAULT_PAYMENT_METHODS: PaymentMethodConfig[] = [
   {
@@ -2937,3 +2940,229 @@ export const LAUNCH_OFFERS: Omit<Offer, 'createdAt' | 'updatedAt'>[] = [
     active: true,
   },
 ];
+
+const DEMO_FALLBACK_VISUALS: Record<ProductType, string[]> = {
+  shoes: [
+    '/src/assets/images/jmda_max_lift_001_1796546386172.jpg',
+    '/src/assets/images/jmda_air_silver_1796546387061.jpg',
+    '/src/assets/images/jmda_fly_street_1796546387121.jpg',
+    '/src/assets/images/jmda_run_obsidian_1796546388961.jpg',
+  ],
+  clothing: [
+    'safqa-visual://clothing/hoodie',
+    'safqa-visual://clothing/shirt',
+    'safqa-visual://clothing/jacket',
+    'safqa-visual://clothing/activewear',
+  ],
+  supermarket: [
+    'safqa-visual://supermarket/coffee',
+    'safqa-visual://supermarket/olive-oil',
+    'safqa-visual://supermarket/honey',
+    'safqa-visual://supermarket/dates',
+  ],
+  electronics: [
+    'safqa-visual://electronics/smartphone',
+    'safqa-visual://electronics/earbuds',
+    'safqa-visual://electronics/smartwatch',
+    'safqa-visual://electronics/laptop',
+  ],
+  home: [
+    'safqa-visual://home/espresso',
+    'safqa-visual://home/airfryer',
+    'safqa-visual://home/blender',
+    'safqa-visual://home/cookware',
+  ],
+  beauty: [
+    'safqa-visual://beauty/perfume',
+    'safqa-visual://beauty/serum',
+    'safqa-visual://beauty/sunscreen',
+    'safqa-visual://beauty/oud',
+  ],
+  accessories: [
+    'safqa-visual://accessories/watch',
+    'safqa-visual://accessories/bag',
+    'safqa-visual://accessories/sunglasses',
+    'safqa-visual://accessories/wallet',
+  ],
+  general: [
+    'safqa-visual://accessories/bag',
+    'safqa-visual://home/lamp',
+    'safqa-visual://electronics/speaker',
+    'safqa-visual://accessories/watch',
+  ],
+};
+
+const DEMO_BASE_PRICE_EGP: Record<ProductType, number> = {
+  shoes: 1950,
+  clothing: 650,
+  supermarket: 185,
+  electronics: 4500,
+  home: 1450,
+  beauty: 540,
+  accessories: 890,
+  general: 750,
+};
+
+function sanitizeDemoSlug(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  return (cleaned || 'cat').slice(0, 48);
+}
+
+export function collectMissingDemoProducts(
+  existingProducts: Product[],
+  targetCategories: Category[] = LAUNCH_CATEGORIES
+): Omit<Product, 'createdAt' | 'updatedAt'>[] {
+  const activeCats = targetCategories.length > 0 ? targetCategories : LAUNCH_CATEGORIES;
+  const existingIds = new Set(existingProducts.map((p) => p.id));
+  const result: Omit<Product, 'createdAt' | 'updatedAt'>[] = [];
+
+  for (const cat of activeCats) {
+    const existingDemoForCat = existingProducts.filter(
+      (p) =>
+        p.isDemo &&
+        (p.categoryId === cat.id ||
+          p.category === cat.nameEn ||
+          p.category === cat.nameAr)
+    );
+    let currentCount = existingDemoForCat.length;
+    if (currentCount >= 10) continue;
+
+    // 1) Use hand-crafted LAUNCH_PRODUCTS that match this category first
+    const matchingLaunch = LAUNCH_PRODUCTS.filter(
+      (lp) =>
+        lp.categoryId === cat.id ||
+        lp.category === cat.nameEn ||
+        lp.category === cat.nameAr
+    );
+
+    for (const lp of matchingLaunch) {
+      if (currentCount >= 10) break;
+      if (!existingIds.has(lp.id)) {
+        result.push({
+          ...lp,
+          categoryId: cat.id,
+          category: lp.category || cat.nameEn,
+        });
+        existingIds.add(lp.id);
+        currentCount += 1;
+      }
+    }
+
+    if (currentCount >= 10) continue;
+
+    // 2) Top up custom / additional categories so EVERY category reaches 10 demo products
+    const pType: ProductType = cat.productType || 'general';
+    const fields = resolveCategoryFields(cat, pType);
+    const visuals = DEMO_FALLBACK_VISUALS[pType] || DEMO_FALLBACK_VISUALS.general;
+    const basePrice = DEMO_BASE_PRICE_EGP[pType] || 750;
+    const safeCatSlug = sanitizeDemoSlug(cat.id);
+    const subcats =
+      cat.subcategories && cat.subcategories.length > 0 ? cat.subcategories : [cat.nameAr];
+
+    const defaultColors: ProductColor[] = [
+      { name: 'أسود', hex: '#111114' },
+      { name: 'فضي', hex: '#94A3B8' },
+      { name: 'أزرق', hex: '#2563EB' },
+    ];
+
+    let seq = 1;
+    while (currentCount < 10 && seq <= 25) {
+      const candidateId = `demo-${safeCatSlug}-${String(seq).padStart(2, '0')}`;
+      seq += 1;
+      if (existingIds.has(candidateId)) continue;
+
+      const subName = subcats[(seq - 2) % subcats.length] || cat.nameAr;
+      const price = basePrice + ((seq - 1) * 140);
+      const compareAtPrice = Math.round(price * 1.18);
+      const attributes: Record<string, string> = {};
+      let sizes: string[] = ['Standard'];
+      let colors: ProductColor[] = defaultColors.slice(0, 2);
+      let brand = 'Safqa Select';
+
+      for (const f of fields) {
+        if (f.type === 'sizes' || f.id === 'sizes') {
+          if (f.options && f.options.length > 0) {
+            sizes = f.options.slice(0, 5);
+          } else if (pType === 'shoes') {
+            sizes = ['40', '41', '42', '43', '44'];
+          } else if (pType === 'clothing') {
+            sizes = ['S', 'M', 'L', 'XL'];
+          }
+        } else if (f.type === 'colors' || f.id === 'colors') {
+          colors = defaultColors;
+        } else if (f.type === 'brand' || f.id === 'brand') {
+          brand = 'صفقة ستوديو';
+        } else if (f.id === 'gender') {
+          attributes.gender = f.options?.[seq % f.options.length] || 'للجنسين';
+        } else if (f.id === 'material') {
+          attributes.material = 'خامات عالية الجودة';
+        } else if (f.id === 'weightVolume') {
+          attributes.weightVolume = pType === 'supermarket' ? '500 جم' : 'قياسي';
+        } else if (f.id === 'unit') {
+          attributes.unit = f.options?.[0] || 'عبوة';
+        } else if (f.id === 'expiryDate') {
+          attributes.expiryDate = '2028-06-30';
+        } else if (f.id === 'ram') {
+          attributes.ram = f.options?.[2] || '8GB';
+        } else if (f.id === 'storage') {
+          attributes.storage = f.options?.[2] || '256GB';
+        } else if (f.id === 'condition') {
+          attributes.condition = f.options?.[0] || 'جديد';
+        } else if (f.id === 'warranty') {
+          attributes.warranty = 'ضمان 12 شهر';
+        } else if (f.type === 'select' && f.options && f.options.length > 0) {
+          attributes[f.id] = f.options[0];
+        } else if (f.type === 'date') {
+          attributes[f.id] = '2028-12-31';
+        } else if (f.type === 'number') {
+          attributes[f.id] = String(100 + seq * 10);
+        } else {
+          attributes[f.id] = f.labelAr || f.labelEn;
+        }
+      }
+
+      if (!fields.some((f) => f.type === 'colors' || f.id === 'colors')) {
+        colors = [];
+      }
+
+      result.push({
+        id: candidateId,
+        name: `${cat.nameAr} — منتج تجريبي ${seq - 1}`,
+        subtitle: `${subName} · منتج تجريبي بجودة عالية`,
+        description: `منتج تجريبي ضمن قسم ${cat.nameAr} (${subName}) مسعّر بالجنيه المصري ومزوّد بكافة مواصفات وحقول القسم للمعاينة.`,
+        category: cat.nameEn || cat.id,
+        categoryId: cat.id,
+        subcategory: subName,
+        brand,
+        sku: `DEMO-${safeCatSlug.slice(0, 6).toUpperCase()}-${String(seq - 1).padStart(2, '0')}`,
+        productType: pType,
+        status: 'published',
+        availability: 'in_stock',
+        sortOrder: Math.min(9999, 100 + result.length),
+        attributes,
+        price,
+        compareAtPrice,
+        stock: 15 + ((seq * 3) % 25),
+        images: [visuals[(seq - 2) % visuals.length]],
+        colors,
+        sizes,
+        featured: seq <= 3,
+        bestSeller: seq === 2,
+        active: true,
+        isDemo: true,
+        merchantId: 'store',
+        merchantName: 'Safqa Store',
+        merchantActive: true,
+        approvalStatus: 'approved',
+        rating: 4.8,
+        soldCount: 12 + seq * 4,
+      });
+
+      existingIds.add(candidateId);
+      currentCount += 1;
+    }
+  }
+
+  return result;
+}
+

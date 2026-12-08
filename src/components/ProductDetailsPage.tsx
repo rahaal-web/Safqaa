@@ -354,10 +354,17 @@ export const ProductDetailsPage: React.FC = () => {
               {/* Product Name + Colored Price */}
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
-                  <span>
-                    {getCategoryLabel(product.categoryId || product.category)}
-                    {product.brand ? ` · ${product.brand}` : ''}
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span>
+                      {getCategoryLabel(product.categoryId || product.category)}
+                      {product.brand ? ` · ${product.brand}` : ''}
+                    </span>
+                    {product.isDemo && (
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
+                        {isRtl ? 'منتج تجريبي' : 'Demo'}
+                      </span>
+                    )}
+                  </div>
                   <span className="tabular-nums">
                     {product.stock > 0
                       ? `${product.stock} ${t.product.inStock}`
