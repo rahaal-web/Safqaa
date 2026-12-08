@@ -19,6 +19,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useHistoryOverlay, useStore } from '../context/StoreContext';
+import { extractFirebaseErrorDetails } from '../lib/firebase';
 import {
   deleteProductAdmin,
   fetchMerchantOrders,
@@ -41,8 +42,11 @@ type MerchantTab = 'products' | 'orders' | 'notifications';
 export const MerchantDashboard: React.FC = () => {
   const {
     user,
+    userProfile,
+    isAdmin,
     isActiveMerchant,
     merchantAccount,
+    categories,
     activeCategories,
     userNotifications,
     unreadNotificationsCount,
@@ -65,12 +69,26 @@ export const MerchantDashboard: React.FC = () => {
   const [myOrders, setMyOrders] = useState<MerchantOrder[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const normalizedAllowedIds = useMemo(
+    () =>
+      (merchantAccount?.allowedCategoryIds || [])
+        .map((id) => id.trim())
+        .filter(Boolean),
+    [merchantAccount?.allowedCategoryIds]
+  );
+
   const allowedCategories = useMemo(
     () =>
-      activeCategories.filter((c) =>
-        merchantAccount?.allowedCategoryIds.includes(c.id)
+      activeCategories.filter((c) => normalizedAllowedIds.includes(c.id.trim())),
+    [activeCategories, normalizedAllowedIds]
+  );
+
+  const inactiveAllowedCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) => !c.active && normalizedAllowedIds.includes(c.id.trim())
       ),
-    [activeCategories, merchantAccount?.allowedCategoryIds]
+    [categories, normalizedAllowedIds]
   );
 
   const loadMerchantWorkspace = useCallback(async () => {
@@ -120,6 +138,7 @@ export const MerchantDashboard: React.FC = () => {
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [pDynamicAttrs, setPDynamicAttrs] = useState<Record<string, string>>({});
   const [savingProduct, setSavingProduct] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [deleteTargetProduct, setDeleteTargetProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState(false);
@@ -130,6 +149,15 @@ export const MerchantDashboard: React.FC = () => {
   useHistoryOverlay('merchant-delete-confirm', Boolean(deleteTargetProduct), () =>
     setDeleteTargetProduct(null)
   );
+
+  useEffect(() => {
+    if (
+      allowedCategories.length > 0 &&
+      !allowedCategories.some((c) => c.id === pCategoryId)
+    ) {
+      setPCategoryId(allowedCategories[0].id);
+    }
+  }, [allowedCategories, pCategoryId]);
 
   const selectedCategoryObj = useMemo(
     () => allowedCategories.find((c) => c.id === pCategoryId) || allowedCategories[0],
@@ -148,6 +176,7 @@ export const MerchantDashboard: React.FC = () => {
   const openNewProduct = () => {
     const defCat = allowedCategories[0];
     setEditingProduct(null);
+    setFormError(null);
     setPCategoryId(defCat?.id || '');
     setPSubcategory(defCat?.subcategories?.[0] || '');
     setPName('');
@@ -196,22 +225,52 @@ export const MerchantDashboard: React.FC = () => {
       });
     }
     setPDynamicAttrs(nextAttrs);
+    setFormError(null);
     setShowProductForm(true);
+  };
+
+  const reportFormError = (msg: string) => {
+    setFormError(msg);
+    showToast(msg, 'error');
   };
 
   const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadPct(0);
+    setFormError(null);
     try {
       const url = await uploadMerchantProductImage(file, (pct) => setUploadPct(pct));
       setPImages((prev) => [...prev.slice(0, 7), url]);
       showToast(isRtl ? 'تم رفع الصورة بنجاح.' : 'Image uploaded.', 'success');
-    } catch {
-      showToast(
-        isRtl ? 'تعذر رفع الصورة. حاول بصورة أصغر.' : 'Failed to upload image.',
-        'error'
-      );
+    } catch (err) {
+      const { code, message } = extractFirebaseErrorDetails(err);
+      console.error('[MerchantImageUploadFailed]', {
+        code,
+        message,
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+        userUid: user?.uid || null,
+        userRole: userProfile?.role || (isAdmin ? 'admin' : 'customer'),
+        isAnonymous: user?.isAnonymous ?? null,
+        merchantStatus: merchantAccount?.status || null,
+        allowedCategoryIds: normalizedAllowedIds,
+      });
+
+      let exactMsg = isRtl
+        ? `تعذر رفع الصورة (${code}): ${message}`
+        : `Failed to upload image (${code}): ${message}`;
+      if (message.includes('too large') || message.includes('empty')) {
+        exactMsg = isRtl
+          ? 'حجم الصورة كبير جداً أو الملف فارغ. اختر صورة أصغر.'
+          : 'Image file is too large or empty. Select a smaller image.';
+      } else if (code === 'permission-denied' || message.includes('insufficient permissions')) {
+        exactMsg = isRtl
+          ? `رفضت قاعدة البيانات رفع الصورة (permission-denied). تأكد أن حساب التاجر نشط وأن قواعد Firestore محدثة.`
+          : `Permission denied while uploading product image (${code}). Ensure merchant status is active and Firestore rules are published.`;
+      }
+      reportFormError(exactMsg);
     } finally {
       setUploadPct(null);
       e.target.value = '';
@@ -221,21 +280,128 @@ export const MerchantDashboard: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !merchantAccount) return;
+    setFormError(null);
 
-    if (!selectedCategoryObj || !merchantAccount.allowedCategoryIds.includes(selectedCategoryObj.id)) {
-      showToast(
-        isRtl ? 'القسم المختار غير مصرح به لحسابك.' : 'Selected category is not allowed for your account.',
-        'error'
+    const userRoleLabel = userProfile?.role || (isAdmin ? 'admin' : 'customer');
+
+    if (!selectedCategoryObj) {
+      const msg =
+        inactiveAllowedCategories.length > 0
+          ? isRtl
+            ? `القسم المصرح لك (${inactiveAllowedCategories.map((c) => c.nameAr).join('، ')}) معطل حالياً من الإدارة.`
+            : `Your allowed category (${inactiveAllowedCategories.map((c) => c.nameEn).join(', ')}) is currently inactive.`
+          : isRtl
+          ? `لا يوجد قسم مصرح به متاح لحسابك (allowedCategoryIds: ${normalizedAllowedIds.join(', ') || 'فارغ'}).`
+          : `No allowed category available for your merchant account.`;
+      reportFormError(msg);
+      return;
+    }
+
+    if (!normalizedAllowedIds.includes(selectedCategoryObj.id.trim())) {
+      reportFormError(
+        isRtl
+          ? `القسم المختار "${selectedCategoryObj.nameAr}" (ID: ${selectedCategoryObj.id}) غير مصرح به في قائمة أقسامك (${normalizedAllowedIds.join(', ') || 'لا يوجد'}).`
+          : `Selected category "${selectedCategoryObj.nameEn}" (${selectedCategoryObj.id}) is not in your allowed categories.`
       );
       return;
     }
 
-    if (!pName.trim() || !pDescription.trim() || pImages.length === 0) {
-      showToast(
+    if (!pName.trim()) {
+      reportFormError(
+        isRtl ? 'يرجى إدخال الحقل المطلوب: اسم المنتج (name).' : 'Required field missing: Product Name (name).'
+      );
+      return;
+    }
+    if (pName.trim().length > 140) {
+      reportFormError(
         isRtl
-          ? 'يرجى إدخال اسم المنتج والوصف وإضافة صورة واحدة على الأقل.'
-          : 'Please enter product name, description, and at least 1 image.',
-        'error'
+          ? 'حقل "اسم المنتج (name)" يجب ألا يتجاوز 140 حرفاً.'
+          : 'Field "name" must be 140 characters or fewer.'
+      );
+      return;
+    }
+
+    if (pSubtitle.trim().length > 160) {
+      reportFormError(
+        isRtl
+          ? 'حقل "الوصف المختصر (subtitle)" يجب ألا يتجاوز 160 حرفاً.'
+          : 'Field "subtitle" must be 160 characters or fewer.'
+      );
+      return;
+    }
+
+    if (!pDescription.trim()) {
+      reportFormError(
+        isRtl
+          ? 'يرجى إدخال الحقل المطلوب: الوصف الكامل للمنتج (description).'
+          : 'Required field missing: Full Description (description).'
+      );
+      return;
+    }
+    if (pDescription.trim().length > 3000) {
+      reportFormError(
+        isRtl
+          ? 'حقل "الوصف الكامل (description)" يجب ألا يتجاوز 3000 حرف.'
+          : 'Field "description" must be 3000 characters or fewer.'
+      );
+      return;
+    }
+
+    const parsedPrice = Number(pPrice);
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 1000000) {
+      reportFormError(
+        isRtl
+          ? 'حقل "السعر (price)" يجب أن يكون رقماً أكبر من 0 وحتى 1,000,000.'
+          : 'Field "price" must be a number between 0.01 and 1,000,000.'
+      );
+      return;
+    }
+
+    const parsedComparePrice = pComparePrice.trim() ? Number(pComparePrice) : 0;
+    if (
+      !Number.isFinite(parsedComparePrice) ||
+      parsedComparePrice < 0 ||
+      parsedComparePrice > 1000000
+    ) {
+      reportFormError(
+        isRtl
+          ? 'حقل "السعر قبل الخصم (compareAtPrice)" يجب أن يكون بين 0 و 1,000,000.'
+          : 'Field "compareAtPrice" must be between 0 and 1,000,000.'
+      );
+      return;
+    }
+
+    const parsedStock = Number(pStock);
+    if (
+      pStock.trim() === '' ||
+      !Number.isFinite(parsedStock) ||
+      parsedStock < 0 ||
+      parsedStock > 100000 ||
+      !Number.isInteger(parsedStock)
+    ) {
+      reportFormError(
+        isRtl
+          ? 'حقل "المخزون (stock)" يجب أن يكون رقماً صحيحاً بين 0 و 100,000.'
+          : 'Field "stock" must be a whole integer between 0 and 100,000.'
+      );
+      return;
+    }
+
+    if (pImages.length === 0) {
+      reportFormError(
+        isRtl
+          ? 'يرجى إضافة صورة واحدة على الأقل في حقل "صور المنتج (images)".'
+          : 'Required field missing: at least 1 product image (images).'
+      );
+      return;
+    }
+
+    const tooLongImgIdx = pImages.findIndex((img) => img.trim().length > 1000);
+    if (tooLongImgIdx !== -1) {
+      reportFormError(
+        isRtl
+          ? `الصورة رقم ${tooLongImgIdx + 1} تتجاوز 1000 حرف. استخدم زر "رفع صورة" بدلاً من لصق كود الصورة.`
+          : `Image #${tooLongImgIdx + 1} exceeds 1000 characters. Use "Upload Image" instead of raw base64.`
       );
       return;
     }
@@ -243,23 +409,26 @@ export const MerchantDashboard: React.FC = () => {
     for (const field of activeFields) {
       if (!field.required) continue;
       if ((field.type === 'sizes' || field.id === 'sizes') && pSizes.length === 0) {
-        showToast(
-          isRtl ? `يرجى تحديد "${field.labelAr}".` : `Please select "${field.labelEn}".`,
-          'error'
+        reportFormError(
+          isRtl
+            ? `الحقل المطلوب ناقص: "${field.labelAr}" (${field.id}).`
+            : `Required category field missing: "${field.labelEn}" (${field.id}).`
         );
         return;
       }
       if ((field.type === 'colors' || field.id === 'colors') && pColors.length === 0) {
-        showToast(
-          isRtl ? `يرجى إضافة لون واحد على الأقل.` : `Please add at least one color.`,
-          'error'
+        reportFormError(
+          isRtl
+            ? `الحقل المطلوب ناقص: "${field.labelAr}" (لون واحد على الأقل).`
+            : `Required category field missing: "${field.labelEn}" (at least one color).`
         );
         return;
       }
       if ((field.type === 'brand' || field.id === 'brand') && !pBrand.trim()) {
-        showToast(
-          isRtl ? `حقل "${field.labelAr}" مطلوب.` : `"${field.labelEn}" is required.`,
-          'error'
+        reportFormError(
+          isRtl
+            ? `الحقل المطلوب ناقص: "${field.labelAr}" (brand).`
+            : `Required category field missing: "${field.labelEn}" (brand).`
         );
         return;
       }
@@ -270,9 +439,10 @@ export const MerchantDashboard: React.FC = () => {
         field.id !== 'brand' &&
         !pDynamicAttrs[field.id]?.trim()
       ) {
-        showToast(
-          isRtl ? `حقل "${field.labelAr}" مطلوب.` : `"${field.labelEn}" is required.`,
-          'error'
+        reportFormError(
+          isRtl
+            ? `الحقل المطلوب ناقص: "${field.labelAr}" (attributes.${field.id}).`
+            : `Required category field missing: "${field.labelEn}" (attributes.${field.id}).`
         );
         return;
       }
@@ -289,52 +459,65 @@ export const MerchantDashboard: React.FC = () => {
     const existingApproved = Boolean(
       editingProduct && editingProduct.approvalStatus === 'approved'
     );
+    const safeUidPrefix = user.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 6) || 'user';
     const id =
       editingProduct?.id ||
-      `merch-${user.uid.slice(0, 6)}-${Date.now().toString(36)}`;
+      `merch-${safeUidPrefix}-${Date.now().toString(36)}`;
+
+    const productPayload: Omit<Product, 'createdAt' | 'updatedAt'> = {
+      id,
+      name: pName.trim(),
+      subtitle:
+        pSubtitle.trim() ||
+        (isRtl ? selectedCategoryObj.nameAr : selectedCategoryObj.nameEn) ||
+        selectedCategoryObj.nameEn ||
+        'Safqa',
+      description: pDescription.trim(),
+      category: pSubcategory.trim() || selectedCategoryObj.nameEn || selectedCategoryObj.nameAr,
+      categoryId: selectedCategoryObj.id,
+      subcategory: pSubcategory.trim(),
+      brand: pBrand.trim(),
+      sku: pSku.trim(),
+      productType: selectedCategoryObj.productType || 'general',
+      attributes: cleanAttributes,
+      status: editingProduct?.status || 'draft',
+      availability: parsedStock > 0 ? 'in_stock' : 'out_of_stock',
+      sortOrder: editingProduct?.sortOrder ?? 100,
+      price: parsedPrice,
+      compareAtPrice: parsedComparePrice,
+      stock: parsedStock,
+      images: pImages,
+      colors: pColors,
+      sizes: pSizes,
+      featured: false,
+      bestSeller: false,
+      active: existingApproved,
+      soldCount: editingProduct?.soldCount ?? 0,
+      isDemo: false,
+      merchantId: user.uid,
+      merchantName: merchantAccount.storeName,
+      merchantActive: true,
+      approvalStatus: existingApproved ? 'approved' : 'pending',
+    };
 
     setSavingProduct(true);
     try {
       await saveMerchantProduct({
-        product: {
-          id,
-          name: pName.trim(),
-          subtitle:
-            pSubtitle.trim() ||
-            (isRtl ? selectedCategoryObj.nameAr : selectedCategoryObj.nameEn),
-          description: pDescription.trim(),
-          category: pSubcategory.trim() || selectedCategoryObj.nameEn,
-          categoryId: selectedCategoryObj.id,
-          subcategory: pSubcategory.trim(),
-          brand: pBrand.trim(),
-          sku: pSku.trim(),
-          productType: selectedCategoryObj.productType || 'general',
-          attributes: cleanAttributes,
-          status: editingProduct?.status || 'draft',
-          availability: Number(pStock) > 0 ? 'in_stock' : 'out_of_stock',
-          sortOrder: editingProduct?.sortOrder ?? 100,
-          price: Math.max(1, Number(pPrice) || 100),
-          compareAtPrice: Math.max(0, Number(pComparePrice) || 0),
-          stock: Math.max(0, Math.floor(Number(pStock) || 0)),
-          images: pImages,
-          colors: pColors,
-          sizes: pSizes,
-          featured: false,
-          bestSeller: false,
-          active: existingApproved,
-          soldCount: editingProduct?.soldCount ?? 0,
-          isDemo: false,
-          merchantId: user.uid,
-          merchantName: merchantAccount.storeName,
-          merchantActive: true,
-          approvalStatus: existingApproved ? 'approved' : 'pending',
-        },
+        product: productPayload,
         isNew,
         existingApproved,
+        diagnosticContext: {
+          userRole: userRoleLabel,
+          merchantStatus: merchantAccount.status,
+          allowedCategoryIds: normalizedAllowedIds,
+          selectedCategoryName: isRtl ? selectedCategoryObj.nameAr : selectedCategoryObj.nameEn,
+          selectedSubcategory: pSubcategory.trim(),
+        },
       });
 
       await Promise.all([loadMerchantWorkspace(), refreshCatalog()]);
       setShowProductForm(false);
+      setFormError(null);
       showToast(
         existingApproved
           ? isRtl
@@ -345,13 +528,53 @@ export const MerchantDashboard: React.FC = () => {
           : 'Product submitted for admin approval.',
         'success'
       );
-    } catch {
-      showToast(
-        isRtl
-          ? 'تعذر حفظ المنتج. تحقق من الحقول والأقسام المصرحة.'
-          : 'Failed to save product.',
-        'error'
-      );
+    } catch (err) {
+      const { code, message } = extractFirebaseErrorDetails(err);
+      console.error('[MerchantDashboardSaveCatch]', {
+        code,
+        message,
+        isNew,
+        existingApproved,
+        userUid: user.uid,
+        userRole: userRoleLabel,
+        isActiveMerchant,
+        merchantStatus: merchantAccount.status,
+        allowedCategoryIds: normalizedAllowedIds,
+        selectedCategoryId: selectedCategoryObj.id,
+        selectedSubcategory: pSubcategory.trim(),
+        productPayload,
+      });
+
+      let friendlyError: string;
+      if (code === 'permission-denied' || message.toLowerCase().includes('insufficient permissions')) {
+        if (user.isAnonymous) {
+          friendlyError = isRtl
+            ? `رفضت قاعدة البيانات الحفظ (${code}): الحساب مسجل كضيف ويجب تسجيل الدخول بحساب حقيقي.`
+            : `Permission denied (${code}): Anonymous accounts cannot save merchant products.`;
+        } else if (merchantAccount.status !== 'active') {
+          friendlyError = isRtl
+            ? `رفضت قاعدة البيانات الحفظ (${code}): حالة حساب التاجر الحالية هي "${merchantAccount.status}" وليست "active".`
+            : `Permission denied (${code}): Merchant status is "${merchantAccount.status}", not "active".`;
+        } else {
+          friendlyError = isRtl
+            ? `رفضت قواعد Firestore العملية (${code}): القسم (${selectedCategoryObj.id}) مصرح لك، لذا السبب غالباً عدم نشر آخر نسخة من firestore.rules في Firebase Console أو رفض أحد الحقول (${message}). راجع Console للتفاصيل.`
+            : `Firestore rejected the write (${code}) for category "${selectedCategoryObj.id}". Ensure latest firestore.rules are published or check Console for payload details (${message}).`;
+        }
+      } else if (code === 'invalid-argument') {
+        friendlyError = isRtl
+          ? `خطأ في صيغة أحد الحقول (${code}): ${message}`
+          : `Invalid field value (${code}): ${message}`;
+      } else if (code === 'unavailable' || code === 'deadline-exceeded') {
+        friendlyError = isRtl
+          ? `تعذر الاتصال بـ Firestore (${code}). تحقق من الإنترنت وحاول مرة أخرى.`
+          : `Firestore unavailable (${code}). Check connection and retry.`;
+      } else {
+        friendlyError = isRtl
+          ? `تعذر حفظ المنتج (${code}): ${message}`
+          : `Failed to save product (${code}): ${message}`;
+      }
+
+      reportFormError(friendlyError);
     } finally {
       setSavingProduct(false);
     }
@@ -553,6 +776,13 @@ export const MerchantDashboard: React.FC = () => {
                       ? 'هذا المنتج معتمد وظاهر حالياً للعملاء. أي تعديل سيبقى بانتظار موافقة الإدارة مع بقاء النسخة القديمة ظاهرة.'
                       : 'This product is currently live. Your changes will remain pending Admin review while the live version stays visible.'}
                   </span>
+                </div>
+              )}
+
+              {formError && (
+                <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-semibold text-[#DF1B33] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">{formError}</span>
                 </div>
               )}
 
@@ -928,8 +1158,19 @@ export const MerchantDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      if (imageUrlInput.trim() && pImages.length < 8) {
-                        setPImages((prev) => [...prev, imageUrlInput.trim()]);
+                      const trimmedUrl = imageUrlInput.trim();
+                      if (!trimmedUrl) return;
+                      if (trimmedUrl.length > 1000 || trimmedUrl.startsWith('data:')) {
+                        reportFormError(
+                          isRtl
+                            ? 'رابط الصورة يتجاوز 1000 حرف أو بصيغة Base64. يرجى استخدام زر "رفع صورة".'
+                            : 'Image URL exceeds 1000 characters or is a data URI. Use "Upload Image" instead.'
+                        );
+                        return;
+                      }
+                      if (pImages.length < 8) {
+                        setFormError(null);
+                        setPImages((prev) => [...prev, trimmedUrl]);
                         setImageUrlInput('');
                       }
                     }}

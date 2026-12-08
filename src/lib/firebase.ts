@@ -32,6 +32,7 @@ export enum OperationType {
 
 export interface FirestoreErrorInfo {
   error: string;
+  errorCode?: string;
   operationType: OperationType;
   path: string | null;
   authInfo: {
@@ -47,13 +48,58 @@ export interface FirestoreErrorInfo {
   };
 }
 
+export function extractFirebaseErrorDetails(error: unknown): {
+  code: string;
+  message: string;
+  parsedInfo?: Partial<FirestoreErrorInfo>;
+} {
+  if (error && typeof error === 'object') {
+    const rawCode = (error as { code?: unknown }).code;
+    const rawMsg =
+      error instanceof Error
+        ? error.message
+        : String((error as { message?: unknown }).message || error);
+
+    if (typeof rawMsg === 'string' && rawMsg.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(rawMsg) as Partial<FirestoreErrorInfo>;
+        return {
+          code:
+            (typeof parsed.errorCode === 'string' && parsed.errorCode) ||
+            (typeof rawCode === 'string' ? rawCode : 'unknown'),
+          message: parsed.error || rawMsg,
+          parsedInfo: parsed,
+        };
+      } catch {
+        // fall through
+      }
+    }
+
+    return {
+      code: typeof rawCode === 'string' ? rawCode : 'unknown',
+      message: rawMsg,
+    };
+  }
+
+  return {
+    code: 'unknown',
+    message: String(error),
+  };
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null
 ): never {
+  const rawCode =
+    error && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : undefined;
+
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
+    ...(rawCode ? { errorCode: rawCode } : {}),
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,

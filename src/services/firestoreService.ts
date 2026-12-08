@@ -105,6 +105,24 @@ function sanitizePaymentMethods(
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
+const VALID_BASE_PRODUCT_TYPES = new Set<Product['productType']>([
+  'shoes',
+  'clothing',
+  'supermarket',
+  'electronics',
+  'home',
+  'beauty',
+  'accessories',
+  'general',
+]);
+
+function normalizeBaseProductType(raw?: string): NonNullable<Product['productType']> {
+  if (raw && VALID_BASE_PRODUCT_TYPES.has(raw as Product['productType'])) {
+    return raw as NonNullable<Product['productType']>;
+  }
+  return 'general';
+}
+
 function buildCleanProductPayload(
   product: Omit<Product, 'createdAt' | 'updatedAt'>
 ): Record<string, unknown> {
@@ -137,28 +155,47 @@ function buildCleanProductPayload(
     .map((u) => clampString(u, 1000))
     .filter(Boolean);
 
+  const cleanCategory = clampString(product.category, 60) || 'General';
+  const cleanSubtitle =
+    clampString(product.subtitle || cleanCategory, 160) || cleanCategory || 'Safqa';
+  const rawPrice = Number(product.price);
+  const safePrice = Number.isFinite(rawPrice)
+    ? Math.min(1000000, Math.max(0.01, rawPrice))
+    : 1;
+  const rawCompare = Number(product.compareAtPrice || 0);
+  const safeCompare = Number.isFinite(rawCompare)
+    ? Math.min(1000000, Math.max(0, rawCompare))
+    : 0;
+  const rawStock = Number(product.stock);
+  const safeStock = Number.isFinite(rawStock)
+    ? Math.min(100000, Math.max(0, Math.floor(rawStock)))
+    : 0;
+  const safeRating = Number.isFinite(Number(product.rating))
+    ? Math.min(5, Math.max(0, Number(product.rating)))
+    : 4.8;
+
   return {
-    id: product.id,
+    id: clampString(product.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || product.id,
     name: clampString(product.name, 140),
-    subtitle: clampString(product.subtitle || product.category, 160),
+    subtitle: cleanSubtitle,
     description: clampString(product.description, 3000),
-    category: clampString(product.category, 60) || 'General',
+    category: cleanCategory,
     categoryId: clampString(product.categoryId || '', 128),
     subcategory: clampString(product.subcategory || '', 80),
     brand: clampString(product.brand || '', 80),
     sku: clampString(product.sku || '', 64),
-    productType: product.productType || 'general',
+    productType: normalizeBaseProductType(product.productType),
     attributes: cleanAttrs,
     status,
     availability:
-      product.availability || (Number(product.stock) > 0 ? 'in_stock' : 'out_of_stock'),
-    sortOrder: Math.max(0, Math.floor(Number(product.sortOrder ?? 100))),
+      product.availability || (safeStock > 0 ? 'in_stock' : 'out_of_stock'),
+    sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(product.sortOrder ?? 100)))),
     seoTitle: clampString(product.seoTitle || '', 160),
     seoDescription: clampString(product.seoDescription || '', 320),
     seoKeywords: clampString(product.seoKeywords || '', 240),
-    price: Number(product.price),
-    compareAtPrice: Number(product.compareAtPrice || 0),
-    stock: Math.max(0, Math.floor(Number(product.stock))),
+    price: safePrice,
+    compareAtPrice: safeCompare,
+    stock: safeStock,
     images: cleanImages.length > 0 ? cleanImages : ['/assets/aistudio/image_bc422494.png'],
     colors: cleanColors,
     sizes: (product.sizes || [])
@@ -168,8 +205,8 @@ function buildCleanProductPayload(
     featured: Boolean(product.featured),
     bestSeller: Boolean(product.bestSeller),
     active: status === 'published' && Boolean(product.active),
-    rating: Number(product.rating ?? 4.8),
-    soldCount: Math.max(0, Math.floor(Number(product.soldCount || 0))),
+    rating: safeRating,
+    soldCount: Math.min(10000000, Math.max(0, Math.floor(Number(product.soldCount || 0)))),
     isDemo: Boolean(product.isDemo),
     merchantId: clampString(product.merchantId || 'store', 128) || 'store',
     merchantName: clampString(product.merchantName || 'Safqa Store', 120) || 'Safqa Store',
@@ -1837,14 +1874,24 @@ export async function fetchMerchantOrders(merchantId: string): Promise<MerchantO
   }
 }
 
+export interface MerchantProductDiagnosticContext {
+  userRole?: string;
+  merchantStatus?: string;
+  allowedCategoryIds?: string[];
+  selectedCategoryName?: string;
+  selectedSubcategory?: string;
+}
+
 export async function saveMerchantProduct(params: {
   product: Omit<Product, 'createdAt' | 'updatedAt'>;
   isNew: boolean;
   existingApproved: boolean;
+  diagnosticContext?: MerchantProductDiagnosticContext;
 }): Promise<void> {
-  const { product, isNew, existingApproved } = params;
+  const { product, isNew, existingApproved, diagnosticContext } = params;
   const uid = auth.currentUser?.uid || product.merchantId || '';
   const path = `products/${product.id}`;
+  let sentPayload: Record<string, unknown> | null = null;
 
   try {
     const prodRef = doc(db, 'products', product.id);
@@ -1869,6 +1916,11 @@ export async function saveMerchantProduct(params: {
         sizes: cleanPayload.sizes as string[],
         submittedAt: new Date().toISOString(),
       };
+      sentPayload = {
+        pendingEdit,
+        hasPendingEdit: true,
+        updatedAt: 'serverTimestamp()',
+      };
       await updateDoc(prodRef, {
         pendingEdit,
         hasPendingEdit: true,
@@ -1892,11 +1944,23 @@ export async function saveMerchantProduct(params: {
     delete baseData.pendingEdit;
 
     if (isNew) {
+      sentPayload = {
+        ...baseData,
+        createdAt: 'serverTimestamp()',
+        updatedAt: 'serverTimestamp()',
+      };
       await setDoc(prodRef, {
         ...baseData,
         createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
     } else {
+      sentPayload = {
+        ...baseData,
+        rejectionReason: 'deleteField()',
+        pendingEdit: 'deleteField()',
+        updatedAt: 'serverTimestamp()',
+      };
       await updateDoc(prodRef, {
         ...baseData,
         rejectionReason: deleteField(),
@@ -1905,6 +1969,29 @@ export async function saveMerchantProduct(params: {
       });
     }
   } catch (error) {
+    const rawCode =
+      error && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
+        ? (error as { code: string }).code
+        : 'unknown';
+    const rawMessage = error instanceof Error ? error.message : String(error);
+    console.error('[MerchantProductSaveError]', {
+      code: rawCode,
+      message: rawMessage,
+      operation: isNew ? 'create' : 'update',
+      path,
+      isNew,
+      existingApproved,
+      authUid: auth.currentUser?.uid || null,
+      authEmail: auth.currentUser?.email || null,
+      isAnonymous: auth.currentUser?.isAnonymous ?? null,
+      userRole: diagnosticContext?.userRole || null,
+      merchantStatus: diagnosticContext?.merchantStatus || null,
+      allowedCategoryIds: diagnosticContext?.allowedCategoryIds || [],
+      selectedCategoryId: product.categoryId,
+      selectedCategoryName: diagnosticContext?.selectedCategoryName || product.category,
+      selectedSubcategory: diagnosticContext?.selectedSubcategory || product.subcategory || '',
+      sentPayload,
+    });
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
   }
 }
@@ -2148,6 +2235,21 @@ async function saveAssetToFirestore(
     onProgress?.(100);
     return refUrl;
   } catch (error) {
+    const rawCode =
+      error && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
+        ? (error as { code: string }).code
+        : 'unknown';
+    const rawMessage = error instanceof Error ? error.message : String(error);
+    console.error('[StoreAssetUploadError]', {
+      code: rawCode,
+      message: rawMessage,
+      folder,
+      ownerId: ownerId || null,
+      fileName: cleanFileName,
+      mimeType: cleanMime,
+      chunkCount: chunks.length,
+      path: `storeAssets/${baseId}`,
+    });
     handleFirestoreError(error, OperationType.CREATE, `storeAssets/${baseId}`);
   }
 }
