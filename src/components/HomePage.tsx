@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   MapPin,
   Search,
   Sparkles,
+  Star,
   Tag,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -20,8 +21,10 @@ import {
   isCategoryHeaderDark,
   resolveCategoryHeroConfig,
 } from '../utils/categoryDesign';
+import { getDefaultCartVariant, getMeaningfulProductColors } from '../utils/categoryFields';
 import { renderCategoryIcon } from '../utils/categoryIcons';
 import { ProductCard } from './ProductCard';
+import { QuickAddButton } from './QuickAddButton';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
 
@@ -128,6 +131,135 @@ const HomeCategoryTile: React.FC<{
   );
 };
 
+const HeroRecProductCard: React.FC<{
+  product: ReturnType<typeof useStore>['products'][number];
+  category?: Category;
+  originId: string;
+}> = ({ product, category, originId }) => {
+  const {
+    wishlistIds,
+    toggleWishlist,
+    formatPrice,
+    navigate,
+  } = useStore();
+  const [selectedColorIdx, setSelectedColorIdx] = useState(0);
+
+  const isWishlisted = wishlistIds.includes(product.id);
+  const meaningfulColors = getMeaningfulProductColors(product, category);
+  const defaultVariant = getDefaultCartVariant(product, category);
+  const activeColor = meaningfulColors[selectedColorIdx] || defaultVariant.color;
+  const discountPct =
+    product.compareAtPrice && product.compareAtPrice > product.price
+      ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
+      : 0;
+
+  return (
+    <motion.article
+      onClick={() =>
+        navigate('product', {
+          productId: product.id,
+          layoutOrigin: originId,
+        })
+      }
+      whileHover={{ y: -3 }}
+      whileTap={{ scale: 0.985 }}
+      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      className="group cursor-pointer flex flex-col w-[31.2%] sm:w-auto shrink-0 snap-start"
+    >
+      <div className="relative aspect-square rounded-2xl sm:rounded-3xl bg-[#F5F5F7] overflow-hidden border border-neutral-200/60 shadow-[0_4px_16px_rgba(17,17,20,0.03)] group-hover:shadow-[0_12px_28px_rgba(17,17,20,0.08)] transition-shadow duration-200">
+        {discountPct > 0 && (
+          <span className="absolute top-2 start-2 z-10 px-1.5 py-0.5 rounded-md bg-[#DF1B33] text-white text-[10px] font-bold tabular-nums">
+            -{discountPct}%
+          </span>
+        )}
+        <SneakerImage
+          src={product.images[0] || ''}
+          alt={product.name}
+          fallbackLabel={product.name}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+        />
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            void toggleWishlist(product.id);
+          }}
+          aria-label={
+            isWishlisted
+              ? `Remove ${product.name} from wishlist`
+              : `Save ${product.name} to wishlist`
+          }
+          className="absolute top-2 end-2 z-10 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow-xs flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
+        >
+          <Heart
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
+              isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-[#111114]'
+            }`}
+          />
+        </button>
+
+        <div className="absolute bottom-1.5 end-1.5 sm:bottom-2 sm:end-2 z-10">
+          <QuickAddButton
+            product={product}
+            size={defaultVariant.size}
+            color={activeColor}
+            variant="card"
+            className="!w-7 !h-7 sm:!w-8 sm:!h-8"
+          />
+        </div>
+      </div>
+
+      <div className="pt-2 px-0.5 space-y-1">
+        {meaningfulColors.length > 0 && (
+          <div className="flex items-center gap-1">
+            {meaningfulColors.slice(0, 3).map((col, idx) => (
+              <button
+                key={`${col.name}-${idx}`}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedColorIdx(idx);
+                }}
+                aria-label={`Select color ${col.name}`}
+                title={col.name}
+                className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full transition-transform cursor-pointer ${
+                  idx === selectedColorIdx
+                    ? 'ring-1 ring-offset-1 ring-[#111114] scale-110'
+                    : 'opacity-75 hover:opacity-100'
+                }`}
+                style={{ backgroundColor: col.hex }}
+              />
+            ))}
+          </div>
+        )}
+
+        <h3 className="font-display font-bold text-[11px] sm:text-xs text-[#111114] truncate group-hover:text-[#DF1B33] transition-colors">
+          {product.name}
+        </h3>
+
+        <div className="flex items-center justify-between gap-1">
+          <div className="flex items-baseline gap-1 min-w-0">
+            <span className="font-display font-extrabold text-[11px] sm:text-sm text-[#111114] tabular-nums truncate">
+              {formatPrice(product.price)}
+            </span>
+            {product.compareAtPrice && product.compareAtPrice > product.price && (
+              <span className="hidden sm:inline text-[10px] text-neutral-400 line-through tabular-nums">
+                {formatPrice(product.compareAtPrice)}
+              </span>
+            )}
+          </div>
+          {typeof product.rating === 'number' && product.rating > 0 && (
+            <span className="hidden sm:inline-flex items-center gap-0.5 text-[10px] font-semibold text-neutral-500 tabular-nums shrink-0">
+              <Star className="w-2.5 h-2.5 text-amber-500 fill-amber-500" />
+              {product.rating.toFixed(1)}
+            </span>
+          )}
+        </div>
+      </div>
+    </motion.article>
+  );
+};
+
 export const HomePage: React.FC = () => {
   const {
     products,
@@ -143,9 +275,6 @@ export const HomePage: React.FC = () => {
     publishLaunchCatalog,
     productMatchesCategory,
     selectDepartment,
-    wishlistIds,
-    toggleWishlist,
-    formatPrice,
     navigate,
     t,
     isRtl,
@@ -154,6 +283,10 @@ export const HomePage: React.FC = () => {
   const shouldReduceMotion = useReducedMotion();
   const [publishing, setPublishing] = useState(false);
   const [homeQuery, setHomeQuery] = useState('');
+  const [isHeroHovered, setIsHeroHovered] = useState(false);
+  const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [recSort, setRecSort] = useState<'featured' | 'popular' | 'price-asc'>('featured');
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const heroSwitchCategories = useMemo(() => {
     const priorityOrder = ['cat-fashion', 'cat-supermarket', 'cat-shoes', 'cat-electronics'];
@@ -181,6 +314,37 @@ export const HomePage: React.FC = () => {
       setSelectedHeroCatId(heroSwitchCategories[0].id);
     }
   }, [heroSwitchCategories, selectedHeroCatId]);
+
+  const activeHeroIdx = Math.max(
+    0,
+    heroSwitchCategories.findIndex((c) => c.id === selectedHeroCatId)
+  );
+
+  const stepHeroCategory = useCallback(
+    (delta: 1 | -1) => {
+      if (heroSwitchCategories.length <= 1) return;
+      const nextIdx =
+        (activeHeroIdx + delta + heroSwitchCategories.length) %
+        heroSwitchCategories.length;
+      setSlideDir(delta);
+      setSelectedHeroCatId(heroSwitchCategories[nextIdx].id);
+    },
+    [activeHeroIdx, heroSwitchCategories]
+  );
+
+  useEffect(() => {
+    if (
+      isHeroHovered ||
+      shouldReduceMotion ||
+      heroSwitchCategories.length <= 1
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      stepHeroCategory(1);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [isHeroHovered, shouldReduceMotion, heroSwitchCategories.length, stepHeroCategory]);
 
   const activeHeroCat = useMemo(
     () =>
@@ -210,13 +374,25 @@ export const HomePage: React.FC = () => {
     [products]
   );
 
+  const categoryProductCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    heroSwitchCategories.forEach((c) => {
+      map[c.id] = activeProducts.filter((p) => productMatchesCategory(p, c.id)).length;
+    });
+    return map;
+  }, [activeProducts, heroSwitchCategories, productMatchesCategory]);
+
   const heroCategoryProducts = useMemo(() => {
     if (!activeHeroCat) return [];
     return activeProducts
       .filter((p) => productMatchesCategory(p, activeHeroCat.id))
-      .sort((a, b) => Number(b.featured) - Number(a.featured) || (b.soldCount || 0) - (a.soldCount || 0))
+      .sort((a, b) => {
+        if (recSort === 'popular') return (b.soldCount || 0) - (a.soldCount || 0);
+        if (recSort === 'price-asc') return a.price - b.price;
+        return Number(b.featured) - Number(a.featured) || (b.soldCount || 0) - (a.soldCount || 0);
+      })
       .slice(0, 6);
-  }, [activeHeroCat, activeProducts, productMatchesCategory]);
+  }, [activeHeroCat, activeProducts, productMatchesCategory, recSort]);
 
   const desktopCols = storeConfig.gridColsDesktop || 4;
   const mobileCols = storeConfig.gridColsMobile === 3 ? 3 : 2;
@@ -290,87 +466,110 @@ export const HomePage: React.FC = () => {
           : activeHeroConfig.subtitleEn;
         const heroCta = isRtl ? activeHeroConfig.ctaAr : activeHeroConfig.ctaEn;
         const heroCatName = isRtl ? activeHeroCat.nameAr : activeHeroCat.nameEn;
+        const activeCatCount = categoryProductCounts[activeHeroCat.id] ?? 0;
+        const motionXOffset = shouldReduceMotion ? 0 : (isRtl ? -1 : 1) * slideDir * 22;
 
         return (
           <section
             key="hero_offers"
             aria-label={heroCatName}
-            className="space-y-5"
+            className="space-y-4 sm:space-y-5"
+            onMouseEnter={() => setIsHeroHovered(true)}
+            onMouseLeave={() => setIsHeroHovered(false)}
           >
-            {/* Smooth Category Department Switcher */}
-            {heroSwitchCategories.length > 1 && (
-              <div
-                className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"
-                role="tablist"
-                aria-label={t.home.shopByCategory}
-              >
-                {heroSwitchCategories.map((cat) => {
-                  const active = cat.id === activeHeroCat.id;
-                  const catCfg = resolveCategoryHeroConfig(cat);
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setSelectedHeroCatId(cat.id)}
-                      style={active ? { backgroundColor: catCfg.bgColor } : undefined}
-                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
-                        active
-                          ? catCfg.isDark
-                            ? 'text-white border-transparent shadow-sm'
-                            : 'text-[#111114] border-black/15 shadow-sm'
-                          : 'bg-[#F5F5F7] text-neutral-700 border-transparent hover:bg-neutral-200/70'
-                      }`}
-                    >
-                      <span className="shrink-0">
-                        {renderCategoryIcon(cat.iconName, 'w-3.5 h-3.5 sm:w-4 sm:h-4', {
-                          color: active
-                            ? catCfg.isDark
-                              ? '#FFFFFF'
-                              : '#111114'
-                            : cat.accentColor || '#111114',
-                        })}
-                      </span>
-                      <span>{isRtl ? cat.nameAr : cat.nameEn}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
             {/* Banner + 3 Overlapping Cards Wrapper */}
             <div>
-              {/* Full-Width Hero Banner */}
+              {/* Full-Width Swipeable Hero Banner */}
               <div
-                className={`relative -mx-4 sm:mx-0 overflow-hidden sm:rounded-[32px] transition-colors duration-500 ${
+                onPointerDown={(e) => {
+                  pointerStartRef.current = { x: e.clientX, y: e.clientY };
+                }}
+                onPointerUp={(e) => {
+                  const start = pointerStartRef.current;
+                  pointerStartRef.current = null;
+                  if (!start) return;
+                  const dx = e.clientX - start.x;
+                  const dy = e.clientY - start.y;
+                  if (Math.abs(dx) < 38 || Math.abs(dx) < Math.abs(dy)) return;
+                  const moveNext = isRtl ? dx > 0 : dx < 0;
+                  stepHeroCategory(moveNext ? 1 : -1);
+                }}
+                onPointerCancel={() => {
+                  pointerStartRef.current = null;
+                }}
+                className={`relative -mx-4 sm:mx-0 overflow-hidden sm:rounded-[32px] transition-colors duration-500 touch-pan-y select-none ${
                   activeHeroConfig.isDark ? 'text-white' : 'text-[#111114]'
                 }`}
                 style={{ backgroundColor: activeHeroConfig.bgColor }}
               >
+                {/* Thin Top Auto-Advance Progress Line */}
+                {heroSwitchCategories.length > 1 &&
+                  !isHeroHovered &&
+                  !shouldReduceMotion && (
+                    <motion.div
+                      key={`progress-${activeHeroCat.id}`}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 6.5, ease: 'linear' }}
+                      style={{ transformOrigin: isRtl ? 'right' : 'left' }}
+                      className={`absolute top-0 inset-x-0 h-[2.5px] z-30 ${
+                        activeHeroConfig.isDark ? 'bg-white/45' : 'bg-black/20'
+                      }`}
+                    />
+                  )}
+
+                {/* Subtle Ambient Depth Glow */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background: isRtl
+                      ? 'radial-gradient(circle at 22% 45%, rgba(255,255,255,0.16), transparent 58%)'
+                      : 'radial-gradient(circle at 78% 45%, rgba(255,255,255,0.16), transparent 58%)',
+                  }}
+                />
+
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={activeHeroCat.id}
-                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
-                    transition={{ duration: shouldReduceMotion ? 0 : 0.28, ease: 'easeOut' }}
-                    className="grid grid-cols-12 items-stretch min-h-[260px] sm:min-h-[340px] lg:min-h-[395px]"
+                    initial={
+                      shouldReduceMotion
+                        ? { opacity: 1 }
+                        : { opacity: 0, x: motionXOffset }
+                    }
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={
+                      shouldReduceMotion
+                        ? { opacity: 1 }
+                        : { opacity: 0, x: -motionXOffset }
+                    }
+                    transition={{
+                      duration: shouldReduceMotion ? 0 : 0.3,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="grid grid-cols-12 items-stretch min-h-[275px] sm:min-h-[355px] lg:min-h-[415px]"
                   >
                     {/* Text + Description + CTA Column (Right in RTL, Left in LTR) */}
                     <div className="col-span-7 sm:col-span-6 lg:col-span-6 relative z-10 flex flex-col justify-center items-start px-5 sm:px-10 lg:px-14 pt-7 pb-14 sm:pt-10 sm:pb-16">
-                      <span
-                        className={`inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold mb-2 sm:mb-3 px-2.5 py-1 rounded-full ${
-                          activeHeroConfig.isDark
-                            ? 'bg-white/15 text-white/95'
-                            : 'bg-black/10 text-[#111114]'
+                      {/* Unboxed Editorial Kicker (Zero Static Pill Clutter) */}
+                      <div
+                        className={`flex items-center gap-2 text-[11px] sm:text-xs font-semibold mb-2 sm:mb-3 ${
+                          activeHeroConfig.isDark ? 'text-white/80' : 'text-neutral-700'
                         }`}
                       >
                         {renderCategoryIcon(activeHeroCat.iconName, 'w-3.5 h-3.5')}
                         <span>{heroCatName}</span>
-                      </span>
+                        {activeCatCount > 0 && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">
+                              {activeCatCount} {t.home.itemsCount}
+                            </span>
+                          </>
+                        )}
+                      </div>
 
-                      <h1 className="font-display font-extrabold text-2xl sm:text-4xl lg:text-5xl leading-[1.1] tracking-tight text-balance">
+                      <h1 className="font-display font-extrabold text-2xl sm:text-4xl lg:text-5xl leading-[1.12] tracking-tight text-balance max-w-lg">
                         {heroTitle}
                       </h1>
 
@@ -382,34 +581,52 @@ export const HomePage: React.FC = () => {
                         {heroSubtitle}
                       </p>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          selectDepartment(activeHeroCat.id, { navigateTo: 'collections' })
-                        }
-                        className={`mt-4 sm:mt-6 inline-flex items-center gap-2 px-5 sm:px-7 py-2.5 sm:py-3.5 rounded-full text-xs sm:text-sm font-extrabold shadow-sm transition-transform active:scale-95 cursor-pointer ${
-                          activeHeroConfig.isDark
-                            ? 'bg-[#F7D7B5] hover:bg-[#FBE5CE] text-[#111114]'
-                            : 'bg-[#111114] hover:bg-neutral-800 text-white'
-                        }`}
-                      >
-                        <span>{heroCta}</span>
-                        <ArrowIcon className="w-4 h-4" />
-                      </button>
+                      <div className="mt-4 sm:mt-6 flex items-center gap-3 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            selectDepartment(activeHeroCat.id, { navigateTo: 'collections' })
+                          }
+                          className={`group/cta inline-flex items-center gap-2 px-5 sm:px-7 py-2.5 sm:py-3.5 rounded-full text-xs sm:text-sm font-extrabold shadow-sm transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
+                            activeHeroConfig.isDark
+                              ? 'bg-[#F7D7B5] hover:bg-[#FBE5CE] text-[#111114]'
+                              : 'bg-[#111114] hover:bg-neutral-800 text-white'
+                          }`}
+                        >
+                          <span>{heroCta}</span>
+                          <ArrowIcon
+                            className={`w-4 h-4 transition-transform ${
+                              isRtl
+                                ? 'group-hover/cta:-translate-x-0.5'
+                                : 'group-hover/cta:translate-x-0.5'
+                            }`}
+                          />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Hero Visual Column (Left in RTL, Right in LTR) */}
-                    <div className="col-span-5 sm:col-span-6 lg:col-span-6 relative min-h-[250px] sm:min-h-[340px] lg:min-h-[395px] overflow-hidden">
-                      <SneakerImage
-                        src={activeHeroConfig.bannerImage}
-                        alt={heroCatName}
-                        fallbackLabel={heroCatName}
-                        className="w-full h-full object-cover object-top sm:object-center"
-                      />
+                    <div className="col-span-5 sm:col-span-6 lg:col-span-6 relative min-h-[260px] sm:min-h-[355px] lg:min-h-[415px] overflow-hidden">
+                      <motion.div
+                        initial={shouldReduceMotion ? { scale: 1 } : { scale: 1.06 }}
+                        animate={{ scale: 1 }}
+                        transition={{
+                          duration: shouldReduceMotion ? 0 : 0.7,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        className="w-full h-full"
+                      >
+                        <SneakerImage
+                          src={activeHeroConfig.bannerImage}
+                          alt={heroCatName}
+                          fallbackLabel={heroCatName}
+                          className="w-full h-full object-cover object-top sm:object-center"
+                        />
+                      </motion.div>
                       {/* Seamless edge blend into banner background color */}
                       <div
                         aria-hidden="true"
-                        className="absolute inset-y-0 start-0 w-10 sm:w-20 pointer-events-none"
+                        className="absolute inset-y-0 start-0 w-10 sm:w-24 pointer-events-none"
                         style={{
                           background: isRtl
                             ? `linear-gradient(to left, ${activeHeroConfig.bgColor}, transparent)`
@@ -418,9 +635,9 @@ export const HomePage: React.FC = () => {
                       />
                       <div
                         aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-10 pointer-events-none"
+                        className="absolute inset-x-0 bottom-0 h-12 pointer-events-none"
                         style={{
-                          background: `linear-gradient(to top, ${activeHeroConfig.bgColor}66, transparent)`,
+                          background: `linear-gradient(to top, ${activeHeroConfig.bgColor}7A, transparent)`,
                         }}
                       />
                     </div>
@@ -428,7 +645,7 @@ export const HomePage: React.FC = () => {
                 </AnimatePresence>
               </div>
 
-              {/* 3 Overlapping Feature Cards Straddling the Banner Bottom Edge */}
+              {/* 3 Non-Clickable Overlapping Feature Cards Straddling the Banner Bottom Edge */}
               <div className="relative z-20 -mt-8 sm:-mt-10 px-1 sm:px-6 lg:px-10 max-w-4xl mx-auto">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
@@ -440,42 +657,85 @@ export const HomePage: React.FC = () => {
                     className="grid grid-cols-3 gap-2 sm:gap-4"
                   >
                     {activeHeroConfig.features.map((feat, idx) => (
-                      <div
+                      <motion.div
                         key={`${activeHeroCat.id}-feat-${idx}`}
-                        className="bg-white rounded-2xl sm:rounded-3xl px-2 py-3 sm:px-4 sm:py-4 shadow-[0_10px_28px_rgba(17,17,20,0.08)] border border-neutral-100 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2"
+                        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: shouldReduceMotion ? 0 : 0.24,
+                          delay: shouldReduceMotion ? 0 : idx * 0.04,
+                          ease: [0.16, 1, 0.3, 1],
+                        }}
+                        className="bg-white rounded-2xl sm:rounded-3xl px-2 py-3 sm:px-4 sm:py-4 shadow-[0_12px_32px_rgba(17,17,20,0.09)] border border-neutral-100 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 select-none"
                       >
-                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-[#F5F5F7] flex items-center justify-center text-[#111114] shrink-0">
-                          {renderCategoryIcon(
-                            feat.icon,
-                            'w-4 h-4 sm:w-5 sm:h-5 text-[#111114]'
-                          )}
+                        <div
+                          className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundColor: `${activeHeroCat.accentColor || '#111114'}12`,
+                          }}
+                        >
+                          {renderCategoryIcon(feat.icon, 'w-4 h-4 sm:w-5 sm:h-5', {
+                            color: activeHeroCat.accentColor || '#111114',
+                          })}
                         </div>
                         <span className="text-[11px] sm:text-xs font-bold text-[#111114] leading-snug line-clamp-2">
                           {isRtl ? feat.labelAr : feat.labelEn}
                         </span>
-                      </div>
+                      </motion.div>
                     ))}
                   </motion.div>
                 </AnimatePresence>
               </div>
             </div>
 
-            {/* "ممكن يعجبك كمان" ("You May Also Like") Shelf from the Same Category */}
+            {/* "ممكن يعجبك كمان" ("You May Also Like") Interactive Shelf from the Same Category */}
             <div className="pt-2 space-y-3.5">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display font-extrabold text-lg sm:text-2xl text-[#111114]">
-                  {t.home.youMayAlsoLike}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() =>
-                    selectDepartment(activeHeroCat.id, { navigateTo: 'collections' })
-                  }
-                  className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#111114] hover:text-[#DF1B33] transition-colors cursor-pointer shrink-0"
-                >
-                  <span>{t.home.viewAll}</span>
-                  <ArrowIcon className="w-4 h-4" />
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <h2 className="font-display font-extrabold text-lg sm:text-2xl text-[#111114]">
+                    {t.home.youMayAlsoLike}
+                  </h2>
+                  <span className="text-xs font-medium text-neutral-500">
+                    {heroCatName}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 sm:gap-3">
+                  {/* Inline Quick Filter Tabs */}
+                  <div className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-[#F5F5F7]">
+                    {(
+                      [
+                        { id: 'featured', ar: 'المميز', en: 'Featured' },
+                        { id: 'popular', ar: 'الأكثر مبيعاً', en: 'Popular' },
+                        { id: 'price-asc', ar: 'الأقل سعراً', en: 'Lowest Price' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setRecSort(opt.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                          recSort === opt.id
+                            ? 'bg-white text-[#111114] shadow-xs'
+                            : 'text-neutral-500 hover:text-[#111114]'
+                        }`}
+                      >
+                        {isRtl ? opt.ar : opt.en}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      selectDepartment(activeHeroCat.id, { navigateTo: 'collections' })
+                    }
+                    className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#111114] hover:text-[#DF1B33] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <span>{t.home.viewAll}</span>
+                    <ArrowIcon className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {catalogLoading ? (
@@ -490,68 +750,21 @@ export const HomePage: React.FC = () => {
               ) : heroCategoryProducts.length > 0 ? (
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
-                    key={`recs-${activeHeroCat.id}`}
+                    key={`recs-${activeHeroCat.id}-${recSort}`}
                     initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
-                    transition={{ duration: shouldReduceMotion ? 0 : 0.24 }}
-                    className="grid grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-4"
+                    transition={{ duration: shouldReduceMotion ? 0 : 0.22 }}
+                    className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1 sm:grid sm:grid-cols-3 lg:grid-cols-6 sm:gap-4 sm:overflow-visible"
                   >
-                    {heroCategoryProducts.map((product, idx) => {
-                      const isWishlisted = wishlistIds.includes(product.id);
-                      return (
-                        <article
-                          key={product.id}
-                          onClick={() =>
-                            navigate('product', {
-                              productId: product.id,
-                              layoutOrigin: `hero-rec-${activeHeroCat.id}`,
-                            })
-                          }
-                          className={`group cursor-pointer flex-col ${
-                            idx >= 3 ? 'hidden lg:flex' : 'flex'
-                          }`}
-                        >
-                          <div className="relative aspect-square rounded-2xl sm:rounded-3xl bg-[#F5F5F7] overflow-hidden border border-neutral-100">
-                            <SneakerImage
-                              src={product.images[0] || ''}
-                              alt={product.name}
-                              fallbackLabel={product.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void toggleWishlist(product.id);
-                              }}
-                              aria-label={
-                                isWishlisted
-                                  ? `Remove ${product.name} from wishlist`
-                                  : `Save ${product.name} to wishlist`
-                              }
-                              className="absolute top-2 end-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow-xs flex items-center justify-center hover:scale-105 transition-transform cursor-pointer"
-                            >
-                              <Heart
-                                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${
-                                  isWishlisted
-                                    ? 'text-[#DF1B33] fill-[#DF1B33]'
-                                    : 'text-[#111114]'
-                                }`}
-                              />
-                            </button>
-                          </div>
-                          <div className="pt-2 px-0.5 space-y-0.5">
-                            <h3 className="font-display font-bold text-[11px] sm:text-xs text-[#111114] truncate group-hover:text-[#DF1B33] transition-colors">
-                              {product.name}
-                            </h3>
-                            <span className="font-display font-extrabold text-[11px] sm:text-sm text-[#111114] tabular-nums block">
-                              {formatPrice(product.price)}
-                            </span>
-                          </div>
-                        </article>
-                      );
-                    })}
+                    {heroCategoryProducts.map((product) => (
+                      <HeroRecProductCard
+                        key={product.id}
+                        product={product}
+                        category={activeHeroCat}
+                        originId={`hero-rec-${activeHeroCat.id}`}
+                      />
+                    ))}
                   </motion.div>
                 </AnimatePresence>
               ) : (

@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   ChevronDown,
+  ExternalLink,
   Eye,
+  Monitor,
   Palette,
   RotateCcw,
+  Smartphone,
   Sparkles,
   Upload,
 } from 'lucide-react';
@@ -49,6 +52,10 @@ const HERO_COLOR_SWATCHES = [
 export const AdminCategoryDesignTab: React.FC = () => {
   const {
     categories,
+    products,
+    productMatchesCategory,
+    formatPrice,
+    navigate,
     storeConfig,
     catalogSeeded,
     refreshCatalog,
@@ -60,6 +67,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
   const ArrowIcon = isAr ? ArrowLeft : ArrowRight;
 
   const [selectedCatId, setSelectedCatId] = useState<string>(categories[0]?.id || '');
+  const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
   const selectedCat: Category | undefined =
     categories.find((c) => c.id === selectedCatId) || categories[0];
 
@@ -170,6 +178,42 @@ export const AdminCategoryDesignTab: React.FC = () => {
     : undefined;
 
   const liveHeroPreview = resolveCategoryHeroConfig(draftCategory);
+  const savedHeroConfig = useMemo(
+    () => resolveCategoryHeroConfig(selectedCat),
+    [selectedCat]
+  );
+  const hasUnsavedChanges = useMemo(() => {
+    if (!selectedCat) return false;
+    return (
+      heroBannerImage.trim() !== savedHeroConfig.bannerImage ||
+      heroTitleAr.trim() !== savedHeroConfig.titleAr ||
+      heroTitleEn.trim() !== savedHeroConfig.titleEn ||
+      heroSubtitleAr.trim() !== savedHeroConfig.subtitleAr ||
+      heroSubtitleEn.trim() !== savedHeroConfig.subtitleEn ||
+      heroCtaAr.trim() !== savedHeroConfig.ctaAr ||
+      heroCtaEn.trim() !== savedHeroConfig.ctaEn ||
+      heroBgColor.trim() !== savedHeroConfig.bgColor ||
+      JSON.stringify(heroFeatures) !== JSON.stringify(savedHeroConfig.features)
+    );
+  }, [
+    selectedCat,
+    savedHeroConfig,
+    heroBannerImage,
+    heroTitleAr,
+    heroTitleEn,
+    heroSubtitleAr,
+    heroSubtitleEn,
+    heroCtaAr,
+    heroCtaEn,
+    heroBgColor,
+    heroFeatures,
+  ]);
+  const previewProducts = useMemo(() => {
+    if (!selectedCat) return [];
+    return products
+      .filter((p) => p.active && p.status !== 'draft' && productMatchesCategory(p, selectedCat.id))
+      .slice(0, 3);
+  }, [products, selectedCat, productMatchesCategory]);
   const isDarkPreview = isCategoryHeaderDark(draftCategory);
   const presetConf = getPresetConfig(backgroundPreset);
 
@@ -537,25 +581,36 @@ export const AdminCategoryDesignTab: React.FC = () => {
                 </div>
               </div>
 
-              {/* Color Swatches */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] text-neutral-500">
-                  {isAr ? 'ألوان مقترحة:' : 'Quick colors:'}
+              {/* Color Swatches + Auto-Contrast Status */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] text-neutral-500">
+                    {isAr ? 'ألوان مقترحة:' : 'Quick colors:'}
+                  </span>
+                  {HERO_COLOR_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setHeroBgColor(hex)}
+                      aria-label={`Color ${hex}`}
+                      className={`w-6 h-6 rounded-full border cursor-pointer transition-transform ${
+                        heroBgColor.toLowerCase() === hex.toLowerCase()
+                          ? 'ring-2 ring-offset-2 ring-[#DF1B33] scale-110'
+                          : 'border-neutral-300'
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+                <span className="text-[11px] font-medium text-neutral-500">
+                  {liveHeroPreview.isDark
+                    ? isAr
+                      ? 'تباين تلقائي: نص أبيض واضح'
+                      : 'Auto-contrast: Light text'
+                    : isAr
+                    ? 'تباين تلقائي: نص داكن واضح'
+                    : 'Auto-contrast: Dark text'}
                 </span>
-                {HERO_COLOR_SWATCHES.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    onClick={() => setHeroBgColor(hex)}
-                    aria-label={`Color ${hex}`}
-                    className={`w-6 h-6 rounded-full border cursor-pointer transition-transform ${
-                      heroBgColor.toLowerCase() === hex.toLowerCase()
-                        ? 'ring-2 ring-offset-2 ring-[#DF1B33] scale-110'
-                        : 'border-neutral-300'
-                    }`}
-                    style={{ backgroundColor: hex }}
-                  />
-                ))}
               </div>
 
               {/* 3 Overlapping Feature Cards Editor */}
@@ -860,7 +915,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-3 pt-1">
                 <button
                   type="button"
                   disabled={savingDesign || uploadingBanner}
@@ -875,24 +930,67 @@ export const AdminCategoryDesignTab: React.FC = () => {
                     ? 'حفظ تعديلات القسم'
                     : 'Save Category Changes'}
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('home')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200/80 text-xs font-bold text-[#111114] transition-colors cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'عرض المتجر' : 'View Storefront'}</span>
+                </button>
+
+                {hasUnsavedChanges && (
+                  <span className="text-xs font-semibold text-amber-700">
+                    {isAr ? 'تعديلات غير محفوظة' : 'Unsaved changes'}
+                  </span>
+                )}
               </div>
             </div>
 
             {/* Live Hero Preview Column */}
             <div className="xl:col-span-5 space-y-2.5 sticky top-20">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#111114] inline-flex items-center gap-1.5">
                   <Eye className="w-4 h-4 text-[#DF1B33]" />
                   <span>
                     {isAr ? 'معاينة حية قبل الحفظ' : 'Live Preview Before Saving'}
                   </span>
                 </span>
-                <span className="text-[11px] font-semibold text-neutral-500">
-                  {isAr ? selectedCat.nameAr : selectedCat.nameEn}
-                </span>
+
+                <div className="inline-flex items-center gap-1 bg-[#F5F5F7] p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevice('mobile')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      previewDevice === 'mobile'
+                        ? 'bg-white text-[#111114] shadow-xs'
+                        : 'text-neutral-500 hover:text-[#111114]'
+                    }`}
+                  >
+                    <Smartphone className="w-3 h-3" />
+                    <span>{isAr ? 'موبايل' : 'Mobile'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevice('desktop')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      previewDevice === 'desktop'
+                        ? 'bg-white text-[#111114] shadow-xs'
+                        : 'text-neutral-500 hover:text-[#111114]'
+                    }`}
+                  >
+                    <Monitor className="w-3 h-3" />
+                    <span>{isAr ? 'كمبيوتر' : 'Desktop'}</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="rounded-3xl bg-[#F9F9FB] p-3 border border-neutral-200/80 space-y-3">
+              <div
+                className={`rounded-3xl bg-[#F9F9FB] p-3 border border-neutral-200/80 space-y-3 transition-all ${
+                  previewDevice === 'mobile' ? 'max-w-[340px] mx-auto shadow-sm' : 'w-full'
+                }`}
+              >
                 {/* Preview Banner + 3 Cards */}
                 <div>
                   <div
@@ -901,9 +999,24 @@ export const AdminCategoryDesignTab: React.FC = () => {
                     }`}
                     style={{ backgroundColor: liveHeroPreview.bgColor }}
                   >
-                    <div className="grid grid-cols-12 items-stretch min-h-[210px]">
+                    <div
+                      className={`grid grid-cols-12 items-stretch ${
+                        previewDevice === 'desktop' ? 'min-h-[245px]' : 'min-h-[205px]'
+                      }`}
+                    >
                       <div className="col-span-7 p-4 pb-10 flex flex-col justify-center items-start">
-                        <h3 className="font-display font-extrabold text-xl leading-tight">
+                        <span
+                          className={`text-[10px] font-semibold mb-1 ${
+                            liveHeroPreview.isDark ? 'text-white/75' : 'text-neutral-700'
+                          }`}
+                        >
+                          {isAr ? selectedCat.nameAr : selectedCat.nameEn}
+                        </span>
+                        <h3
+                          className={`font-display font-extrabold leading-tight ${
+                            previewDevice === 'desktop' ? 'text-2xl' : 'text-lg'
+                          }`}
+                        >
                           {isAr ? liveHeroPreview.titleAr : liveHeroPreview.titleEn}
                         </h3>
                         <p
@@ -924,7 +1037,11 @@ export const AdminCategoryDesignTab: React.FC = () => {
                           <ArrowIcon className="w-3 h-3" />
                         </span>
                       </div>
-                      <div className="col-span-5 relative overflow-hidden min-h-[210px]">
+                      <div
+                        className={`col-span-5 relative overflow-hidden ${
+                          previewDevice === 'desktop' ? 'min-h-[245px]' : 'min-h-[205px]'
+                        }`}
+                      >
                         <SneakerImage
                           src={liveHeroPreview.bannerImage}
                           alt={isAr ? selectedCat.nameAr : selectedCat.nameEn}
@@ -950,7 +1067,9 @@ export const AdminCategoryDesignTab: React.FC = () => {
                         key={idx}
                         className="bg-white rounded-2xl px-1.5 py-2.5 shadow-sm border border-neutral-100 flex flex-col items-center text-center gap-1"
                       >
-                        {renderCategoryIcon(feat.icon, 'w-4 h-4 text-[#111114]')}
+                        {renderCategoryIcon(feat.icon, 'w-4 h-4', {
+                          color: selectedCat.accentColor || '#111114',
+                        })}
                         <span className="text-[10px] font-bold text-[#111114] leading-tight line-clamp-2">
                           {isAr ? feat.labelAr : feat.labelEn}
                         </span>
@@ -959,15 +1078,39 @@ export const AdminCategoryDesignTab: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Sample You May Also Like Header */}
-                <div className="pt-1 px-1 flex items-center justify-between text-[#111114]">
-                  <span className="font-display font-bold text-xs">
-                    {isAr ? 'ممكن يعجبك كمان' : 'You May Also Like'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-600">
-                    <span>{isAr ? 'عرض الكل' : 'View All'}</span>
-                    <ArrowIcon className="w-3 h-3" />
-                  </span>
+                {/* Live You May Also Like Section with Real Category Products */}
+                <div className="pt-1 px-1 space-y-2">
+                  <div className="flex items-center justify-between text-[#111114]">
+                    <span className="font-display font-bold text-xs">
+                      {isAr ? 'ممكن يعجبك كمان' : 'You May Also Like'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-600">
+                      <span>{isAr ? 'عرض الكل' : 'View All'}</span>
+                      <ArrowIcon className="w-3 h-3" />
+                    </span>
+                  </div>
+
+                  {previewProducts.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {previewProducts.map((p) => (
+                        <div key={p.id} className="space-y-1">
+                          <div className="aspect-square rounded-xl bg-white border border-neutral-100 overflow-hidden">
+                            <SneakerImage
+                              src={p.images[0] || ''}
+                              alt={p.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <p className="text-[10px] font-bold text-[#111114] truncate">
+                            {p.name}
+                          </p>
+                          <p className="text-[10px] font-extrabold text-neutral-700 tabular-nums">
+                            {formatPrice(p.price)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
