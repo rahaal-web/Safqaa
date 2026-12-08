@@ -122,6 +122,7 @@ export interface ResolvedCategoryHeroConfig {
   ctaEn: string;
   bgColor: string;
   isDark: boolean;
+  showFeatures: boolean;
   features: [CategoryHeroFeature, CategoryHeroFeature, CategoryHeroFeature];
 }
 
@@ -243,11 +244,12 @@ export function resolveCategoryHeroConfig(cat?: Category): ResolvedCategoryHeroC
   const normalizeFeature = (idx: number): CategoryHeroFeature => {
     const f = incomingFeatures[idx];
     const fallback = tpl.features[idx];
-    if (!f) return fallback;
+    if (!f) return { ...fallback, visible: true };
     return {
       icon: (f.icon || '').trim() || fallback.icon,
       labelAr: (f.labelAr || '').trim() || fallback.labelAr,
       labelEn: (f.labelEn || '').trim() || fallback.labelEn,
+      visible: f.visible !== false,
     };
   };
 
@@ -261,6 +263,7 @@ export function resolveCategoryHeroConfig(cat?: Category): ResolvedCategoryHeroC
     ctaEn: (cat?.heroCtaEn || '').trim() || tpl.ctaEn,
     bgColor,
     isDark: isHexColorDark(bgColor),
+    showFeatures: cat?.heroShowFeatures !== false,
     features: [normalizeFeature(0), normalizeFeature(1), normalizeFeature(2)],
   };
 }

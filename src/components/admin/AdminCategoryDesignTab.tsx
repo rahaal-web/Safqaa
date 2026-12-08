@@ -3,8 +3,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   Eye,
+  EyeOff,
   Monitor,
   Palette,
   RotateCcw,
@@ -80,12 +83,13 @@ export const AdminCategoryDesignTab: React.FC = () => {
   const [heroCtaAr, setHeroCtaAr] = useState<string>('');
   const [heroCtaEn, setHeroCtaEn] = useState<string>('');
   const [heroBgColor, setHeroBgColor] = useState<string>('#2E4057');
+  const [heroShowFeatures, setHeroShowFeatures] = useState<boolean>(true);
   const [heroFeatures, setHeroFeatures] = useState<
     [CategoryHeroFeature, CategoryHeroFeature, CategoryHeroFeature]
   >([
-    { icon: 'Leaf', labelAr: 'خامات فاخرة', labelEn: 'Premium Materials' },
-    { icon: 'Layers', labelAr: 'قصّات عصرية', labelEn: 'Modern Fits' },
-    { icon: 'Truck', labelAr: 'توصيل سريع', labelEn: 'Fast Shipping' },
+    { icon: 'Leaf', labelAr: 'خامات فاخرة', labelEn: 'Premium Materials', visible: true },
+    { icon: 'Layers', labelAr: 'قصّات عصرية', labelEn: 'Modern Fits', visible: true },
+    { icon: 'Truck', labelAr: 'توصيل سريع', labelEn: 'Fast Shipping', visible: true },
   ]);
 
   const [uploadingBanner, setUploadingBanner] = useState(false);
@@ -138,6 +142,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
     setHeroCtaAr(resolvedHero.ctaAr);
     setHeroCtaEn(resolvedHero.ctaEn);
     setHeroBgColor(resolvedHero.bgColor);
+    setHeroShowFeatures(resolvedHero.showFeatures);
     setHeroFeatures(resolvedHero.features);
 
     setDesignVariant(selectedCat.designVariant || 'layout_1');
@@ -167,6 +172,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
         heroCtaAr,
         heroCtaEn,
         heroBgColor,
+        heroShowFeatures,
         heroFeatures,
         designVariant,
         backgroundMode,
@@ -178,6 +184,10 @@ export const AdminCategoryDesignTab: React.FC = () => {
     : undefined;
 
   const liveHeroPreview = resolveCategoryHeroConfig(draftCategory);
+  const visiblePreviewFeatures = liveHeroPreview.showFeatures
+    ? liveHeroPreview.features.filter((f) => f.visible !== false)
+    : [];
+  const hasVisiblePreviewFeatures = visiblePreviewFeatures.length > 0;
   const savedHeroConfig = useMemo(
     () => resolveCategoryHeroConfig(selectedCat),
     [selectedCat]
@@ -193,6 +203,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
       heroCtaAr.trim() !== savedHeroConfig.ctaAr ||
       heroCtaEn.trim() !== savedHeroConfig.ctaEn ||
       heroBgColor.trim() !== savedHeroConfig.bgColor ||
+      heroShowFeatures !== savedHeroConfig.showFeatures ||
       JSON.stringify(heroFeatures) !== JSON.stringify(savedHeroConfig.features)
     );
   }, [
@@ -206,6 +217,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
     heroCtaAr,
     heroCtaEn,
     heroBgColor,
+    heroShowFeatures,
     heroFeatures,
   ]);
   const previewProducts = useMemo(() => {
@@ -232,6 +244,20 @@ export const AdminCategoryDesignTab: React.FC = () => {
     });
   };
 
+  const handleMoveFeature = (fromIdx: 0 | 1 | 2, toIdx: 0 | 1 | 2) => {
+    setHeroFeatures((prev) => {
+      const next: [CategoryHeroFeature, CategoryHeroFeature, CategoryHeroFeature] = [
+        { ...prev[0] },
+        { ...prev[1] },
+        { ...prev[2] },
+      ];
+      const temp = next[fromIdx];
+      next[fromIdx] = next[toIdx];
+      next[toIdx] = temp;
+      return next;
+    });
+  };
+
   const handleResetHeroToDefaults = () => {
     if (!selectedCat) return;
     const stripped: Category = {
@@ -244,6 +270,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
       heroCtaAr: '',
       heroCtaEn: '',
       heroBgColor: '',
+      heroShowFeatures: true,
       heroFeatures: undefined,
     };
     const defaults = resolveCategoryHeroConfig(stripped);
@@ -255,6 +282,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
     setHeroCtaAr(defaults.ctaAr);
     setHeroCtaEn(defaults.ctaEn);
     setHeroBgColor(defaults.bgColor);
+    setHeroShowFeatures(defaults.showFeatures);
     setHeroFeatures(defaults.features);
   };
 
@@ -299,6 +327,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
           heroCtaAr: heroCtaAr.trim(),
           heroCtaEn: heroCtaEn.trim(),
           heroBgColor: heroBgColor.trim(),
+          heroShowFeatures,
           heroFeatures,
           designVariant,
           backgroundMode,
@@ -613,68 +642,194 @@ export const AdminCategoryDesignTab: React.FC = () => {
                 </span>
               </div>
 
-              {/* 3 Overlapping Feature Cards Editor */}
-              <div className="space-y-2.5">
-                <span className="text-xs font-bold text-[#111114] block">
-                  {isAr
-                    ? 'الكروت الثلاثة أسفل البانر (أيقونة + نص)'
-                    : '3 Overlapping Feature Cards (Icon + Text)'}
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {([0, 1, 2] as const).map((idx) => {
-                    const feat = heroFeatures[idx];
-                    return (
-                      <div
-                        key={idx}
-                        className="p-3 rounded-2xl bg-[#F5F5F7] space-y-2 border border-neutral-200/70"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold text-neutral-500">
-                            {isAr ? `كارت ${idx + 1}` : `Card ${idx + 1}`}
-                          </span>
-                          <div className="w-7 h-7 rounded-lg bg-white flex items-center justify-center">
-                            {renderCategoryIcon(feat.icon, 'w-4 h-4 text-[#111114]')}
-                          </div>
-                        </div>
-                        <select
-                          value={feat.icon}
-                          onChange={(e) =>
-                            handleUpdateFeature(idx, { icon: e.target.value })
-                          }
-                          className="w-full px-2.5 py-1.5 rounded-xl bg-white text-xs font-semibold text-[#111114]"
-                        >
-                          {CATEGORY_ICON_OPTIONS.map((opt) => (
-                            <option key={opt.name} value={opt.name}>
-                              {isAr ? opt.labelAr : opt.labelEn}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="text"
-                          dir="rtl"
-                          maxLength={60}
-                          value={feat.labelAr}
-                          onChange={(e) =>
-                            handleUpdateFeature(idx, { labelAr: e.target.value })
-                          }
-                          placeholder={isAr ? 'النص بالعربي' : 'Label (AR)'}
-                          className="w-full px-2.5 py-1.5 rounded-xl bg-white text-xs font-bold text-[#111114]"
-                        />
-                        <input
-                          type="text"
-                          dir="ltr"
-                          maxLength={60}
-                          value={feat.labelEn}
-                          onChange={(e) =>
-                            handleUpdateFeature(idx, { labelEn: e.target.value })
-                          }
-                          placeholder="Label (EN)"
-                          className="w-full px-2.5 py-1.5 rounded-xl bg-white text-xs text-[#111114]"
-                        />
-                      </div>
-                    );
-                  })}
+              {/* 3 Overlapping Feature Cards Editor (Master Toggle + Per-Card Visibility, Order, Icon & Text) */}
+              <div className="space-y-3 p-4 rounded-2xl bg-[#F5F5F7]/70 border border-neutral-200/70">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-bold text-[#111114] block">
+                      {isAr
+                        ? 'الكروت الثلاثة أسفل البانر (أيقونة + نص)'
+                        : '3 Overlapping Feature Cards (Icon + Text)'}
+                    </span>
+                    <span className="text-[11px] text-neutral-500">
+                      {isAr
+                        ? 'تحكم في إظهار أو إخفاء الكروت بالكامل أو كل كارت لوحده وتغيير ترتيبه ونصه.'
+                        : 'Show/hide the whole row or each card individually, reorder, and customize.'}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={heroShowFeatures}
+                    onClick={() => setHeroShowFeatures((prev) => !prev)}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                      heroShowFeatures
+                        ? 'bg-[#111114] text-white'
+                        : 'bg-white text-neutral-600 border border-neutral-300'
+                    }`}
+                  >
+                    {heroShowFeatures ? (
+                      <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5 text-neutral-400" />
+                    )}
+                    <span>
+                      {heroShowFeatures
+                        ? isAr
+                          ? 'ظاهرة في المتجر'
+                          : 'Visible'
+                        : isAr
+                        ? 'مخفية بالكامل'
+                        : 'All Hidden'}
+                    </span>
+                  </button>
                 </div>
+
+                {!heroShowFeatures ? (
+                  <div className="p-3.5 rounded-2xl bg-white border border-dashed border-neutral-300 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
+                    <span>
+                      {isAr
+                        ? 'تم إخفاء الكروت الثلاثة أسفل البانر لهذا القسم في المتجر.'
+                        : 'All feature cards are currently hidden below this category banner.'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setHeroShowFeatures(true)}
+                      className="px-3 py-1.5 rounded-full bg-[#111114] text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      {isAr ? 'إظهار الكروت' : 'Show Cards'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {([0, 1, 2] as const).map((idx) => {
+                      const feat = heroFeatures[idx];
+                      const isCardVisible = feat.visible !== false;
+                      const PrevOrderIcon = isAr ? ChevronRight : ChevronLeft;
+                      const NextOrderIcon = isAr ? ChevronLeft : ChevronRight;
+                      return (
+                        <div
+                          key={idx}
+                          className={`p-3 rounded-2xl space-y-2 border transition-all ${
+                            isCardVisible
+                              ? 'bg-white border-neutral-200/80 shadow-2xs'
+                              : 'bg-white/60 border-dashed border-neutral-300 opacity-70'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-7 h-7 rounded-lg bg-[#F5F5F7] flex items-center justify-center shrink-0">
+                                {renderCategoryIcon(feat.icon, 'w-4 h-4 text-[#111114]')}
+                              </div>
+                              <span className="text-[11px] font-bold text-neutral-600">
+                                {isAr ? `كارت ${idx + 1}` : `Card ${idx + 1}`}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() =>
+                                  handleMoveFeature(idx, (idx - 1) as 0 | 1 | 2)
+                                }
+                                title={isAr ? 'تحريك لليمين' : 'Move earlier'}
+                                aria-label={isAr ? 'تحريك قبل' : 'Move earlier'}
+                                className="w-6 h-6 rounded-lg bg-[#F5F5F7] hover:bg-neutral-200 disabled:opacity-30 flex items-center justify-center text-neutral-700 cursor-pointer disabled:cursor-default"
+                              >
+                                <PrevOrderIcon className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === 2}
+                                onClick={() =>
+                                  handleMoveFeature(idx, (idx + 1) as 0 | 1 | 2)
+                                }
+                                title={isAr ? 'تحريك لليسار' : 'Move later'}
+                                aria-label={isAr ? 'تحريك بعد' : 'Move later'}
+                                className="w-6 h-6 rounded-lg bg-[#F5F5F7] hover:bg-neutral-200 disabled:opacity-30 flex items-center justify-center text-neutral-700 cursor-pointer disabled:cursor-default"
+                              >
+                                <NextOrderIcon className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateFeature(idx, { visible: !isCardVisible })
+                                }
+                                title={
+                                  isCardVisible
+                                    ? isAr
+                                      ? 'إخفاء هذا الكارت'
+                                      : 'Hide card'
+                                    : isAr
+                                    ? 'إظهار هذا الكارت'
+                                    : 'Show card'
+                                }
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
+                                  isCardVisible
+                                    ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
+                                }`}
+                              >
+                                {isCardVisible ? (
+                                  <Eye className="w-3 h-3" />
+                                ) : (
+                                  <EyeOff className="w-3 h-3" />
+                                )}
+                                <span>
+                                  {isCardVisible
+                                    ? isAr
+                                      ? 'ظاهر'
+                                      : 'On'
+                                    : isAr
+                                    ? 'مخفي'
+                                    : 'Off'}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <select
+                            value={feat.icon}
+                            onChange={(e) =>
+                              handleUpdateFeature(idx, { icon: e.target.value })
+                            }
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114]"
+                          >
+                            {CATEGORY_ICON_OPTIONS.map((opt) => (
+                              <option key={opt.name} value={opt.name}>
+                                {isAr ? opt.labelAr : opt.labelEn}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            dir="rtl"
+                            maxLength={60}
+                            value={feat.labelAr}
+                            onChange={(e) =>
+                              handleUpdateFeature(idx, { labelAr: e.target.value })
+                            }
+                            placeholder={isAr ? 'النص بالعربي' : 'Label (AR)'}
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-bold text-[#111114]"
+                          />
+                          <input
+                            type="text"
+                            dir="ltr"
+                            maxLength={60}
+                            value={feat.labelEn}
+                            onChange={(e) =>
+                              handleUpdateFeature(idx, { labelEn: e.target.value })
+                            }
+                            placeholder="Label (EN)"
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-[#F5F5F7] text-xs text-[#111114]"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Optional Collapsible Advanced Category Header Settings */}
@@ -1004,7 +1159,11 @@ export const AdminCategoryDesignTab: React.FC = () => {
                         previewDevice === 'desktop' ? 'min-h-[245px]' : 'min-h-[205px]'
                       }`}
                     >
-                      <div className="col-span-7 p-4 pb-10 flex flex-col justify-center items-start">
+                      <div
+                        className={`col-span-7 p-4 flex flex-col justify-center items-start ${
+                          hasVisiblePreviewFeatures ? 'pb-10' : 'pb-4'
+                        }`}
+                      >
                         <span
                           className={`text-[10px] font-semibold mb-1 ${
                             liveHeroPreview.isDark ? 'text-white/75' : 'text-neutral-700'
@@ -1060,22 +1219,32 @@ export const AdminCategoryDesignTab: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Overlapping 3 Cards */}
-                  <div className="relative z-10 -mt-6 px-2 grid grid-cols-3 gap-2">
-                    {liveHeroPreview.features.map((feat, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-white rounded-2xl px-1.5 py-2.5 shadow-sm border border-neutral-100 flex flex-col items-center text-center gap-1"
-                      >
-                        {renderCategoryIcon(feat.icon, 'w-4 h-4', {
-                          color: selectedCat.accentColor || '#111114',
-                        })}
-                        <span className="text-[10px] font-bold text-[#111114] leading-tight line-clamp-2">
-                          {isAr ? feat.labelAr : feat.labelEn}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  {/* Overlapping Feature Cards */}
+                  {hasVisiblePreviewFeatures && (
+                    <div
+                      className={`relative z-10 -mt-6 px-2 grid gap-2 ${
+                        visiblePreviewFeatures.length === 1
+                          ? 'grid-cols-1 max-w-[150px] mx-auto'
+                          : visiblePreviewFeatures.length === 2
+                          ? 'grid-cols-2 max-w-[240px] mx-auto'
+                          : 'grid-cols-3'
+                      }`}
+                    >
+                      {visiblePreviewFeatures.map((feat, idx) => (
+                        <div
+                          key={idx}
+                          className="bg-white rounded-2xl px-1.5 py-2.5 shadow-sm border border-neutral-100 flex flex-col items-center text-center gap-1"
+                        >
+                          {renderCategoryIcon(feat.icon, 'w-4 h-4', {
+                            color: selectedCat.accentColor || '#111114',
+                          })}
+                          <span className="text-[10px] font-bold text-[#111114] leading-tight line-clamp-2">
+                            {isAr ? feat.labelAr : feat.labelEn}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Live You May Also Like Section with Real Category Products */}

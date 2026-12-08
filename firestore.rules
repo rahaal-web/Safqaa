@@ -305,10 +305,11 @@ service cloud.firestore {
     function isValidHeroFeature(f) {
       return f is map
         && f.keys().hasAll(['icon', 'labelAr', 'labelEn'])
-        && f.keys().hasOnly(['icon', 'labelAr', 'labelEn'])
+        && f.keys().hasOnly(['icon', 'labelAr', 'labelEn', 'visible'])
         && f.icon is string && f.icon.size() >= 1 && f.icon.size() <= 50
         && f.labelAr is string && f.labelAr.size() <= 60
-        && f.labelEn is string && f.labelEn.size() <= 60;
+        && f.labelEn is string && f.labelEn.size() <= 60
+        && (!('visible' in f) || f.visible is bool);
     }
 
     function isValidCategory(data) {
@@ -320,7 +321,7 @@ service cloud.firestore {
           'designVariant', 'backgroundMode', 'backgroundPreset', 'backgroundValue',
           'backgroundOpacity', 'backgroundBlur',
           'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
-          'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroFeatures',
+          'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
           'subcategories', 'sortOrder',
           'active', 'showOnHome', 'createdAt', 'updatedAt'
         ])
@@ -359,6 +360,7 @@ service cloud.firestore {
         && (!('heroCtaAr' in data) || (data.heroCtaAr is string && data.heroCtaAr.size() <= 40))
         && (!('heroCtaEn' in data) || (data.heroCtaEn is string && data.heroCtaEn.size() <= 40))
         && (!('heroBgColor' in data) || (data.heroBgColor is string && data.heroBgColor.size() <= 24))
+        && (!('heroShowFeatures' in data) || data.heroShowFeatures is bool)
         && (!('heroFeatures' in data) || (
           data.heroFeatures is list &&
           data.heroFeatures.size() <= 3 &&

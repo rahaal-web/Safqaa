@@ -160,6 +160,7 @@ export interface CategoryHeroFeature {
   icon: string;
   labelAr: string;
   labelEn: string;
+  visible?: boolean;
 }
 
 export interface Category {
@@ -187,6 +188,7 @@ export interface Category {
   heroCtaAr?: string;
   heroCtaEn?: string;
   heroBgColor?: string;
+  heroShowFeatures?: boolean;
   heroFeatures?: CategoryHeroFeature[];
   subcategories?: string[];
   sortOrder: number;

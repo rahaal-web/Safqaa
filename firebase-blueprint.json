@@ -237,9 +237,13 @@
           "maxLength": 24,
           "description": "Hex background color for the storefront category hero banner."
         },
+        "heroShowFeatures": {
+          "type": "boolean",
+          "description": "Whether the overlapping feature cards row under the category hero banner is visible."
+        },
         "heroFeatures": {
           "type": "array",
-          "description": "Up to 3 feature cards (icon, labelAr, labelEn) overlapping the bottom edge of the category hero banner."
+          "description": "Up to 3 feature cards (icon, labelAr, labelEn, visible) overlapping the bottom edge of the category hero banner."
         },
         "subcategories": {
           "type": "array",

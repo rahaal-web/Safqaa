@@ -468,6 +468,16 @@ export const HomePage: React.FC = () => {
         const heroCatName = isRtl ? activeHeroCat.nameAr : activeHeroCat.nameEn;
         const activeCatCount = categoryProductCounts[activeHeroCat.id] ?? 0;
         const motionXOffset = shouldReduceMotion ? 0 : (isRtl ? -1 : 1) * slideDir * 22;
+        const visibleHeroFeatures = activeHeroConfig.showFeatures
+          ? activeHeroConfig.features.filter((f) => f.visible !== false)
+          : [];
+        const hasVisibleFeatures = visibleHeroFeatures.length > 0;
+        const featuresGridClass =
+          visibleHeroFeatures.length === 1
+            ? 'grid-cols-1 max-w-[200px] sm:max-w-xs mx-auto'
+            : visibleHeroFeatures.length === 2
+            ? 'grid-cols-2 max-w-2xl mx-auto'
+            : 'grid-cols-3';
 
         return (
           <section
@@ -550,7 +560,11 @@ export const HomePage: React.FC = () => {
                     className="grid grid-cols-12 items-stretch min-h-[275px] sm:min-h-[355px] lg:min-h-[415px]"
                   >
                     {/* Text + Description + CTA Column (Right in RTL, Left in LTR) */}
-                    <div className="col-span-7 sm:col-span-6 lg:col-span-6 relative z-10 flex flex-col justify-center items-start px-5 sm:px-10 lg:px-14 pt-7 pb-14 sm:pt-10 sm:pb-16">
+                    <div
+                      className={`col-span-7 sm:col-span-6 lg:col-span-6 relative z-10 flex flex-col justify-center items-start px-5 sm:px-10 lg:px-14 ${
+                        hasVisibleFeatures ? 'pt-7 pb-14 sm:pt-10 sm:pb-16' : 'py-8 sm:py-12'
+                      }`}
+                    >
                       {/* Unboxed Editorial Kicker (Zero Static Pill Clutter) */}
                       <div
                         className={`flex items-center gap-2 text-[11px] sm:text-xs font-semibold mb-2 sm:mb-3 ${
@@ -645,47 +659,49 @@ export const HomePage: React.FC = () => {
                 </AnimatePresence>
               </div>
 
-              {/* 3 Non-Clickable Overlapping Feature Cards Straddling the Banner Bottom Edge */}
-              <div className="relative z-20 -mt-8 sm:-mt-10 px-1 sm:px-6 lg:px-10 max-w-4xl mx-auto">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={`features-${activeHeroCat.id}`}
-                    initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
-                    transition={{ duration: shouldReduceMotion ? 0 : 0.22 }}
-                    className="grid grid-cols-3 gap-2 sm:gap-4"
-                  >
-                    {activeHeroConfig.features.map((feat, idx) => (
-                      <motion.div
-                        key={`${activeHeroCat.id}-feat-${idx}`}
-                        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: shouldReduceMotion ? 0 : 0.24,
-                          delay: shouldReduceMotion ? 0 : idx * 0.04,
-                          ease: [0.16, 1, 0.3, 1],
-                        }}
-                        className="bg-white rounded-2xl sm:rounded-3xl px-2 py-3 sm:px-4 sm:py-4 shadow-[0_12px_32px_rgba(17,17,20,0.09)] border border-neutral-100 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 select-none"
-                      >
-                        <div
-                          className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0"
-                          style={{
-                            backgroundColor: `${activeHeroCat.accentColor || '#111114'}12`,
+              {/* Non-Clickable Overlapping Feature Cards Straddling the Banner Bottom Edge */}
+              {hasVisibleFeatures && (
+                <div className="relative z-20 -mt-8 sm:-mt-10 px-1 sm:px-6 lg:px-10 max-w-4xl mx-auto">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={`features-${activeHeroCat.id}-${visibleHeroFeatures.length}`}
+                      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.22 }}
+                      className={`grid gap-2 sm:gap-4 ${featuresGridClass}`}
+                    >
+                      {visibleHeroFeatures.map((feat, idx) => (
+                        <motion.div
+                          key={`${activeHeroCat.id}-feat-${idx}-${feat.labelAr}`}
+                          initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: shouldReduceMotion ? 0 : 0.24,
+                            delay: shouldReduceMotion ? 0 : idx * 0.04,
+                            ease: [0.16, 1, 0.3, 1],
                           }}
+                          className="bg-white rounded-2xl sm:rounded-3xl px-2 py-3 sm:px-4 sm:py-4 shadow-[0_12px_32px_rgba(17,17,20,0.09)] border border-neutral-100 flex flex-col items-center justify-center text-center gap-1.5 sm:gap-2 select-none"
                         >
-                          {renderCategoryIcon(feat.icon, 'w-4 h-4 sm:w-5 sm:h-5', {
-                            color: activeHeroCat.accentColor || '#111114',
-                          })}
-                        </div>
-                        <span className="text-[11px] sm:text-xs font-bold text-[#111114] leading-snug line-clamp-2">
-                          {isRtl ? feat.labelAr : feat.labelEn}
-                        </span>
-                      </motion.div>
-                    ))}
-                  </motion.div>
-                </AnimatePresence>
-              </div>
+                          <div
+                            className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: `${activeHeroCat.accentColor || '#111114'}12`,
+                            }}
+                          >
+                            {renderCategoryIcon(feat.icon, 'w-4 h-4 sm:w-5 sm:h-5', {
+                              color: activeHeroCat.accentColor || '#111114',
+                            })}
+                          </div>
+                          <span className="text-[11px] sm:text-xs font-bold text-[#111114] leading-snug line-clamp-2">
+                            {isRtl ? feat.labelAr : feat.labelEn}
+                          </span>
+                        </motion.div>
+                      ))}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+              )}
             </div>
 
             {/* "ممكن يعجبك كمان" ("You May Also Like") Interactive Shelf from the Same Category */}

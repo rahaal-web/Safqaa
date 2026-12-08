@@ -1486,6 +1486,7 @@ export const AdminDashboard: React.FC = () => {
           heroCtaAr: existingCat?.heroCtaAr,
           heroCtaEn: existingCat?.heroCtaEn,
           heroBgColor: existingCat?.heroBgColor,
+          heroShowFeatures: existingCat?.heroShowFeatures,
           heroFeatures: existingCat?.heroFeatures,
           subcategories: cSubcategoriesText
             .split(',')

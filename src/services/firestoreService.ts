@@ -1136,6 +1136,7 @@ export async function saveCategoryAdmin(
       heroCtaAr: clampString(cat.heroCtaAr || '', 40),
       heroCtaEn: clampString(cat.heroCtaEn || '', 40),
       heroBgColor: clampString(cat.heroBgColor || '', 24),
+      heroShowFeatures: cat.heroShowFeatures !== false,
       subcategories: (cat.subcategories || [])
         .slice(0, 30)
         .map((s) => clampString(s, 60))
@@ -1151,6 +1152,7 @@ export async function saveCategoryAdmin(
         icon: clampString(feat.icon || 'Sparkles', 50) || 'Sparkles',
         labelAr: clampString(feat.labelAr || feat.labelEn || '', 60),
         labelEn: clampString(feat.labelEn || feat.labelAr || '', 60),
+        visible: feat.visible !== false,
       }));
     }
 
