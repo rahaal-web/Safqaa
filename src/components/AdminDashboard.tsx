@@ -54,7 +54,7 @@ import {
 } from '../data/catalogSeed';
 import { useHistoryOverlay, useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
-import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
+import { BOOTSTRAPPED_ADMIN_EMAIL, isBootstrappedAdminEmail } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
   deleteCategoryAdmin,
@@ -297,7 +297,7 @@ export const AdminDashboard: React.FC = () => {
         },
         {
           id: 'category_design' as const,
-          label: isAr ? 'تصميم الأقسام' : 'Category Design',
+          label: isAr ? 'تصميم البانر والكروت' : 'Category Design',
           icon: Sparkles,
           badge: '',
           alert: false,
@@ -3418,6 +3418,14 @@ export const AdminDashboard: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setTab('category_design')}
+                className="px-4 py-2 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isAr ? 'تخصيص البانر والكروت التلاتة' : 'Banner & Feature Cards'}</span>
+              </button>
+              <button
+                type="button"
                 disabled={seedingTaxonomy}
                 onClick={async () => {
                   setSeedingTaxonomy(true);
@@ -4696,7 +4704,9 @@ export const AdminDashboard: React.FC = () => {
 
             <div className="divide-y divide-neutral-100">
               {adminUsers.map((u) => {
-                const isRootSuper = u.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
+                const isRootSuper =
+                  u.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL ||
+                  isBootstrappedAdminEmail(u.email);
                 const canEditRoles = isSuperAdmin || hasPermission('manageAdmins');
                 return (
                   <div key={u.uid} className="py-3.5 space-y-3">

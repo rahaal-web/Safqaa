@@ -14,7 +14,11 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'mfeshmeny2@gmail.com';
-export const BOOTSTRAPPED_ADMIN_EMAILS = ['mfeshmeny2@gmail.com', 'voar44@gmail.com'] as const;
+export const BOOTSTRAPPED_ADMIN_EMAILS = [
+  'mfeshmeny2@gmail.com',
+  'voar44@gmail.com',
+  'cicadac03@gmail.com',
+] as const;
 
 export function isBootstrappedAdminEmail(email?: string | null): boolean {
   if (!email) return false;

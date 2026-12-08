@@ -1,6 +1,6 @@
 # Security & Architecture Specification (`صفقة | Safqa`)
 
-1. **Identity & Authentication**: Real Firebase Auth (`Google`, `Email/Password`, `Phone/Password`). Bootstrapped super-admins are restricted to verified tokens (`mfeshmeny2@gmail.com`, `voar44@gmail.com`), and secondary admins are controlled strictly by `/admins/{uid}` (`role` + `permissions`).
+1. **Identity & Authentication**: Real Firebase Auth (`Google`, `Email/Password`, `Phone/Password`). Bootstrapped super-admins are restricted to verified tokens (`mfeshmeny2@gmail.com`, `voar44@gmail.com`, `cicadac03@gmail.com`), and secondary admins are controlled strictly by `/admins/{uid}` (`role` + `permissions`).
 2. **RBAC Immutability**: Users cannot promote themselves to `admin`, `super_admin`, or `merchant`, nor mutate `permissions`, `isMerchant`, or `merchantStatus` on `/users/{uid}`. Authoritative merchant status lives in `/merchants/{uid}` and is writable only by admins with `manageMerchants` or `super_admin`.
 3. **Merchant Isolation & Moderation**:
    - Merchants can apply via `/merchantApplications/{uid}` (`status: 'pending'` on submit; admin-only approve/reject with reason).
