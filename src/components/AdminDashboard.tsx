@@ -1,19 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Banknote,
   BarChart3,
   Check,
+  CheckCircle2,
+  Clock,
   Copy,
   CreditCard,
   Edit3,
   ExternalLink,
   Eye,
   Globe,
+  Grid,
   ImagePlus,
   Layers,
   LayoutGrid,
+  List,
   Mail,
   MapPin,
   MessageCircle,
@@ -25,7 +32,9 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
+  Store,
   Tag,
   Trash2,
   Type,
@@ -36,16 +45,18 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_HOME_SECTIONS,
+  DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
   STUDIO_SNEAKER_IMAGES,
 } from '../data/catalogSeed';
-import { useStore } from '../context/StoreContext';
+import { useHistoryOverlay, useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
   deleteCategoryAdmin,
   deleteCountryAdmin,
+  deleteDemoProductsAdmin,
   deleteOfferAdmin,
   deleteProductAdmin,
   fetchAllOrdersAdmin,
@@ -77,6 +88,7 @@ import {
   Product,
   ProductAttributes,
   ProductColor,
+  ProductDisplayMode,
   ProductType,
   ProductTypeDefinition,
   ProductTypeFields,
@@ -96,13 +108,19 @@ import { BrandLogo } from './BrandLogo';
 import { StatusLabel } from './OrdersPage';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
+import { AdminCategoryDesignTab } from './admin/AdminCategoryDesignTab';
+import { AdminMerchantsTab } from './admin/AdminMerchantsTab';
+import { AdminPaymentsTab } from './admin/AdminPaymentsTab';
 
 type AdminTab =
   | 'analytics'
   | 'products'
   | 'categories'
+  | 'category_design'
   | 'offers'
   | 'orders'
+  | 'payments'
+  | 'merchants'
   | 'customers'
   | 'countries'
   | 'website';
@@ -126,8 +144,46 @@ const PERMISSION_LABELS: Record<AdminPermissionKey, { en: string; ar: string }> 
   manageCustomers: { en: 'View Users & Tickets', ar: 'عرض المستخدمين والتذاكر' },
   manageCountries: { en: 'Manage Countries & Shipping', ar: 'إدارة الدول والشحن' },
   manageWebsiteSettings: { en: 'Website Settings & Branding', ar: 'إعدادات الموقع والهوية' },
+  manageMerchants: { en: 'Manage Merchants & Products', ar: 'إدارة التجار ومنتجاتهم' },
+  managePayments: { en: 'Manage Payment Methods', ar: 'إدارة طرق الدفع' },
   viewAnalytics: { en: 'View Analytics', ar: 'عرض الإحصائيات' },
   manageAdmins: { en: 'Manage Admins & Roles', ar: 'إدارة المديرين والصلاحيات' },
+};
+
+const AdminReceiptBlock: React.FC<{
+  rawUrl: string;
+  isAr: boolean;
+  onPreview: (url: string) => void;
+}> = ({ rawUrl, isAr, onPreview }) => {
+  const resolved = useResolvedAssetUrl(rawUrl);
+  if (!resolved) return null;
+  return (
+    <div className="pt-2 space-y-2">
+      <span className="text-xs font-bold text-[#111114] block">
+        {isAr ? 'صورة إيصال التحويل المرفقة' : 'Uploaded Transfer Receipt'}
+      </span>
+      <button
+        type="button"
+        onClick={() => onPreview(resolved)}
+        className="group relative inline-flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-neutral-200 hover:border-[#DF1B33] transition-colors cursor-pointer"
+      >
+        <img
+          src={resolved}
+          alt={isAr ? 'إيصال الدفع' : 'Payment receipt'}
+          className="w-20 h-20 rounded-xl object-cover bg-[#F5F5F7]"
+        />
+        <div className="text-start space-y-1 pe-2">
+          <span className="text-xs font-bold text-[#111114] block">
+            {isAr ? 'عرض الإيصال بالحجم الكامل' : 'View Full Receipt'}
+          </span>
+          <span className="text-[11px] text-[#DF1B33] font-semibold inline-flex items-center gap-1">
+            <Eye className="w-3.5 h-3.5" />
+            {isAr ? 'تكبير الصورة' : 'Zoom Image'}
+          </span>
+        </div>
+      </button>
+    </div>
+  );
 };
 
 const SECTION_LABELS: Record<HomeSectionId, { en: string; ar: string }> = {
@@ -146,6 +202,7 @@ export const AdminDashboard: React.FC = () => {
     isSuperAdmin,
     hasPermission,
     products,
+    allProducts,
     categories,
     countries,
     offers,
@@ -158,80 +215,164 @@ export const AdminDashboard: React.FC = () => {
     formatPrice,
     showToast,
     navigate,
+    goBack,
+    adminTab,
+    setAdminTab,
     lang,
     setLang,
+    isRtl,
     t,
   } = useStore();
 
   const isAr = lang === 'ar';
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
-  const availableTabs = useMemo(
-    () =>
-      [
-        {
-          id: 'analytics' as const,
-          label: t.admin.tabAnalytics,
-          icon: BarChart3,
-          allowed: hasPermission('viewAnalytics'),
-        },
-        {
-          id: 'products' as const,
-          label: `${t.admin.tabProducts} (${products.length})`,
-          icon: Package,
-          allowed: hasPermission('manageProducts'),
-        },
-        {
-          id: 'categories' as const,
-          label: `${t.admin.tabCategories} (${categories.length})`,
-          icon: LayoutGrid,
-          allowed: hasPermission('manageCategories'),
-        },
-        {
-          id: 'offers' as const,
-          label: `${t.admin.tabOffers} (${offers.length})`,
-          icon: Tag,
-          allowed: hasPermission('manageOffers'),
-        },
-        {
-          id: 'orders' as const,
-          label: t.admin.tabOrders,
-          icon: Check,
-          allowed: hasPermission('manageOrders'),
-        },
-        {
-          id: 'customers' as const,
-          label: t.admin.tabCustomers,
-          icon: Users,
-          allowed: hasPermission('manageCustomers') || hasPermission('manageAdmins'),
-        },
-        {
-          id: 'countries' as const,
-          label: `${t.admin.tabCountries} (${countries.length})`,
-          icon: Globe,
-          allowed: hasPermission('manageCountries'),
-        },
-        {
-          id: 'website' as const,
-          label: t.admin.tabWebsite,
-          icon: Palette,
-          allowed: hasPermission('manageWebsiteSettings'),
-        },
-      ].filter((x) => x.allowed),
-    [categories.length, countries.length, hasPermission, offers.length, products.length, t.admin]
-  );
-
-  const [tab, setTab] = useState<AdminTab>(() => availableTabs[0]?.id || 'analytics');
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [adminUsers, setAdminUsers] = useState<UserProfile[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
 
-  // Keep active tab valid when permissions change
-  useEffect(() => {
-    if (availableTabs.length > 0 && !availableTabs.some((a) => a.id === tab)) {
-      setTab(availableTabs[0].id);
-    }
-  }, [availableTabs, tab]);
+  const [productFilter, setProductFilter] = useState<'all' | 'store' | 'demo' | 'pending'>('all');
+  const [confirmDeleteDemo, setConfirmDeleteDemo] = useState(false);
+  const [deletingDemo, setDeletingDemo] = useState(false);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+
+  const demoCount = useMemo(() => allProducts.filter((p) => p.isDemo).length, [allProducts]);
+  const pendingMerchantReviewsCount = useMemo(
+    () =>
+      allProducts.filter(
+        (p) =>
+          p.merchantId &&
+          p.merchantId !== 'store' &&
+          (p.approvalStatus === 'pending' || p.hasPendingEdit)
+      ).length,
+    [allProducts]
+  );
+  const awaitingOrdersCount = useMemo(
+    () =>
+      adminOrders.filter((o) => o.status === 'Pending' || o.status === 'AwaitingConfirmation')
+        .length,
+    [adminOrders]
+  );
+
+  const availableTabs = useMemo(
+    () =>
+      [
+        {
+          id: 'products' as const,
+          label: isAr ? 'المنتجات' : 'Products',
+          icon: Package,
+          badge: `${allProducts.length}`,
+          alert: false,
+          allowed: hasPermission('manageProducts'),
+        },
+        {
+          id: 'categories' as const,
+          label: isAr ? 'الأقسام' : 'Categories',
+          icon: LayoutGrid,
+          badge: `${categories.length}`,
+          alert: false,
+          allowed: hasPermission('manageCategories'),
+        },
+        {
+          id: 'category_design' as const,
+          label: isAr ? 'تصميم الأقسام' : 'Category Design',
+          icon: Sparkles,
+          badge: '',
+          alert: false,
+          allowed: hasPermission('manageCategories') || hasPermission('manageWebsiteSettings'),
+        },
+        {
+          id: 'orders' as const,
+          label: isAr ? 'الطلبات' : 'Orders',
+          icon: ShoppingBag,
+          badge: awaitingOrdersCount > 0 ? `${awaitingOrdersCount}` : `${adminOrders.length || ''}`,
+          alert: awaitingOrdersCount > 0,
+          allowed: hasPermission('manageOrders'),
+        },
+        {
+          id: 'payments' as const,
+          label: isAr ? 'طرق الدفع' : 'Payment Methods',
+          icon: CreditCard,
+          badge: `${(storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS).filter((m) => m.enabled).length}`,
+          alert: false,
+          allowed: hasPermission('managePayments') || hasPermission('manageWebsiteSettings'),
+        },
+        {
+          id: 'merchants' as const,
+          label: isAr ? 'التجار' : 'Merchants',
+          icon: Store,
+          badge: pendingMerchantReviewsCount > 0 ? `${pendingMerchantReviewsCount}` : '',
+          alert: pendingMerchantReviewsCount > 0,
+          allowed: hasPermission('manageMerchants') || hasPermission('manageAdmins'),
+        },
+        {
+          id: 'offers' as const,
+          label: isAr ? 'العروض' : 'Offers',
+          icon: Tag,
+          badge: `${offers.length}`,
+          alert: false,
+          allowed: hasPermission('manageOffers'),
+        },
+        {
+          id: 'customers' as const,
+          label: isAr ? 'المستخدمون والصلاحيات' : 'Users & RBAC',
+          icon: Users,
+          badge: adminUsers.length > 0 ? `${adminUsers.length}` : '',
+          alert: false,
+          allowed: hasPermission('manageCustomers') || hasPermission('manageAdmins'),
+        },
+        {
+          id: 'countries' as const,
+          label: isAr ? 'الدول والشحن' : 'Countries & Shipping',
+          icon: Globe,
+          badge: `${countries.length}`,
+          alert: false,
+          allowed: hasPermission('manageCountries'),
+        },
+        {
+          id: 'analytics' as const,
+          label: isAr ? 'الإحصائيات' : 'Analytics',
+          icon: BarChart3,
+          badge: '',
+          alert: false,
+          allowed: hasPermission('viewAnalytics'),
+        },
+        {
+          id: 'website' as const,
+          label: isAr ? 'الإعدادات' : 'Settings',
+          icon: Palette,
+          badge: '',
+          alert: false,
+          allowed: hasPermission('manageWebsiteSettings'),
+        },
+      ].filter((x) => x.allowed),
+    [
+      adminOrders.length,
+      adminUsers.length,
+      allProducts.length,
+      awaitingOrdersCount,
+      categories.length,
+      countries.length,
+      hasPermission,
+      isAr,
+      offers.length,
+      pendingMerchantReviewsCount,
+      storeConfig.paymentMethods,
+    ]
+  );
+
+  const activeTab = useMemo<AdminTab | null>(() => {
+    if (!adminTab) return null;
+    return availableTabs.some((a) => a.id === adminTab) ? (adminTab as AdminTab) : null;
+  }, [adminTab, availableTabs]);
+  const tab = activeTab;
+  const setTab = useCallback(
+    (next: AdminTab | null) => {
+      setAdminTab(next);
+    },
+    [setAdminTab]
+  );
 
   // -------------------------------------------------------------------------
   // Product Types Manager & Product Editor State
@@ -464,6 +605,19 @@ export const AdminDashboard: React.FC = () => {
       ? storeConfig.homeSections
       : DEFAULT_HOME_SECTIONS
   );
+  const [defaultProductView, setDefaultProductView] = useState<ProductDisplayMode>(
+    storeConfig.defaultProductView === 'grid' ? 'grid' : 'list'
+  );
+  const [gridColsMobile, setGridColsMobile] = useState<2 | 3>(
+    storeConfig.gridColsMobile === 3 ? 3 : 2
+  );
+  const [gridColsDesktop, setGridColsDesktop] = useState<3 | 4 | 5 | 6>(
+    storeConfig.gridColsDesktop && [3, 4, 5, 6].includes(storeConfig.gridColsDesktop)
+      ? storeConfig.gridColsDesktop
+      : 4
+  );
+  const [savingDisplaySettings, setSavingDisplaySettings] = useState(false);
+
   const [assetUploadPct, setAssetUploadPct] = useState<string | null>(null);
   const [savingWebsite, setSavingWebsite] = useState(false);
 
@@ -480,7 +634,11 @@ export const AdminDashboard: React.FC = () => {
       if (hasPermission('manageOrders') || hasPermission('viewAnalytics')) {
         promises.push(fetchAllOrdersAdmin().then(setAdminOrders));
       }
-      if (hasPermission('manageCustomers') || hasPermission('manageAdmins')) {
+      if (
+        hasPermission('manageCustomers') ||
+        hasPermission('manageAdmins') ||
+        hasPermission('manageMerchants')
+      ) {
         promises.push(fetchAllUsersAdmin().then(setAdminUsers));
         promises.push(fetchSupportTicketsAdmin().then(setTickets));
       }
@@ -530,6 +688,13 @@ export const AdminDashboard: React.FC = () => {
     setCategoriesBtnStyle(storeConfig.categoriesBtnStyle || 'accent');
     setDefaultLanguageInput(storeConfig.defaultLanguage === 'ar' ? 'ar' : 'en');
     setAllowLanguageSwitchInput(storeConfig.allowLanguageSwitch !== false);
+    setDefaultProductView(storeConfig.defaultProductView === 'grid' ? 'grid' : 'list');
+    setGridColsMobile(storeConfig.gridColsMobile === 3 ? 3 : 2);
+    setGridColsDesktop(
+      storeConfig.gridColsDesktop && [3, 4, 5, 6].includes(storeConfig.gridColsDesktop)
+        ? storeConfig.gridColsDesktop
+        : 4
+    );
     setHomeSections(
       storeConfig.homeSections && storeConfig.homeSections.length > 0
         ? [...storeConfig.homeSections].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -537,11 +702,23 @@ export const AdminDashboard: React.FC = () => {
     );
   }, [storeConfig]);
 
+  useHistoryOverlay('admin-order-modal', Boolean(selectedOrderId), () => setSelectedOrderId(null));
+  useHistoryOverlay('admin-receipt-modal', Boolean(receiptPreviewUrl), () =>
+    setReceiptPreviewUrl(null)
+  );
+  useHistoryOverlay('admin-delete-demo-modal', confirmDeleteDemo, () =>
+    setConfirmDeleteDemo(false)
+  );
+  useHistoryOverlay('admin-product-form', showProductForm, () => setShowProductForm(false));
+  useHistoryOverlay('admin-cat-form', showCatForm, () => setShowCatForm(false));
+  useHistoryOverlay('admin-country-form', showCountryForm, () => setShowCountryForm(false));
+  useHistoryOverlay('admin-types-manager', showTypesManager, () => setShowTypesManager(false));
+
   const analytics = useMemo(() => {
     const validOrders = adminOrders.filter((o) => o.status !== 'Cancelled');
     const totalRevenue = validOrders.reduce((s, o) => s + (o.total || 0), 0);
     const avgOrder = validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
-    const lowStock = products.filter((p) => p.stock <= 5);
+    const lowStock = allProducts.filter((p) => p.stock <= 5);
 
     const catMap: Record<string, { label: string; amount: number }> = {};
     categories.forEach((c) => {
@@ -550,7 +727,7 @@ export const AdminDashboard: React.FC = () => {
 
     validOrders.forEach((order) => {
       order.items.forEach((item) => {
-        const prod = products.find((p) => p.id === item.productId);
+        const prod = allProducts.find((p) => p.id === item.productId);
         if (!prod) return;
         const matchedCat = categories.find((c) => productMatchesCategory(prod, c.id));
         const key = matchedCat ? matchedCat.id : prod.category || 'General';
@@ -569,13 +746,15 @@ export const AdminDashboard: React.FC = () => {
     return {
       totalRevenue,
       totalOrders: adminOrders.length,
-      pendingOrders: adminOrders.filter((o) => o.status === 'Pending').length,
+      pendingOrders: adminOrders.filter(
+        (o) => o.status === 'Pending' || o.status === 'AwaitingConfirmation'
+      ).length,
       avgOrder,
       lowStock,
       categoryRows,
       maxCatSale,
     };
-  }, [adminOrders, categories, getCategoryLabel, isAr, productMatchesCategory, products]);
+  }, [adminOrders, allProducts, categories, getCategoryLabel, isAr, productMatchesCategory]);
 
   if (!isAdmin || availableTabs.length === 0) {
     return (
@@ -616,6 +795,7 @@ export const AdminDashboard: React.FC = () => {
         shippingFee: storeConfig.shippingFee,
         freeShippingThreshold: storeConfig.freeShippingThreshold,
         seeded: catalogSeeded,
+        demoSeeded: storeConfig.demoSeeded,
         brandNameEn: storeConfig.brandNameEn || 'Safqa',
         brandNameAr: storeConfig.brandNameAr || 'صفقة',
         browserTitleEn: storeConfig.browserTitleEn || 'Safqa · Multi-Category Store',
@@ -646,6 +826,10 @@ export const AdminDashboard: React.FC = () => {
         defaultLanguage: storeConfig.defaultLanguage || 'en',
         allowLanguageSwitch: storeConfig.allowLanguageSwitch !== false,
         productTypes: nextTypes,
+        defaultProductView,
+        gridColsMobile,
+        gridColsDesktop,
+        paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
       });
       await refreshCatalog();
       showToast(isAr ? successMsgAr : successMsgEn, 'success');
@@ -835,7 +1019,7 @@ export const AdminDashboard: React.FC = () => {
     setPImages([]);
     setPStatus('published');
     setPAvailability('in_stock');
-    setPSortOrder(String(products.length + 1));
+    setPSortOrder(String(allProducts.length + 1));
     setPSeoTitle('');
     setPSeoDescription('');
     setPSeoKeywords('');
@@ -967,7 +1151,7 @@ export const AdminDashboard: React.FC = () => {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || 'prod'}-${Date.now().toString().slice(-4)}`;
 
-    const existingProd = products.find((p) => p.id === id);
+    const existingProd = allProducts.find((p) => p.id === id);
     const cleanAttributes: ProductAttributes = {};
     const activeFieldIds = new Set(activeCatFields.map((f) => f.id));
 
@@ -1028,6 +1212,11 @@ export const AdminDashboard: React.FC = () => {
           active: pStatus === 'published' && pActive,
           rating: existingProd?.rating ?? 4.8,
           soldCount: existingProd?.soldCount ?? 0,
+          isDemo: existingProd?.isDemo ?? false,
+          merchantId: existingProd?.merchantId || 'store',
+          merchantName: existingProd?.merchantName || 'Safqa Store',
+          merchantActive: existingProd?.merchantActive ?? true,
+          approvalStatus: existingProd?.approvalStatus || 'approved',
         },
         isNew
       );
@@ -1470,6 +1659,7 @@ export const AdminDashboard: React.FC = () => {
   const orderStatusCounts = useMemo(() => {
     const counts: Record<'All' | OrderStatus, number> = {
       All: adminOrders.length,
+      AwaitingConfirmation: 0,
       Pending: 0,
       Confirmed: 0,
       Shipped: 0,
@@ -1659,11 +1849,37 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
-            {t.admin.title}
-          </h1>
-          <p className="text-sm text-neutral-500 mt-0.5">{t.admin.subtitle}</p>
+        <div className="flex items-center gap-3">
+          {tab !== null && (
+            <button
+              type="button"
+              onClick={() => goBack()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] transition-colors cursor-pointer shrink-0"
+            >
+              <BackIcon className="w-4 h-4" />
+              <span>{isAr ? 'رجوع' : 'Back'}</span>
+            </button>
+          )}
+          <div>
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
+              {tab
+                ? availableTabs.find((x) => x.id === tab)?.label || t.admin.title
+                : t.admin.title}
+            </h1>
+            <p className="text-sm text-neutral-500 mt-0.5">
+              {tab ? (
+                <button
+                  type="button"
+                  onClick={() => setTab(null)}
+                  className="text-[#DF1B33] font-semibold hover:underline cursor-pointer"
+                >
+                  {isAr ? 'العودة لكل مربعات لوحة التحكم' : 'All Dashboard Sections'}
+                </button>
+              ) : (
+                t.admin.subtitle
+              )}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -1688,29 +1904,55 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Admin Navigation Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {availableTabs.map((tabItem) => {
-          const Icon = tabItem.icon;
-          const active = tab === tabItem.id;
-          return (
-            <button
-              key={tabItem.id}
-              type="button"
-              onClick={() => setTab(tabItem.id)}
-              className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                active
-                  ? 'bg-[#111114] text-white'
-                  : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tabItem.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
+      <AnimatePresence mode="wait">
+        {tab === null ? (
+          <motion.div
+            key="admin-home-tiles"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5 pt-2"
+          >
+            {availableTabs.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <button
+                  key={tile.id}
+                  type="button"
+                  onClick={() => setTab(tile.id)}
+                  className="relative min-h-[144px] sm:min-h-[168px] p-5 sm:p-6 rounded-3xl bg-white border border-neutral-100 hover:border-[#DF1B33]/40 shadow-xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center gap-3.5 group cursor-pointer"
+                >
+                  {tile.badge && (
+                    <span
+                      className={`absolute top-3.5 end-3.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                        tile.alert
+                          ? 'bg-[#DF1B33] text-white'
+                          : 'bg-[#F5F5F7] text-neutral-700'
+                      }`}
+                    >
+                      {tile.badge}
+                    </span>
+                  )}
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#F5F5F7] text-[#111114] group-hover:bg-[#DF1B33] group-hover:text-white transition-colors flex items-center justify-center">
+                    <Icon className="w-7 h-7 sm:w-8 sm:h-8" />
+                  </div>
+                  <span className="font-display font-bold text-sm sm:text-base text-[#111114]">
+                    {tile.label}
+                  </span>
+                </button>
+              );
+            })}
+          </motion.div>
+        ) : (
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+            className="space-y-6"
+          >
       {/* TAB 1: ANALYTICS */}
       {tab === 'analytics' && (
         <div className="space-y-6">
@@ -1828,10 +2070,33 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'products' && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display font-bold text-xl text-[#111114]">
-              {isAr ? 'كتالوج المنتجات' : 'Products Catalog'}
-            </h2>
+            <div>
+              <h2 className="font-display font-bold text-xl text-[#111114]">
+                {isAr ? `كتالوج المنتجات (${allProducts.length})` : `Products Catalog (${allProducts.length})`}
+              </h2>
+              {demoCount > 0 && (
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  {isAr
+                    ? `يحتوي الكتالوج على ${demoCount} منتج تجريبي يمكنك حذفه بنقرة واحدة دون المساس بمنتجاتك.`
+                    : `Includes ${demoCount} demo products that can be deleted without touching your own products.`}
+                </p>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-2">
+              {demoCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteDemo(true)}
+                  className="px-4 py-2.5 rounded-full bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-red-200 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>
+                    {isAr
+                      ? `حذف المنتجات التجريبية (${demoCount})`
+                      : `Delete Demo Products (${demoCount})`}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowTypesManager((prev) => !prev)}
@@ -1857,6 +2122,42 @@ export const AdminDashboard: React.FC = () => {
                 <span>{isAr ? 'إضافة منتج جديد' : 'Add Product'}</span>
               </button>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'all', ar: `الكل (${allProducts.length})`, en: `All (${allProducts.length})` },
+                {
+                  id: 'store',
+                  ar: 'منتجات المتجر',
+                  en: 'Store Products',
+                },
+                {
+                  id: 'demo',
+                  ar: `تجريبية (${demoCount})`,
+                  en: `Demo (${demoCount})`,
+                },
+                {
+                  id: 'pending',
+                  ar: `بانتظار الموافقة (${pendingMerchantReviewsCount})`,
+                  en: `Pending Review (${pendingMerchantReviewsCount})`,
+                },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setProductFilter(chip.id)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  productFilter === chip.id
+                    ? 'bg-[#111114] text-white'
+                    : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
+                }`}
+              >
+                {isAr ? chip.ar : chip.en}
+              </button>
+            ))}
           </div>
 
           {showTypesManager && (
@@ -2866,58 +3167,98 @@ export const AdminDashboard: React.FC = () => {
 
           {/* Product Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {products.map((prod) => (
-              <div
-                key={prod.id}
-                className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs flex gap-4 items-center"
-              >
-                <div className="w-20 h-16 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0">
-                  <SneakerImage
-                    src={prod.images[0] || ''}
-                    alt={prod.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="font-display font-bold text-sm text-[#111114] truncate">
-                      {prod.name}
-                    </h3>
-                    {prod.status === 'draft' && (
-                      <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px] font-semibold text-neutral-600">
-                        {isAr ? 'مسودة' : 'Draft'}
-                      </span>
-                    )}
+            {allProducts
+              .filter((prod) => {
+                if (productFilter === 'demo') return Boolean(prod.isDemo);
+                if (productFilter === 'store') {
+                  return !prod.isDemo && (!prod.merchantId || prod.merchantId === 'store');
+                }
+                if (productFilter === 'pending') {
+                  return (
+                    prod.merchantId &&
+                    prod.merchantId !== 'store' &&
+                    (prod.approvalStatus === 'pending' || prod.hasPendingEdit)
+                  );
+                }
+                return true;
+              })
+              .map((prod) => (
+                <div
+                  key={prod.id}
+                  className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs flex gap-4 items-center"
+                >
+                  <div className="w-20 h-16 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                    <SneakerImage
+                      src={prod.images[0] || ''}
+                      alt={prod.name}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
-                  <p className="text-xs text-neutral-500 tabular-nums truncate">
-                    {getCategoryLabel(prod.categoryId || prod.category)} · {formatPrice(prod.price)} ·{' '}
-                    {isAr ? 'المخزون:' : 'Stock:'} {prod.stock}
-                  </p>
-                  <div className="flex items-center gap-3 mt-2">
-                    <button
-                      type="button"
-                      onClick={() => openEditProductForm(prod)}
-                      className="text-xs font-semibold text-[#111114] hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'تعديل' : 'Edit'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await deleteProductAdmin(prod.id);
-                        await refreshCatalog();
-                        showToast(isAr ? 'تم حذف المنتج.' : 'Product deleted.', 'info');
-                      }}
-                      className="text-xs font-semibold text-neutral-400 hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{isAr ? 'حذف' : 'Delete'}</span>
-                    </button>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="font-display font-bold text-sm text-[#111114] truncate">
+                        {prod.name}
+                      </h3>
+                      {prod.isDemo && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">
+                          {isAr ? 'تجريبي' : 'Demo'}
+                        </span>
+                      )}
+                      {prod.merchantId && prod.merchantId !== 'store' && (
+                        <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">
+                          {prod.merchantName || (isAr ? 'تاجر' : 'Merchant')}
+                        </span>
+                      )}
+                      {prod.approvalStatus === 'pending' && (
+                        <span className="px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 text-[10px] font-bold">
+                          {isAr ? 'بانتظار الموافقة' : 'Pending'}
+                        </span>
+                      )}
+                      {prod.approvalStatus === 'rejected' && (
+                        <span className="px-1.5 py-0.5 rounded bg-red-50 text-[#DF1B33] text-[10px] font-bold">
+                          {isAr ? 'مرفوض' : 'Rejected'}
+                        </span>
+                      )}
+                      {prod.hasPendingEdit && (
+                        <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 text-[10px] font-bold">
+                          {isAr ? 'تعديل معلق' : 'Pending Edit'}
+                        </span>
+                      )}
+                      {prod.status === 'draft' && (
+                        <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px] font-semibold text-neutral-600">
+                          {isAr ? 'مسودة' : 'Draft'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-neutral-500 tabular-nums truncate mt-0.5">
+                      {getCategoryLabel(prod.categoryId || prod.category)} · {formatPrice(prod.price)} ·{' '}
+                      {isAr ? 'المخزون:' : 'Stock:'} {prod.stock}
+                    </p>
+                    <div className="flex items-center gap-3 mt-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditProductForm(prod)}
+                        className="text-xs font-semibold text-[#111114] hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'تعديل' : 'Edit'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteProductAdmin(prod.id);
+                          await refreshCatalog();
+                          showToast(isAr ? 'تم حذف المنتج.' : 'Product deleted.', 'info');
+                        }}
+                        className="text-xs font-semibold text-neutral-400 hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'حذف' : 'Delete'}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       )}
@@ -3116,6 +3457,7 @@ export const AdminDashboard: React.FC = () => {
                         shippingFee: storeConfig.shippingFee,
                         freeShippingThreshold: storeConfig.freeShippingThreshold,
                         seeded: catalogSeeded,
+                        demoSeeded: storeConfig.demoSeeded,
                         brandNameEn: storeConfig.brandNameEn || 'Safqa',
                         brandNameAr: storeConfig.brandNameAr || 'صفقة',
                         browserTitleEn: storeConfig.browserTitleEn || 'Safqa · Multi-Category Store',
@@ -3146,6 +3488,10 @@ export const AdminDashboard: React.FC = () => {
                         defaultLanguage: storeConfig.defaultLanguage || 'en',
                         allowLanguageSwitch: storeConfig.allowLanguageSwitch !== false,
                         productTypes: productTypesList,
+                        defaultProductView,
+                        gridColsMobile,
+                        gridColsDesktop,
+                        paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
                       });
                       await refreshCatalog();
                       showToast(
@@ -3959,36 +4305,55 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* TAB: CATEGORY DESIGN */}
+      {tab === 'category_design' && <AdminCategoryDesignTab />}
+
+      {/* TAB: PAYMENT METHODS */}
+      {tab === 'payments' && <AdminPaymentsTab />}
+
+      {/* TAB: MERCHANTS & PRODUCT REVIEW */}
+      {tab === 'merchants' && (
+        <AdminMerchantsTab adminUsers={adminUsers} onRefreshUsers={loadAdminRecords} />
+      )}
+
       {/* TAB 5: ORDERS */}
       {tab === 'orders' && (
         <div className="space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              {(['All', 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'] as const).map(
-                (st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setOrderFilter(st)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+              {(
+                [
+                  'All',
+                  'AwaitingConfirmation',
+                  'Pending',
+                  'Confirmed',
+                  'Shipped',
+                  'Delivered',
+                  'Cancelled',
+                ] as const
+              ).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setOrderFilter(st)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
+                    orderFilter === st
+                      ? 'bg-[#DF1B33] text-white'
+                      : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
+                  }`}
+                >
+                  <span>{st === 'All' ? t.categories.All : t.statuses[st]}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
                       orderFilter === st
-                        ? 'bg-[#DF1B33] text-white'
-                        : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white text-neutral-700'
                     }`}
                   >
-                    <span>{st === 'All' ? t.categories.All : t.statuses[st]}</span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
-                        orderFilter === st
-                          ? 'bg-white/20 text-white'
-                          : 'bg-white text-neutral-700'
-                      }`}
-                    >
-                      {orderStatusCounts[st]}
-                    </span>
-                  </button>
-                )
-              )}
+                    {orderStatusCounts[st]}
+                  </span>
+                </button>
+              ))}
             </div>
 
             <div className="relative w-full sm:w-72">
@@ -4102,6 +4467,11 @@ export const AdminDashboard: React.FC = () => {
                           </span>
                           <span>·</span>
                           <span>{ord.paymentSummary}</span>
+                          {ord.paymentReceiptUrl && (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 font-bold">
+                              {isAr ? 'إيصال مرفق' : 'Receipt Attached'}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -4133,6 +4503,7 @@ export const AdminDashboard: React.FC = () => {
                           aria-label={isAr ? 'حالة الطلب' : 'Order status'}
                           className="px-3.5 py-2 rounded-full bg-[#F5F5F7] text-xs font-semibold text-[#111114] cursor-pointer disabled:opacity-60"
                         >
+                          <option value="AwaitingConfirmation">{t.statuses.AwaitingConfirmation}</option>
                           <option value="Pending">{t.statuses.Pending}</option>
                           <option value="Confirmed">{t.statuses.Confirmed}</option>
                           <option value="Shipped">{t.statuses.Shipped}</option>
@@ -5123,6 +5494,7 @@ export const AdminDashboard: React.FC = () => {
                       shippingFee: Number(shippingFeeInput) || 20,
                       freeShippingThreshold: Number(freeThresholdInput) || 350,
                       seeded: catalogSeeded,
+                      demoSeeded: storeConfig.demoSeeded,
                       brandNameEn: brandNameEn.trim() || 'Safqa',
                       brandNameAr: brandNameAr.trim() || 'صفقة',
                       browserTitleEn: browserTitleEn.trim() || 'Safqa',
@@ -5154,6 +5526,10 @@ export const AdminDashboard: React.FC = () => {
                       defaultLanguage: defaultLanguageInput,
                       allowLanguageSwitch: allowLanguageSwitchInput,
                       productTypes: productTypesList,
+                      defaultProductView,
+                      gridColsMobile,
+                      gridColsDesktop,
+                      paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
                     });
                     await refreshCatalog();
                     if (allowLanguageSwitchInput && defaultLanguageInput !== prevDefault) {
@@ -5290,6 +5666,150 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
+            {/* Product Display & Grid Columns Settings */}
+            <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
+                    <Grid className="w-5 h-5 text-[#DF1B33]" />
+                    <span>
+                      {isAr ? 'طريقة عرض المنتجات والشبكة' : 'Product Display & Grid Columns'}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    {isAr
+                      ? 'حدد العرض الافتراضي للعملاء وعدد المنتجات في صف المربعات على الموبايل والكمبيوتر.'
+                      : 'Set default storefront layout and grid columns on mobile and desktop.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-600 block">
+                  {isAr ? 'العرض الافتراضي في المتجر' : 'Default Storefront View'}
+                </label>
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F5F5F7]">
+                  <button
+                    type="button"
+                    onClick={() => setDefaultProductView('list')}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      defaultProductView === 'list'
+                        ? 'bg-[#111114] text-white shadow-xs'
+                        : 'text-neutral-600 hover:text-[#111114]'
+                    }`}
+                  >
+                    <List className="w-4 h-4" />
+                    <span>{isAr ? 'قائمة (منتج في الصف)' : 'List (1 per row)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDefaultProductView('grid')}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      defaultProductView === 'grid'
+                        ? 'bg-[#DF1B33] text-white shadow-xs'
+                        : 'text-neutral-600 hover:text-[#111114]'
+                    }`}
+                  >
+                    <Grid className="w-4 h-4" />
+                    <span>{isAr ? 'مربعات (شبكة)' : 'Grid (Cards)'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-neutral-600 block">
+                    {isAr ? 'عدد المنتجات في الصف (موبايل)' : 'Grid Columns (Mobile)'}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([2, 3] as const).map((cols) => (
+                      <button
+                        key={cols}
+                        type="button"
+                        onClick={() => setGridColsMobile(cols)}
+                        className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                          gridColsMobile === cols
+                            ? 'bg-[#111114] text-white border-[#111114]'
+                            : 'bg-[#F5F5F7] text-neutral-700 border-transparent hover:border-neutral-300'
+                        }`}
+                      >
+                        {cols} {isAr ? 'في الصف' : 'cols'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-neutral-600 block">
+                    {isAr ? 'عدد المنتجات في الصف (كمبيوتر)' : 'Grid Columns (Desktop)'}
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {([3, 4, 5, 6] as const).map((cols) => (
+                      <button
+                        key={cols}
+                        type="button"
+                        onClick={() => setGridColsDesktop(cols)}
+                        className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                          gridColsDesktop === cols
+                            ? 'bg-[#111114] text-white border-[#111114]'
+                            : 'bg-[#F5F5F7] text-neutral-700 border-transparent hover:border-neutral-300'
+                        }`}
+                      >
+                        {cols}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={savingDisplaySettings}
+                onClick={async () => {
+                  setSavingDisplaySettings(true);
+                  try {
+                    await updateStoreConfigAdmin({
+                      ...storeConfig,
+                      shippingFee: Number(shippingFeeInput) || storeConfig.shippingFee,
+                      freeShippingThreshold:
+                        Number(freeThresholdInput) || storeConfig.freeShippingThreshold,
+                      seeded: catalogSeeded,
+                      demoSeeded: storeConfig.demoSeeded,
+                      homeSections,
+                      productTypes: productTypesList,
+                      defaultProductView,
+                      gridColsMobile,
+                      gridColsDesktop,
+                      paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
+                    });
+                    await refreshCatalog();
+                    showToast(
+                      isAr
+                        ? 'تم حفظ إعدادات عرض المنتجات أونلاين بنجاح.'
+                        : 'Product display settings saved online.',
+                      'success'
+                    );
+                  } catch {
+                    showToast(
+                      isAr ? 'تعذر حفظ إعدادات العرض.' : 'Failed to save display settings.',
+                      'error'
+                    );
+                  } finally {
+                    setSavingDisplaySettings(false);
+                  }
+                }}
+                className="w-full py-2.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {savingDisplaySettings
+                  ? isAr
+                    ? 'جاري الحفظ...'
+                    : 'Saving...'
+                  : isAr
+                  ? 'حفظ إعدادات عرض المنتجات'
+                  : 'Save Display Settings'}
+              </button>
+            </div>
+
             {/* Homepage Sections Visibility & Order */}
             <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
               <h2 className="font-display font-bold text-lg text-[#111114]">
@@ -5397,6 +5917,7 @@ export const AdminDashboard: React.FC = () => {
                       shippingFee: Number(shippingFeeInput) || 20,
                       freeShippingThreshold: Number(freeThresholdInput) || 350,
                       seeded: catalogSeeded,
+                      demoSeeded: storeConfig.demoSeeded,
                       brandNameEn: brandNameEn.trim() || 'Safqa',
                       brandNameAr: brandNameAr.trim() || 'صفقة',
                       browserTitleEn: browserTitleEn.trim() || 'Safqa',
@@ -5428,6 +5949,10 @@ export const AdminDashboard: React.FC = () => {
                       defaultLanguage: defaultLanguageInput,
                       allowLanguageSwitch: allowLanguageSwitchInput,
                       productTypes: productTypesList,
+                      defaultProductView,
+                      gridColsMobile,
+                      gridColsDesktop,
+                      paymentMethods: storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS,
                     });
                     const prevDefault = storeConfig.defaultLanguage || 'en';
                     await refreshCatalog();
@@ -5463,6 +5988,9 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* RICH ORDER DETAILS MODAL */}
       {selectedOrder && (
@@ -5517,34 +6045,70 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             <div className="p-5 sm:p-7 space-y-6">
+              {selectedOrder.status === 'AwaitingConfirmation' && (
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-amber-900">
+                    <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="text-xs space-y-0.5">
+                      <p className="font-bold">
+                        {isAr
+                          ? 'الطلب في انتظار تأكيد إيصال التحويل'
+                          : 'Order awaiting payment receipt confirmation'}
+                      </p>
+                      <p className="text-amber-700">
+                        {isAr
+                          ? 'راجع صورة الإيصال أدناه ثم اضغط لاعتماد الطلب وتأكيد الدفع.'
+                          : 'Review the transfer receipt below then click to confirm this order.'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={updatingOrderId === selectedOrder.id}
+                    onClick={() => void handleAdminOrderStatusChange(selectedOrder, 'Confirmed')}
+                    className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isAr ? 'تأكيد الدفع واعتماد الطلب' : 'Confirm Payment & Order'}</span>
+                  </button>
+                </div>
+              )}
+
               {/* 1. Quick Status Controls */}
               <div className="bg-[#F5F5F7] rounded-2xl p-4 space-y-2.5">
                 <span className="text-xs font-bold text-neutral-600 block">
                   {isAr ? 'تحديث حالة الطلب سريعاً' : 'Quick Order Status Update'}
                 </span>
                 <div className="flex flex-wrap gap-2">
-                  {(['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'] as OrderStatus[]).map(
-                    (st) => {
-                      const active = selectedOrder.status === st;
-                      return (
-                        <button
-                          key={st}
-                          type="button"
-                          disabled={updatingOrderId === selectedOrder.id || active}
-                          onClick={() => void handleAdminOrderStatusChange(selectedOrder, st)}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-default ${
-                            active
-                              ? st === 'Cancelled'
-                                ? 'bg-[#DF1B33] text-white shadow-xs'
-                                : 'bg-[#111114] text-white shadow-xs'
-                              : 'bg-white text-neutral-700 hover:bg-neutral-200'
-                          }`}
-                        >
-                          {t.statuses[st]}
-                        </button>
-                      );
-                    }
-                  )}
+                  {(
+                    [
+                      'AwaitingConfirmation',
+                      'Pending',
+                      'Confirmed',
+                      'Shipped',
+                      'Delivered',
+                      'Cancelled',
+                    ] as OrderStatus[]
+                  ).map((st) => {
+                    const active = selectedOrder.status === st;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={updatingOrderId === selectedOrder.id || active}
+                        onClick={() => void handleAdminOrderStatusChange(selectedOrder, st)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-default ${
+                          active
+                            ? st === 'Cancelled'
+                              ? 'bg-[#DF1B33] text-white shadow-xs'
+                              : 'bg-[#111114] text-white shadow-xs'
+                            : 'bg-white text-neutral-700 hover:bg-neutral-200'
+                        }`}
+                      >
+                        {t.statuses[st]}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -5809,7 +6373,133 @@ export const AdminDashboard: React.FC = () => {
                     </span>
                   </div>
                 </div>
+
+                {selectedOrder.paymentReference && (
+                  <p className="text-xs text-neutral-600 pt-1">
+                    <span className="font-bold">
+                      {isAr ? 'المرجع / رقم المحول:' : 'Reference:'}
+                    </span>{' '}
+                    <span className="font-mono">{selectedOrder.paymentReference}</span>
+                  </p>
+                )}
+
+                {selectedOrder.paymentReceiptUrl && (
+                  <AdminReceiptBlock
+                    rawUrl={selectedOrder.paymentReceiptUrl}
+                    isAr={isAr}
+                    onPreview={(url) => setReceiptPreviewUrl(url)}
+                  />
+                )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONFIRM DELETE DEMO PRODUCTS MODAL */}
+      {confirmDeleteDemo && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !deletingDemo && setConfirmDeleteDemo(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-4"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-red-50 text-[#DF1B33] flex items-center justify-center">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="font-display font-bold text-lg text-[#111114]">
+                {isAr ? 'حذف المنتجات التجريبية؟' : 'Delete Demo Products?'}
+              </h3>
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                {isAr
+                  ? `سيتم حذف ${demoCount} منتجاً مُعلماً كمنتجات تجريبية فقط، ولن يتم المساس بأي منتجات أضفتها أو أضافها التجار، ولن تُعاد إضافتها تلقائياً مرة أخرى.`
+                  : `This will permanently delete ${demoCount} demo products only. Your own and merchant products will remain untouched, and demo items won't re-seed automatically.`}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingDemo}
+                onClick={() => setConfirmDeleteDemo(false)}
+                className="px-4 py-2.5 rounded-full bg-[#F5F5F7] text-xs font-bold text-[#111114] cursor-pointer disabled:opacity-50"
+              >
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={deletingDemo}
+                onClick={async () => {
+                  setDeletingDemo(true);
+                  try {
+                    const count = await deleteDemoProductsAdmin();
+                    await refreshCatalog();
+                    setConfirmDeleteDemo(false);
+                    showToast(
+                      isAr
+                        ? `تم حذف ${count} منتج تجريبي بنجاح.`
+                        : `Deleted ${count} demo products.`,
+                      'success'
+                    );
+                  } catch {
+                    showToast(
+                      isAr ? 'تعذر حذف المنتجات التجريبية.' : 'Failed to delete demo products.',
+                      'error'
+                    );
+                  } finally {
+                    setDeletingDemo(false);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {deletingDemo
+                  ? isAr
+                    ? 'جاري الحذف...'
+                    : 'Deleting...'
+                  : isAr
+                  ? 'نعم، احذف التجريبية فقط'
+                  : 'Yes, Delete Demo Only'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FULLSCREEN RECEIPT PREVIEW MODAL */}
+      {receiptPreviewUrl && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setReceiptPreviewUrl(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-xl w-full bg-white rounded-3xl p-4 shadow-2xl space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-bold text-sm text-[#111114]">
+                {isAr ? 'صورة إيصال التحويل' : 'Transfer Receipt Preview'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReceiptPreviewUrl(null)}
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-[78vh] overflow-auto rounded-2xl bg-[#F5F5F7] flex items-center justify-center">
+              <img
+                src={receiptPreviewUrl}
+                alt="Transfer receipt"
+                className="w-full h-auto max-h-[75vh] object-contain"
+              />
             </div>
           </div>
         </div>

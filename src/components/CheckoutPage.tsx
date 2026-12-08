@@ -1,29 +1,57 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Banknote,
+  Building2,
+  Check,
   CheckCircle2,
+  Clock,
+  Copy,
   CreditCard,
+  ImagePlus,
   MapPin,
   MessageCircle,
+  Smartphone,
   Tag,
+  Trash2,
+  Upload,
+  Wallet,
 } from 'lucide-react';
+import { DEFAULT_PAYMENT_METHODS } from '../data/catalogSeed';
 import { useStore } from '../context/StoreContext';
-import { Order, PaymentMethod } from '../types/store';
+import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
+import { uploadReceiptImage } from '../services/firestoreService';
+import { Order, PaymentMethodConfig } from '../types/store';
 import { formatCartItemVariantParts } from '../utils/categoryFields';
 import {
   buildWhatsAppUrl,
   formatCartWhatsAppMessage,
   formatConfirmedOrderWhatsAppMessage,
-  isSyntheticPhoneEmail,
 } from '../utils/whatsapp';
 import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
 import { SneakerImage } from './SneakerImage';
 
 interface CheckoutPageProps {
   quotaExceeded?: boolean;
+}
+
+function renderPaymentMethodIcon(iconName: string, className = 'w-4 h-4') {
+  switch (iconName) {
+    case 'Smartphone':
+      return <Smartphone className={className} />;
+    case 'Building2':
+      return <Building2 className={className} />;
+    case 'CreditCard':
+      return <CreditCard className={className} />;
+    case 'Wallet':
+      return <Wallet className={className} />;
+    case 'Banknote':
+    default:
+      return <Banknote className={className} />;
+  }
 }
 
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = false }) => {
@@ -66,6 +94,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     return undefined;
   }, [userProfile?.addresses]);
 
+  const enabledPaymentMethods = useMemo<PaymentMethodConfig[]>(() => {
+    const raw =
+      storeConfig.paymentMethods && storeConfig.paymentMethods.length > 0
+        ? storeConfig.paymentMethods
+        : DEFAULT_PAYMENT_METHODS;
+    return raw.filter((m) => m.enabled).sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [storeConfig.paymentMethods]);
+
   const [editingAddress, setEditingAddress] = useState(!defaultAddr);
   const [showMapPicker, setShowMapPicker] = useState(!defaultAddr);
   const [fullName, setFullName] = useState(
@@ -89,14 +125,37 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   const [lng, setLng] = useState<number | undefined>(defaultAddr?.lng);
   const [withinZone, setWithinZone] = useState(true);
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    userProfile?.preferredPayment || 'card'
+  const [selectedMethodId, setSelectedMethodId] = useState<string>(() => {
+    const pref = userProfile?.preferredPayment;
+    if (pref && enabledPaymentMethods.some((m) => m.id === pref)) {
+      return pref;
+    }
+    return enabledPaymentMethods[0]?.id || 'cod';
+  });
+
+  useEffect(() => {
+    if (
+      enabledPaymentMethods.length > 0 &&
+      !enabledPaymentMethods.some((m) => m.id === selectedMethodId)
+    ) {
+      setSelectedMethodId(enabledPaymentMethods[0].id);
+    }
+  }, [enabledPaymentMethods, selectedMethodId]);
+
+  const activePaymentMethod = useMemo(
+    () =>
+      enabledPaymentMethods.find((m) => m.id === selectedMethodId) ||
+      enabledPaymentMethods[0] ||
+      DEFAULT_PAYMENT_METHODS[0],
+    [enabledPaymentMethods, selectedMethodId]
   );
-  const [cardLast4, setCardLast4] = useState('4242');
-  const [cardBrand, setCardBrand] = useState('Visa');
-  const [paypalEmail, setPaypalEmail] = useState(
-    !isSyntheticPhoneEmail(user?.email) ? user?.email || '' : ''
-  );
+
+  const [paymentReceiptUrl, setPaymentReceiptUrl] = useState('');
+  const [receiptUploadPct, setReceiptUploadPct] = useState<number | null>(null);
+  const [paymentReference, setPaymentReference] = useState('');
+  const [copiedAccount, setCopiedAccount] = useState(false);
+
+  const resolvedReceiptPreview = useResolvedAssetUrl(paymentReceiptUrl);
 
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState('');
@@ -107,6 +166,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqa';
 
   if (confirmedOrder) {
+    const isAwaitingConfirm = confirmedOrder.status === 'AwaitingConfirmation';
     const confirmedWaUrl = buildWhatsAppUrl(
       storeConfig,
       formatConfirmedOrderWhatsAppMessage({
@@ -128,10 +188,19 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             initial={{ scale: 0, rotate: -20 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.08 }}
-            className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center"
+            className={`w-16 h-16 rounded-full mx-auto flex items-center justify-center ${
+              isAwaitingConfirm
+                ? 'bg-amber-50 text-amber-600'
+                : 'bg-emerald-50 text-emerald-600'
+            }`}
           >
-            <CheckCircle2 className="w-8 h-8" />
+            {isAwaitingConfirm ? (
+              <Clock className="w-8 h-8" />
+            ) : (
+              <CheckCircle2 className="w-8 h-8" />
+            )}
           </motion.div>
+
           <div>
             <h1 className="font-display font-extrabold text-2xl text-[#111114]">
               {t.checkout.confirmedTitle} · {confirmedOrder.orderNumber}
@@ -141,6 +210,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
               {confirmedOrder.shippingAddress.city}
             </p>
           </div>
+
+          {isAwaitingConfirm && (
+            <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm font-semibold text-amber-800 text-start flex items-start gap-2.5">
+              <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              <span>
+                {isRtl
+                  ? 'طلبك قيد المراجعة — في انتظار تأكيد الإدارة لإيصال التحويل المرفق.'
+                  : 'Your order is awaiting payment confirmation from our store team.'}
+              </span>
+            </div>
+          )}
 
           <div className="bg-[#F5F5F7] rounded-2xl p-4 text-start text-sm space-y-2">
             <div className="flex justify-between">
@@ -208,7 +288,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           <BackIcon className="w-4 h-4" />
           <span>{t.product.back}</span>
         </button>
-        <h1 className="font-display font-bold text-2xl text-[#11114]">
+        <h1 className="font-display font-bold text-2xl text-[#111114]">
           {t.checkout.signInRequired}
         </h1>
         <p className="text-sm text-neutral-500">{t.checkout.signInDesc}</p>
@@ -234,7 +314,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           <BackIcon className="w-4 h-4" />
           <span>{t.product.back}</span>
         </button>
-        <h1 className="font-display font-bold text-2xl text-[#11114]">
+        <h1 className="font-display font-bold text-2xl text-[#111114]">
           {t.cart.emptyTitle}
         </h1>
         <button
@@ -299,7 +379,38 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     setWithinZone(data.withinZone);
   };
 
-  const validateBeforeSwipe = (): boolean => {
+  const handleUploadReceiptFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReceiptUploadPct(0);
+    try {
+      const url = await uploadReceiptImage(file, (pct) => setReceiptUploadPct(pct));
+      setPaymentReceiptUrl(url);
+      setErrorMsg(null);
+      showToast(isRtl ? 'تم رفع صورة الإيصال بنجاح.' : 'Receipt uploaded successfully.', 'success');
+    } catch {
+      showToast(
+        isRtl ? 'تعذر رفع صورة الإيصال. حاول بصورة أخرى.' : 'Failed to upload receipt image.',
+        'error'
+      );
+    } finally {
+      setReceiptUploadPct(null);
+      e.target.value = '';
+    }
+  };
+
+  const handleCopyTransferNumber = async (val: string) => {
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopiedAccount(true);
+      showToast(isRtl ? 'تم نسخ رقم التحويل.' : 'Account number copied.', 'success');
+      setTimeout(() => setCopiedAccount(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const validateBeforeOrder = (): boolean => {
     setErrorMsg(null);
     if (countryOrdersDisabled) {
       setErrorMsg(t.checkout.countryDisabled);
@@ -326,20 +437,25 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
       showToast(msg, 'error');
       return false;
     }
+    if (activePaymentMethod.requiresReceipt && !paymentReceiptUrl) {
+      const msg = isRtl
+        ? 'يرجى رفع صورة إيصال التحويل لتأكيد الطلب.'
+        : 'Please upload a payment receipt image to confirm your order.';
+      setErrorMsg(msg);
+      showToast(msg, 'error');
+      return false;
+    }
     return true;
   };
 
   const executeOrderConfirmation = async (): Promise<boolean> => {
     if (submitting) return false;
-    if (!validateBeforeSwipe()) return false;
+    if (!validateBeforeOrder()) return false;
 
-    let paymentSummary = t.checkout.cod;
-    if (paymentMethod === 'card') {
-      const cleanLast4 = cardLast4.replace(/\D/g, '').slice(-4) || '4242';
-      paymentSummary = `${cardBrand} •••• ${cleanLast4}`;
-    } else if (paymentMethod === 'paypal') {
-      paymentSummary = `PayPal (${paypalEmail || user.email})`;
-    }
+    const methodLabel = isRtl ? activePaymentMethod.nameAr : activePaymentMethod.nameEn;
+    const paymentSummary = paymentReference.trim()
+      ? `${methodLabel} (${paymentReference.trim()})`
+      : methodLabel;
 
     setSubmitting(true);
     try {
@@ -382,8 +498,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           lat,
           lng,
         },
-        paymentMethod,
+        paymentMethod: activePaymentMethod.type,
+        paymentMethodId: activePaymentMethod.id,
         paymentSummary,
+        paymentReceiptUrl: activePaymentMethod.requiresReceipt ? paymentReceiptUrl : '',
+        paymentReference: paymentReference.trim(),
+        initialStatus: activePaymentMethod.requiresReceipt ? 'AwaitingConfirmation' : 'Pending',
         promoCode: appliedPromo,
       });
 
@@ -644,121 +764,202 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             )}
           </section>
 
-          {/* Section 2: Payment Method */}
+          {/* Section 2: Dynamic Payment Methods */}
           <section className="space-y-3">
             <h2 className="font-display font-bold text-base text-[#111114] flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-[#111114]" />
               <span>{t.checkout.paymentMethod}</span>
             </h2>
 
-            <div className="space-y-3">
-              <div
-                onClick={() => setPaymentMethod('card')}
-                className={`rounded-2xl p-4 border transition-all cursor-pointer ${
-                  paymentMethod === 'card'
-                    ? 'border-[#DF1B33] bg-white shadow-xs'
-                    : 'border-neutral-200 bg-white'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      checked={paymentMethod === 'card'}
-                      onChange={() => setPaymentMethod('card')}
-                      className="accent-[#DF1B33] w-4 h-4"
-                    />
-                    <span className="font-semibold text-sm text-[#111114]">
-                      {t.checkout.creditCard}
-                    </span>
-                  </label>
-                  <span className="text-xs font-bold tracking-wider text-neutral-500">
-                    VISA · MC
-                  </span>
-                </div>
+            {enabledPaymentMethods.length === 0 ? (
+              <div className="rounded-2xl p-4 bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                {isRtl
+                  ? 'لا توجد طرق دفع مفعلة حالياً من الإدارة.'
+                  : 'No payment methods are currently enabled.'}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {enabledPaymentMethods.map((method) => {
+                  const selected = activePaymentMethod.id === method.id;
+                  const title = isRtl ? method.nameAr : method.nameEn;
+                  const instructions = isRtl ? method.instructionsAr : method.instructionsEn;
 
-                {paymentMethod === 'card' && (
-                  <div className="mt-3 pt-3 border-t border-neutral-100 grid grid-cols-2 gap-3">
-                    <select
-                      value={cardBrand}
-                      onChange={(e) => setCardBrand(e.target.value)}
-                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114]"
+                  return (
+                    <div
+                      key={method.id}
+                      onClick={() => setSelectedMethodId(method.id)}
+                      className={`rounded-2xl p-4 border transition-all cursor-pointer ${
+                        selected
+                          ? 'border-[#DF1B33] bg-white shadow-xs'
+                          : 'border-neutral-200 bg-white hover:border-neutral-300'
+                      }`}
                     >
-                      <option value="Visa">Visa</option>
-                      <option value="Mastercard">Mastercard</option>
-                    </select>
-                    <input
-                      type="text"
-                      maxLength={4}
-                      value={cardLast4}
-                      onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, ''))}
-                      placeholder="4242"
-                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-mono tabular-nums"
-                    />
-                  </div>
-                )}
-              </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <label className="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            checked={selected}
+                            onChange={() => setSelectedMethodId(method.id)}
+                            className="accent-[#DF1B33] w-4 h-4 shrink-0"
+                          />
+                          <div
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                              selected
+                                ? 'bg-[#DF1B33]/10 text-[#DF1B33]'
+                                : 'bg-[#F5F5F7] text-neutral-700'
+                            }`}
+                          >
+                            {renderPaymentMethodIcon(method.iconName, 'w-4 h-4')}
+                          </div>
+                          <div className="min-w-0">
+                            <span className="font-semibold text-sm text-[#111114] block truncate">
+                              {title}
+                            </span>
+                            {method.requiresReceipt && (
+                              <span className="text-[10px] font-semibold text-amber-700">
+                                {isRtl
+                                  ? 'تحويل يدوي — يتطلب رفع صورة الإيصال'
+                                  : 'Manual transfer — receipt image required'}
+                              </span>
+                            )}
+                          </div>
+                        </label>
+                      </div>
 
-              <div
-                onClick={() => setPaymentMethod('paypal')}
-                className={`rounded-2xl p-4 border transition-all cursor-pointer ${
-                  paymentMethod === 'paypal'
-                    ? 'border-[#DF1B33] bg-white shadow-xs'
-                    : 'border-neutral-200 bg-white'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      checked={paymentMethod === 'paypal'}
-                      onChange={() => setPaymentMethod('paypal')}
-                      className="accent-[#DF1B33] w-4 h-4"
-                    />
-                    <span className="font-semibold text-sm text-[#111114]">
-                      {t.checkout.paypal}
-                    </span>
-                  </label>
-                  <span className="text-xs font-bold text-[#003087]">PayPal</span>
-                </div>
+                      {selected && (instructions || method.accountNumber || method.requiresReceipt) && (
+                        <div
+                          className="mt-3 pt-3 border-t border-neutral-100 space-y-3 cursor-default"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {instructions && (
+                            <p className="text-xs text-neutral-600 leading-relaxed bg-[#F5F5F7] rounded-xl p-3">
+                              {instructions}
+                            </p>
+                          )}
 
-                {paymentMethod === 'paypal' && (
-                  <div className="mt-3 pt-3 border-t border-neutral-100">
-                    <input
-                      type="email"
-                      value={paypalEmail}
-                      onChange={(e) => setPaypalEmail(e.target.value)}
-                      placeholder="PayPal account email"
-                      className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
-                    />
-                  </div>
-                )}
-              </div>
+                          {method.accountNumber && (
+                            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200">
+                              <div className="min-w-0">
+                                <span className="text-[10px] text-neutral-500 block">
+                                  {isRtl ? 'رقم / حساب التحويل' : 'Transfer Account / Number'}
+                                </span>
+                                <span
+                                  dir="ltr"
+                                  className="font-mono font-bold text-sm text-[#111114] select-all"
+                                >
+                                  {method.accountNumber}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyTransferNumber(method.accountNumber!)}
+                                className="px-3 py-1.5 rounded-xl bg-[#111114] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                              >
+                                {copiedAccount ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                                <span>{isRtl ? 'نسخ' : 'Copy'}</span>
+                              </button>
+                            </div>
+                          )}
 
-              <div
-                onClick={() => setPaymentMethod('cod')}
-                className={`rounded-2xl p-4 border transition-all cursor-pointer ${
-                  paymentMethod === 'cod'
-                    ? 'border-[#DF1B33] bg-white shadow-xs'
-                    : 'border-neutral-200 bg-white'
-                }`}
-              >
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    checked={paymentMethod === 'cod'}
-                    onChange={() => setPaymentMethod('cod')}
-                    className="accent-[#DF1B33] w-4 h-4"
-                  />
-                  <span className="font-semibold text-sm text-[#111114]">
-                    {t.checkout.cod}
-                  </span>
-                </label>
+                          {method.requiresReceipt && (
+                            <div className="space-y-3">
+                              <input
+                                type="text"
+                                value={paymentReference}
+                                onChange={(e) => setPaymentReference(e.target.value)}
+                                placeholder={
+                                  isRtl
+                                    ? 'رقم المحفظة المحوّل منها أو رقم المرجع (اختياري)'
+                                    : 'Sender wallet number / transaction reference (optional)'
+                                }
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
+                              />
+
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-[#111114]">
+                                    {isRtl ? 'صورة إيصال التحويل *' : 'Transfer Receipt Image *'}
+                                  </span>
+                                  {paymentReceiptUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPaymentReceiptUrl('')}
+                                      className="text-[11px] font-semibold text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                      <span>{isRtl ? 'حذف' : 'Remove'}</span>
+                                    </button>
+                                  )}
+                                </div>
+
+                                {paymentReceiptUrl ? (
+                                  <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                                    <div className="w-16 h-16 rounded-xl overflow-hidden bg-white border border-emerald-200 shrink-0">
+                                      {resolvedReceiptPreview ? (
+                                        <img
+                                          src={resolvedReceiptPreview}
+                                          alt="Payment receipt"
+                                          className="w-full h-full object-cover"
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full flex items-center justify-center text-emerald-600">
+                                          <ImagePlus className="w-5 h-5" />
+                                        </div>
+                                      )}
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-xs font-bold text-emerald-800">
+                                        {isRtl ? 'تم إرفاق الإيصال بنجاح' : 'Receipt attached'}
+                                      </p>
+                                      <label className="text-[11px] font-semibold text-[#111114] underline cursor-pointer inline-block mt-1">
+                                        <span>{isRtl ? 'تغيير الصورة' : 'Replace image'}</span>
+                                        <input
+                                          type="file"
+                                          accept="image/*"
+                                          onChange={handleUploadReceiptFile}
+                                          className="hidden"
+                                        />
+                                      </label>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <label className="w-full p-4 rounded-2xl border-2 border-dashed border-neutral-300 hover:border-[#DF1B33] bg-[#FAFAFB] flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors">
+                                    <Upload className="w-5 h-5 text-[#DF1B33]" />
+                                    <span className="text-xs font-bold text-[#111114]">
+                                      {receiptUploadPct !== null
+                                        ? `${isRtl ? 'جاري رفع الإيصال' : 'Uploading receipt'} ${receiptUploadPct}%`
+                                        : isRtl
+                                        ? 'اضغط هنا لرفع صورة إيصال التحويل'
+                                        : 'Tap here to upload transfer receipt'}
+                                    </span>
+                                    <span className="text-[11px] text-neutral-500">
+                                      {isRtl
+                                        ? 'سيبقى الطلب في انتظار التأكيد حتى مراجعة الإيصال'
+                                        : 'Order stays awaiting confirmation until receipt review'}
+                                    </span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      onChange={handleUploadReceiptFile}
+                                      className="hidden"
+                                    />
+                                  </label>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            )}
           </section>
         </div>
 
@@ -869,7 +1070,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
 
           <motion.button
             type="button"
-            disabled={countryOrdersDisabled || belowMinimum || !withinZone || submitting}
+            disabled={
+              countryOrdersDisabled ||
+              belowMinimum ||
+              !withinZone ||
+              submitting ||
+              enabledPaymentMethods.length === 0 ||
+              receiptUploadPct !== null
+            }
             whileTap={
               countryOrdersDisabled || belowMinimum || !withinZone || submitting
                 ? undefined
@@ -877,7 +1085,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             }
             onClick={() => void executeOrderConfirmation()}
             className={`w-full py-4 px-6 rounded-full font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer ${
-              countryOrdersDisabled || belowMinimum || !withinZone
+              countryOrdersDisabled ||
+              belowMinimum ||
+              !withinZone ||
+              enabledPaymentMethods.length === 0
                 ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed shadow-none'
                 : 'bg-[#DF1B33] hover:bg-[#C21429] text-white shadow-[#DF1B33]/25'
             }`}

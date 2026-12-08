@@ -4,6 +4,41 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+const GH_PAGES_404_HTML = `<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Safqa | صفقة</title>
+    <script>
+      (function () {
+        var l = window.location;
+        var keep = l.hostname.endsWith('.github.io') ? 1 : 0;
+        var segments = l.pathname.split('/').filter(Boolean);
+        var baseSegments = segments.slice(0, keep);
+        var routeSegment = segments.slice(keep)[0] || '';
+        var validRoutes = [
+          'home', 'collections', 'product', 'offer', 'search',
+          'wishlist', 'cart', 'checkout', 'orders', 'profile',
+          'location', 'admin', 'sell', 'merchant', 'auth'
+        ];
+        var basePath = '/' + (baseSegments.length ? baseSegments.join('/') + '/' : '');
+        var params = new URLSearchParams(l.search);
+        if (routeSegment && validRoutes.indexOf(routeSegment) !== -1 && !params.get('p')) {
+          params.set('p', routeSegment);
+        }
+        var qs = params.toString();
+        l.replace(
+          l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
+          basePath + (qs ? '?' + qs : '') + (l.hash || '')
+        );
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>
+`;
+
 export default defineConfig(() => {
   return {
     base: './',
@@ -26,11 +61,7 @@ export default defineConfig(() => {
           }
           if (fs.existsSync(distDir)) {
             fs.writeFileSync(path.join(distDir, '.nojekyll'), '');
-            const indexHtml = path.join(distDir, 'index.html');
-            const notFoundHtml = path.join(distDir, '404.html');
-            if (fs.existsSync(indexHtml)) {
-              fs.copyFileSync(indexHtml, notFoundHtml);
-            }
+            fs.writeFileSync(path.join(distDir, '404.html'), GH_PAGES_404_HTML);
           }
         },
       },

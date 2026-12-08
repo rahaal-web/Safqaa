@@ -38,11 +38,11 @@ service cloud.firestore {
     function isBootstrappedAdmin() {
       return isSignedIn()
         && request.auth.token.email_verified == true
-        && request.auth.token.email == 'mfeshmeny2@gmail.com';
+        && request.auth.token.email in ['mfeshmeny2@gmail.com', 'voar44@gmail.com'];
     }
 
     function hasAdminDoc() {
-      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     function adminGrantData() {
@@ -70,6 +70,24 @@ service cloud.firestore {
       );
     }
 
+    function hasMerchantDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/merchants/$(request.auth.uid));
+    }
+
+    function merchantData() {
+      return get(/databases/$(database)/documents/merchants/$(request.auth.uid)).data;
+    }
+
+    function isActiveMerchant() {
+      return isVerifiedUser() && hasMerchantDoc() && merchantData().status == 'active';
+    }
+
+    function merchantAllowsCategory(catId) {
+      return isActiveMerchant()
+        && catId is string
+        && merchantData().allowedCategoryIds.hasAny([catId]);
+    }
+
     // -------------------------------------------------------------------------
     // Validation Blueprints
     // -------------------------------------------------------------------------
@@ -77,8 +95,9 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
           'uid', 'displayName', 'email', 'phone', 'countryCode', 'countryName', 'selectedZone',
-          'photoURL', 'role', 'permissions', 'preferredPayment', 'savedCardHint',
-          'notificationsEnabled', 'addresses', 'createdAt', 'updatedAt'
+          'photoURL', 'role', 'permissions', 'isMerchant', 'merchantStatus',
+          'preferredPayment', 'savedCardHint', 'notificationsEnabled', 'addresses',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
@@ -90,7 +109,9 @@ service cloud.firestore {
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
         && data.role in ['customer', 'admin', 'super_admin']
         && (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 20))
-        && (!('preferredPayment' in data) || data.preferredPayment in ['card', 'paypal', 'cod'])
+        && (!('isMerchant' in data) || data.isMerchant is bool)
+        && (!('merchantStatus' in data) || data.merchantStatus in ['pending', 'active', 'suspended', 'revoked'])
+        && (!('preferredPayment' in data) || (data.preferredPayment is string && data.preferredPayment.size() <= 60))
         && (!('savedCardHint' in data) || (data.savedCardHint is string && data.savedCardHint.size() <= 40))
         && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
         && (!('addresses' in data) || (
@@ -112,6 +133,76 @@ service cloud.firestore {
         && (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 20))
         && data.createdAt is timestamp
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidMerchantApplication(data) {
+      return data.keys().hasAll([
+          'userId', 'storeName', 'ownerName', 'phone', 'address',
+          'requestedCategoryIds', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'storeName', 'ownerName', 'phone', 'address',
+          'requestedCategoryIds', 'bio', 'status', 'rejectionReason',
+          'approvedCategoryIds', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 100
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100
+        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40
+        && data.address is string && data.address.size() >= 3 && data.address.size() <= 240
+        && data.requestedCategoryIds is list && data.requestedCategoryIds.size() >= 1 && data.requestedCategoryIds.size() <= 20
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000))
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 400))
+        && (!('approvedCategoryIds' in data) || (data.approvedCategoryIds is list && data.approvedCategoryIds.size() <= 25))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMerchantAccount(data) {
+      return data.keys().hasAll([
+          'userId', 'storeName', 'ownerName', 'allowedCategoryIds',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'storeName', 'ownerName', 'phone', 'address', 'bio',
+          'allowedCategoryIds', 'status', 'suspendedReason', 'approvedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 100
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 240))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000))
+        && data.allowedCategoryIds is list && data.allowedCategoryIds.size() <= 30
+        && data.status in ['active', 'suspended', 'revoked']
+        && (!('suspendedReason' in data) || (data.suspendedReason is string && data.suspendedReason.size() <= 400))
+        && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserNotification(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'titleAr', 'titleEn', 'messageAr', 'messageEn',
+          'type', 'read', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'titleAr', 'titleEn', 'messageAr', 'messageEn',
+          'type', 'relatedId', 'read', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 160
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 160
+        && data.messageAr is string && data.messageAr.size() >= 1 && data.messageAr.size() <= 500
+        && data.messageEn is string && data.messageEn.size() >= 1 && data.messageEn.size() <= 500
+        && data.type is string && data.type.size() >= 1 && data.type.size() <= 40
+        && (!('relatedId' in data) || (data.relatedId is string && data.relatedId.size() <= 128))
+        && data.read is bool
+        && data.createdAt is timestamp;
     }
 
     function isValidCategory(data) {
@@ -208,6 +299,8 @@ service cloud.firestore {
           'status', 'availability', 'sortOrder', 'seoTitle', 'seoDescription', 'seoKeywords',
           'price', 'compareAtPrice', 'stock', 'images', 'colors', 'sizes',
           'featured', 'bestSeller', 'active', 'rating', 'soldCount',
+          'isDemo', 'merchantId', 'merchantName', 'merchantActive',
+          'approvalStatus', 'rejectionReason', 'hasPendingEdit', 'pendingEdit',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -241,6 +334,14 @@ service cloud.firestore {
         && data.active is bool
         && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
         && data.soldCount is int && data.soldCount >= 0 && data.soldCount <= 10000000
+        && (!('isDemo' in data) || data.isDemo is bool)
+        && (!('merchantId' in data) || (data.merchantId is string && data.merchantId.size() <= 128))
+        && (!('merchantName' in data) || (data.merchantName is string && data.merchantName.size() <= 120))
+        && (!('merchantActive' in data) || data.merchantActive is bool)
+        && (!('approvalStatus' in data) || data.approvalStatus in ['approved', 'pending', 'rejected'])
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 400))
+        && (!('hasPendingEdit' in data) || data.hasPendingEdit is bool)
+        && (!('pendingEdit' in data) || (data.pendingEdit is map && data.pendingEdit.size() <= 25))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -313,7 +414,8 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'orderNumber', 'userId', 'customerName', 'customerEmail', 'customerPhone',
           'countryCode', 'currencySymbol',
-          'shippingAddress', 'paymentMethod', 'paymentSummary', 'items',
+          'shippingAddress', 'paymentMethod', 'paymentMethodId', 'paymentSummary',
+          'paymentReceiptUrl', 'paymentReference', 'merchantIds', 'items',
           'subtotal', 'discount', 'shippingFee', 'total', 'promoCode',
           'status', 'createdAt', 'updatedAt'
         ])
@@ -329,8 +431,12 @@ service cloud.firestore {
         && data.shippingAddress.keys().hasAll(['fullName', 'phone', 'street', 'city', 'country'])
         && data.shippingAddress.fullName is string && data.shippingAddress.fullName.size() >= 1 && data.shippingAddress.fullName.size() <= 120
         && data.shippingAddress.street is string && data.shippingAddress.street.size() >= 1 && data.shippingAddress.street.size() <= 240
-        && data.paymentMethod in ['card', 'paypal', 'cod']
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 60
+        && (!('paymentMethodId' in data) || (data.paymentMethodId is string && data.paymentMethodId.size() <= 60))
         && data.paymentSummary is string && data.paymentSummary.size() >= 1 && data.paymentSummary.size() <= 120
+        && (!('paymentReceiptUrl' in data) || (data.paymentReceiptUrl is string && data.paymentReceiptUrl.size() <= 1000))
+        && (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 120))
+        && (!('merchantIds' in data) || (data.merchantIds is list && data.merchantIds.size() <= 30))
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
         && data.items[0] is map && data.items[0].keys().hasAll(['productId', 'name', 'image', 'size', 'colorName', 'colorHex', 'price', 'quantity'])
         && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000
@@ -338,7 +444,34 @@ service cloud.firestore {
         && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 100000
         && data.total is number && data.total > 0 && data.total <= 10000000
         && (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 40))
-        && data.status in ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']
+        && data.status in ['AwaitingConfirmation', 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMerchantOrder(data) {
+      return data.keys().hasAll([
+          'id', 'orderId', 'orderNumber', 'merchantId', 'customerId',
+          'customerName', 'items', 'subtotal', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'orderId', 'orderNumber', 'merchantId', 'customerId',
+          'customerName', 'customerPhone', 'city', 'country',
+          'items', 'subtotal', 'currencySymbol', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.orderId)
+        && data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 32
+        && isValidId(data.merchantId)
+        && isValidId(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 40))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 80))
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000
+        && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 16))
+        && data.status in ['AwaitingConfirmation', 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -359,7 +492,7 @@ service cloud.firestore {
     function isValidStoreConfig(data) {
       return data.keys().hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
         && data.keys().hasOnly([
-          'shippingFee', 'freeShippingThreshold', 'seeded',
+          'shippingFee', 'freeShippingThreshold', 'seeded', 'demoSeeded',
           'brandNameEn', 'brandNameAr',
           'browserTitleEn', 'browserTitleAr',
           'defaultPageTitleEn', 'defaultPageTitleAr',
@@ -368,11 +501,15 @@ service cloud.firestore {
           'contactEmail', 'contactPhone', 'contactAddress',
           'socialLinks', 'homeSections', 'defaultCountryCode',
           'arabicFontName', 'arabicFontUrl', 'englishFontName', 'englishFontUrl',
+          'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
+          'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
+          'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
           'updatedAt'
         ])
         && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000
         && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 100000
         && data.seeded is bool
+        && (!('demoSeeded' in data) || data.demoSeeded is bool)
         && (!('brandNameEn' in data) || (data.brandNameEn is string && data.brandNameEn.size() <= 60))
         && (!('brandNameAr' in data) || (data.brandNameAr is string && data.brandNameAr.size() <= 60))
         && (!('browserTitleEn' in data) || (data.browserTitleEn is string && data.browserTitleEn.size() <= 120))
@@ -393,6 +530,17 @@ service cloud.firestore {
         && (!('arabicFontUrl' in data) || (data.arabicFontUrl is string && data.arabicFontUrl.size() <= 1000))
         && (!('englishFontName' in data) || (data.englishFontName is string && data.englishFontName.size() <= 80))
         && (!('englishFontUrl' in data) || (data.englishFontUrl is string && data.englishFontUrl.size() <= 1000))
+        && (!('categoriesBtnLabelEn' in data) || (data.categoriesBtnLabelEn is string && data.categoriesBtnLabelEn.size() <= 60))
+        && (!('categoriesBtnLabelAr' in data) || (data.categoriesBtnLabelAr is string && data.categoriesBtnLabelAr.size() <= 60))
+        && (!('categoriesBtnColor' in data) || (data.categoriesBtnColor is string && data.categoriesBtnColor.size() <= 24))
+        && (!('categoriesBtnStyle' in data) || data.categoriesBtnStyle in ['accent', 'dark', 'soft', 'solid', 'glass', 'outline'])
+        && (!('defaultLanguage' in data) || data.defaultLanguage in ['ar', 'en'])
+        && (!('allowLanguageSwitch' in data) || data.allowLanguageSwitch is bool)
+        && (!('productTypes' in data) || (data.productTypes is list && data.productTypes.size() <= 40))
+        && (!('defaultProductView' in data) || data.defaultProductView in ['list', 'grid'])
+        && (!('gridColsMobile' in data) || (data.gridColsMobile is int && data.gridColsMobile >= 2 && data.gridColsMobile <= 3))
+        && (!('gridColsDesktop' in data) || (data.gridColsDesktop is int && data.gridColsDesktop >= 3 && data.gridColsDesktop <= 6))
+        && (!('paymentMethods' in data) || (data.paymentMethods is list && data.paymentMethods.size() <= 20))
         && data.updatedAt is timestamp;
     }
 
@@ -402,11 +550,12 @@ service cloud.firestore {
           'chunkIndex', 'chunkCount', 'data', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'id', 'folder', 'fileName', 'mimeType',
+          'id', 'folder', 'ownerId', 'fileName', 'mimeType',
           'chunkIndex', 'chunkCount', 'data', 'createdAt'
         ])
         && isValidId(data.id)
-        && data.folder in ['branding', 'fonts', 'products', 'categories', 'offers']
+        && data.folder in ['branding', 'fonts', 'products', 'categories', 'offers', 'receipts']
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() <= 128))
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
         && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80
         && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 20
@@ -424,8 +573,8 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || hasPermission('manageCustomers') || isSuperAdmin());
-      allow list: if hasPermission('manageCustomers') || isSuperAdmin();
+      allow get: if isValidId(userId) && (isOwner(userId) || hasPermission('manageCustomers') || hasPermission('manageMerchants') || isSuperAdmin());
+      allow list: if hasPermission('manageCustomers') || hasPermission('manageMerchants') || isSuperAdmin();
       allow create: if isVerifiedUser()
         && isValidId(userId)
         && isOwner(userId)
@@ -433,6 +582,8 @@ service cloud.firestore {
         && incoming().uid == userId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
+        && !('isMerchant' in incoming())
+        && !('merchantStatus' in incoming())
         && (
           (incoming().role == 'customer' && !('permissions' in incoming())) ||
           isSuperAdmin()
@@ -446,14 +597,20 @@ service cloud.firestore {
         && (
           isSuperAdmin() ||
           (
+            hasPermission('manageMerchants') &&
+            incoming().role == existing().role &&
+            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isMerchant', 'merchantStatus', 'updatedAt'])
+          ) ||
+          (
             hasPermission('manageCustomers') &&
             incoming().role == existing().role &&
-            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions'])
+            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions', 'isMerchant', 'merchantStatus'])
           ) ||
           (
             isOwner(userId) &&
             incoming().role == existing().role &&
-            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions']) &&
+            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions', 'isMerchant', 'merchantStatus']) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'email', 'phone', 'countryCode', 'countryName', 'selectedZone',
               'photoURL', 'preferredPayment', 'savedCardHint',
@@ -498,6 +655,28 @@ service cloud.firestore {
           && incoming().createdAt == request.time;
         allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(productId) && isOwner(userId);
       }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) && resource.data.userId == request.auth.uid);
+        allow create: if (hasPermission('manageMerchants') || hasPermission('manageProducts') || hasPermission('manageOrders') || isSuperAdmin())
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && isValidUserNotification(incoming())
+          && incoming().id == notificationId
+          && incoming().userId == userId
+          && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && isOwner(userId)
+          && isValidUserNotification(incoming())
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isSuperAdmin());
+      }
     }
 
     match /admins/{userId} {
@@ -514,6 +693,59 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt;
       allow delete: if isSuperAdmin() && isValidId(userId);
+    }
+
+    match /merchantApplications/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || hasPermission('manageMerchants') || isSuperAdmin());
+      allow list: if hasPermission('manageMerchants') || isSuperAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidMerchantApplication(incoming())
+        && incoming().userId == userId
+        && incoming().status == 'pending'
+        && !('rejectionReason' in incoming())
+        && !('approvedCategoryIds' in incoming())
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidMerchantApplication(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          hasPermission('manageMerchants') ||
+          isSuperAdmin() ||
+          (
+            isOwner(userId) &&
+            !isActiveMerchant() &&
+            existing().status == 'rejected' &&
+            incoming().status == 'pending' &&
+            !('approvedCategoryIds' in incoming()) &&
+            !('reviewedBy' in incoming())
+          )
+        );
+      allow delete: if (hasPermission('manageMerchants') || isSuperAdmin()) && isValidId(userId);
+    }
+
+    match /merchants/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || hasPermission('manageMerchants') || isSuperAdmin());
+      allow list: if hasPermission('manageMerchants') || isSuperAdmin();
+      allow create: if (hasPermission('manageMerchants') || isSuperAdmin())
+        && isValidId(userId)
+        && isValidMerchantAccount(incoming())
+        && incoming().userId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if (hasPermission('manageMerchants') || isSuperAdmin())
+        && isValidId(userId)
+        && isValidMerchantAccount(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if (hasPermission('manageMerchants') || isSuperAdmin()) && isValidId(userId);
     }
 
     match /categories/{categoryId} {
@@ -555,12 +787,25 @@ service cloud.firestore {
     match /products/{productId} {
       allow get: if isValidId(productId);
       allow list: if true;
-      allow create: if hasPermission('manageProducts')
-        && isValidId(productId)
+      allow create: if isValidId(productId)
         && isValidProduct(incoming())
         && incoming().id == productId
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          hasPermission('manageProducts') ||
+          (
+            isActiveMerchant() &&
+            incoming().get('merchantId', '') == request.auth.uid &&
+            incoming().get('isDemo', false) == false &&
+            incoming().get('approvalStatus', '') == 'pending' &&
+            incoming().active == false &&
+            incoming().get('hasPendingEdit', false) == false &&
+            !('pendingEdit' in incoming()) &&
+            ('categoryId' in incoming()) &&
+            merchantAllowsCategory(incoming().categoryId)
+          )
+        );
       allow update: if isVerifiedUser()
         && isValidId(productId)
         && isValidProduct(incoming())
@@ -569,14 +814,49 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           hasPermission('manageProducts') ||
+          hasPermission('manageMerchants') ||
           (
+            isActiveMerchant() &&
+            existing().get('merchantId', '') == request.auth.uid &&
+            incoming().get('merchantId', '') == request.auth.uid &&
+            existing().get('approvalStatus', 'approved') == 'approved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['pendingEdit', 'hasPendingEdit', 'updatedAt']) &&
+            incoming().get('hasPendingEdit', false) == true &&
+            ('pendingEdit' in incoming()) &&
+            incoming().pendingEdit is map &&
+            incoming().pendingEdit.size() <= 25 &&
+            (
+              !('categoryId' in incoming().pendingEdit) ||
+              merchantAllowsCategory(incoming().pendingEdit.categoryId)
+            )
+          ) ||
+          (
+            isActiveMerchant() &&
+            existing().get('merchantId', '') == request.auth.uid &&
+            incoming().get('merchantId', '') == request.auth.uid &&
+            existing().get('approvalStatus', '') in ['pending', 'rejected'] &&
+            incoming().get('approvalStatus', '') == 'pending' &&
+            incoming().active == false &&
+            incoming().get('isDemo', false) == false &&
+            incoming().get('hasPendingEdit', false) == false &&
+            !('pendingEdit' in incoming()) &&
+            ('categoryId' in incoming()) &&
+            merchantAllowsCategory(incoming().categoryId)
+          ) ||
+          (
+            existing().active == true &&
+            existing().get('approvalStatus', 'approved') == 'approved' &&
+            existing().get('merchantActive', true) == true &&
             incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'soldCount', 'updatedAt']) &&
             incoming().stock < existing().stock &&
             (existing().stock - incoming().stock) <= 20 &&
             incoming().soldCount == existing().soldCount + (existing().stock - incoming().stock)
           )
         );
-      allow delete: if hasPermission('manageProducts') && isValidId(productId);
+      allow delete: if isValidId(productId) && (
+        hasPermission('manageProducts') ||
+        (isActiveMerchant() && existing().get('merchantId', '') == request.auth.uid)
+      );
     }
 
     match /offers/{offerId} {
@@ -605,7 +885,7 @@ service cloud.firestore {
         && isValidOrder(incoming())
         && incoming().id == orderId
         && incoming().userId == request.auth.uid
-        && incoming().status == 'Pending'
+        && incoming().status in ['Pending', 'AwaitingConfirmation']
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/products/$(incoming().items[0].productId));
@@ -620,12 +900,52 @@ service cloud.firestore {
           hasPermission('manageOrders') ||
           (
             existing().userId == request.auth.uid &&
-            existing().status == 'Pending' &&
+            existing().status in ['Pending', 'AwaitingConfirmation'] &&
             incoming().status == 'Cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
         );
       allow delete: if hasPermission('manageOrders') && isValidId(orderId);
+    }
+
+    match /merchantOrders/{merchantOrderId} {
+      allow get: if isSignedIn() && isValidId(merchantOrderId) && (
+        existing().merchantId == request.auth.uid ||
+        existing().customerId == request.auth.uid ||
+        hasPermission('manageOrders')
+      );
+      allow list: if isSignedIn() && (
+        (isActiveMerchant() && resource.data.merchantId == request.auth.uid) ||
+        hasPermission('manageOrders')
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(merchantOrderId)
+        && isValidMerchantOrder(incoming())
+        && incoming().id == merchantOrderId
+        && incoming().customerId == request.auth.uid
+        && incoming().status in ['Pending', 'AwaitingConfirmation']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.userId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(merchantOrderId)
+        && isValidMerchantOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().orderId == existing().orderId
+        && incoming().merchantId == existing().merchantId
+        && incoming().customerId == existing().customerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          hasPermission('manageOrders') ||
+          (
+            existing().customerId == request.auth.uid &&
+            existing().status in ['Pending', 'AwaitingConfirmation'] &&
+            incoming().status == 'Cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if hasPermission('manageOrders') && isValidId(merchantOrderId);
     }
 
     match /supportTickets/{ticketId} {
@@ -652,7 +972,7 @@ service cloud.firestore {
     match /storeConfig/{configId} {
       allow get: if isValidId(configId);
       allow list: if true;
-      allow create, update: if hasPermission('manageWebsiteSettings')
+      allow create, update: if (hasPermission('manageWebsiteSettings') || hasPermission('manageProducts') || hasPermission('managePayments'))
         && isValidId(configId)
         && isValidStoreConfig(incoming())
         && incoming().updatedAt == request.time;
@@ -660,15 +980,36 @@ service cloud.firestore {
     }
 
     match /storeAssets/{assetId} {
-      allow get: if isValidId(assetId);
-      allow list: if isAdmin();
-      allow create: if isAdmin()
-        && isValidId(assetId)
+      allow get: if isValidId(assetId) && (
+        existing().folder != 'receipts' ||
+        isAdmin() ||
+        hasPermission('manageOrders') ||
+        (isSignedIn() && existing().get('ownerId', '') == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.get('ownerId', '') == request.auth.uid);
+      allow create: if isValidId(assetId)
         && isValidStoreAsset(incoming())
         && incoming().id == assetId
-        && incoming().createdAt == request.time;
+        && incoming().createdAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isActiveMerchant() &&
+            incoming().folder == 'products' &&
+            incoming().get('ownerId', '') == request.auth.uid
+          ) ||
+          (
+            isVerifiedUser() &&
+            incoming().folder == 'receipts' &&
+            incoming().get('ownerId', '') == request.auth.uid &&
+            incoming().chunkCount <= 5
+          )
+        );
       allow update: if false;
-      allow delete: if isAdmin() && isValidId(assetId);
+      allow delete: if isValidId(assetId) && (
+        isAdmin() ||
+        (isActiveMerchant() && existing().folder == 'products' && existing().get('ownerId', '') == request.auth.uid)
+      );
     }
   }
 }

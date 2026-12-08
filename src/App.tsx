@@ -11,11 +11,13 @@ import { CollectionsPage } from './components/CollectionsPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
 import { LocationSelectorPage } from './components/LocationSelectorPage';
+import { MerchantDashboard } from './components/MerchantDashboard';
 import { OfferDetailsPage } from './components/OfferDetailsPage';
 import { OrdersPage } from './components/OrdersPage';
 import { ProductDetailsPage } from './components/ProductDetailsPage';
 import { ProfilePage } from './components/ProfilePage';
 import { SearchPage } from './components/SearchPage';
+import { SellOnSafqaPage } from './components/SellOnSafqaPage';
 import { SplashScreen } from './components/SplashScreen';
 import { WishlistPage } from './components/WishlistPage';
 import { StoreProvider, useStore } from './context/StoreContext';
@@ -99,6 +101,10 @@ const StoreRouter: React.FC = () => {
         return <LocationSelectorPage quotaExceeded={quotaExceeded} />;
       case 'admin':
         return <AdminDashboard />;
+      case 'sell':
+        return <SellOnSafqaPage />;
+      case 'merchant':
+        return <MerchantDashboard />;
       case 'auth':
         return <AuthPage quotaExceeded={quotaExceeded} />;
       default:

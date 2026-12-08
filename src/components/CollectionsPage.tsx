@@ -1,17 +1,115 @@
-import React, { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, ArrowUpDown } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpDown, LayoutGrid, LayoutList } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { getDefaultCartVariant, resolveCategoryForProduct } from '../utils/categoryFields';
+import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
+import { Category } from '../types/store';
+import {
+  getPresetConfig,
+  getResponsiveProductGridClass,
+  isCategoryHeaderDark,
+} from '../utils/categoryDesign';
+import { renderCategoryIcon } from '../utils/categoryIcons';
 import { ProductCard } from './ProductCard';
-import { QuickAddButton } from './QuickAddButton';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
-import { SneakerImage } from './SneakerImage';
+
+const CategoryBanner: React.FC<{ category: Category; count: number }> = ({
+  category,
+  count,
+}) => {
+  const { isRtl, t } = useStore();
+  const rawBgImg =
+    category.backgroundMode === 'image'
+      ? category.backgroundValue || category.bannerImage
+      : category.bannerImage;
+  const resolvedBg = useResolvedAssetUrl(rawBgImg);
+  const preset = getPresetConfig(category.backgroundPreset);
+  const dark = isCategoryHeaderDark(category);
+  const variant = category.designVariant || 'layout_1';
+  const opacityRatio = Math.min(1, Math.max(0.15, (category.backgroundOpacity ?? 85) / 100));
+  const blurPx = Math.min(24, Math.max(0, category.backgroundBlur ?? 0));
+
+  const bgStyle: React.CSSProperties =
+    category.backgroundMode === 'color'
+      ? { backgroundColor: category.backgroundValue || '#F5F5F7' }
+      : category.backgroundMode === 'preset' || !resolvedBg
+      ? { backgroundImage: preset.cssGradient }
+      : {};
+
+  return (
+    <div
+      className={`relative rounded-3xl overflow-hidden border border-neutral-200/70 shadow-sm ${
+        variant === 'layout_3' ? 'p-7 sm:p-10 text-center' : 'p-5 sm:p-7'
+      }`}
+      style={bgStyle}
+    >
+      {category.backgroundMode === 'image' && resolvedBg && (
+        <>
+          <img
+            src={resolvedBg}
+            alt={isRtl ? category.nameAr : category.nameEn}
+            className="absolute inset-0 w-full h-full object-cover"
+            style={{
+              opacity: opacityRatio,
+              filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/45 to-black/25" />
+        </>
+      )}
+
+      <div
+        className={`relative z-10 flex ${
+          variant === 'layout_3'
+            ? 'flex-col items-center gap-3'
+            : variant === 'layout_2'
+            ? 'flex-row-reverse items-center justify-between gap-4'
+            : 'items-center gap-4'
+        }`}
+      >
+        <div
+          className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+          style={{
+            backgroundColor: dark
+              ? 'rgba(255,255,255,0.16)'
+              : `${category.accentColor || '#DF1B33'}18`,
+          }}
+        >
+          {renderCategoryIcon(category.iconName, 'w-6 h-6', {
+            color: dark ? '#FFFFFF' : category.accentColor || '#DF1B33',
+          })}
+        </div>
+
+        <div className={variant === 'layout_3' ? 'max-w-xl space-y-1' : 'flex-1 min-w-0 space-y-1'}>
+          <div className="flex items-center gap-2 flex-wrap justify-start">
+            <h2
+              className={`font-display font-extrabold text-xl sm:text-2xl ${
+                dark ? 'text-white' : 'text-[#111114]'
+              }`}
+            >
+              {isRtl ? category.nameAr : category.nameEn}
+            </h2>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                dark ? 'bg-white/20 text-white' : 'bg-[#111114]/10 text-[#111114]'
+              }`}
+            >
+              {count} {t.collections.available}
+            </span>
+          </div>
+          {(isRtl ? category.descriptionAr : category.descriptionEn) && (
+            <p className={`text-xs sm:text-sm ${dark ? 'text-white/85' : 'text-neutral-600'}`}>
+              {isRtl ? category.descriptionAr : category.descriptionEn}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const CollectionsPage: React.FC = () => {
   const {
     products,
-    categories,
     activeCategories,
     selectedCategory,
     setSelectedCategory,
@@ -22,21 +120,18 @@ export const CollectionsPage: React.FC = () => {
     productMatchesCategory,
     getCategoryLabel,
     storeConfig,
-    formatPrice,
-    navigate,
+    productDisplayMode,
+    setProductDisplayMode,
     goBack,
     t,
     isRtl,
   } = useStore();
-
-  const [showAllGrid, setShowAllGrid] = useState(false);
 
   const categoriesTitle = isRtl
     ? storeConfig.categoriesBtnLabelAr?.trim() || 'أقسام صفقة'
     : storeConfig.categoriesBtnLabelEn?.trim() || 'Categories';
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
-  const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
 
   const currentCatObj = useMemo(
     () =>
@@ -86,9 +181,14 @@ export const CollectionsPage: React.FC = () => {
     selectedSubcategory,
   ]);
 
+  const mobileCols = storeConfig.gridColsMobile === 3 ? 3 : 2;
+  const desktopCols = storeConfig.gridColsDesktop || 4;
+  const gridClass = getResponsiveProductGridClass(productDisplayMode, mobileCols, desktopCols);
+  const isDense = productDisplayMode === 'grid' && (mobileCols === 3 || desktopCols >= 5);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-7">
-      {/* Desktop Top Header */}
+      {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1.5">
           <button
@@ -111,27 +211,57 @@ export const CollectionsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <ArrowUpDown className="w-4 h-4 text-neutral-500" />
-          <select
-            value={collectionsSort}
-            onChange={(e) =>
-              setCollectionsSort(
-                e.target.value as 'featured' | 'price-asc' | 'price-desc' | 'popular'
-              )
-            }
-            aria-label="Sort products"
-            className="text-xs sm:text-sm font-medium bg-[#F5F5F7] border border-neutral-200 rounded-full px-4 py-2 text-[#111114] focus:outline-none focus:border-[#111114] cursor-pointer"
-          >
-            <option value="featured">{t.collections.featured}</option>
-            <option value="popular">{t.collections.popular}</option>
-            <option value="price-asc">{t.collections.priceAsc}</option>
-            <option value="price-desc">{t.collections.priceDesc}</option>
-          </select>
+        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+          {/* Customer Display Mode Switcher */}
+          <div className="inline-flex items-center bg-[#F5F5F7] rounded-full p-1 border border-neutral-200">
+            <button
+              type="button"
+              onClick={() => setProductDisplayMode('list')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                productDisplayMode === 'list'
+                  ? 'bg-[#111114] text-white shadow-sm'
+                  : 'text-neutral-600 hover:text-[#11114]'
+              }`}
+            >
+              <LayoutList className="w-3.5 h-3.5" />
+              <span>{t.collections.listView}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setProductDisplayMode('grid')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                productDisplayMode === 'grid'
+                  ? 'bg-[#111114] text-white shadow-sm'
+                  : 'text-neutral-600 hover:text-[#11114]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>{t.collections.gridView}</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <ArrowUpDown className="w-4 h-4 text-neutral-500" />
+            <select
+              value={collectionsSort}
+              onChange={(e) =>
+                setCollectionsSort(
+                  e.target.value as 'featured' | 'price-asc' | 'price-desc' | 'popular'
+                )
+              }
+              aria-label="Sort products"
+              className="text-xs sm:text-sm font-medium bg-[#F5F5F7] border border-neutral-200 rounded-full px-4 py-2 text-[#111114] focus:outline-none focus:border-[#111114] cursor-pointer"
+            >
+              <option value="featured">{t.collections.featured}</option>
+              <option value="popular">{t.collections.popular}</option>
+              <option value="price-asc">{t.collections.priceAsc}</option>
+              <option value="price-desc">{t.collections.priceDesc}</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Category Filter Pills (Reference Style: Black active pill, soft gray inactive pills) */}
+      {/* Category Filter Pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         <button
           type="button"
@@ -172,6 +302,11 @@ export const CollectionsPage: React.FC = () => {
           );
         })}
       </div>
+
+      {/* Category Design Hero Header when inspecting a specific category */}
+      {currentCatObj && (
+        <CategoryBanner category={currentCatObj} count={filteredProducts.length} />
+      )}
 
       {/* Subcategory Chips */}
       {availableSubcategories.length > 0 && (
@@ -223,97 +358,32 @@ export const CollectionsPage: React.FC = () => {
         </div>
       ) : (
         <>
-          {/* Hero Horizontal Product Carousel matching the Reference Design */}
-          <SneakerCarouselShowcase products={filteredProducts} originId="collections-carousel" />
+          <SneakerCarouselShowcase
+            products={filteredProducts}
+            originId="collections-carousel"
+          />
 
-          {/* Results Header + See All Toggle */}
           <div className="space-y-3 pt-1">
             <div className="flex items-center justify-between">
               <h2 className="font-display font-bold text-base sm:text-lg text-[#111114] tabular-nums">
-                {filteredProducts.length}{' '}
-                {isRtl ? 'نتيجة' : 'Results'}
+                {filteredProducts.length} {isRtl ? 'نتيجة' : 'Results'}
               </h2>
-              <button
-                type="button"
-                onClick={() => setShowAllGrid((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#111114] hover:text-[#DF1B33] transition-colors cursor-pointer"
-              >
-                <span>{showAllGrid ? (isRtl ? 'عرض القائمة' : 'List view') : t.home.seeAll}</span>
-                <ForwardIcon className="w-4 h-4" />
-              </button>
+              <span className="text-xs text-neutral-500">
+                {productDisplayMode === 'list' ? t.collections.listView : t.collections.gridView}
+              </span>
             </div>
 
-            {showAllGrid ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-                {filteredProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} originId="collections-grid" />
-                ))}
-              </div>
-            ) : (
-              <div className="divide-y divide-neutral-100 bg-white rounded-3xl border border-neutral-100 px-3 sm:px-5 shadow-[0_6px_24px_rgba(0,0,0,0.03)]">
-                {filteredProducts.map((product) => {
-                  const category = resolveCategoryForProduct(product, categories);
-                  const { size: defaultSize, color: defaultColor } = getDefaultCartVariant(
-                    product,
-                    category
-                  );
-
-                  return (
-                    <motion.div
-                      key={product.id}
-                      onClick={() =>
-                        navigate('product', {
-                          productId: product.id,
-                          layoutOrigin: 'collections-list',
-                        })
-                      }
-                      whileTap={{ scale: 0.99 }}
-                      className="py-3.5 flex items-center justify-between gap-4 cursor-pointer group"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <motion.div
-                          layoutId={`collections-list-bg-${product.id}`}
-                          className="w-20 h-16 sm:w-24 sm:h-18 rounded-2xl bg-[#F5F5F7] shrink-0 overflow-hidden"
-                        >
-                          <motion.div
-                            layoutId={`collections-list-img-${product.id}`}
-                            className="w-full h-full"
-                          >
-                            <SneakerImage
-                              src={product.images[0] || ''}
-                              alt={product.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                            />
-                          </motion.div>
-                        </motion.div>
-
-                        <div className="min-w-0">
-                          <motion.h3
-                            layoutId={`collections-list-title-${product.id}`}
-                            className="font-display font-bold text-sm sm:text-base text-[#111114] truncate group-hover:text-[#DF1B33] transition-colors"
-                          >
-                            {product.name}
-                          </motion.h3>
-                          <motion.p
-                            layoutId={`collections-list-price-${product.id}`}
-                            className="font-display font-bold text-sm text-neutral-700 mt-0.5 tabular-nums"
-                          >
-                            {formatPrice(product.price)}
-                          </motion.p>
-                        </div>
-                      </div>
-
-                      <QuickAddButton
-                        product={product}
-                        size={defaultSize}
-                        color={defaultColor}
-                        variant="dark"
-                      />
-                    </motion.div>
-                  );
-                })}
-              </div>
-            )}
+            <div className={gridClass}>
+              {filteredProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  originId={`collections-${productDisplayMode}`}
+                  viewMode={productDisplayMode}
+                  dense={isDense}
+                />
+              ))}
+            </div>
           </div>
         </>
       )}

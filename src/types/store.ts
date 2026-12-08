@@ -18,10 +18,16 @@ export type AdminPermissionKey =
   | 'manageCustomers'
   | 'manageCountries'
   | 'manageWebsiteSettings'
+  | 'manageMerchants'
+  | 'managePayments'
   | 'viewAnalytics'
   | 'manageAdmins';
 
 export type UserRole = 'customer' | 'admin' | 'super_admin';
+
+export type ProductDisplayMode = 'list' | 'grid';
+
+export type ProductApprovalStatus = 'approved' | 'pending' | 'rejected';
 
 export interface ProductColor {
   name: string;
@@ -86,6 +92,26 @@ export interface ProductTypeDefinition {
   isBuiltIn?: boolean;
 }
 
+export interface ProductPendingEdit {
+  name?: string;
+  subtitle?: string;
+  description?: string;
+  category?: string;
+  categoryId?: string;
+  subcategory?: string;
+  brand?: string;
+  sku?: string;
+  productType?: ProductType;
+  attributes?: ProductAttributes;
+  price?: number;
+  compareAtPrice?: number;
+  stock?: number;
+  images?: string[];
+  colors?: ProductColor[];
+  sizes?: string[];
+  submittedAt?: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -115,9 +141,20 @@ export interface Product {
   active: boolean;
   rating?: number;
   soldCount: number;
+  isDemo?: boolean;
+  merchantId?: string;
+  merchantName?: string;
+  merchantActive?: boolean;
+  approvalStatus?: ProductApprovalStatus;
+  rejectionReason?: string;
+  hasPendingEdit?: boolean;
+  pendingEdit?: ProductPendingEdit;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export type CategoryDesignVariant = 'layout_1' | 'layout_2' | 'layout_3';
+export type CategoryBackgroundMode = 'preset' | 'image' | 'color';
 
 export interface Category {
   id: string;
@@ -131,6 +168,12 @@ export interface Category {
   accentColor: string;
   productType?: ProductType;
   fieldSchema?: CategoryFieldDefinition[];
+  designVariant?: CategoryDesignVariant;
+  backgroundMode?: CategoryBackgroundMode;
+  backgroundPreset?: string;
+  backgroundValue?: string;
+  backgroundOpacity?: number;
+  backgroundBlur?: number;
   subcategories?: string[];
   sortOrder: number;
   active: boolean;
@@ -201,7 +244,26 @@ export interface Address {
   isDefault: boolean;
 }
 
-export type PaymentMethod = 'card' | 'paypal' | 'cod';
+export type PaymentMethodType = 'cod' | 'manual_transfer' | 'online';
+
+export interface PaymentMethodConfig {
+  id: string;
+  nameEn: string;
+  nameAr: string;
+  iconName: string;
+  type: PaymentMethodType;
+  accountNumber?: string;
+  instructionsEn?: string;
+  instructionsAr?: string;
+  requiresReceipt: boolean;
+  enabled: boolean;
+  sortOrder: number;
+  isBuiltIn?: boolean;
+}
+
+export type PaymentMethod = string;
+
+export type MerchantStatus = 'active' | 'suspended' | 'revoked';
 
 export interface UserProfile {
   uid: string;
@@ -214,6 +276,8 @@ export interface UserProfile {
   photoURL?: string;
   role: UserRole;
   permissions?: AdminPermissionKey[];
+  isMerchant?: boolean;
+  merchantStatus?: 'pending' | MerchantStatus;
   preferredPayment?: PaymentMethod;
   savedCardHint?: string;
   notificationsEnabled?: boolean;
@@ -228,6 +292,37 @@ export interface AdminGrant {
   displayName?: string;
   role: 'admin' | 'super_admin';
   permissions?: AdminPermissionKey[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MerchantApplication {
+  userId: string;
+  storeName: string;
+  ownerName: string;
+  phone: string;
+  address: string;
+  requestedCategoryIds: string[];
+  bio?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  rejectionReason?: string;
+  approvedCategoryIds?: string[];
+  reviewedBy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface MerchantAccount {
+  userId: string;
+  storeName: string;
+  ownerName: string;
+  phone?: string;
+  address?: string;
+  bio?: string;
+  allowedCategoryIds: string[];
+  status: MerchantStatus;
+  suspendedReason?: string;
+  approvedBy?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -252,7 +347,13 @@ export interface WishlistItem {
   createdAt?: unknown;
 }
 
-export type OrderStatus = 'Pending' | 'Confirmed' | 'Shipped' | 'Delivered' | 'Cancelled';
+export type OrderStatus =
+  | 'AwaitingConfirmation'
+  | 'Pending'
+  | 'Confirmed'
+  | 'Shipped'
+  | 'Delivered'
+  | 'Cancelled';
 
 export interface OrderItem {
   productId: string;
@@ -263,6 +364,8 @@ export interface OrderItem {
   colorHex: string;
   price: number;
   quantity: number;
+  merchantId?: string;
+  merchantName?: string;
 }
 
 export interface Order {
@@ -276,7 +379,11 @@ export interface Order {
   currencySymbol?: string;
   shippingAddress: Omit<Address, 'id' | 'label' | 'isDefault'>;
   paymentMethod: PaymentMethod;
+  paymentMethodId?: string;
   paymentSummary: string;
+  paymentReceiptUrl?: string;
+  paymentReference?: string;
+  merchantIds?: string[];
   items: OrderItem[];
   subtotal: number;
   discount: number;
@@ -286,6 +393,46 @@ export interface Order {
   status: OrderStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface MerchantOrder {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  merchantId: string;
+  customerId: string;
+  customerName: string;
+  customerPhone?: string;
+  city?: string;
+  country?: string;
+  items: OrderItem[];
+  subtotal: number;
+  currencySymbol?: string;
+  status: OrderStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface UserNotification {
+  id: string;
+  userId: string;
+  titleAr: string;
+  titleEn: string;
+  messageAr: string;
+  messageEn: string;
+  type:
+    | 'product_approved'
+    | 'product_rejected'
+    | 'edit_approved'
+    | 'edit_rejected'
+    | 'merchant_approved'
+    | 'merchant_rejected'
+    | 'merchant_suspended'
+    | 'order_update'
+    | 'info';
+  relatedId?: string;
+  read: boolean;
+  createdAt?: unknown;
 }
 
 export interface SupportTicket {
@@ -337,6 +484,7 @@ export interface StoreConfig {
   shippingFee: number;
   freeShippingThreshold: number;
   seeded: boolean;
+  demoSeeded?: boolean;
   brandNameEn?: string;
   brandNameAr?: string;
   browserTitleEn?: string;
@@ -364,6 +512,10 @@ export interface StoreConfig {
   defaultLanguage?: AppLanguage;
   allowLanguageSwitch?: boolean;
   productTypes?: ProductTypeDefinition[];
+  defaultProductView?: ProductDisplayMode;
+  gridColsMobile?: 2 | 3;
+  gridColsDesktop?: 3 | 4 | 5 | 6;
+  paymentMethods?: PaymentMethodConfig[];
   updatedAt?: unknown;
 }
 
@@ -381,6 +533,8 @@ export type AppPage =
   | 'profile'
   | 'location'
   | 'admin'
+  | 'sell'
+  | 'merchant'
   | 'auth';
 
 export type ProfileSubView =

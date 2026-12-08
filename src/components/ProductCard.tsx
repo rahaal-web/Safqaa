@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { Product } from '../types/store';
+import { Product, ProductDisplayMode } from '../types/store';
 import {
   getDefaultCartVariant,
   getMeaningfulProductColors,
@@ -15,9 +15,16 @@ import { SneakerImage } from './SneakerImage';
 interface ProductCardProps {
   product: Product;
   originId?: string;
+  viewMode?: ProductDisplayMode;
+  dense?: boolean;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'grid' }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({
+  product,
+  originId = 'grid',
+  viewMode = 'grid',
+  dense = false,
+}) => {
   const {
     navigate,
     categories,
@@ -37,7 +44,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
   const activeColor = meaningfulColors[selectedColorIdx] || defaultVariant.color;
   const defaultSize = defaultVariant.size;
   const specSummary = getVisibleSpecsForProduct(product, category, isRtl)
-    .slice(0, 2)
+    .slice(0, dense ? 1 : 2)
     .map((r) => r.value)
     .join(' · ');
 
@@ -51,6 +58,128 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
     await toggleWishlist(product.id);
   };
 
+  if (viewMode === 'list') {
+    return (
+      <motion.article
+        onClick={() =>
+          navigate('product', {
+            productId: product.id,
+            layoutOrigin: originId,
+          })
+        }
+        whileTap={{ scale: 0.992 }}
+        className="group bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-neutral-100 shadow-[0_4px_20px_rgba(0,0,0,0.035)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.07)] transition-shadow duration-200 cursor-pointer flex items-center gap-3.5 sm:gap-5"
+      >
+        {/* Thumbnail */}
+        <motion.div
+          layoutId={`${originId}-bg-${product.id}`}
+          className="w-24 h-24 sm:w-32 sm:h-28 bg-[#F5F5F7] rounded-2xl overflow-hidden shrink-0 relative flex items-center justify-center"
+        >
+          {discountPct > 0 && (
+            <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[#DF1B33] text-white text-[10px] font-bold">
+              -{discountPct}%
+            </span>
+          )}
+          <motion.div layoutId={`${originId}-img-${product.id}`} className="w-full h-full">
+            <SneakerImage
+              src={product.images[0] || ''}
+              alt={product.name}
+              fallbackLabel={product.name}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            />
+          </motion.div>
+        </motion.div>
+
+        {/* Details */}
+        <div className="flex-1 min-w-0 space-y-1">
+          <div className="flex items-start justify-between gap-2">
+            <motion.h3
+              layoutId={`${originId}-title-${product.id}`}
+              className="font-display font-bold text-sm sm:text-base text-[#111114] line-clamp-2 group-hover:text-[#DF1B33] transition-colors"
+            >
+              {product.name}
+            </motion.h3>
+            <button
+              type="button"
+              onClick={handleWishlist}
+              aria-label={
+                isWishlisted
+                  ? `Remove ${product.name} from wishlist`
+                  : `Save ${product.name} to wishlist`
+              }
+              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-neutral-100 transition-colors shrink-0 cursor-pointer"
+            >
+              <Heart
+                className={`w-4 h-4 transition-colors ${
+                  isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-neutral-600'
+                }`}
+              />
+            </button>
+          </div>
+
+          <p className="text-[11px] sm:text-xs text-neutral-500 truncate">
+            {product.brand ? `${product.brand} · ` : ''}
+            {getCategoryLabel(product.categoryId || product.category)}
+            <span aria-hidden="true"> · </span>
+            {product.stock > 0 ? `${product.stock} ${t.card.inStock}` : t.card.outOfStock}
+          </p>
+
+          {specSummary && (
+            <p className="text-[11px] font-medium text-neutral-600 truncate">{specSummary}</p>
+          )}
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="flex items-center gap-3 flex-wrap min-w-0">
+              <div className="flex items-baseline gap-2">
+                <motion.span
+                  layoutId={`${originId}-price-${product.id}`}
+                  className="font-display font-extrabold text-sm sm:text-lg text-[#111114] tabular-nums"
+                >
+                  {formatPrice(product.price)}
+                </motion.span>
+                {product.compareAtPrice && product.compareAtPrice > product.price && (
+                  <span className="text-[11px] sm:text-xs text-neutral-400 line-through tabular-nums">
+                    {formatPrice(product.compareAtPrice)}
+                  </span>
+                )}
+              </div>
+
+              {meaningfulColors.length > 0 && (
+                <div className="hidden sm:flex items-center gap-1.5">
+                  {meaningfulColors.slice(0, 4).map((col, idx) => (
+                    <button
+                      key={`${col.name}-${idx}`}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedColorIdx(idx);
+                      }}
+                      aria-label={`Select color ${col.name}`}
+                      title={col.name}
+                      className={`w-2.5 h-2.5 rounded-full transition-transform cursor-pointer ${
+                        idx === selectedColorIdx
+                          ? 'ring-2 ring-offset-1 ring-[#111114] scale-110'
+                          : 'opacity-80 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: col.hex }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <QuickAddButton
+              product={product}
+              size={defaultSize}
+              color={activeColor}
+              variant="dark"
+            />
+          </div>
+        </div>
+      </motion.article>
+    );
+  }
+
   return (
     <motion.article
       onClick={() =>
@@ -62,25 +191,33 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
       whileHover={{ y: -3 }}
       whileTap={{ scale: 0.985 }}
       transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-      className="group bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.08)] transition-shadow duration-200 cursor-pointer flex flex-col justify-between"
+      className={`group bg-white rounded-2xl sm:rounded-3xl border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.08)] transition-shadow duration-200 cursor-pointer flex flex-col justify-between ${
+        dense ? 'p-2.5 sm:p-3.5' : 'p-3.5 sm:p-5'
+      }`}
     >
       {/* Top Row: Name + Heart */}
       <div>
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-1.5">
           <div className="min-w-0">
             <motion.h3
               layoutId={`${originId}-title-${product.id}`}
-              className="font-display font-bold text-sm sm:text-base text-[#111114] truncate"
+              className={`font-display font-bold text-[#111114] truncate ${
+                dense ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
+              }`}
             >
               {product.name}
             </motion.h3>
-            <p className="text-[11px] text-neutral-500 mt-0.5 truncate">
+            <p className="text-[10px] sm:text-[11px] text-neutral-500 mt-0.5 truncate">
               {product.brand ? `${product.brand} · ` : ''}
               {getCategoryLabel(product.categoryId || product.category)}
-              <span aria-hidden="true"> · </span>
-              {product.stock > 0 ? `${product.stock} ${t.card.inStock}` : t.card.outOfStock}
+              {!dense && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  {product.stock > 0 ? `${product.stock} ${t.card.inStock}` : t.card.outOfStock}
+                </>
+              )}
             </p>
-            {specSummary && (
+            {specSummary && !dense && (
               <p className="text-[11px] font-medium text-neutral-600 mt-0.5 truncate">
                 {specSummary}
               </p>
@@ -94,20 +231,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
                 ? `Remove ${product.name} from wishlist`
                 : `Save ${product.name} to wishlist`
             }
-            className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-neutral-100 transition-colors shrink-0 cursor-pointer"
+            className={`${
+              dense ? 'w-7 h-7' : 'w-8 h-8'
+            } rounded-full flex items-center justify-center hover:bg-neutral-100 transition-colors shrink-0 cursor-pointer`}
           >
             <Heart
-              className={`w-4 h-4 transition-colors ${
+              className={`${dense ? 'w-3.5 h-3.5' : 'w-4 h-4'} transition-colors ${
                 isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-neutral-700'
               }`}
             />
           </button>
         </div>
 
-        {/* Color Swatches (only rendered when category/product supports colors) */}
+        {/* Color Swatches */}
         {meaningfulColors.length > 0 && (
-          <div className="flex items-center gap-1.5 mt-2 min-h-[12px]">
-            {meaningfulColors.slice(0, 5).map((col, idx) => (
+          <div className="flex items-center gap-1.5 mt-1.5 min-h-[10px]">
+            {meaningfulColors.slice(0, dense ? 3 : 5).map((col, idx) => (
               <button
                 key={`${col.name}-${idx}`}
                 type="button"
@@ -132,17 +271,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
       {/* Product Studio Visual */}
       <motion.div
         layoutId={`${originId}-bg-${product.id}`}
-        className="my-3 bg-[#F5F5F7] rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center relative"
+        className={`${
+          dense ? 'my-2' : 'my-3'
+        } bg-[#F5F5F7] rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center relative`}
       >
         {discountPct > 0 && (
-          <span className="absolute top-2 start-2 z-10 px-2 py-0.5 rounded-lg bg-[#DF1B33] text-white text-[10px] font-bold">
+          <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[#DF1B33] text-white text-[10px] font-bold">
             -{discountPct}%
           </span>
         )}
-        <motion.div
-          layoutId={`${originId}-img-${product.id}`}
-          className="w-full h-full"
-        >
+        <motion.div layoutId={`${originId}-img-${product.id}`} className="w-full h-full">
           <SneakerImage
             src={product.images[0] || ''}
             alt={product.name}
@@ -153,24 +291,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, originId = 'g
       </motion.div>
 
       {/* Bottom Row: Price + Quick Add (+) */}
-      <div className="flex items-end justify-between gap-2 pt-1">
-        <div>
-          <div className="flex items-baseline gap-2 flex-wrap">
+      <div className="flex items-end justify-between gap-1.5 pt-1">
+        <div className="min-w-0">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
             <motion.span
               layoutId={`${originId}-price-${product.id}`}
-              className="font-display font-extrabold text-base sm:text-lg text-[#111114] tabular-nums"
+              className={`font-display font-extrabold text-[#111114] tabular-nums ${
+                dense ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
+              }`}
             >
               {formatPrice(product.price)}
             </motion.span>
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
-              <span className="text-xs text-neutral-400 line-through tabular-nums">
+            {product.compareAtPrice && product.compareAtPrice > product.price && !dense && (
+              <span className="text-[11px] text-neutral-400 line-through tabular-nums">
                 {formatPrice(product.compareAtPrice)}
               </span>
             )}
           </div>
-          <span className="text-[11px] text-neutral-400 block leading-none mt-0.5">
-            {t.card.price}
-          </span>
+          {!dense && (
+            <span className="text-[10px] sm:text-[11px] text-neutral-400 block leading-none mt-0.5">
+              {t.card.price}
+            </span>
+          )}
         </div>
 
         <QuickAddButton

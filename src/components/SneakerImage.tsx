@@ -14,6 +14,52 @@ const VISUAL_PRESETS: Record<
   string,
   { bg: string; accent: string; badge: string; icon: React.ReactNode }
 > = {
+  'shoes/trail': {
+    bg: 'from-[#DCFCE7] via-[#BBF7D0] to-[#22C55E]/30',
+    accent: '#15803D',
+    badge: 'TRAIL GRIP',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M12 58C16 44 26 34 38 30L50 22L60 32C68 38 78 40 84 46C86 50 84 58 78 60H18C12 60 10 60 12 58Z" fill="#14532D" />
+        <path d="M14 60H80L76 66H16L14 60Z" fill="#22C55E" />
+        <path d="M36 42L52 46" stroke="#BBF7D0" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  'shoes/leather': {
+    bg: 'from-[#F5F5F4] via-[#E7E5E4] to-[#A8A29E]/30',
+    accent: '#292524',
+    badge: 'FULL GRAIN',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M12 58C16 45 26 36 38 34L48 26L58 35C66 40 76 42 82 48C84 52 82 58 76 60H18C12 60 10 59 12 58Z" fill="#44403C" />
+        <path d="M14 60H80L78 65H16L14 60Z" fill="#FAFAF9" stroke="#78716C" strokeWidth="1.5" />
+      </svg>
+    ),
+  },
+  'shoes/basketball': {
+    bg: 'from-[#FEE2E2] via-[#FECACA] to-[#EF4444]/30',
+    accent: '#991B1B',
+    badge: 'COURT PRO',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M14 60C16 42 26 28 38 24L48 18L60 30C68 38 78 42 82 48C84 52 82 60 76 62H18C14 62 12 61 14 60Z" fill="#18181B" />
+        <path d="M16 62H80L78 68H18L16 62Z" fill="#DF1B33" />
+        <path d="M34 32L52 44" stroke="#DF1B33" strokeWidth="3.5" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  'shoes/slides': {
+    bg: 'from-[#E0F2FE] via-[#BAE6FD] to-[#38BDF8]/30',
+    accent: '#0369A1',
+    badge: 'RECOVERY FOAM',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="14" y="50" width="68" height="16" rx="8" fill="#0F172A" />
+        <path d="M28 50C28 36 42 32 58 34C66 36 68 44 68 50H28Z" fill="#38BDF8" />
+      </svg>
+    ),
+  },
   'supermarket/coffee': {
     bg: 'from-[#FEF3C7] via-[#FDE68A] to-[#F59E0B]/30',
     accent: '#92400E',
@@ -45,7 +91,7 @@ const VISUAL_PRESETS: Record<
   'supermarket/dates': {
     bg: 'from-[#FFEDD5] via-[#FED7AA] to-[#FB923C]/30',
     accent: '#9A3412',
-    badge: 'ORGANIC 1KG',
+    badge: 'SIWA DATES 1KG',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
         <rect x="18" y="32" width="60" height="44" rx="10" fill="#B45309" />
@@ -70,6 +116,80 @@ const VISUAL_PRESETS: Record<
       </svg>
     ),
   },
+  'supermarket/honey': {
+    bg: 'from-[#FEF9C3] via-[#FDE047] to-[#EAB308]/30',
+    accent: '#854D0E',
+    badge: 'RAW HONEY 500G',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="34" y="18" width="28" height="10" rx="3" fill="#713F12" />
+        <rect x="26" y="28" width="44" height="52" rx="14" fill="#EAB308" />
+        <rect x="33" y="44" width="30" height="20" rx="4" fill="#FEFCE8" />
+        <circle cx="48" cy="54" r="5" fill="#CA8A04" />
+      </svg>
+    ),
+  },
+  'supermarket/rice': {
+    bg: 'from-[#F0FDF4] via-[#DCFCE7] to-[#22C55E]/25',
+    accent: '#166534',
+    badge: 'BASMATI 5KG',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="24" y="18" width="48" height="62" rx="10" fill="#15803D" />
+        <rect x="30" y="34" width="36" height="28" rx="6" fill="#F0FDF4" />
+        <circle cx="48" cy="48" r="7" fill="#22C55E" />
+      </svg>
+    ),
+  },
+  'supermarket/tea': {
+    bg: 'from-[#FEE2E2] via-[#FECACA] to-[#DC2626]/25',
+    accent: '#991B1B',
+    badge: '100 TEA BAGS',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="22" y="28" width="52" height="48" rx="8" fill="#B91C1C" />
+        <rect x="30" y="38" width="36" height="26" rx="4" fill="#FEF2F2" />
+        <circle cx="48" cy="51" r="6" fill="#16A34A" />
+      </svg>
+    ),
+  },
+  'supermarket/cheese': {
+    bg: 'from-[#FEF3C7] via-[#FDE68A] to-[#F59E0B]/25',
+    accent: '#B45309',
+    badge: 'CHEDDAR 500G',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M18 62L48 24L78 46V68H18V62Z" fill="#F59E0B" />
+        <circle cx="42" cy="54" r="5" fill="#FEF3C7" />
+        <circle cx="58" cy="58" r="4" fill="#FEF3C7" />
+        <circle cx="52" cy="44" r="3" fill="#FEF3C7" />
+      </svg>
+    ),
+  },
+  'supermarket/pasta': {
+    bg: 'from-[#FFF7ED] via-[#FED7AA] to-[#EA580C]/25',
+    accent: '#9A3412',
+    badge: 'DURUM 400G',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="28" y="16" width="40" height="64" rx="8" fill="#C2410C" />
+        <rect x="34" y="28" width="28" height="36" rx="4" fill="#FFF7ED" />
+        <path d="M40 32V60M48 32V60M56 32V60" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  'supermarket/nuts': {
+    bg: 'from-[#F5F5F4] via-[#E7E5E4] to-[#A8A29E]/35',
+    accent: '#57534E',
+    badge: 'ROASTED 250G',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="24" y="22" width="48" height="56" rx="14" fill="#78350F" />
+        <ellipse cx="42" cy="48" rx="7" ry="10" fill="#FDE68A" />
+        <ellipse cx="55" cy="52" rx="7" ry="10" fill="#D97706" />
+      </svg>
+    ),
+  },
   'clothing/hoodie': {
     bg: 'from-[#EDE9FE] via-[#DDD6FE] to-[#A78BFA]/30',
     accent: '#5B21B6',
@@ -85,7 +205,7 @@ const VISUAL_PRESETS: Record<
   'clothing/shirt': {
     bg: 'from-[#F5F5F4] via-[#E7E5E4] to-[#D6D3D1]',
     accent: '#44403C',
-    badge: 'ITALIAN LINEN',
+    badge: 'EGYPTIAN LINEN',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
         <path d="M34 20L48 28L62 20L76 34L70 50L64 46V78H32V46L26 50L20 34L34 20Z" fill="#FAFAF9" stroke="#78716C" strokeWidth="2" />
@@ -120,6 +240,50 @@ const VISUAL_PRESETS: Record<
       </svg>
     ),
   },
+  'clothing/jeans': {
+    bg: 'from-[#EFF6FF] via-[#DBEAFE] to-[#3B82F6]/25',
+    accent: '#1E3A8A',
+    badge: 'STRETCH DENIM',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M28 18H68L72 80H54L48 44L42 80H24L28 18Z" fill="#1E3A8A" />
+        <path d="M28 28H68" stroke="#93C5FD" strokeWidth="2" />
+      </svg>
+    ),
+  },
+  'clothing/abaya': {
+    bg: 'from-[#FCE7F3] via-[#FBCFE8] to-[#DB2777]/25',
+    accent: '#831843',
+    badge: 'CREPE SILK',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M38 18H58L74 78H22L38 18Z" fill="#500724" />
+        <path d="M48 18V78" stroke="#F472B6" strokeWidth="2" />
+      </svg>
+    ),
+  },
+  'clothing/polo': {
+    bg: 'from-[#ECFDF5] via-[#D1FAE5] to-[#10B981]/25',
+    accent: '#065F46',
+    badge: 'PIQUE COTTON',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M34 22L48 30L62 22L74 34L68 48L62 44V76H34V44L28 48L22 34L34 22Z" fill="#065F46" />
+        <path d="M48 30V44" stroke="#A7F3D0" strokeWidth="2.5" />
+      </svg>
+    ),
+  },
+  'clothing/kids': {
+    bg: 'from-[#FEF3C7] via-[#FDE68A] to-[#F59E0B]/25',
+    accent: '#B45309',
+    badge: 'KIDS SET',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M34 20H62L72 34L66 44L60 40V60H36V40L30 44L24 34L34 20Z" fill="#F59E0B" />
+        <rect x="34" y="62" width="28" height="18" rx="3" fill="#1E293B" />
+      </svg>
+    ),
+  },
   'electronics/smartphone': {
     bg: 'from-[#DBEAFE] via-[#EFF6FF] to-[#3B82F6]/30',
     accent: '#1D4ED8',
@@ -130,9 +294,6 @@ const VISUAL_PRESETS: Record<
         <rect x="33" y="16" width="30" height="64" rx="5" fill="#1D4ED8" />
         <circle cx="48" cy="21" r="2" fill="#0F172A" />
         <path d="M35 60C42 48 54 44 63 36V76C63 78.2 61.2 80 59 80H37C34.8 80 33 78.2 33 76V60H35Z" fill="#3B82F6" fillOpacity="0.6" />
-        <rect x="37" y="25" width="12" height="16" rx="3" fill="#0F172A" fillOpacity="0.45" />
-        <circle cx="41" cy="30" r="2.2" fill="#93C5FD" />
-        <circle cx="41" cy="36" r="2.2" fill="#93C5FD" />
       </svg>
     ),
   },
@@ -176,6 +337,53 @@ const VISUAL_PRESETS: Record<
       </svg>
     ),
   },
+  'electronics/laptop': {
+    bg: 'from-[#F8FAFC] via-[#E2E8F0] to-[#64748B]/25',
+    accent: '#0F172A',
+    badge: 'ULTRA 14" M-SERIES',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="18" y="22" width="60" height="40" rx="5" fill="#0F172A" />
+        <rect x="22" y="26" width="52" height="32" rx="3" fill="#38BDF8" fillOpacity="0.35" />
+        <rect x="10" y="64" width="76" height="8" rx="4" fill="#475569" />
+      </svg>
+    ),
+  },
+  'electronics/tablet': {
+    bg: 'from-[#F0F9FF] via-[#BAE6FD] to-[#0284C7]/25',
+    accent: '#075985',
+    badge: 'PRO PAD 11"',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="22" y="14" width="52" height="68" rx="7" fill="#0F172A" />
+        <rect x="26" y="18" width="44" height="60" rx="4" fill="#0284C7" />
+        <path d="M36 52L62 32" stroke="#BAE6FD" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  'electronics/powerbank': {
+    bg: 'from-[#ECFDF5] via-[#A7F3D0] to-[#10B981]/25',
+    accent: '#047857',
+    badge: '20000MAH PD 65W',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="28" y="16" width="40" height="64" rx="10" fill="#1E293B" />
+        <path d="M50 32L42 48H50L46 64L56 46H48L50 32Z" fill="#10B981" />
+      </svg>
+    ),
+  },
+  'electronics/speaker': {
+    bg: 'from-[#FEE2E2] via-[#FECACA] to-[#DF1B33]/25',
+    accent: '#991B1B',
+    badge: '360 HI-FI SOUND',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="26" y="14" width="44" height="68" rx="14" fill="#18181B" />
+        <circle cx="48" cy="36" r="9" fill="#3F3F46" />
+        <circle cx="48" cy="60" r="13" fill="#DF1B33" />
+      </svg>
+    ),
+  },
   'home/espresso': {
     bg: 'from-[#FEF3C7] via-[#FDE68A] to-[#D97706]/30',
     accent: '#B45309',
@@ -198,6 +406,53 @@ const VISUAL_PRESETS: Record<
         <path d="M24 44C24 28 34 18 48 18C62 18 72 28 72 44H24Z" fill="#D97706" />
         <rect x="45" y="44" width="6" height="28" fill="#78350F" />
         <rect x="34" y="72" width="28" height="6" rx="3" fill="#451A03" />
+      </svg>
+    ),
+  },
+  'home/airfryer': {
+    bg: 'from-[#F1F5F9] via-[#E2E8F0] to-[#475569]/25',
+    accent: '#1E293B',
+    badge: 'AIR FRYER 6.5L',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="26" y="16" width="44" height="64" rx="14" fill="#0F172A" />
+        <rect x="32" y="46" width="32" height="24" rx="6" fill="#334155" />
+        <circle cx="48" cy="30" r="6" fill="#38BDF8" />
+      </svg>
+    ),
+  },
+  'home/blender': {
+    bg: 'from-[#ECFCCB] via-[#D9F99D] to-[#65A30D]/25',
+    accent: '#3F6212',
+    badge: '1200W PRO',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M32 20H64L58 56H38L32 20Z" fill="#84CC16" fillOpacity="0.45" stroke="#3F6212" strokeWidth="2.5" />
+        <rect x="34" y="56" width="28" height="22" rx="6" fill="#27272A" />
+      </svg>
+    ),
+  },
+  'home/cookware': {
+    bg: 'from-[#FEE2E2] via-[#FECACA] to-[#B91C1C]/20',
+    accent: '#991B1B',
+    badge: 'GRANITE 10-PC',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="22" y="40" width="52" height="30" rx="8" fill="#3F3F46" />
+        <path d="M28 40C28 32 68 32 68 40H28Z" fill="#71717A" />
+        <rect x="42" y="28" width="12" height="5" rx="2" fill="#18181B" />
+      </svg>
+    ),
+  },
+  'home/bedding': {
+    bg: 'from-[#E0F2FE] via-[#BAE6FD] to-[#0284C7]/20',
+    accent: '#0369A1',
+    badge: 'EGYPTIAN COTTON',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="16" y="42" width="64" height="26" rx="6" fill="#0284C7" />
+        <rect x="22" y="28" width="24" height="14" rx="5" fill="#F0F9FF" />
+        <rect x="50" y="28" width="24" height="14" rx="5" fill="#F0F9FF" />
       </svg>
     ),
   },
@@ -225,6 +480,42 @@ const VISUAL_PRESETS: Record<
       </svg>
     ),
   },
+  'beauty/hair': {
+    bg: 'from-[#EDE9FE] via-[#DDD6FE] to-[#8B5CF6]/25',
+    accent: '#5B21B6',
+    badge: 'ARGAN REPAIR',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="42" y="14" width="12" height="10" rx="3" fill="#4C1D95" />
+        <rect x="30" y="24" width="36" height="56" rx="12" fill="#7C3AED" />
+        <rect x="36" y="40" width="24" height="22" rx="4" fill="#F5F3FF" />
+      </svg>
+    ),
+  },
+  'beauty/sunscreen': {
+    bg: 'from-[#FEF3C7] via-[#FDE68A] to-[#F59E0B]/30',
+    accent: '#B45309',
+    badge: 'SPF 50+ GEL',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <path d="M32 20H64L58 72H38L32 20Z" fill="#F59E0B" />
+        <rect x="40" y="72" width="16" height="8" rx="3" fill="#FFFFFF" />
+        <circle cx="48" cy="42" r="8" fill="#FEF3C7" />
+      </svg>
+    ),
+  },
+  'beauty/oud': {
+    bg: 'from-[#FEF3C7] via-[#F59E0B]/30 to-[#78350F]/30',
+    accent: '#78350F',
+    badge: 'ROYAL OUD',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <polygon points="48,14 60,26 48,32 36,26" fill="#D97706" />
+        <polygon points="28,36 68,36 74,78 22,78" fill="#451A03" />
+        <rect x="36" y="48" width="24" height="18" rx="3" fill="#FDE68A" />
+      </svg>
+    ),
+  },
   'accessories/watch': {
     bg: 'from-[#F4F4F5] via-[#E4E4E7] to-[#A1A1AA]/30',
     accent: '#18181B',
@@ -246,6 +537,30 @@ const VISUAL_PRESETS: Record<
         <rect x="20" y="30" width="56" height="42" rx="12" fill="#18181B" />
         <path d="M24 44H72" stroke="#DF1B33" strokeWidth="3" />
         <rect x="40" y="38" width="16" height="10" rx="3" fill="#3F3F46" />
+      </svg>
+    ),
+  },
+  'accessories/sunglasses': {
+    bg: 'from-[#FEF3C7] via-[#FDE68A] to-[#D97706]/25',
+    accent: '#92400E',
+    badge: 'POLARIZED UV400',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="14" y="36" width="28" height="22" rx="8" fill="#18181B" />
+        <rect x="54" y="36" width="28" height="22" rx="8" fill="#18181B" />
+        <path d="M42 44H54" stroke="#18181B" strokeWidth="4" />
+      </svg>
+    ),
+  },
+  'accessories/wallet': {
+    bg: 'from-[#FFEDD5] via-[#FED7AA] to-[#9A3412]/25',
+    accent: '#7C2D12',
+    badge: 'GENUINE LEATHER',
+    icon: (
+      <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
+        <rect x="18" y="28" width="60" height="42" rx="10" fill="#7C2D12" />
+        <rect x="52" y="42" width="28" height="14" rx="4" fill="#B45309" />
+        <circle cx="62" cy="49" r="3" fill="#FEF3C7" />
       </svg>
     ),
   },

@@ -19,13 +19,14 @@ import {
 } from 'firebase/auth';
 import {
   DEFAULT_HOME_SECTIONS,
+  DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
   LAUNCH_CATEGORIES,
   LAUNCH_COUNTRIES,
   LAUNCH_OFFERS,
   LAUNCH_PRODUCTS,
 } from '../data/catalogSeed';
-import { auth, BOOTSTRAPPED_ADMIN_EMAIL, googleProvider } from '../lib/firebase';
+import { auth, googleProvider, isBootstrappedAdminEmail } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
   cancelPendingOrder,
@@ -33,13 +34,17 @@ import {
   createOrderWithStockUpdate,
   fetchCategories,
   fetchCountries,
+  fetchMyMerchantAccount,
+  fetchMyMerchantApplication,
   fetchOffers,
   fetchProducts,
   fetchStoreConfig,
   fetchUserCart,
+  fetchUserNotifications,
   fetchUserOrders,
   fetchUserWishlist,
   getAdminAccess,
+  markNotificationRead,
   removeCartItem,
   resolveStoreAssetUrl,
   saveCartItem,
@@ -63,14 +68,19 @@ import {
   CartItem,
   Category,
   CountrySetting,
+  MerchantAccount,
+  MerchantApplication,
   Offer,
   Order,
+  OrderStatus,
   PaymentMethod,
   Product,
   ProductColor,
+  ProductDisplayMode,
   ProfileSubView,
   SneakerCategory,
   StoreConfig,
+  UserNotification,
   UserProfile,
 } from '../types/store';
 
@@ -104,6 +114,7 @@ interface NavSnapshot {
   searchMaxPrice: number;
   searchSortBy: SearchSort;
   profileSubView: ProfileSubView;
+  adminTab: string | null;
   scrollY: number;
 }
 
@@ -114,6 +125,7 @@ interface NavigateOptions {
   subcategory?: string;
   search?: string;
   profileSubView?: ProfileSubView;
+  adminTab?: string | null;
   replace?: boolean;
   layoutOrigin?: string;
 }
@@ -125,7 +137,7 @@ interface StoreContextValue {
   isRtl: boolean;
   t: TranslationBundle;
 
-  // Navigation & Filter Persistence
+  // Navigation, History Overlay Stack & Filter Persistence
   currentPage: AppPage;
   selectedProductId: string | null;
   selectedOfferId: string | null;
@@ -140,6 +152,10 @@ interface StoreContextValue {
   searchMaxPrice: number;
   searchSortBy: SearchSort;
   profileSubView: ProfileSubView;
+  adminTab: string | null;
+  setAdminTab: (tab: string | null, opts?: { replace?: boolean }) => void;
+  openHistoryOverlay: (id: string, onClose: () => void) => void;
+  closeHistoryOverlay: (id: string) => void;
   navigate: (page: AppPage, opts?: NavigateOptions) => void;
   selectDepartment: (
     categoryId: 'All' | SneakerCategory,
@@ -156,7 +172,11 @@ interface StoreContextValue {
   setProfileSubView: (view: ProfileSubView) => void;
   goBack: () => void;
 
-  // Auth, Profile & RBAC
+  // Display View Preference
+  productDisplayMode: ProductDisplayMode;
+  setProductDisplayMode: (mode: ProductDisplayMode) => void;
+
+  // Auth, Profile, Merchant & RBAC
   authReady: boolean;
   profileReady: boolean;
   user: User | null;
@@ -166,6 +186,13 @@ interface StoreContextValue {
   isSuperAdmin: boolean;
   adminPermissions: AdminPermissionKey[];
   hasPermission: (perm: AdminPermissionKey) => boolean;
+  merchantAccount: MerchantAccount | null;
+  merchantApplication: MerchantApplication | null;
+  isActiveMerchant: boolean;
+  userNotifications: UserNotification[];
+  unreadNotificationsCount: number;
+  refreshMerchantState: () => Promise<void>;
+  markUserNotificationRead: (notifId: string) => Promise<void>;
   authLoading: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
@@ -222,6 +249,7 @@ interface StoreContextValue {
   catalogLoading: boolean;
   catalogError: string | null;
   catalogSeeded: boolean;
+  allProducts: Product[];
   products: Product[];
   offers: Offer[];
   storeConfig: StoreConfig;
@@ -251,7 +279,11 @@ interface StoreContextValue {
   placeOrder: (params: {
     shippingAddress: Omit<Address, 'id' | 'label' | 'isDefault'>;
     paymentMethod: PaymentMethod;
+    paymentMethodId?: string;
     paymentSummary: string;
+    paymentReceiptUrl?: string;
+    paymentReference?: string;
+    initialStatus?: OrderStatus;
     promoCode?: string;
   }) => Promise<Order>;
   cancelOrder: (orderId: string) => Promise<void>;
@@ -271,6 +303,7 @@ const LANG_STORAGE_KEY = 'safqa_lang_v1';
 const COUNTRY_STORAGE_KEY = 'safqa_country_v1';
 const ZONE_STORAGE_KEY = 'safqa_zone_v1';
 const PENDING_PHONE_KEY = 'safqa_pending_phone_v1';
+const DISPLAY_MODE_KEY = 'safqa_display_mode_v1';
 
 const VALID_PAGES: AppPage[] = [
   'splash',
@@ -286,13 +319,16 @@ const VALID_PAGES: AppPage[] = [
   'profile',
   'location',
   'admin',
+  'sell',
+  'merchant',
   'auth',
 ];
 
 const DEFAULT_CONFIG: StoreConfig = {
-  shippingFee: 20,
-  freeShippingThreshold: 350,
+  shippingFee: 65,
+  freeShippingThreshold: 1500,
   seeded: false,
+  demoSeeded: false,
   brandNameEn: 'Safqa',
   brandNameAr: 'صفقة',
   browserTitleEn: 'Safqa - Shop Everything You Need',
@@ -322,6 +358,10 @@ const DEFAULT_CONFIG: StoreConfig = {
   defaultLanguage: 'ar',
   allowLanguageSwitch: true,
   productTypes: DEFAULT_PRODUCT_TYPES,
+  defaultProductView: 'list',
+  gridColsMobile: 2,
+  gridColsDesktop: 4,
+  paymentMethods: DEFAULT_PAYMENT_METHODS,
 };
 
 const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
@@ -339,15 +379,28 @@ function parseInitialUrl(): Partial<NavSnapshot> {
         subcategory: params.get('sub') || 'All',
         searchQuery: params.get('q') || '',
         profileSubView: (params.get('view') as ProfileSubView) || 'menu',
+        adminTab: params.get('tab') || null,
       };
     }
   } catch {
     // ignore URL parse errors
   }
-  return { page: 'splash' };
+  return { page: 'splash', adminTab: null };
 }
 
-function buildUrlForSnapshot(snap: Pick<NavSnapshot, 'page' | 'productId' | 'offerId' | 'category' | 'subcategory' | 'searchQuery' | 'profileSubView'>): string {
+function buildUrlForSnapshot(
+  snap: Pick<
+    NavSnapshot,
+    | 'page'
+    | 'productId'
+    | 'offerId'
+    | 'category'
+    | 'subcategory'
+    | 'searchQuery'
+    | 'profileSubView'
+    | 'adminTab'
+  >
+): string {
   const url = new URL(window.location.href);
   url.search = '';
   if (snap.page && snap.page !== 'splash') {
@@ -369,6 +422,9 @@ function buildUrlForSnapshot(snap: Pick<NavSnapshot, 'page' | 'productId' | 'off
     }
     if (snap.page === 'profile' && snap.profileSubView && snap.profileSubView !== 'menu') {
       url.searchParams.set('view', snap.profileSubView);
+    }
+    if (snap.page === 'admin' && snap.adminTab) {
+      url.searchParams.set('tab', snap.adminTab);
     }
   }
   return `${url.pathname}${url.search}${url.hash}`;
@@ -405,6 +461,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   })());
 
+  const hasSavedDisplayModeRef = useRef<boolean>((() => {
+    try {
+      const saved = localStorage.getItem(DISPLAY_MODE_KEY);
+      return saved === 'list' || saved === 'grid';
+    } catch {
+      return false;
+    }
+  })());
+
   const allowLanguageSwitchRef = useRef<boolean>(true);
 
   const [lang, setLangState] = useState<AppLanguage>(() => {
@@ -423,6 +488,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     hasSavedLangRef.current = true;
     try {
       localStorage.setItem(LANG_STORAGE_KEY, nextLang);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const [productDisplayMode, setProductDisplayModeState] = useState<ProductDisplayMode>(() => {
+    try {
+      const saved = localStorage.getItem(DISPLAY_MODE_KEY);
+      if (saved === 'list' || saved === 'grid') return saved;
+      return 'list';
+    } catch {
+      return 'list';
+    }
+  });
+
+  const setProductDisplayMode = useCallback((mode: ProductDisplayMode) => {
+    setProductDisplayModeState(mode);
+    hasSavedDisplayModeRef.current = true;
+    try {
+      localStorage.setItem(DISPLAY_MODE_KEY, mode);
     } catch {
       // ignore storage errors
     }
@@ -451,19 +536,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [searchQuery, setSearchQuery] = useState(initialUrl.searchQuery || '');
   const [searchCategory, setSearchCategory] = useState<string>('All');
   const [searchSizeFilter, setSearchSizeFilter] = useState<string>('All');
-  const [searchMaxPrice, setSearchMaxPrice] = useState<number>(500);
+  const [searchMaxPrice, setSearchMaxPrice] = useState<number>(25000);
   const [searchSortBy, setSearchSortBy] = useState<SearchSort>('relevance');
-  const [profileSubView, setProfileSubView] = useState<ProfileSubView>(
+  const [profileSubView, setProfileSubViewState] = useState<ProfileSubView>(
     initialUrl.profileSubView || 'menu'
   );
+  const [adminTab, setAdminTabState] = useState<string | null>(
+    initialUrl.adminTab || null
+  );
 
-  // History management refs
+  // History management refs (including modal/sheet/drawer stack)
   const snapshotsRef = useRef<Record<number, NavSnapshot>>({});
   const currentNavKeyRef = useRef<number>(0);
   const navKeyCounterRef = useRef<number>(1);
   const inAppDepthRef = useRef<number>(0);
+  const overlayStackRef = useRef<Array<{ id: string; onClose: () => void }>>([]);
+  const closingProgrammaticallyRef = useRef<number>(0);
 
-  // Auth & RBAC state
+  // Auth, Merchant & RBAC state
   const [authReady, setAuthReady] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -471,17 +561,33 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [adminPermissions, setAdminPermissions] = useState<AdminPermissionKey[]>([]);
+  const [merchantAccount, setMerchantAccount] = useState<MerchantAccount | null>(null);
+  const [merchantApplication, setMerchantApplication] =
+    useState<MerchantApplication | null>(null);
+  const [userNotifications, setUserNotifications] = useState<UserNotification[]>([]);
   const [authLoading, setAuthLoading] = useState(false);
 
   // Catalog, Categories, Countries & Config
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogSeeded, setCatalogSeeded] = useState(false);
-  const [products, setProducts] = useState<Product[]>(LAUNCH_PRODUCTS);
+  const [allProducts, setAllProducts] = useState<Product[]>(LAUNCH_PRODUCTS);
   const [categories, setCategories] = useState<Category[]>(LAUNCH_CATEGORIES);
   const [countries, setCountries] = useState<CountrySetting[]>(LAUNCH_COUNTRIES);
   const [offers, setOffers] = useState<Offer[]>(LAUNCH_OFFERS);
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(DEFAULT_CONFIG);
+
+  const products = useMemo(
+    () =>
+      allProducts.filter((p) => {
+        if (p.active === false) return false;
+        if (p.status === 'draft') return false;
+        if (p.approvalStatus === 'pending' || p.approvalStatus === 'rejected') return false;
+        if (p.merchantActive === false) return false;
+        return true;
+      }),
+    [allProducts]
+  );
 
   const [selectedCountryCode, setSelectedCountryCode] = useState<string>(() => {
     try {
@@ -536,7 +642,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => clearTimeout(timer);
   }, [cartToast]);
 
-  // Keep snapshot ref synced with latest state for popstate / scroll restoration
   const currentSnapshotObj = useMemo<NavSnapshot>(
     () => ({
       page: currentPage,
@@ -551,9 +656,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       searchMaxPrice,
       searchSortBy,
       profileSubView,
+      adminTab,
       scrollY: typeof window !== 'undefined' ? window.scrollY : 0,
     }),
     [
+      adminTab,
       collectionsSort,
       currentPage,
       profileSubView,
@@ -572,7 +679,44 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const latestSnapRef = useRef<NavSnapshot>(currentSnapshotObj);
   latestSnapRef.current = currentSnapshotObj;
 
-  // Initialize browser history state & popstate listener
+  const openHistoryOverlay = useCallback((id: string, onClose: () => void) => {
+    const existingIdx = overlayStackRef.current.findIndex((o) => o.id === id);
+    if (existingIdx !== -1) {
+      overlayStackRef.current[existingIdx].onClose = onClose;
+      return;
+    }
+    overlayStackRef.current.push({ id, onClose });
+    inAppDepthRef.current += 1;
+    try {
+      window.history.pushState(
+        {
+          navKey: currentNavKeyRef.current,
+          page: latestSnapRef.current.page,
+          overlayId: id,
+        },
+        '',
+        window.location.href
+      );
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const closeHistoryOverlay = useCallback((id: string) => {
+    const idx = overlayStackRef.current.findIndex((o) => o.id === id);
+    if (idx === -1) return;
+    overlayStackRef.current.splice(idx, 1);
+    const currentState = window.history.state as { overlayId?: string } | null;
+    if (currentState?.overlayId === id) {
+      closingProgrammaticallyRef.current += 1;
+      try {
+        window.history.back();
+      } catch {
+        closingProgrammaticallyRef.current = Math.max(0, closingProgrammaticallyRef.current - 1);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const initialSnap: NavSnapshot = {
       ...latestSnapRef.current,
@@ -590,6 +734,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const onPopState = (event: PopStateEvent) => {
+      if (closingProgrammaticallyRef.current > 0) {
+        closingProgrammaticallyRef.current -= 1;
+        inAppDepthRef.current = Math.max(0, inAppDepthRef.current - 1);
+        return;
+      }
+
+      if (overlayStackRef.current.length > 0) {
+        const top = overlayStackRef.current.pop();
+        inAppDepthRef.current = Math.max(0, inAppDepthRef.current - 1);
+        if (top) {
+          top.onClose();
+        }
+        return;
+      }
+
       const navKey = typeof event.state?.navKey === 'number' ? event.state.navKey : null;
       const saved = navKey !== null ? snapshotsRef.current[navKey] : undefined;
       inAppDepthRef.current = Math.max(0, inAppDepthRef.current - 1);
@@ -607,7 +766,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setSearchSizeFilter(saved.searchSizeFilter);
         setSearchMaxPrice(saved.searchMaxPrice);
         setSearchSortBy(saved.searchSortBy);
-        setProfileSubView(saved.profileSubView);
+        setProfileSubViewState(saved.profileSubView);
+        setAdminTabState(saved.adminTab ?? null);
 
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -623,7 +783,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (parsed.category !== undefined) setSelectedCategory(parsed.category);
         if (parsed.subcategory !== undefined) setSelectedSubcategory(parsed.subcategory);
         if (parsed.searchQuery !== undefined) setSearchQuery(parsed.searchQuery);
-        if (parsed.profileSubView !== undefined) setProfileSubView(parsed.profileSubView);
+        if (parsed.profileSubView !== undefined) setProfileSubViewState(parsed.profileSubView);
+        setAdminTabState(parsed.adminTab ?? null);
         requestAnimationFrame(() => {
           window.scrollTo({ top: 0, behavior: 'auto' });
         });
@@ -648,6 +809,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         targetPage = 'auth';
       }
     }
+
+    // Clear any open overlays cleanly when navigating pages
+    overlayStackRef.current = [];
+    setCategoriesSheetOpen(false);
 
     const outgoingSnap: NavSnapshot = {
       ...latestSnapRef.current,
@@ -675,6 +840,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         : targetPage === 'profile'
         ? 'menu'
         : latestSnapRef.current.profileSubView;
+    const nextAdminTab =
+      opts?.adminTab !== undefined
+        ? opts.adminTab
+        : targetPage === 'admin'
+        ? null
+        : latestSnapRef.current.adminTab;
 
     if (opts?.productId !== undefined) setSelectedProductId(opts.productId);
     if (opts?.offerId !== undefined) setSelectedOfferId(opts.offerId);
@@ -686,9 +857,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     if (opts?.search !== undefined) setSearchQuery(opts.search);
     if (opts?.profileSubView !== undefined) {
-      setProfileSubView(opts.profileSubView);
+      setProfileSubViewState(opts.profileSubView);
     } else if (targetPage === 'profile') {
-      setProfileSubView('menu');
+      setProfileSubViewState('menu');
+    }
+    if (opts?.adminTab !== undefined) {
+      setAdminTabState(opts.adminTab);
+    } else if (targetPage === 'admin') {
+      setAdminTabState(null);
     }
 
     const nextSnap: NavSnapshot = {
@@ -700,6 +876,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       subcategory: nextSubcategory,
       searchQuery: nextSearch,
       profileSubView: nextProfileSub,
+      adminTab: nextAdminTab,
       scrollY: 0,
     };
 
@@ -707,7 +884,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (opts?.replace || outgoingSnap.page === 'splash') {
       snapshotsRef.current[currentNavKeyRef.current] = nextSnap;
       try {
-        window.history.replaceState({ navKey: currentNavKeyRef.current, page: targetPage }, '', nextUrl);
+        window.history.replaceState(
+          { navKey: currentNavKeyRef.current, page: targetPage },
+          '',
+          nextUrl
+        );
       } catch {
         // ignore
       }
@@ -735,6 +916,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
+  const setProfileSubView = useCallback(
+    (view: ProfileSubView) => {
+      if (latestSnapRef.current.page === 'profile' && latestSnapRef.current.profileSubView !== view) {
+        navigate('profile', { profileSubView: view });
+      } else {
+        setProfileSubViewState(view);
+      }
+    },
+    [navigate]
+  );
+
+  const setAdminTab = useCallback(
+    (tab: string | null, opts?: { replace?: boolean }) => {
+      if (latestSnapRef.current.page === 'admin') {
+        if (latestSnapRef.current.adminTab === tab) return;
+        navigate('admin', { adminTab: tab, replace: opts?.replace });
+      } else {
+        setAdminTabState(tab);
+      }
+    },
+    [navigate]
+  );
+
   const selectDepartment = useCallback(
     (
       categoryId: 'All' | SneakerCategory,
@@ -753,6 +957,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const goBack = useCallback(() => {
+    if (overlayStackRef.current.length > 0 && inAppDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
+
     const gate = authGateRef.current;
     if (gate.ready && (!gate.loggedIn || gate.needsRegion)) {
       if (latestSnapRef.current.page !== 'splash') {
@@ -766,8 +975,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
 
-    // Fallback when entered directly via deep link with no in-app history
     const page = latestSnapRef.current.page;
+    if (page === 'admin' && latestSnapRef.current.adminTab) {
+      navigate('admin', { adminTab: null, replace: true });
+      return;
+    }
     if (page === 'profile' && latestSnapRef.current.profileSubView !== 'menu') {
       navigate('profile', { profileSubView: 'menu', replace: true });
       return;
@@ -783,6 +995,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       collections: 'home',
       location: 'home',
       admin: 'home',
+      sell: 'profile',
+      merchant: 'profile',
       auth: 'home',
       profile: 'home',
     };
@@ -957,11 +1171,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ]);
 
       if (remoteProducts.length > 0) {
-        setProducts(remoteProducts);
+        setAllProducts(remoteProducts);
+        setCatalogSeeded(true);
+      } else if (remoteConfig?.demoSeeded || remoteConfig?.seeded) {
+        setAllProducts([]);
         setCatalogSeeded(true);
       } else {
-        setProducts(LAUNCH_PRODUCTS);
-        setCatalogSeeded(Boolean(remoteConfig?.seeded));
+        setAllProducts(LAUNCH_PRODUCTS);
+        setCatalogSeeded(false);
       }
 
       setCategories(remoteCategories.length > 0 ? remoteCategories : LAUNCH_CATEGORIES);
@@ -975,8 +1192,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             : DEFAULT_HOME_SECTIONS;
         const catSec = remoteSections.find((s) => s.id === 'categories');
         const langSec =
-          remoteSections.find((s) => s.defaultLanguage !== undefined || s.allowLanguageSwitch !== undefined) ||
-          remoteSections.find((s) => s.id === 'hero_offers');
+          remoteSections.find(
+            (s) => s.defaultLanguage !== undefined || s.allowLanguageSwitch !== undefined
+          ) || remoteSections.find((s) => s.id === 'hero_offers');
 
         const resolvedDefaultLang: AppLanguage =
           langSec?.defaultLanguage === 'en' || remoteConfig.defaultLanguage === 'en'
@@ -1006,6 +1224,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setLangState(resolvedDefaultLang);
         }
 
+        const resolvedDefaultView: ProductDisplayMode =
+          remoteConfig.defaultProductView === 'grid' ? 'grid' : 'list';
+        if (!hasSavedDisplayModeRef.current) {
+          setProductDisplayModeState(resolvedDefaultView);
+        }
+
         setStoreConfig({
           ...DEFAULT_CONFIG,
           ...remoteConfig,
@@ -1029,12 +1253,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           defaultLanguage: resolvedDefaultLang,
           allowLanguageSwitch: resolvedAllowSwitch,
           productTypes: resolvedProductTypes,
+          defaultProductView: resolvedDefaultView,
+          gridColsMobile: remoteConfig.gridColsMobile === 3 ? 3 : 2,
+          gridColsDesktop:
+            remoteConfig.gridColsDesktop && remoteConfig.gridColsDesktop >= 3 && remoteConfig.gridColsDesktop <= 6
+              ? remoteConfig.gridColsDesktop
+              : 4,
+          paymentMethods:
+            Array.isArray(remoteConfig.paymentMethods) && remoteConfig.paymentMethods.length > 0
+              ? remoteConfig.paymentMethods
+              : DEFAULT_PAYMENT_METHODS,
         });
       }
     } catch (err) {
       console.error('Failed to load catalog:', err);
       setCatalogError('Unable to load live catalog. Showing launch collection.');
-      setProducts(LAUNCH_PRODUCTS);
+      setAllProducts(LAUNCH_PRODUCTS);
       setCategories(LAUNCH_CATEGORIES);
       setCountries(LAUNCH_COUNTRIES);
       setOffers(LAUNCH_OFFERS);
@@ -1072,15 +1306,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [categories]
   );
 
+  // Never re-seed demo products once demoSeeded is true (e.g. after Admin deletes them)
   const autoSeededDeptsRef = useRef(false);
   useEffect(() => {
     if (autoSeededDeptsRef.current) return;
+    if (storeConfig.demoSeeded) return;
     if (!authReady || !isAdmin || !adminPermissions.includes('manageProducts')) return;
-    if (!catalogSeeded || products.length === 0) return;
-    const hasNonShoe = products.some((p) => p.categoryId && p.categoryId !== 'cat-shoes');
-    if (hasNonShoe) return;
+    if (!catalogSeeded || allProducts.length === 0) return;
+    const hasAllDepts = LAUNCH_CATEGORIES.every((c) =>
+      allProducts.some((p) => p.categoryId === c.id)
+    );
+    if (hasAllDepts) return;
     autoSeededDeptsRef.current = true;
-    const existingIds = new Set(products.map((p) => p.id));
+    const existingIds = new Set(allProducts.map((p) => p.id));
     void seedMissingDepartmentProductsAdmin(existingIds)
       .then((added) => {
         if (added > 0) {
@@ -1088,9 +1326,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       })
       .catch(() => {
-        // Admin can still click publish manually if needed
+        // Admin can manually trigger publish if needed
       });
-  }, [adminPermissions, authReady, catalogSeeded, isAdmin, products, refreshCatalog]);
+  }, [
+    adminPermissions,
+    allProducts,
+    authReady,
+    catalogSeeded,
+    isAdmin,
+    refreshCatalog,
+    storeConfig.demoSeeded,
+  ]);
 
   const getCategoryLabel = useCallback(
     (catKeyOrId: string): string => {
@@ -1126,7 +1372,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       if (!matchedCat) return false;
       if (product.categoryId === matchedCat.id) return true;
-      if (product.category === matchedCat.nameEn || product.category === matchedCat.nameAr) return true;
+      if (product.category === matchedCat.nameEn || product.category === matchedCat.nameAr)
+        return true;
       if (matchedCat.subcategories?.includes(product.category)) return true;
       return false;
     },
@@ -1263,7 +1510,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const formatPrice = useCallback(
     (amount: number) => {
-      const symbol = selectedCountry?.currencySymbol || '$';
+      const symbol = selectedCountry?.currencySymbol || 'ج.م';
       return `${symbol} ${Number(amount || 0).toLocaleString(isRtl ? 'ar-EG' : 'en-US')}`;
     },
     [isRtl, selectedCountry?.currencySymbol]
@@ -1274,7 +1521,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     selectedCountry?.freeShippingThreshold ?? storeConfig.freeShippingThreshold;
   const effectiveMinOrderAmount = selectedCountry?.minOrderAmount ?? 0;
 
-  // Load guest cart/wishlist initially
   useEffect(() => {
     if (user) return;
     try {
@@ -1303,7 +1549,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  // Auth listener & Firestore user sync (supports Email, Google, and Phone OTP!)
+  const refreshMerchantState = useCallback(async () => {
+    const fbUser = auth.currentUser;
+    if (!fbUser || !isAccountVerified(fbUser)) {
+      setMerchantAccount(null);
+      setMerchantApplication(null);
+      setUserNotifications([]);
+      return;
+    }
+    const [mAcc, mApp, notifs] = await Promise.all([
+      fetchMyMerchantAccount(fbUser.uid),
+      fetchMyMerchantApplication(fbUser.uid),
+      fetchUserNotifications(fbUser.uid),
+    ]);
+    setMerchantAccount(mAcc);
+    setMerchantApplication(mApp);
+    setUserNotifications(notifs);
+  }, []);
+
+  const markUserNotificationRead = useCallback(async (notifId: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    setUserNotifications((prev) =>
+      prev.map((n) => (n.id === notifId ? { ...n, read: true } : n))
+    );
+    await markNotificationRead(uid, notifId);
+  }, []);
+
+  // Auth listener & Firestore user sync
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
@@ -1312,6 +1585,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setIsAdmin(false);
         setIsSuperAdmin(false);
         setAdminPermissions([]);
+        setMerchantAccount(null);
+        setMerchantApplication(null);
+        setUserNotifications([]);
         setOrders([]);
         setProfileReady(true);
         setAuthReady(true);
@@ -1408,11 +1684,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             localStorage.removeItem(GUEST_WISHLIST_KEY);
           }
 
-          const [remoteCart, remoteWish, remoteOrders] = await Promise.all([
-            fetchUserCart(fbUser.uid),
-            fetchUserWishlist(fbUser.uid),
-            fetchUserOrders(fbUser.uid),
-          ]);
+          const [remoteCart, remoteWish, remoteOrders, mAcc, mApp, notifs] =
+            await Promise.all([
+              fetchUserCart(fbUser.uid),
+              fetchUserWishlist(fbUser.uid),
+              fetchUserOrders(fbUser.uid),
+              fetchMyMerchantAccount(fbUser.uid),
+              fetchMyMerchantApplication(fbUser.uid),
+              fetchUserNotifications(fbUser.uid),
+            ]);
           setCart(remoteCart);
           try {
             localStorage.setItem(GUEST_CART_KEY, JSON.stringify(remoteCart));
@@ -1420,10 +1700,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             // ignore
           }
           setWishlistIds(remoteWish);
+          setMerchantAccount(mAcc);
+          setMerchantApplication(mApp);
+          setUserNotifications(notifs);
           try {
             const localOrdersRaw = localStorage.getItem('safqa_local_orders_v1');
             const localOrders: Order[] = localOrdersRaw ? JSON.parse(localOrdersRaw) : [];
-            const merged = [...localOrders.filter((lo) => !remoteOrders.some((ro) => ro.id === lo.id)), ...remoteOrders];
+            const merged = [
+              ...localOrders.filter((lo) => !remoteOrders.some((ro) => ro.id === lo.id)),
+              ...remoteOrders,
+            ];
             setOrders(merged);
           } catch {
             setOrders(remoteOrders);
@@ -1442,16 +1728,23 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const hasPermission = useCallback(
     (perm: AdminPermissionKey): boolean => {
-      if (
-        user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL &&
-        Boolean(user?.emailVerified)
-      ) {
+      if (isBootstrappedAdminEmail(user?.email) && Boolean(user?.emailVerified)) {
         return true;
       }
       if (isSuperAdmin) return true;
       return isAdmin && adminPermissions.includes(perm);
     },
     [adminPermissions, isAdmin, isSuperAdmin, user]
+  );
+
+  const isActiveMerchant = useMemo(
+    () => Boolean(user && isAccountVerified(user) && merchantAccount?.status === 'active'),
+    [merchantAccount?.status, user]
+  );
+
+  const unreadNotificationsCount = useMemo(
+    () => userNotifications.filter((n) => !n.read).length,
+    [userNotifications]
   );
 
   const signInWithGoogle = useCallback(async () => {
@@ -1485,8 +1778,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return {
             ok: false,
             error: isRtl
-              ? 'تسجيل الدخول بالبريد الإلكتروني وكلمة المرور غير مفعّل في Firebase Console. فعّل Email/Password من Authentication → Sign-in method.'
-              : 'Email/Password sign-in is not enabled in Firebase Console yet. Enable Email/Password under Authentication → Sign-in method.',
+              ? 'تسجيل الدخول بالبريد الإلكتروني وكلمة المرور غير مفعّل في Firebase Console.'
+              : 'Email/Password sign-in is not enabled in Firebase Console yet.',
           };
         }
         if (
@@ -1518,9 +1811,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
         await updateProfile(cred.user, { displayName: name.trim() || 'Safqa Member' });
-        void sendEmailVerification(cred.user).catch(() => {
-          // Optional background verification; never block entry
-        });
+        void sendEmailVerification(cred.user).catch(() => {});
         showToast(
           isRtl ? 'تم إنشاء الحساب بنجاح!' : 'Account created successfully!',
           'success'
@@ -1532,8 +1823,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return {
             ok: false,
             error: isRtl
-              ? 'التسجيل بالبريد الإلكتروني غير مفعّل في Firebase Console. فعّل Email/Password أو استخدم Google.'
-              : 'Email/Password sign-up is not enabled in Firebase Console yet. Please sign in with Google or enable Email/Password.',
+              ? 'التسجيل بالبريد الإلكتروني غير مفعّل في Firebase Console.'
+              : 'Email/Password sign-up is not enabled in Firebase Console yet.',
           };
         }
         if (code === 'auth/email-already-in-use') {
@@ -1567,18 +1858,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setAuthLoading(true);
       try {
         await signInWithEmailAndPassword(auth, syntheticEmail, pass);
-        showToast(isRtl ? 'تم تسجيل الدخول برقم الهاتف بنجاح.' : 'Signed in with phone.', 'success');
+        showToast(
+          isRtl ? 'تم تسجيل الدخول برقم الهاتف بنجاح.' : 'Signed in with phone.',
+          'success'
+        );
         return { ok: true };
       } catch (err: unknown) {
         const code = (err as { code?: string })?.code || '';
-        if (code === 'auth/operation-not-allowed') {
-          return {
-            ok: false,
-            error: isRtl
-              ? 'يرجى تفعيل مزود Email/Password في Firebase Console Authentication ليعمل الدخول برقم الهاتف وكلمة المرور.'
-              : 'Enable Email/Password in Firebase Console Authentication to support Phone + Password sign-in.',
-          };
-        }
         if (
           code === 'auth/invalid-credential' ||
           code === 'auth/user-not-found' ||
@@ -1638,7 +1924,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             prev ? { ...prev, displayName: cleanName, phone: fullPhone } : prev
           );
         } catch {
-          // upsertUserProfile in onAuthStateChanged will handle if doc isn't written yet
+          // upsertUserProfile handles initial creation
         }
         showToast(
           isRtl ? 'تم إنشاء الحساب برقم الهاتف بنجاح!' : 'Phone account created!',
@@ -1658,14 +1944,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             error: isRtl
               ? 'رقم الهاتف مسجل بالفعل. يمكنك تسجيل الدخول مباشرة.'
               : 'This phone number is already registered. Please sign in instead.',
-          };
-        }
-        if (code === 'auth/operation-not-allowed') {
-          return {
-            ok: false,
-            error: isRtl
-              ? 'يرجى تفعيل مزود Email/Password في Firebase Console Authentication ليعمل التسجيل برقم الهاتف وكلمة المرور.'
-              : 'Enable Email/Password in Firebase Console Authentication to support Phone + Password sign-up.',
           };
         }
         return {
@@ -1688,7 +1966,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         'success'
       );
     } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : 'Failed to send verification email.', 'error');
+      showToast(
+        err instanceof Error ? err.message : 'Failed to send verification email.',
+        'error'
+      );
     }
   }, [isRtl, showToast]);
 
@@ -1698,6 +1979,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setCart([]);
       setWishlistIds([]);
       setOrders([]);
+      setMerchantAccount(null);
+      setMerchantApplication(null);
+      setUserNotifications([]);
       localStorage.removeItem(GUEST_CART_KEY);
       localStorage.removeItem(GUEST_WISHLIST_KEY);
       showToast(isRtl ? 'تم تسجيل الخروج.' : 'Signed out.', 'info');
@@ -1746,7 +2030,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const addToCart = useCallback(
     async (product: Product, size: string, color: ProductColor, quantity = 1) => {
       if (product.stock <= 0) {
-        showToast(isRtl ? 'هذا المنتج غير متوفر حالياً.' : 'This product is currently out of stock.', 'error');
+        showToast(
+          isRtl ? 'هذا المنتج غير متوفر حالياً.' : 'This product is currently out of stock.',
+          'error'
+        );
         return;
       }
       const cleanColorName = (color?.name || NO_COLOR_SENTINEL.name).trim();
@@ -1796,7 +2083,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         productName: product.name,
         productImage: product.images[0] || '',
         formattedPrice: formatPrice(product.price),
-        message: 'تمت إضافة المنتج إلى السلة بنجاح',
+        message: isRtl ? 'تمت إضافة المنتج إلى السلة بنجاح' : 'Added to your bag',
       });
     },
     [cart, formatPrice, isRtl, showToast, user]
@@ -1913,7 +2200,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (params: {
       shippingAddress: Omit<Address, 'id' | 'label' | 'isDefault'>;
       paymentMethod: PaymentMethod;
+      paymentMethodId?: string;
       paymentSummary: string;
+      paymentReceiptUrl?: string;
+      paymentReference?: string;
+      initialStatus?: OrderStatus;
       promoCode?: string;
     }) => {
       if (!user || !isAccountVerified(user)) {
@@ -1967,20 +2258,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         customerPhone:
           params.shippingAddress.phone || userProfile?.phone || user.phoneNumber || '',
         countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
-        currencySymbol: selectedCountry?.currencySymbol || '$',
+        currencySymbol: selectedCountry?.currencySymbol || 'ج.م',
         shippingAddress: params.shippingAddress,
         paymentMethod: params.paymentMethod,
+        paymentMethodId: params.paymentMethodId || params.paymentMethod,
         paymentSummary: params.paymentSummary,
-        items: cart.map((c) => ({
-          productId: c.productId,
-          name: c.name,
-          image: c.image,
-          size: c.size,
-          colorName: c.colorName,
-          colorHex: c.colorHex,
-          price: c.price,
-          quantity: c.quantity,
-        })),
+        paymentReceiptUrl: params.paymentReceiptUrl,
+        paymentReference: params.paymentReference,
+        initialStatus: params.initialStatus,
+        items: cart.map((c) => {
+          const prod = allProducts.find((p) => p.id === c.productId);
+          return {
+            productId: c.productId,
+            name: c.name,
+            image: c.image,
+            size: c.size,
+            colorName: c.colorName,
+            colorHex: c.colorHex,
+            price: c.price,
+            quantity: c.quantity,
+            ...(prod?.merchantId && prod.merchantId !== 'store'
+              ? { merchantId: prod.merchantId, merchantName: prod.merchantName }
+              : {}),
+          };
+        }),
         subtotal,
         discount,
         shippingFee,
@@ -1992,7 +2293,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (catalogSeeded) {
         created = await createOrderWithStockUpdate(
           orderPayload,
-          products,
+          allProducts,
           cart.map((c) => c.id)
         );
         await Promise.all([refreshOrders(), refreshCatalog()]);
@@ -2001,7 +2302,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ...orderPayload,
           id: `order-${Date.now()}`,
           orderNumber: `SAF-${Math.floor(100000 + Math.random() * 900000)}`,
-          status: 'Pending',
+          status: params.initialStatus || 'Pending',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
@@ -2024,13 +2325,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       showToast(
         isRtl
-          ? `تم تأكيد الطلب رقم ${created.orderNumber}!`
-          : `Order ${created.orderNumber} confirmed!`,
+          ? `تم استلام الطلب رقم ${created.orderNumber}!`
+          : `Order ${created.orderNumber} placed!`,
         'success'
       );
       return created;
     },
     [
+      allProducts,
       cart,
       cartSubtotal,
       catalogSeeded,
@@ -2040,27 +2342,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       formatPrice,
       isRtl,
       offers,
-      products,
       refreshCatalog,
       refreshOrders,
       selectedCountry,
       showToast,
       user,
       userProfile?.displayName,
+      userProfile?.phone,
     ]
   );
 
   const cancelOrder = useCallback(
     async (orderId: string) => {
-      await cancelPendingOrder(orderId);
+      const target = orders.find((o) => o.id === orderId);
+      await cancelPendingOrder(orderId, target?.merchantIds);
       await refreshOrders();
       showToast(isRtl ? 'تم إلغاء الطلب.' : 'Order cancelled.', 'info');
     },
-    [isRtl, refreshOrders, showToast]
+    [isRtl, orders, refreshOrders, showToast]
   );
 
   const bootstrappedAdmin =
-    user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL && Boolean(user?.emailVerified);
+    isBootstrappedAdminEmail(user?.email) && Boolean(user?.emailVerified);
 
   const value: StoreContextValue = {
     lang,
@@ -2081,6 +2384,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     searchMaxPrice,
     searchSortBy,
     profileSubView,
+    adminTab,
+    setAdminTab,
+    openHistoryOverlay,
+    closeHistoryOverlay,
     navigate,
     selectDepartment,
     setSelectedCategory,
@@ -2093,6 +2400,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setSearchSortBy,
     setProfileSubView,
     goBack,
+    productDisplayMode,
+    setProductDisplayMode,
     authReady,
     profileReady,
     user,
@@ -2102,6 +2411,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     isSuperAdmin: isSuperAdmin || bootstrappedAdmin,
     adminPermissions: bootstrappedAdmin ? ALL_ADMIN_PERMISSIONS : adminPermissions,
     hasPermission,
+    merchantAccount,
+    merchantApplication,
+    isActiveMerchant,
+    userNotifications,
+    unreadNotificationsCount,
+    refreshMerchantState,
+    markUserNotificationRead,
     authLoading,
     signInWithGoogle,
     signInWithEmail,
@@ -2130,6 +2446,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     catalogLoading,
     catalogError,
     catalogSeeded,
+    allProducts,
     products,
     offers,
     storeConfig,
@@ -2164,4 +2481,18 @@ export function useStore(): StoreContextValue {
   const ctx = useContext(StoreContext);
   if (!ctx) throw new Error('useStore must be used inside StoreProvider');
   return ctx;
+}
+
+export function useHistoryOverlay(id: string, isOpen: boolean, onClose: () => void): void {
+  const { openHistoryOverlay, closeHistoryOverlay } = useStore();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    openHistoryOverlay(id, () => onCloseRef.current());
+    return () => {
+      closeHistoryOverlay(id);
+    };
+  }, [closeHistoryOverlay, id, isOpen, openHistoryOverlay]);
 }

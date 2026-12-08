@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, LayoutGrid, Sparkles, X } from 'lucide-react';
-import { useStore } from '../context/StoreContext';
+import { useHistoryOverlay, useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category } from '../types/store';
 import { renderCategoryIcon } from '../utils/categoryIcons';
@@ -66,6 +66,8 @@ export const SafqaCategoriesSheet: React.FC = () => {
     () => products.filter((p) => p.active && p.status !== 'draft'),
     [products]
   );
+
+  useHistoryOverlay('categories-sheet', categoriesSheetOpen, () => setCategoriesSheetOpen(false));
 
   useEffect(() => {
     if (!categoriesSheetOpen) return;

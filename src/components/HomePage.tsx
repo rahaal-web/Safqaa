@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
+  LayoutGrid,
+  LayoutList,
   MapPin,
   Search,
   Sparkles,
@@ -13,13 +15,21 @@ import { DEFAULT_HOME_SECTIONS } from '../data/catalogSeed';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category, HomeSectionId } from '../types/store';
+import {
+  getPresetConfig,
+  getResponsiveProductGridClass,
+  isCategoryHeaderDark,
+} from '../utils/categoryDesign';
 import { renderCategoryIcon } from '../utils/categoryIcons';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
 import { SneakerImage } from './SneakerImage';
 
-const CategoryCardVisual: React.FC<{ cat: Category }> = ({ cat }) => {
+const CategoryCardVisual: React.FC<{ cat: Category; forceLightIcon?: boolean }> = ({
+  cat,
+  forceLightIcon = false,
+}) => {
   const resolvedIconUrl = useResolvedAssetUrl(cat.iconUrl);
   if (resolvedIconUrl) {
     return (
@@ -30,7 +40,93 @@ const CategoryCardVisual: React.FC<{ cat: Category }> = ({ cat }) => {
       />
     );
   }
-  return <>{renderCategoryIcon(cat.iconName, 'w-5 h-5', { color: cat.accentColor || '#DF1B33' })}</>;
+  return (
+    <>
+      {renderCategoryIcon(cat.iconName, 'w-5 h-5', {
+        color: forceLightIcon ? '#FFFFFF' : cat.accentColor || '#DF1B33',
+      })}
+    </>
+  );
+};
+
+const HomeCategoryTile: React.FC<{
+  cat: Category;
+  count: number;
+  isRtl: boolean;
+  itemsLabel: string;
+  onSelect: () => void;
+}> = ({ cat, count, isRtl, itemsLabel, onSelect }) => {
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
+  const resolvedBgImg = useResolvedAssetUrl(
+    cat.backgroundMode === 'image' ? cat.backgroundValue || cat.bannerImage : undefined
+  );
+  const preset = getPresetConfig(cat.backgroundPreset);
+  const dark = isCategoryHeaderDark(cat);
+
+  const bgStyle: React.CSSProperties =
+    cat.backgroundMode === 'color'
+      ? { backgroundColor: cat.backgroundValue || '#FFFFFF' }
+      : cat.backgroundMode === 'preset'
+      ? { backgroundImage: preset.cssGradient }
+      : {};
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      style={bgStyle}
+      className="relative overflow-hidden border border-neutral-200/80 hover:border-[#DF1B33] rounded-2xl p-4 text-start transition-all hover:shadow-sm cursor-pointer flex items-center justify-between gap-3"
+    >
+      {cat.backgroundMode === 'image' && resolvedBgImg && (
+        <>
+          <img
+            src={resolvedBgImg}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover"
+            style={{
+              opacity: Math.min(1, Math.max(0.2, (cat.backgroundOpacity ?? 80) / 100)),
+              filter: cat.backgroundBlur ? `blur(${cat.backgroundBlur}px)` : undefined,
+            }}
+          />
+          <div className="absolute inset-0 bg-black/50" />
+        </>
+      )}
+
+      <div className="relative z-10 flex items-center gap-3 min-w-0">
+        <div
+          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+          style={{
+            backgroundColor: dark
+              ? 'rgba(255,255,255,0.16)'
+              : `${cat.accentColor || '#DF1B33'}18`,
+          }}
+        >
+          <CategoryCardVisual cat={cat} forceLightIcon={dark} />
+        </div>
+        <div className="min-w-0">
+          <span
+            className={`font-display font-bold text-sm block truncate ${
+              dark ? 'text-white' : 'text-[#111114]'
+            }`}
+          >
+            {isRtl ? cat.nameAr : cat.nameEn}
+          </span>
+          <span
+            className={`text-xs tabular-nums ${
+              dark ? 'text-white/80' : 'text-neutral-500'
+            }`}
+          >
+            {count} {itemsLabel}
+          </span>
+        </div>
+      </div>
+      <ArrowIcon
+        className={`relative z-10 w-4 h-4 shrink-0 ${
+          dark ? 'text-white/80' : 'text-neutral-400'
+        }`}
+      />
+    </button>
+  );
 };
 
 export const HomePage: React.FC = () => {
@@ -41,6 +137,8 @@ export const HomePage: React.FC = () => {
     selectedCountry,
     userProfile,
     storeConfig,
+    productDisplayMode,
+    setProductDisplayMode,
     catalogLoading,
     catalogSeeded,
     hasPermission,
@@ -88,6 +186,12 @@ export const HomePage: React.FC = () => {
     [products]
   );
 
+  const desktopCols = storeConfig.gridColsDesktop || 4;
+  const mobileCols = storeConfig.gridColsMobile === 3 ? 3 : 2;
+  const gridClass = getResponsiveProductGridClass(productDisplayMode, mobileCols, desktopCols);
+  const isDense = productDisplayMode === 'grid' && (mobileCols === 3 || desktopCols >= 5);
+  const shelfCap = Math.max(4, desktopCols);
+
   const bestSellers = useMemo(
     () =>
       [...activeProducts]
@@ -96,18 +200,18 @@ export const HomePage: React.FC = () => {
           if (bs !== 0) return bs;
           return (b.soldCount || 0) - (a.soldCount || 0);
         })
-        .slice(0, 4),
-    [activeProducts]
+        .slice(0, shelfCap),
+    [activeProducts, shelfCap]
   );
 
   const latestProducts = useMemo(
-    () => [...activeProducts].reverse().slice(0, 4),
-    [activeProducts]
+    () => [...activeProducts].reverse().slice(0, shelfCap),
+    [activeProducts, shelfCap]
   );
 
   const featuredProducts = useMemo(
-    () => activeProducts.filter((p) => p.featured).slice(0, 4),
-    [activeProducts]
+    () => activeProducts.filter((p) => p.featured).slice(0, shelfCap),
+    [activeProducts, shelfCap]
   );
 
   const homeCategories = useMemo(
@@ -149,24 +253,52 @@ export const HomePage: React.FC = () => {
       case 'hero_offers':
         return (
           <section key="hero_offers" aria-label={t.home.newCollection}>
-            <div className="mb-4 flex items-end justify-between">
+            <div className="mb-4 flex items-end justify-between gap-3 flex-wrap">
               <div>
                 <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-[#111114] tracking-tight text-balance">
                   {t.home.newCollection}
                 </h1>
                 <p className="text-sm text-neutral-500 mt-0.5">{t.home.originalDrop}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('collections', { category: 'All' })}
-                className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-[#111114] hover:text-[#DF1B33] transition-colors cursor-pointer"
-              >
-                <span>{t.home.exploreAll}</span>
-                <ArrowIcon className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2.5">
+                <div className="inline-flex items-center bg-[#F5F5F7] rounded-full p-1 border border-neutral-200">
+                  <button
+                    type="button"
+                    onClick={() => setProductDisplayMode('list')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                      productDisplayMode === 'list'
+                        ? 'bg-[#111114] text-white'
+                        : 'text-neutral-600'
+                    }`}
+                  >
+                    <LayoutList className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{t.collections.listView}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProductDisplayMode('grid')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                      productDisplayMode === 'grid'
+                        ? 'bg-[#111114] text-white'
+                        : 'text-neutral-600'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{t.collections.gridView}</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('collections', { category: 'All' })}
+                  className="hidden sm:inline-flex items-center gap-1.5 text-sm font-semibold text-[#111114] hover:text-[#DF1B33] transition-colors cursor-pointer"
+                >
+                  <span>{t.home.exploreAll}</span>
+                  <ArrowIcon className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            {/* Nike-Style Interactive Colored Sneaker Carousel */}
             {activeProducts.length > 0 && (
               <div className="mb-6">
                 <SneakerCarouselShowcase
@@ -241,7 +373,9 @@ export const HomePage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            selectDepartment(currentOffer.category!, { navigateTo: 'collections' })
+                            selectDepartment(currentOffer.category!, {
+                              navigateTo: 'collections',
+                            })
                           }
                           className="px-4 py-3 rounded-full bg-white/70 text-neutral-700 text-xs font-semibold hover:bg-white transition-colors cursor-pointer"
                         >
@@ -321,32 +455,14 @@ export const HomePage: React.FC = () => {
                   productMatchesCategory(p, cat.id)
                 ).length;
                 return (
-                  <button
+                  <HomeCategoryTile
                     key={cat.id}
-                    type="button"
-                    onClick={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
-                    className="bg-white border border-neutral-200/80 hover:border-[#DF1B33] rounded-2xl p-4 text-start transition-all hover:shadow-sm cursor-pointer flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                        style={{
-                          backgroundColor: `${cat.accentColor || '#DF1B33'}14`,
-                        }}
-                      >
-                        <CategoryCardVisual cat={cat} />
-                      </div>
-                      <div className="min-w-0">
-                        <span className="font-display font-bold text-sm text-[#111114] block truncate">
-                          {isRtl ? cat.nameAr : cat.nameEn}
-                        </span>
-                        <span className="text-xs text-neutral-500 tabular-nums">
-                          {count} {t.home.itemsCount}
-                        </span>
-                      </div>
-                    </div>
-                    <ArrowIcon className="w-4 h-4 text-neutral-400 shrink-0" />
-                  </button>
+                    cat={cat}
+                    count={count}
+                    isRtl={isRtl}
+                    itemsLabel={t.home.itemsCount}
+                    onSelect={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
+                  />
                 );
               })}
             </div>
@@ -438,9 +554,15 @@ export const HomePage: React.FC = () => {
                 ))}
               </div>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              <div className={gridClass}>
                 {latestProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} originId="home-latest" />
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    originId="home-latest"
+                    viewMode={productDisplayMode}
+                    dense={isDense}
+                  />
                 ))}
               </div>
             )}
@@ -467,9 +589,15 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div className={gridClass}>
               {bestSellers.map((product) => (
-                <ProductCard key={product.id} product={product} originId="home-bestsellers" />
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  originId="home-bestsellers"
+                  viewMode={productDisplayMode}
+                  dense={isDense}
+                />
               ))}
             </div>
           </section>
@@ -495,9 +623,15 @@ export const HomePage: React.FC = () => {
                 <ArrowIcon className="w-4 h-4" />
               </button>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div className={gridClass}>
               {featuredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} originId="home-featured" />
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  originId="home-featured"
+                  viewMode={productDisplayMode}
+                  dense={isDense}
+                />
               ))}
             </div>
           </section>
@@ -509,7 +643,7 @@ export const HomePage: React.FC = () => {
             {activeCategories.map((cat) => {
               const catProducts = activeProducts
                 .filter((p) => productMatchesCategory(p, cat.id))
-                .slice(0, 4);
+                .slice(0, shelfCap);
               if (catProducts.length === 0) return null;
               return (
                 <section key={cat.id} aria-label={isRtl ? cat.nameAr : cat.nameEn}>
@@ -541,12 +675,14 @@ export const HomePage: React.FC = () => {
                       <ArrowIcon className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                  <div className={gridClass}>
                     {catProducts.map((product) => (
                       <ProductCard
                         key={product.id}
                         product={product}
                         originId={`home-shelf-${cat.id}`}
+                        viewMode={productDisplayMode}
+                        dense={isDense}
                       />
                     ))}
                   </div>

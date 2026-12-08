@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -16,6 +17,7 @@ import {
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import {
   DEFAULT_HOME_SECTIONS,
+  DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
   LAUNCH_CATEGORIES,
   LAUNCH_COUNTRIES,
@@ -23,9 +25,10 @@ import {
   LAUNCH_PRODUCTS,
 } from '../data/catalogSeed';
 import {
-  BOOTSTRAPPED_ADMIN_EMAIL,
+  auth,
   db,
   handleFirestoreError,
+  isBootstrappedAdminEmail,
   OperationType,
   storage,
 } from '../lib/firebase';
@@ -36,14 +39,22 @@ import {
   CartItem,
   Category,
   CountrySetting,
+  MerchantAccount,
+  MerchantApplication,
+  MerchantOrder,
+  MerchantStatus,
   Offer,
   Order,
+  OrderItem,
   OrderStatus,
   PaymentMethod,
+  PaymentMethodConfig,
   Product,
+  ProductPendingEdit,
   ProductTypeDefinition,
   StoreConfig,
   SupportTicket,
+  UserNotification,
   UserProfile,
   UserRole,
 } from '../types/store';
@@ -56,6 +67,8 @@ export const ALL_ADMIN_PERMISSIONS: AdminPermissionKey[] = [
   'manageCustomers',
   'manageCountries',
   'manageWebsiteSettings',
+  'manageMerchants',
+  'managePayments',
   'viewAnalytics',
   'manageAdmins',
 ];
@@ -64,9 +77,113 @@ function clampString(val: string | undefined, max: number): string {
   return (val ?? '').trim().slice(0, max);
 }
 
+function sanitizePaymentMethods(
+  methods: PaymentMethodConfig[] | undefined
+): PaymentMethodConfig[] {
+  const source =
+    Array.isArray(methods) && methods.length > 0 ? methods : DEFAULT_PAYMENT_METHODS;
+  return source
+    .slice(0, 20)
+    .map((m, idx) => ({
+      id: clampString(m.id.replace(/[^a-zA-Z0-9_-]/g, ''), 50) || `pay-${idx + 1}`,
+      nameEn: clampString(m.nameEn, 60) || 'Payment Method',
+      nameAr: clampString(m.nameAr, 60) || m.nameEn || 'طريقة دفع',
+      iconName: clampString(m.iconName, 40) || 'Wallet',
+      type:
+        m.type === 'cod' || m.type === 'manual_transfer' || m.type === 'online'
+          ? m.type
+          : 'manual_transfer',
+      accountNumber: clampString(m.accountNumber || '', 120),
+      instructionsEn: clampString(m.instructionsEn || '', 400),
+      instructionsAr: clampString(m.instructionsAr || '', 400),
+      requiresReceipt: Boolean(m.requiresReceipt),
+      enabled: Boolean(m.enabled),
+      sortOrder: Math.max(0, Math.floor(Number(m.sortOrder ?? idx + 1))),
+      isBuiltIn: Boolean(m.isBuiltIn),
+    }))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+function buildCleanProductPayload(
+  product: Omit<Product, 'createdAt' | 'updatedAt'>
+): Record<string, unknown> {
+  const status = product.status || (product.active ? 'published' : 'draft');
+  const cleanAttrs: Record<string, string> = {};
+  if (product.attributes && typeof product.attributes === 'object') {
+    Object.entries(product.attributes)
+      .slice(0, 25)
+      .forEach(([rawKey, rawVal]) => {
+        const cleanKey = clampString(rawKey.replace(/[^a-zA-Z0-9_-]/g, ''), 40);
+        const cleanVal = clampString(
+          typeof rawVal === 'string' ? rawVal : String(rawVal ?? ''),
+          240
+        );
+        if (cleanKey && cleanVal) {
+          cleanAttrs[cleanKey] = cleanVal;
+        }
+      });
+  }
+
+  const cleanColors = (product.colors || [])
+    .slice(0, 10)
+    .map((c) => ({
+      name: clampString(c.name || 'Default', 40) || 'Default',
+      hex: clampString(c.hex || '#111114', 20) || '#111114',
+    }));
+
+  const cleanImages = (product.images || [])
+    .slice(0, 8)
+    .map((u) => clampString(u, 1000))
+    .filter(Boolean);
+
+  return {
+    id: product.id,
+    name: clampString(product.name, 140),
+    subtitle: clampString(product.subtitle || product.category, 160),
+    description: clampString(product.description, 3000),
+    category: clampString(product.category, 60) || 'General',
+    categoryId: clampString(product.categoryId || '', 128),
+    subcategory: clampString(product.subcategory || '', 80),
+    brand: clampString(product.brand || '', 80),
+    sku: clampString(product.sku || '', 64),
+    productType: product.productType || 'general',
+    attributes: cleanAttrs,
+    status,
+    availability:
+      product.availability || (Number(product.stock) > 0 ? 'in_stock' : 'out_of_stock'),
+    sortOrder: Math.max(0, Math.floor(Number(product.sortOrder ?? 100))),
+    seoTitle: clampString(product.seoTitle || '', 160),
+    seoDescription: clampString(product.seoDescription || '', 320),
+    seoKeywords: clampString(product.seoKeywords || '', 240),
+    price: Number(product.price),
+    compareAtPrice: Number(product.compareAtPrice || 0),
+    stock: Math.max(0, Math.floor(Number(product.stock))),
+    images: cleanImages.length > 0 ? cleanImages : ['/assets/aistudio/image_bc422494.png'],
+    colors: cleanColors,
+    sizes: (product.sizes || [])
+      .slice(0, 20)
+      .map((s) => clampString(s, 40))
+      .filter(Boolean),
+    featured: Boolean(product.featured),
+    bestSeller: Boolean(product.bestSeller),
+    active: status === 'published' && Boolean(product.active),
+    rating: Number(product.rating ?? 4.8),
+    soldCount: Math.max(0, Math.floor(Number(product.soldCount || 0))),
+    isDemo: Boolean(product.isDemo),
+    merchantId: clampString(product.merchantId || 'store', 128) || 'store',
+    merchantName: clampString(product.merchantName || 'Safqa Store', 120) || 'Safqa Store',
+    merchantActive: product.merchantActive !== false,
+    approvalStatus: product.approvalStatus || 'approved',
+    ...(product.rejectionReason
+      ? { rejectionReason: clampString(product.rejectionReason, 400) }
+      : {}),
+    hasPendingEdit: Boolean(product.hasPendingEdit),
+  };
+}
+
 export async function fetchProducts(): Promise<Product[]> {
   try {
-    const q = query(collection(db, 'products'), limit(150));
+    const q = query(collection(db, 'products'), limit(300));
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => ({ ...(d.data() as Product), id: d.id }))
@@ -126,43 +243,54 @@ export async function seedInitialCatalog(force = false): Promise<void> {
   if (existingConfig?.seeded && !force) {
     return;
   }
-  const batch = writeBatch(db);
-  for (const prod of LAUNCH_PRODUCTS) {
-    const refDoc = doc(db, 'products', prod.id);
-    batch.set(refDoc, {
-      ...prod,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+
+  const shouldWriteDemoProducts = !existingConfig?.demoSeeded || force;
+
+  if (shouldWriteDemoProducts) {
+    for (let i = 0; i < LAUNCH_PRODUCTS.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const prod of LAUNCH_PRODUCTS.slice(i, i + 400)) {
+        batch.set(doc(db, 'products', prod.id), {
+          ...prod,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'products');
+      }
+    }
   }
+
+  const batch = writeBatch(db);
   for (const cat of LAUNCH_CATEGORIES) {
-    const refCat = doc(db, 'categories', cat.id);
-    batch.set(refCat, {
+    batch.set(doc(db, 'categories', cat.id), {
       ...cat,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   }
   for (const country of LAUNCH_COUNTRIES) {
-    const refCountry = doc(db, 'countries', country.id);
-    batch.set(refCountry, {
+    batch.set(doc(db, 'countries', country.id), {
       ...country,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   }
   for (const offer of LAUNCH_OFFERS) {
-    const refOffer = doc(db, 'offers', offer.id);
-    batch.set(refOffer, {
+    batch.set(doc(db, 'offers', offer.id), {
       ...offer,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   }
   batch.set(doc(db, 'storeConfig', 'general'), {
-    shippingFee: existingConfig?.shippingFee ?? 20,
-    freeShippingThreshold: existingConfig?.freeShippingThreshold ?? 350,
+    shippingFee: existingConfig?.shippingFee ?? 65,
+    freeShippingThreshold: existingConfig?.freeShippingThreshold ?? 1500,
     seeded: true,
+    demoSeeded: existingConfig?.demoSeeded ?? true,
     brandNameEn: existingConfig?.brandNameEn ?? 'Safqa',
     brandNameAr: existingConfig?.brandNameAr ?? 'صفقة',
     browserTitleEn: existingConfig?.browserTitleEn ?? 'Safqa · Multi-Category Store',
@@ -203,7 +331,7 @@ export async function seedInitialCatalog(force = false): Promise<void> {
         return {
           ...sec,
           defaultLanguage:
-            sec.defaultLanguage || existingConfig?.defaultLanguage || 'en',
+            sec.defaultLanguage || existingConfig?.defaultLanguage || 'ar',
           allowLanguageSwitch:
             typeof sec.allowLanguageSwitch === 'boolean'
               ? sec.allowLanguageSwitch
@@ -226,12 +354,16 @@ export async function seedInitialCatalog(force = false): Promise<void> {
     arabicFontUrl: existingConfig?.arabicFontUrl ?? '',
     englishFontName: existingConfig?.englishFontName ?? 'Outfit',
     englishFontUrl: existingConfig?.englishFontUrl ?? '',
+    defaultProductView: existingConfig?.defaultProductView ?? 'list',
+    gridColsMobile: existingConfig?.gridColsMobile ?? 2,
+    gridColsDesktop: existingConfig?.gridColsDesktop ?? 4,
+    paymentMethods: sanitizePaymentMethods(existingConfig?.paymentMethods),
     updatedAt: serverTimestamp(),
   });
   try {
     await batch.commit();
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'products');
+    handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');
   }
 }
 
@@ -261,19 +393,50 @@ export async function seedCategoriesAndCountriesAdmin(): Promise<void> {
 export async function seedMissingDepartmentProductsAdmin(existingIds: Set<string>): Promise<number> {
   const missing = LAUNCH_PRODUCTS.filter((p) => !existingIds.has(p.id));
   if (missing.length === 0) return 0;
-  const batch = writeBatch(db);
-  for (const prod of missing) {
-    batch.set(doc(db, 'products', prod.id), {
-      ...prod,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+  for (let i = 0; i < missing.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const prod of missing.slice(i, i + 400)) {
+      batch.set(doc(db, 'products', prod.id), {
+        ...prod,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'products');
+    }
   }
   try {
-    await batch.commit();
-    return missing.length;
+    await updateDoc(doc(db, 'storeConfig', 'general'), {
+      demoSeeded: true,
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // storeConfig might not exist yet in partial setups
+  }
+  return missing.length;
+}
+
+export async function deleteDemoProductsAdmin(): Promise<number> {
+  try {
+    const snap = await getDocs(query(collection(db, 'products'), where('isDemo', '==', true)));
+    const demoDocs = snap.docs;
+    for (let i = 0; i < demoDocs.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const d of demoDocs.slice(i, i + 400)) {
+        batch.delete(doc(db, 'products', d.id));
+      }
+      await batch.commit();
+    }
+    await updateDoc(doc(db, 'storeConfig', 'general'), {
+      demoSeeded: true,
+      updatedAt: serverTimestamp(),
+    });
+    return demoDocs.length;
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'products');
+    handleFirestoreError(error, OperationType.DELETE, 'products');
   }
 }
 
@@ -291,8 +454,7 @@ export async function upsertUserProfile(params: {
   try {
     const userRef = doc(db, 'users', params.uid);
     const snap = await getDoc(userRef);
-    const isAdminEmail =
-      Boolean(params.email) && params.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
+    const isAdminEmail = isBootstrappedAdminEmail(params.email);
 
     if (snap.exists()) {
       const existing = snap.data() as UserProfile;
@@ -323,7 +485,7 @@ export async function upsertUserProfile(params: {
       selectedZone: clampString(params.selectedZone || '', 80),
       photoURL: clampString(params.photoURL || '', 1000),
       role: isAdminEmail ? 'super_admin' : 'customer',
-      preferredPayment: 'card',
+      preferredPayment: 'cod',
       savedCardHint: '',
       notificationsEnabled: true,
       addresses: [],
@@ -390,7 +552,7 @@ export async function updateUserProfile(
     payload.photoURL = clampString(updates.photoURL, 1000);
   }
   if (updates.preferredPayment !== undefined) {
-    payload.preferredPayment = updates.preferredPayment;
+    payload.preferredPayment = clampString(updates.preferredPayment, 60);
   }
   if (updates.savedCardHint !== undefined) {
     payload.savedCardHint = clampString(updates.savedCardHint, 40);
@@ -416,7 +578,7 @@ export async function getAdminAccess(
   isSuperAdmin: boolean;
   permissions: AdminPermissionKey[];
 }> {
-  if (email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) {
+  if (isBootstrappedAdminEmail(email)) {
     return {
       isAdmin: true,
       isSuperAdmin: true,
@@ -530,7 +692,9 @@ export async function toggleWishlistDoc(uid: string, productId: string, add: boo
 }
 
 export async function createOrderWithStockUpdate(
-  orderInput: Omit<Order, 'id' | 'orderNumber' | 'status' | 'createdAt' | 'updatedAt'>,
+  orderInput: Omit<Order, 'id' | 'orderNumber' | 'status' | 'createdAt' | 'updatedAt'> & {
+    initialStatus?: OrderStatus;
+  },
   currentProducts: Product[],
   cartItemIds: string[]
 ): Promise<Order> {
@@ -557,31 +721,63 @@ export async function createOrderWithStockUpdate(
     cleanAddress.lng = orderInput.shippingAddress.lng;
   }
 
-  const cleanItems = (orderInput.items || []).slice(0, 30).map((it) => ({
-    productId: clampString(it.productId, 128),
-    name: clampString(it.name, 140),
-    image: clampString(it.image, 1000),
-    size: clampString(it.size || 'N/A', 40) || 'N/A',
-    colorName: clampString(it.colorName || 'Default', 40) || 'Default',
-    colorHex: clampString(it.colorHex || '#111114', 20) || '#111114',
-    price: Number(it.price),
-    quantity: Math.min(20, Math.max(1, Math.floor(Number(it.quantity) || 1))),
-  }));
+  const cleanItems: OrderItem[] = (orderInput.items || []).slice(0, 30).map((it) => {
+    const prod = currentProducts.find((p) => p.id === it.productId);
+    const mId = prod?.merchantId || it.merchantId || 'store';
+    const mName = prod?.merchantName || it.merchantName || 'Safqa Store';
+    return {
+      productId: clampString(it.productId, 128),
+      name: clampString(it.name, 140),
+      image: clampString(it.image, 1000),
+      size: clampString(it.size || 'N/A', 40) || 'N/A',
+      colorName: clampString(it.colorName || 'Default', 40) || 'Default',
+      colorHex: clampString(it.colorHex || '#111114', 20) || '#111114',
+      price: Number(it.price),
+      quantity: Math.min(20, Math.max(1, Math.floor(Number(it.quantity) || 1))),
+      ...(mId && mId !== 'store' ? { merchantId: clampString(mId, 128), merchantName: clampString(mName, 120) } : {}),
+    };
+  });
 
-  const orderData: Order = {
-    ...orderInput,
-    items: cleanItems,
+  const merchantItemsMap = new Map<string, OrderItem[]>();
+  for (const item of cleanItems) {
+    if (item.merchantId && item.merchantId !== 'store') {
+      const existingList = merchantItemsMap.get(item.merchantId) || [];
+      existingList.push(item);
+      merchantItemsMap.set(item.merchantId, existingList);
+    }
+  }
+  const merchantIds = Array.from(merchantItemsMap.keys()).slice(0, 30);
+
+  const initialStatus: OrderStatus =
+    orderInput.initialStatus === 'AwaitingConfirmation' ? 'AwaitingConfirmation' : 'Pending';
+
+  const orderData: Record<string, unknown> = {
     id: orderId,
     orderNumber,
-    status: 'Pending',
+    userId: orderInput.userId,
     customerName: clampString(orderInput.customerName, 120),
     customerEmail: clampString(orderInput.customerEmail || '', 200),
     customerPhone: clampString(orderInput.customerPhone || cleanAddress.phone, 40),
     countryCode: clampString(orderInput.countryCode || cleanAddress.countryCode || '', 10),
-    currencySymbol: clampString(orderInput.currencySymbol || '$', 16),
-    paymentSummary: clampString(orderInput.paymentSummary, 120),
-    promoCode: clampString(orderInput.promoCode || '', 40),
+    currencySymbol: clampString(orderInput.currencySymbol || 'EGP', 16),
     shippingAddress: cleanAddress,
+    paymentMethod: clampString(orderInput.paymentMethod, 60) || 'cod',
+    paymentMethodId: clampString(orderInput.paymentMethodId || orderInput.paymentMethod, 60) || 'cod',
+    paymentSummary: clampString(orderInput.paymentSummary, 120),
+    ...(orderInput.paymentReceiptUrl
+      ? { paymentReceiptUrl: clampString(orderInput.paymentReceiptUrl, 1000) }
+      : {}),
+    ...(orderInput.paymentReference
+      ? { paymentReference: clampString(orderInput.paymentReference, 120) }
+      : {}),
+    ...(merchantIds.length > 0 ? { merchantIds } : {}),
+    items: cleanItems,
+    subtotal: Number(orderInput.subtotal),
+    discount: Number(orderInput.discount || 0),
+    shippingFee: Number(orderInput.shippingFee || 0),
+    total: Number(orderInput.total),
+    promoCode: clampString(orderInput.promoCode || '', 40),
+    status: initialStatus,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -589,6 +785,29 @@ export async function createOrderWithStockUpdate(
   try {
     const batch = writeBatch(db);
     batch.set(doc(db, 'orders', orderId), orderData);
+
+    merchantItemsMap.forEach((mItems, merchantId) => {
+      const moId = `${orderId}-${merchantId}`;
+      const mSubtotal = mItems.reduce((acc, it) => acc + it.price * it.quantity, 0);
+      const merchantOrderDoc: Record<string, unknown> = {
+        id: moId,
+        orderId,
+        orderNumber,
+        merchantId,
+        customerId: orderInput.userId,
+        customerName: clampString(orderInput.customerName, 120),
+        customerPhone: clampString(orderInput.customerPhone || cleanAddress.phone, 40),
+        city: clampString(cleanAddress.city, 80),
+        country: clampString(cleanAddress.country, 80),
+        items: mItems,
+        subtotal: Number(mSubtotal.toFixed(2)),
+        currencySymbol: clampString(orderInput.currencySymbol || 'EGP', 16),
+        status: initialStatus,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      batch.set(doc(db, 'merchantOrders', moId), merchantOrderDoc);
+    });
 
     const qtyByProduct = new Map<string, number>();
     for (const item of orderInput.items) {
@@ -612,7 +831,7 @@ export async function createOrderWithStockUpdate(
     });
 
     await batch.commit();
-    return orderData;
+    return orderData as unknown as Order;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
@@ -633,13 +852,25 @@ export async function fetchUserOrders(uid: string): Promise<Order[]> {
   }
 }
 
-export async function cancelPendingOrder(orderId: string): Promise<void> {
+export async function cancelPendingOrder(orderId: string, merchantIds?: string[]): Promise<void> {
   const path = `orders/${orderId}`;
   try {
-    await updateDoc(doc(db, 'orders', orderId), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'orders', orderId), {
       status: 'Cancelled',
       updatedAt: serverTimestamp(),
     });
+    if (Array.isArray(merchantIds)) {
+      merchantIds.forEach((mId) => {
+        if (mId && mId !== 'store') {
+          batch.update(doc(db, 'merchantOrders', `${orderId}-${mId}`), {
+            status: 'Cancelled',
+            updatedAt: serverTimestamp(),
+          });
+        }
+      });
+    }
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -661,7 +892,7 @@ export async function fetchAllOrdersAdmin(): Promise<Order[]> {
 
 export async function fetchAllUsersAdmin(): Promise<UserProfile[]> {
   try {
-    const q = query(collection(db, 'users'), limit(120));
+    const q = query(collection(db, 'users'), limit(150));
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as UserProfile);
   } catch (error) {
@@ -729,56 +960,8 @@ export async function saveProductAdmin(
 ): Promise<void> {
   const path = `products/${product.id}`;
   try {
-    const status = product.status || (product.active ? 'published' : 'draft');
-    const cleanAttrs: Record<string, string> = {};
-    if (product.attributes && typeof product.attributes === 'object') {
-      Object.entries(product.attributes)
-        .slice(0, 25)
-        .forEach(([rawKey, rawVal]) => {
-          const cleanKey = clampString(rawKey.replace(/[^a-zA-Z0-9_-]/g, ''), 40);
-          const cleanVal = clampString(typeof rawVal === 'string' ? rawVal : String(rawVal ?? ''), 240);
-          if (cleanKey && cleanVal) {
-            cleanAttrs[cleanKey] = cleanVal;
-          }
-        });
-    }
-
-    const cleanColors = (product.colors || [])
-      .slice(0, 10)
-      .map((c) => ({
-        name: clampString(c.name || 'Default', 40) || 'Default',
-        hex: clampString(c.hex || '#111114', 20) || '#111114',
-      }));
-
     const cleanData: Record<string, unknown> = {
-      id: product.id,
-      name: clampString(product.name, 140),
-      subtitle: clampString(product.subtitle || product.category, 160),
-      description: clampString(product.description, 3000),
-      category: clampString(product.category, 60) || 'General',
-      categoryId: clampString(product.categoryId || '', 128),
-      subcategory: clampString(product.subcategory || '', 80),
-      brand: clampString(product.brand || '', 80),
-      sku: clampString(product.sku || '', 64),
-      productType: product.productType || 'general',
-      attributes: cleanAttrs,
-      status,
-      availability: product.availability || (Number(product.stock) > 0 ? 'in_stock' : 'out_of_stock'),
-      sortOrder: Math.max(0, Math.floor(Number(product.sortOrder ?? 100))),
-      seoTitle: clampString(product.seoTitle || '', 160),
-      seoDescription: clampString(product.seoDescription || '', 320),
-      seoKeywords: clampString(product.seoKeywords || '', 240),
-      price: Number(product.price),
-      compareAtPrice: Number(product.compareAtPrice || 0),
-      stock: Math.max(0, Math.floor(Number(product.stock))),
-      images: product.images.slice(0, 8).map((u) => clampString(u, 1000)),
-      colors: cleanColors,
-      sizes: product.sizes.slice(0, 20).map((s) => clampString(s, 40)).filter(Boolean),
-      featured: Boolean(product.featured),
-      bestSeller: Boolean(product.bestSeller),
-      active: status === 'published' && Boolean(product.active),
-      rating: Number(product.rating ?? 4.8),
-      soldCount: Math.max(0, Math.floor(Number(product.soldCount || 0))),
+      ...buildCleanProductPayload(product),
       updatedAt: serverTimestamp(),
     };
 
@@ -820,6 +1003,15 @@ export async function saveCategoryAdmin(
   const path = `categories/${cat.id}`;
   try {
     const validFieldTypes = ['sizes', 'colors', 'brand', 'text', 'number', 'select', 'date'] as const;
+    const designVariant =
+      cat.designVariant === 'layout_2' || cat.designVariant === 'layout_3'
+        ? cat.designVariant
+        : 'layout_1';
+    const backgroundMode =
+      cat.backgroundMode === 'image' || cat.backgroundMode === 'color'
+        ? cat.backgroundMode
+        : 'preset';
+
     const cleanData: Record<string, unknown> = {
       id: cat.id,
       nameEn: clampString(cat.nameEn, 80),
@@ -831,7 +1023,19 @@ export async function saveCategoryAdmin(
       bannerImage: clampString(cat.bannerImage || '', 1000),
       accentColor: clampString(cat.accentColor || '#DF1B33', 20),
       productType: cat.productType || 'general',
-      subcategories: (cat.subcategories || []).slice(0, 30).map((s) => clampString(s, 60)).filter(Boolean),
+      designVariant,
+      backgroundMode,
+      backgroundPreset: clampString(cat.backgroundPreset || 'gradient_soft', 60),
+      backgroundValue: clampString(cat.backgroundValue || '', 1000),
+      backgroundOpacity: Math.min(
+        100,
+        Math.max(0, Number(cat.backgroundOpacity ?? 85))
+      ),
+      backgroundBlur: Math.min(24, Math.max(0, Number(cat.backgroundBlur ?? 0))),
+      subcategories: (cat.subcategories || [])
+        .slice(0, 30)
+        .map((s) => clampString(s, 60))
+        .filter(Boolean),
       sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(cat.sortOrder ?? 1)))),
       active: Boolean(cat.active),
       showOnHome: Boolean(cat.showOnHome),
@@ -850,7 +1054,10 @@ export async function saveCategoryAdmin(
           isBuiltIn: Boolean(f.isBuiltIn),
         };
         if (Array.isArray(f.options) && f.options.length > 0) {
-          entry.options = f.options.slice(0, 30).map((o) => clampString(o, 60)).filter(Boolean);
+          entry.options = f.options
+            .slice(0, 30)
+            .map((o) => clampString(o, 60))
+            .filter(Boolean);
         }
         if (f.placeholderEn) entry.placeholderEn = clampString(f.placeholderEn, 100);
         if (f.placeholderAr) entry.placeholderAr = clampString(f.placeholderAr, 100);
@@ -903,7 +1110,7 @@ export async function saveCountryAdmin(
         ? rawDial.startsWith('+')
           ? rawDial
           : `+${rawDial}`
-        : '+1';
+        : '+20';
 
     const cleanData = {
       id: country.id,
@@ -913,7 +1120,7 @@ export async function saveCountryAdmin(
       flag: clampString(country.flag || '🌍', 16) || '🌍',
       dialCode: clampString(normalizedDial, 10),
       currencyCode: clampString(country.currencyCode.toUpperCase(), 10),
-      currencySymbol: clampString(country.currencySymbol, 16) || '$',
+      currencySymbol: clampString(country.currencySymbol, 16) || 'ج.م',
       shippingFee: Math.min(100000, Math.max(0, Number(country.shippingFee) || 0)),
       freeShippingThreshold: Math.min(
         10000000,
@@ -967,10 +1174,25 @@ export async function deleteCountryAdmin(countryId: string): Promise<void> {
 export async function updateOrderStatusAdmin(orderId: string, status: OrderStatus): Promise<void> {
   const path = `orders/${orderId}`;
   try {
-    await updateDoc(doc(db, 'orders', orderId), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'orders', orderId), {
       status,
       updatedAt: serverTimestamp(),
     });
+    try {
+      const moSnap = await getDocs(
+        query(collection(db, 'merchantOrders'), where('orderId', '==', orderId))
+      );
+      moSnap.docs.forEach((d) => {
+        batch.update(doc(db, 'merchantOrders', d.id), {
+          status,
+          updatedAt: serverTimestamp(),
+        });
+      });
+    } catch {
+      // Ignore if no merchant sub-orders exist
+    }
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1049,7 +1271,7 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
         ? config.categoriesBtnStyle
         : 'accent';
 
-    const defaultLang = config.defaultLanguage === 'ar' ? 'ar' : 'en';
+    const defaultLang = config.defaultLanguage === 'en' ? 'en' : 'ar';
     const allowSwitch =
       typeof config.allowLanguageSwitch === 'boolean' ? config.allowLanguageSwitch : true;
 
@@ -1120,10 +1342,16 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       return sec;
     });
 
+    const gridColsMobile = config.gridColsMobile === 3 ? 3 : 2;
+    const rawDesktop = Math.floor(Number(config.gridColsDesktop ?? 4));
+    const gridColsDesktop = Math.min(6, Math.max(3, rawDesktop)) as 3 | 4 | 5 | 6;
+    const defaultProductView = config.defaultProductView === 'grid' ? 'grid' : 'list';
+
     await setDoc(doc(db, 'storeConfig', 'general'), {
       shippingFee: Number(config.shippingFee),
       freeShippingThreshold: Number(config.freeShippingThreshold),
       seeded: Boolean(config.seeded),
+      demoSeeded: config.demoSeeded ?? true,
       brandNameEn: clampString(config.brandNameEn ?? 'Safqa', 60) || 'Safqa',
       brandNameAr: clampString(config.brandNameAr ?? 'صفقة', 60) || 'صفقة',
       browserTitleEn: clampString(config.browserTitleEn ?? 'Safqa · Multi-Category Store', 120),
@@ -1144,12 +1372,595 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       arabicFontUrl: clampString(config.arabicFontUrl ?? '', 1000),
       englishFontName: clampString(config.englishFontName ?? 'Outfit', 80),
       englishFontUrl: clampString(config.englishFontUrl ?? '', 1000),
+      categoriesBtnLabelEn: btnLabelEn,
+      categoriesBtnLabelAr: btnLabelAr,
+      categoriesBtnColor: btnColor,
+      categoriesBtnStyle: btnStyle,
+      defaultLanguage: defaultLang,
+      allowLanguageSwitch: allowSwitch,
+      productTypes: cleanProductTypes,
+      defaultProductView,
+      gridColsMobile,
+      gridColsDesktop,
+      paymentMethods: sanitizePaymentMethods(config.paymentMethods),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');
   }
 }
+
+// ---------------------------------------------------------------------------
+// Notifications, Merchant System & Product Moderation
+// ---------------------------------------------------------------------------
+
+export async function createUserNotificationAdmin(params: {
+  userId: string;
+  titleAr: string;
+  titleEn: string;
+  messageAr: string;
+  messageEn: string;
+  type: UserNotification['type'];
+  relatedId?: string;
+}): Promise<void> {
+  const id = `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const path = `users/${params.userId}/notifications/${id}`;
+  try {
+    await setDoc(doc(db, 'users', params.userId, 'notifications', id), {
+      id,
+      userId: params.userId,
+      titleAr: clampString(params.titleAr, 160),
+      titleEn: clampString(params.titleEn, 160),
+      messageAr: clampString(params.messageAr, 500),
+      messageEn: clampString(params.messageEn, 500),
+      type: clampString(params.type, 40),
+      ...(params.relatedId ? { relatedId: clampString(params.relatedId, 128) } : {}),
+      read: false,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchUserNotifications(userId: string): Promise<UserNotification[]> {
+  try {
+    const q = query(
+      collection(db, 'users', userId, 'notifications'),
+      where('userId', '==', userId),
+      orderBy('createdAt', 'desc'),
+      limit(40)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ ...(d.data() as UserNotification), id: d.id }));
+  } catch {
+    return [];
+  }
+}
+
+export async function markNotificationRead(userId: string, notifId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'users', userId, 'notifications', notifId), { read: true });
+  } catch {
+    // non-fatal
+  }
+}
+
+export async function submitMerchantApplication(params: {
+  userId: string;
+  storeName: string;
+  ownerName: string;
+  phone: string;
+  address: string;
+  requestedCategoryIds: string[];
+  bio?: string;
+  isResubmit?: boolean;
+}): Promise<void> {
+  const path = `merchantApplications/${params.userId}`;
+  try {
+    const appRef = doc(db, 'merchantApplications', params.userId);
+    const existing = await getDoc(appRef);
+    const payload = {
+      userId: params.userId,
+      storeName: clampString(params.storeName, 100),
+      ownerName: clampString(params.ownerName, 100),
+      phone: clampString(params.phone, 40),
+      address: clampString(params.address, 240),
+      requestedCategoryIds: params.requestedCategoryIds.slice(0, 20).filter(Boolean),
+      bio: clampString(params.bio || '', 1000),
+      status: 'pending' as const,
+      updatedAt: serverTimestamp(),
+    };
+    if (existing.exists() && params.isResubmit) {
+      await setDoc(appRef, {
+        ...payload,
+        createdAt: existing.data().createdAt || serverTimestamp(),
+      });
+    } else {
+      await setDoc(appRef, {
+        ...payload,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchMyMerchantApplication(
+  userId: string
+): Promise<MerchantApplication | null> {
+  try {
+    const snap = await getDoc(doc(db, 'merchantApplications', userId));
+    return snap.exists() ? (snap.data() as MerchantApplication) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchMyMerchantAccount(userId: string): Promise<MerchantAccount | null> {
+  try {
+    const snap = await getDoc(doc(db, 'merchants', userId));
+    return snap.exists() ? (snap.data() as MerchantAccount) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAllMerchantApplicationsAdmin(): Promise<MerchantApplication[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'merchantApplications'), limit(120)));
+    return snap.docs.map((d) => d.data() as MerchantApplication);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'merchantApplications');
+  }
+}
+
+export async function fetchAllMerchantsAdmin(): Promise<MerchantAccount[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'merchants'), limit(120)));
+    return snap.docs.map((d) => d.data() as MerchantAccount);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'merchants');
+  }
+}
+
+export async function approveMerchantApplicationAdmin(params: {
+  application: MerchantApplication;
+  allowedCategoryIds: string[];
+  adminUid: string;
+}): Promise<void> {
+  const { application, allowedCategoryIds, adminUid } = params;
+  const uid = application.userId;
+  const cleanCats = allowedCategoryIds.slice(0, 30).filter(Boolean);
+  try {
+    const merchantRef = doc(db, 'merchants', uid);
+    const existingMerchant = await getDoc(merchantRef);
+    const batch = writeBatch(db);
+
+    if (existingMerchant.exists()) {
+      batch.update(merchantRef, {
+        storeName: clampString(application.storeName, 100),
+        ownerName: clampString(application.ownerName, 100),
+        phone: clampString(application.phone, 40),
+        address: clampString(application.address, 240),
+        bio: clampString(application.bio || '', 1000),
+        allowedCategoryIds: cleanCats,
+        status: 'active',
+        suspendedReason: deleteField(),
+        approvedBy: adminUid,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(merchantRef, {
+        userId: uid,
+        storeName: clampString(application.storeName, 100),
+        ownerName: clampString(application.ownerName, 100),
+        phone: clampString(application.phone, 40),
+        address: clampString(application.address, 240),
+        bio: clampString(application.bio || '', 1000),
+        allowedCategoryIds: cleanCats,
+        status: 'active',
+        approvedBy: adminUid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    batch.update(doc(db, 'merchantApplications', uid), {
+      status: 'approved',
+      approvedCategoryIds: cleanCats,
+      reviewedBy: adminUid,
+      rejectionReason: deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.update(doc(db, 'users', uid), {
+      isMerchant: true,
+      merchantStatus: 'active',
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+
+    await createUserNotificationAdmin({
+      userId: uid,
+      type: 'merchant_approved',
+      titleAr: 'تم قبول طلبك كتاجر على صفقة!',
+      titleEn: 'Your Safqa merchant application was approved!',
+      messageAr: `مرحباً بك في عائلة تجار صفقة (${application.storeName}). يمكنك الآن فتح لوحة التاجر وإضافة منتجاتك.`,
+      messageEn: `Welcome to Safqa sellers (${application.storeName}). Open your Merchant Dashboard to add products.`,
+      relatedId: uid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `merchants/${uid}`);
+  }
+}
+
+export async function rejectMerchantApplicationAdmin(params: {
+  userId: string;
+  reason: string;
+  adminUid: string;
+}): Promise<void> {
+  const { userId, reason, adminUid } = params;
+  const cleanReason = clampString(reason, 400);
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'merchantApplications', userId), {
+      status: 'rejected',
+      rejectionReason: cleanReason,
+      reviewedBy: adminUid,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'users', userId), {
+      isMerchant: false,
+      merchantStatus: 'revoked',
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    await createUserNotificationAdmin({
+      userId,
+      type: 'merchant_rejected',
+      titleAr: 'تم رفض طلب الانضمام كتاجر',
+      titleEn: 'Merchant application rejected',
+      messageAr: `السبب: ${cleanReason}`,
+      messageEn: `Reason: ${cleanReason}`,
+      relatedId: userId,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `merchantApplications/${userId}`);
+  }
+}
+
+export async function promoteUserToMerchantAdmin(params: {
+  targetUser: UserProfile;
+  storeName: string;
+  allowedCategoryIds: string[];
+  adminUid: string;
+}): Promise<void> {
+  const { targetUser, storeName, allowedCategoryIds, adminUid } = params;
+  const uid = targetUser.uid;
+  const cleanCats = allowedCategoryIds.slice(0, 30).filter(Boolean);
+  try {
+    const merchantRef = doc(db, 'merchants', uid);
+    const existing = await getDoc(merchantRef);
+    const batch = writeBatch(db);
+    const baseData = {
+      userId: uid,
+      storeName: clampString(storeName || `${targetUser.displayName} Store`, 100),
+      ownerName: clampString(targetUser.displayName, 100),
+      phone: clampString(targetUser.phone || '', 40),
+      address: '',
+      bio: '',
+      allowedCategoryIds: cleanCats,
+      status: 'active' as const,
+      approvedBy: adminUid,
+      updatedAt: serverTimestamp(),
+    };
+    if (existing.exists()) {
+      batch.update(merchantRef, baseData);
+    } else {
+      batch.set(merchantRef, { ...baseData, createdAt: serverTimestamp() });
+    }
+    batch.update(doc(db, 'users', uid), {
+      isMerchant: true,
+      merchantStatus: 'active',
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    await createUserNotificationAdmin({
+      userId: uid,
+      type: 'merchant_approved',
+      titleAr: 'تمت ترقيتك إلى حساب تاجر!',
+      titleEn: 'Your account has been upgraded to Merchant!',
+      messageAr: `يمكنك الآن إدارة متجرك "${baseData.storeName}" وإضافة منتجاتك في الأقسام المسموحة.`,
+      messageEn: `You can now manage your store "${baseData.storeName}" and add products in allowed categories.`,
+      relatedId: uid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `merchants/${uid}`);
+  }
+}
+
+export async function updateMerchantAccountAdmin(params: {
+  userId: string;
+  allowedCategoryIds: string[];
+  status: MerchantStatus;
+  suspendedReason?: string;
+}): Promise<void> {
+  const { userId, allowedCategoryIds, status, suspendedReason } = params;
+  const cleanCats = allowedCategoryIds.slice(0, 30).filter(Boolean);
+  const cleanReason = clampString(suspendedReason || '', 400);
+  try {
+    const merchantUpdate: Record<string, unknown> = {
+      allowedCategoryIds: cleanCats,
+      status,
+      updatedAt: serverTimestamp(),
+    };
+    if (status === 'active') {
+      merchantUpdate.suspendedReason = deleteField();
+    } else if (cleanReason) {
+      merchantUpdate.suspendedReason = cleanReason;
+    }
+
+    await updateDoc(doc(db, 'merchants', userId), merchantUpdate);
+    await updateDoc(doc(db, 'users', userId), {
+      isMerchant: status === 'active',
+      merchantStatus: status,
+      updatedAt: serverTimestamp(),
+    });
+
+    const prodsSnap = await getDocs(
+      query(collection(db, 'products'), where('merchantId', '==', userId))
+    );
+    const shouldBeMerchantActive = status === 'active';
+    for (let i = 0; i < prodsSnap.docs.length; i += 400) {
+      const batch = writeBatch(db);
+      prodsSnap.docs.slice(i, i + 400).forEach((d) => {
+        batch.update(doc(db, 'products', d.id), {
+          merchantActive: shouldBeMerchantActive,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      await batch.commit();
+    }
+
+    if (status !== 'active') {
+      await createUserNotificationAdmin({
+        userId,
+        type: 'merchant_suspended',
+        titleAr: status === 'revoked' ? 'تم إلغاء صلاحية التاجر' : 'تم إيقاف حساب التاجر مؤقتاً',
+        titleEn: status === 'revoked' ? 'Merchant access revoked' : 'Merchant account suspended',
+        messageAr: cleanReason
+          ? `السبب: ${cleanReason}. تم إخفاء منتجاتك من المتجر.`
+          : 'تم إخفاء منتجاتك من المتجر. تواصل مع الإدارة لمزيد من التفاصيل.',
+        messageEn: cleanReason
+          ? `Reason: ${cleanReason}. Your products are hidden from customers.`
+          : 'Your products are temporarily hidden from the store.',
+        relatedId: userId,
+      });
+    } else {
+      await createUserNotificationAdmin({
+        userId,
+        type: 'merchant_approved',
+        titleAr: 'تم تفعيل حساب التاجر وتحديث الصلاحيات',
+        titleEn: 'Merchant account activated',
+        messageAr: 'حسابك نشط الآن ومنتجاتك المعتمدة ظاهرة للعملاء.',
+        messageEn: 'Your merchant account is active and approved products are visible.',
+        relatedId: userId,
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `merchants/${userId}`);
+  }
+}
+
+export async function fetchMerchantProducts(merchantId: string): Promise<Product[]> {
+  try {
+    const q = query(
+      collection(db, 'products'),
+      where('merchantId', '==', merchantId),
+      limit(150)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ ...(d.data() as Product), id: d.id }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'products');
+  }
+}
+
+export async function fetchMerchantOrders(merchantId: string): Promise<MerchantOrder[]> {
+  try {
+    const q = query(
+      collection(db, 'merchantOrders'),
+      where('merchantId', '==', merchantId),
+      orderBy('createdAt', 'desc'),
+      limit(80)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ ...(d.data() as MerchantOrder), id: d.id }));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'merchantOrders');
+  }
+}
+
+export async function saveMerchantProduct(params: {
+  product: Omit<Product, 'createdAt' | 'updatedAt'>;
+  isNew: boolean;
+  existingApproved: boolean;
+}): Promise<void> {
+  const { product, isNew, existingApproved } = params;
+  const uid = auth.currentUser?.uid || product.merchantId || '';
+  const path = `products/${product.id}`;
+
+  try {
+    const prodRef = doc(db, 'products', product.id);
+    if (!isNew && existingApproved) {
+      const cleanPayload = buildCleanProductPayload(product);
+      const pendingEdit: ProductPendingEdit = {
+        name: cleanPayload.name as string,
+        subtitle: cleanPayload.subtitle as string,
+        description: cleanPayload.description as string,
+        category: cleanPayload.category as string,
+        categoryId: cleanPayload.categoryId as string,
+        subcategory: cleanPayload.subcategory as string,
+        brand: cleanPayload.brand as string,
+        sku: cleanPayload.sku as string,
+        productType: cleanPayload.productType as Product['productType'],
+        attributes: cleanPayload.attributes as Product['attributes'],
+        price: cleanPayload.price as number,
+        compareAtPrice: cleanPayload.compareAtPrice as number,
+        stock: cleanPayload.stock as number,
+        images: cleanPayload.images as string[],
+        colors: cleanPayload.colors as Product['colors'],
+        sizes: cleanPayload.sizes as string[],
+        submittedAt: new Date().toISOString(),
+      };
+      await updateDoc(prodRef, {
+        pendingEdit,
+        hasPendingEdit: true,
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    const baseData = buildCleanProductPayload({
+      ...product,
+      merchantId: uid,
+      isDemo: false,
+      merchantActive: true,
+      approvalStatus: 'pending',
+      active: false,
+      status: 'draft',
+      hasPendingEdit: false,
+      rejectionReason: '',
+    });
+    delete baseData.rejectionReason;
+    delete baseData.pendingEdit;
+
+    if (isNew) {
+      await setDoc(prodRef, {
+        ...baseData,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(prodRef, {
+        ...baseData,
+        rejectionReason: deleteField(),
+        pendingEdit: deleteField(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function approveMerchantProductAdmin(product: Product): Promise<void> {
+  const path = `products/${product.id}`;
+  try {
+    const isEdit = Boolean(product.hasPendingEdit && product.pendingEdit);
+    const updates: Record<string, unknown> = {
+      approvalStatus: 'approved',
+      rejectionReason: deleteField(),
+      hasPendingEdit: false,
+      pendingEdit: deleteField(),
+      active: true,
+      status: 'published',
+      updatedAt: serverTimestamp(),
+    };
+    if (isEdit && product.pendingEdit) {
+      const pe = product.pendingEdit;
+      if (pe.name !== undefined) updates.name = clampString(pe.name, 140);
+      if (pe.subtitle !== undefined) updates.subtitle = clampString(pe.subtitle, 160);
+      if (pe.description !== undefined) updates.description = clampString(pe.description, 3000);
+      if (pe.category !== undefined) updates.category = clampString(pe.category, 60);
+      if (pe.categoryId !== undefined) updates.categoryId = clampString(pe.categoryId, 128);
+      if (pe.subcategory !== undefined) updates.subcategory = clampString(pe.subcategory, 80);
+      if (pe.brand !== undefined) updates.brand = clampString(pe.brand, 80);
+      if (pe.sku !== undefined) updates.sku = clampString(pe.sku, 64);
+      if (pe.productType !== undefined) updates.productType = pe.productType;
+      if (pe.attributes !== undefined) updates.attributes = pe.attributes;
+      if (pe.price !== undefined) updates.price = Number(pe.price);
+      if (pe.compareAtPrice !== undefined) updates.compareAtPrice = Number(pe.compareAtPrice || 0);
+      if (pe.stock !== undefined) {
+        updates.stock = Math.max(0, Math.floor(Number(pe.stock)));
+        updates.availability = updates.stock === 0 ? 'out_of_stock' : 'in_stock';
+      }
+      if (Array.isArray(pe.images) && pe.images.length > 0) updates.images = pe.images.slice(0, 8);
+      if (Array.isArray(pe.colors)) updates.colors = pe.colors.slice(0, 10);
+      if (Array.isArray(pe.sizes)) updates.sizes = pe.sizes.slice(0, 20);
+    }
+
+    await updateDoc(doc(db, 'products', product.id), updates);
+
+    if (product.merchantId && product.merchantId !== 'store') {
+      await createUserNotificationAdmin({
+        userId: product.merchantId,
+        type: isEdit ? 'edit_approved' : 'product_approved',
+        titleAr: isEdit ? 'تمت الموافقة على تعديل منتجك' : 'تمت الموافقة على منتجك الجديد',
+        titleEn: isEdit ? 'Product edit approved' : 'New product approved',
+        messageAr: isEdit
+          ? `تم نشر التعديلات الجديدة لمنتج "${product.pendingEdit?.name || product.name}".`
+          : `تمت الموافقة على منتج "${product.name}" وهو متاح الآن للعملاء.`,
+        messageEn: isEdit
+          ? `Updates to "${product.pendingEdit?.name || product.name}" are now live.`
+          : `"${product.name}" is now live in the store.`,
+        relatedId: product.id,
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function rejectMerchantProductAdmin(params: {
+  product: Product;
+  reason: string;
+  isPendingEditRejection: boolean;
+}): Promise<void> {
+  const { product, reason, isPendingEditRejection } = params;
+  const cleanReason = clampString(reason, 400);
+  const path = `products/${product.id}`;
+  try {
+    if (isPendingEditRejection) {
+      await updateDoc(doc(db, 'products', product.id), {
+        hasPendingEdit: false,
+        pendingEdit: deleteField(),
+        rejectionReason: cleanReason,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(doc(db, 'products', product.id), {
+        approvalStatus: 'rejected',
+        rejectionReason: cleanReason,
+        active: false,
+        status: 'draft',
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (product.merchantId && product.merchantId !== 'store') {
+      await createUserNotificationAdmin({
+        userId: product.merchantId,
+        type: isPendingEditRejection ? 'edit_rejected' : 'product_rejected',
+        titleAr: isPendingEditRejection ? 'تم رفض تعديل المنتج' : 'تم رفض المنتج',
+        titleEn: isPendingEditRejection ? 'Product edit rejected' : 'Product rejected',
+        messageAr: `المنتج: ${product.name} — السبب: ${cleanReason}`,
+        messageEn: `Product: ${product.name} — Reason: ${cleanReason}`,
+        relatedId: product.id,
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Asset Upload & Resolution (Firestore Assets + Storage fallback)
+// ---------------------------------------------------------------------------
 
 const FIRESTORE_ASSET_PREFIX = 'firestore-asset://';
 const MAX_CHUNK_CHARS = 500000;
@@ -1179,7 +1990,10 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
-async function compressImageIfNeeded(file: File, maxDim = 900): Promise<{ buffer: ArrayBuffer; mimeType: string }> {
+async function compressImageIfNeeded(
+  file: File,
+  maxDim = 900
+): Promise<{ buffer: ArrayBuffer; mimeType: string }> {
   const mime = inferAssetMimeType(file);
   if (
     !mime.startsWith('image/') ||
@@ -1224,14 +2038,15 @@ async function compressImageIfNeeded(file: File, maxDim = 900): Promise<{ buffer
 
 async function saveAssetToFirestore(
   file: File,
-  folder: 'branding' | 'fonts' | 'products' | 'categories' | 'offers',
+  folder: 'branding' | 'fonts' | 'products' | 'categories' | 'offers' | 'receipts',
   onProgress?: (pct: number) => void
 ): Promise<string> {
   onProgress?.(20);
+  const maxDim = folder === 'branding' ? 600 : folder === 'receipts' ? 1100 : 1000;
   const { buffer, mimeType } =
     folder === 'fonts'
       ? { buffer: await file.arrayBuffer(), mimeType: inferAssetMimeType(file) }
-      : await compressImageIfNeeded(file, folder === 'branding' ? 600 : 1000);
+      : await compressImageIfNeeded(file, maxDim);
 
   const base64 = arrayBufferToBase64(buffer);
   const chunks: string[] = [];
@@ -1242,13 +2057,15 @@ async function saveAssetToFirestore(
   if (chunks.length === 0) {
     throw new Error('Selected file is empty.');
   }
-  if (chunks.length > MAX_CHUNKS) {
-    throw new Error('File is too large (max ~7 MB). Please use a smaller or .woff2 file.');
+  const maxAllowedChunks = folder === 'receipts' ? 5 : MAX_CHUNKS;
+  if (chunks.length > maxAllowedChunks) {
+    throw new Error('File is too large. Please select a smaller image.');
   }
 
   const baseId = `asset-${folder}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const cleanFileName = clampString(file.name.replace(/[^a-zA-Z0-9._-]/g, '_'), 120) || 'asset';
   const cleanMime = clampString(mimeType, 80) || 'application/octet-stream';
+  const ownerId = auth.currentUser?.uid || '';
 
   onProgress?.(45);
   try {
@@ -1260,6 +2077,7 @@ async function saveAssetToFirestore(
         batch.set(doc(db, 'storeAssets', docId), {
           id: docId,
           folder,
+          ...(ownerId ? { ownerId } : {}),
           fileName: cleanFileName,
           mimeType: cleanMime,
           chunkIndex: i,
@@ -1414,6 +2232,20 @@ export async function uploadStoreAsset(
   } catch {
     return await saveAssetToFirestore(file, folder, onProgress);
   }
+}
+
+export async function uploadReceiptImage(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<string> {
+  return await saveAssetToFirestore(file, 'receipts', onProgress);
+}
+
+export async function uploadMerchantProductImage(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<string> {
+  return await saveAssetToFirestore(file, 'products', onProgress);
 }
 
 export async function createSupportTicket(params: {

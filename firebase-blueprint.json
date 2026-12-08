@@ -48,9 +48,16 @@
           "type": "array",
           "description": "Granular admin permission keys."
         },
+        "isMerchant": {
+          "type": "boolean"
+        },
+        "merchantStatus": {
+          "type": "string",
+          "enum": ["pending", "active", "suspended", "revoked"]
+        },
         "preferredPayment": {
           "type": "string",
-          "enum": ["card", "paypal", "cod"]
+          "maxLength": 60
         },
         "savedCardHint": {
           "type": "string",
@@ -424,6 +431,35 @@
         "soldCount": {
           "type": "integer"
         },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "merchantId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "merchantName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "merchantActive": {
+          "type": "boolean"
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["approved", "pending", "rejected"]
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "hasPendingEdit": {
+          "type": "boolean"
+        },
+        "pendingEdit": {
+          "type": "object",
+          "description": "Merchant-submitted product revision queued for admin approval while original fields stay live."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -645,12 +681,29 @@
         },
         "paymentMethod": {
           "type": "string",
-          "enum": ["card", "paypal", "cod"]
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "paymentMethodId": {
+          "type": "string",
+          "maxLength": 60
         },
         "paymentSummary": {
           "type": "string",
           "minLength": 1,
           "maxLength": 120
+        },
+        "paymentReceiptUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "paymentReference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "merchantIds": {
+          "type": "array",
+          "description": "Merchant UIDs represented in this order."
         },
         "items": {
           "type": "array"
@@ -673,7 +726,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"]
+          "enum": ["AwaitingConfirmation", "Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"]
         },
         "createdAt": {
           "type": "string",
@@ -734,12 +787,13 @@
     },
     "StoreConfig": {
       "title": "StoreConfig",
-      "description": "Global website settings, SEO metadata, favicon, contact & social links, custom EN/AR typography, homepage sections, and shipping configuration.",
+      "description": "Global website settings, SEO metadata, favicon, contact & social links, custom EN/AR typography, homepage sections, product display layout, payment methods, and shipping configuration.",
       "type": "object",
       "properties": {
         "shippingFee": { "type": "number" },
         "freeShippingThreshold": { "type": "number" },
         "seeded": { "type": "boolean" },
+        "demoSeeded": { "type": "boolean" },
         "brandNameEn": { "type": "string", "maxLength": 60 },
         "brandNameAr": { "type": "string", "maxLength": 60 },
         "browserTitleEn": { "type": "string", "maxLength": 120 },
@@ -760,13 +814,24 @@
         "arabicFontUrl": { "type": "string", "maxLength": 1000 },
         "englishFontName": { "type": "string", "maxLength": 80 },
         "englishFontUrl": { "type": "string", "maxLength": 1000 },
+        "categoriesBtnLabelEn": { "type": "string", "maxLength": 60 },
+        "categoriesBtnLabelAr": { "type": "string", "maxLength": 60 },
+        "categoriesBtnColor": { "type": "string", "maxLength": 24 },
+        "categoriesBtnStyle": { "type": "string", "enum": ["solid", "glass", "outline"] },
+        "defaultLanguage": { "type": "string", "enum": ["ar", "en"] },
+        "allowLanguageSwitch": { "type": "boolean" },
+        "productTypes": { "type": "array" },
+        "defaultProductView": { "type": "string", "enum": ["list", "grid"] },
+        "gridColsMobile": { "type": "integer" },
+        "gridColsDesktop": { "type": "integer" },
+        "paymentMethods": { "type": "array" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shippingFee", "freeShippingThreshold", "seeded", "updatedAt"]
     },
     "StoreAsset": {
       "title": "StoreAsset",
-      "description": "Chunked binary asset stored in Firestore for custom typography fonts, brand logos, favicons, categories, offers, and product photography.",
+      "description": "Chunked binary asset stored in Firestore for branding, custom fonts, product photos, and private customer payment receipts.",
       "type": "object",
       "properties": {
         "id": {
@@ -777,7 +842,11 @@
         },
         "folder": {
           "type": "string",
-          "enum": ["branding", "fonts", "products", "categories", "offers"]
+          "enum": ["branding", "fonts", "products", "categories", "offers", "receipts"]
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
         },
         "fileName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "mimeType": { "type": "string", "minLength": 1, "maxLength": 80 },
@@ -787,6 +856,88 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "folder", "fileName", "mimeType", "chunkIndex", "chunkCount", "data", "createdAt"]
+    },
+    "MerchantApplication": {
+      "title": "MerchantApplication",
+      "description": "Seller onboarding request submitted by authenticated users and reviewed by Admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "storeName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "address": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "requestedCategoryIds": { "type": "array" },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "rejectionReason": { "type": "string", "maxLength": 400 },
+        "approvedCategoryIds": { "type": "array" },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "storeName", "ownerName", "phone", "address", "requestedCategoryIds", "status", "createdAt", "updatedAt"]
+    },
+    "MerchantAccount": {
+      "title": "MerchantAccount",
+      "description": "Authoritative merchant record and permitted categories writable only by Admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "storeName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "address": { "type": "string", "maxLength": 240 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "allowedCategoryIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "suspended", "revoked"] },
+        "suspendedReason": { "type": "string", "maxLength": 400 },
+        "approvedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "storeName", "ownerName", "allowedCategoryIds", "status", "createdAt", "updatedAt"]
+    },
+    "MerchantOrder": {
+      "title": "MerchantOrder",
+      "description": "Merchant-isolated order slice containing only items sold by a specific merchant.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orderNumber": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "merchantId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "currencySymbol": { "type": "string", "maxLength": 16 },
+        "status": { "type": "string", "enum": ["AwaitingConfirmation", "Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderId", "orderNumber", "merchantId", "customerId", "customerName", "items", "subtotal", "status", "createdAt", "updatedAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "User-scoped notifications for product approvals, rejections, merchant status, and orders.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "titleAr": { "type": "string", "maxLength": 160 },
+        "titleEn": { "type": "string", "maxLength": 160 },
+        "messageAr": { "type": "string", "maxLength": 500 },
+        "messageEn": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "maxLength": 40 },
+        "relatedId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "titleAr", "titleEn", "messageAr", "messageEn", "type", "read", "createdAt"]
     }
   },
   "firestore": {
@@ -802,9 +953,25 @@
       "schema": { "$ref": "#/entities/WishlistItem" },
       "description": "User-scoped persistent wishlist product references."
     },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "User-scoped moderation and order notifications."
+    },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminGrant" },
       "description": "Trusted admin & super_admin role/permission lookup documents."
+    },
+    "/merchantApplications/{userId}": {
+      "schema": { "$ref": "#/entities/MerchantApplication" },
+      "description": "Merchant onboarding applications writable only as pending by owner and reviewed by admins."
+    },
+    "/merchants/{userId}": {
+      "schema": { "$ref": "#/entities/MerchantAccount" },
+      "description": "Authoritative merchant permissions and allowed categories managed by admins."
+    },
+    "/merchantOrders/{merchantOrderId}": {
+      "schema": { "$ref": "#/entities/MerchantOrder" },
+      "description": "Merchant-isolated order items readable only by that merchant, buyer, or admins."
     },
     "/categories/{categoryId}": {
       "schema": { "$ref": "#/entities/Category" },
@@ -816,7 +983,7 @@
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "Publicly readable multi-category product catalog; admin-managed."
+      "description": "Publicly readable multi-category product catalog; admin & verified merchant managed with approval rules."
     },
     "/offers/{offerId}": {
       "schema": { "$ref": "#/entities/Offer" },
@@ -832,11 +999,11 @@
     },
     "/storeConfig/{configId}": {
       "schema": { "$ref": "#/entities/StoreConfig" },
-      "description": "Storewide website settings, branding, SEO, favicon, homepage layout, and shipping config."
+      "description": "Storewide website settings, branding, favicon, homepage layout, display grid, payment methods, and shipping config."
     },
     "/storeAssets/{assetId}": {
       "schema": { "$ref": "#/entities/StoreAsset" },
-      "description": "Publicly readable custom fonts, logos, favicons, banners, and media chunks; admin-managed."
+      "description": "Store assets (public) and customer receipts (isolated to owner + admins)."
     }
   }
 }

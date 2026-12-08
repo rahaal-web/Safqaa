@@ -2,11 +2,14 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  LayoutGrid,
+  LayoutList,
   Search as SearchIcon,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { getResponsiveProductGridClass } from '../utils/categoryDesign';
 import {
   categoryHasSizesField,
   getMeaningfulProductSizes,
@@ -30,6 +33,9 @@ export const SearchPage: React.FC = () => {
     searchSortBy,
     setSearchSortBy,
     productMatchesCategory,
+    storeConfig,
+    productDisplayMode,
+    setProductDisplayMode,
     formatPrice,
     goBack,
     t,
@@ -84,13 +90,15 @@ export const SearchPage: React.FC = () => {
     () =>
       Math.max(
         500,
-        ...products.map((p) => Math.ceil((p.price || 0) / 50) * 50)
+        ...products.map((p) => Math.ceil((p.price || 0) / 500) * 500)
       ),
     [products]
   );
 
   const effectiveMaxLimit =
-    searchMaxPrice === 500 && priceCeiling > 500 ? priceCeiling : searchMaxPrice;
+    searchMaxPrice >= 25000 && priceCeiling > 25000
+      ? priceCeiling
+      : Math.min(searchMaxPrice, priceCeiling);
 
   const results = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -150,6 +158,11 @@ export const SearchPage: React.FC = () => {
     setSearchSortBy('relevance');
   };
 
+  const mobileCols = storeConfig.gridColsMobile === 3 ? 3 : 2;
+  const desktopCols = storeConfig.gridColsDesktop || 4;
+  const gridClass = getResponsiveProductGridClass(productDisplayMode, mobileCols, desktopCols);
+  const isDense = productDisplayMode === 'grid' && (mobileCols === 3 || desktopCols >= 5);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       <div className="hidden md:flex items-center">
@@ -200,7 +213,7 @@ export const SearchPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button
             type="button"
@@ -233,18 +246,47 @@ export const SearchPage: React.FC = () => {
           })}
         </div>
 
-        <select
-          value={searchSortBy}
-          onChange={(e) =>
-            setSearchSortBy(e.target.value as 'relevance' | 'price-asc' | 'price-desc')
-          }
-          aria-label="Sort results"
-          className="text-xs sm:text-sm font-medium bg-[#F5F5F7] rounded-full px-4 py-2 text-[#111114] focus:outline-none cursor-pointer"
-        >
-          <option value="relevance">{t.search.sortPopular}</option>
-          <option value="price-asc">{t.collections.priceAsc}</option>
-          <option value="price-desc">{t.collections.priceDesc}</option>
-        </select>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex items-center bg-[#F5F5F7] rounded-full p-1 border border-neutral-200">
+            <button
+              type="button"
+              onClick={() => setProductDisplayMode('list')}
+              aria-label={t.collections.listView}
+              className={`p-1.5 rounded-full transition-all cursor-pointer ${
+                productDisplayMode === 'list'
+                  ? 'bg-[#111114] text-white'
+                  : 'text-neutral-600 hover:text-[#111114]'
+              }`}
+            >
+              <LayoutList className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setProductDisplayMode('grid')}
+              aria-label={t.collections.gridView}
+              className={`p-1.5 rounded-full transition-all cursor-pointer ${
+                productDisplayMode === 'grid'
+                  ? 'bg-[#111114] text-white'
+                  : 'text-neutral-600 hover:text-[#111114]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <select
+            value={searchSortBy}
+            onChange={(e) =>
+              setSearchSortBy(e.target.value as 'relevance' | 'price-asc' | 'price-desc')
+            }
+            aria-label="Sort results"
+            className="text-xs sm:text-sm font-medium bg-[#F5F5F7] rounded-full px-4 py-2 text-[#111114] focus:outline-none cursor-pointer"
+          >
+            <option value="relevance">{t.search.sortPopular}</option>
+            <option value="price-asc">{t.collections.priceAsc}</option>
+            <option value="price-desc">{t.collections.priceDesc}</option>
+          </select>
+        </div>
       </div>
 
       {filtersOpen && (
@@ -264,7 +306,7 @@ export const SearchPage: React.FC = () => {
               type="range"
               min={50}
               max={priceCeiling}
-              step={10}
+              step={50}
               value={effectiveMaxLimit}
               onChange={(e) => setSearchMaxPrice(Number(e.target.value))}
               className="w-full accent-[#DF1B33] cursor-pointer"
@@ -330,9 +372,15 @@ export const SearchPage: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className={gridClass}>
           {results.map((product) => (
-            <ProductCard key={product.id} product={product} originId="search" />
+            <ProductCard
+              key={product.id}
+              product={product}
+              originId="search"
+              viewMode={productDisplayMode}
+              dense={isDense}
+            />
           ))}
         </div>
       )}

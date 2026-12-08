@@ -17,11 +17,12 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
+  Store,
   Trash2,
   User,
   X,
 } from 'lucide-react';
-import { CartToastData, useStore } from '../context/StoreContext';
+import { CartToastData, useHistoryOverlay, useStore } from '../context/StoreContext';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { LiquidBottomNav } from './LiquidBottomNav';
@@ -48,6 +49,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     user,
     userProfile,
     isAdmin,
+    isActiveMerchant,
+    unreadNotificationsCount,
     selectedCountry,
     selectedZone,
     needsRegionSelection,
@@ -62,6 +65,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   } = useStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  useHistoryOverlay('mobile-drawer', drawerOpen, () => setDrawerOpen(false));
 
   if (currentPage === 'splash') {
     return (
@@ -126,6 +130,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     orders: t.nav.orders,
     profile: t.nav.profile,
     admin: t.nav.admin,
+    sell: t.profile.sellOnSafqa,
+    merchant: t.profile.merchantDashboard,
     auth: t.nav.account,
   };
 
@@ -203,6 +209,36 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             >
               {t.nav.orders}
             </button>
+            {isActiveMerchant ? (
+              <button
+                type="button"
+                onClick={() => navigate('merchant')}
+                className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors inline-flex items-center gap-1.5 ${
+                  currentPage === 'merchant'
+                    ? 'text-[#DF1B33] border-[#DF1B33] font-semibold'
+                    : 'border-transparent text-neutral-700 hover:text-[#DF1B33]'
+                }`}
+              >
+                <span>{t.profile.merchantDashboard}</span>
+                {unreadNotificationsCount > 0 && (
+                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                    {unreadNotificationsCount}
+                  </span>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate('sell')}
+                className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
+                  currentPage === 'sell'
+                    ? 'text-[#DF1B33] border-[#DF1B33] font-semibold'
+                    : 'border-transparent text-neutral-700 hover:text-[#DF1B33]'
+                }`}
+              >
+                {t.profile.sellOnSafqa}
+              </button>
+            )}
             {isAdmin && (
               <button
                 type="button"
@@ -458,6 +494,47 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     </button>
                   );
                 })}
+
+                {isActiveMerchant ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      navigate('merchant');
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
+                      currentPage === 'merchant'
+                        ? 'bg-[#111114] text-white'
+                        : 'text-[#111114] bg-[#F5F5F7] hover:bg-neutral-200'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Store className="w-4 h-4 text-[#DF1B33]" />
+                      <span>{t.profile.merchantDashboard}</span>
+                    </span>
+                    {unreadNotificationsCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold tabular-nums">
+                        {unreadNotificationsCount}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDrawerOpen(false);
+                      navigate('sell');
+                    }}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
+                      currentPage === 'sell'
+                        ? 'bg-[#111114] text-white'
+                        : 'text-[#111114] bg-[#F5F5F7] hover:bg-neutral-200'
+                    }`}
+                  >
+                    <Store className="w-4 h-4 text-[#DF1B33]" />
+                    <span>{t.profile.sellOnSafqa}</span>
+                  </button>
+                )}
 
                 {isAdmin && (
                   <button

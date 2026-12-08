@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -15,8 +16,10 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  Store,
   Trash2,
 } from 'lucide-react';
+import { DEFAULT_PAYMENT_METHODS } from '../data/catalogSeed';
 import { useStore } from '../context/StoreContext';
 import { createSupportTicket } from '../services/firestoreService';
 import { Address, PaymentMethod } from '../types/store';
@@ -32,6 +35,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
     user,
     userProfile,
     isAdmin,
+    isActiveMerchant,
+    merchantAccount,
+    merchantApplication,
+    userNotifications,
+    unreadNotificationsCount,
+    markUserNotificationRead,
     activeCountries,
     selectedCountry,
     selectedZone,
@@ -55,6 +64,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
   const RowChevron = isRtl ? ChevronLeft : ChevronRight;
   const activeBrand = isRtl ? storeConfig.brandNameAr : storeConfig.brandNameEn;
 
+  const enabledPaymentMethods = useMemo(
+    () =>
+      (storeConfig.paymentMethods && storeConfig.paymentMethods.length > 0
+        ? storeConfig.paymentMethods
+        : DEFAULT_PAYMENT_METHODS
+      )
+        .filter((m) => m.enabled)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [storeConfig.paymentMethods]
+  );
+
   const [addrLabel, setAddrLabel] = useState('Home');
   const [addrName, setAddrName] = useState(userProfile?.displayName || '');
   const [addrPhone, setAddrPhone] = useState(
@@ -66,9 +86,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
     userProfile?.displayName || user?.displayName || ''
   );
   const [prefPayment, setPrefPayment] = useState<PaymentMethod>(
-    userProfile?.preferredPayment || 'card'
+    userProfile?.preferredPayment || 'cod'
   );
-  const [cardHint, setCardHint] = useState(userProfile?.savedCardHint || '');
+  const cardHint = userProfile?.savedCardHint || '';
   const [notifEnabled, setNotifEnabled] = useState(
     userProfile?.notificationsEnabled ?? true
   );
@@ -325,37 +345,31 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
               {t.profile.defaultPayment}
             </h1>
             <div className="space-y-2.5">
-              {(['card', 'paypal', 'cod'] as PaymentMethod[]).map((method) => (
+              {enabledPaymentMethods.map((method) => (
                 <label
-                  key={method}
+                  key={method.id}
                   className="flex items-center gap-3 p-3.5 rounded-2xl border border-neutral-200 cursor-pointer"
                 >
                   <input
                     type="radio"
                     name="defaultPay"
-                    checked={prefPayment === method}
-                    onChange={() => setPrefPayment(method)}
+                    checked={prefPayment === method.id}
+                    onChange={() => setPrefPayment(method.id)}
                     className="accent-[#DF1B33]"
                   />
-                  <span className="text-sm font-semibold">
-                    {method === 'card'
-                      ? t.checkout.creditCard
-                      : method === 'paypal'
-                      ? t.checkout.paypal
-                      : t.checkout.cod}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="text-sm font-semibold block text-[#111114]">
+                      {isRtl ? method.nameAr : method.nameEn}
+                    </span>
+                    {method.accountNumber && (
+                      <span className="text-[11px] font-mono text-neutral-500">
+                        {method.accountNumber}
+                      </span>
+                    )}
+                  </div>
                 </label>
               ))}
             </div>
-            {prefPayment === 'card' && (
-              <input
-                type="text"
-                value={cardHint}
-                onChange={(e) => setCardHint(e.target.value)}
-                placeholder="Visa •••• 4242"
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
-              />
-            )}
             <button
               type="button"
               onClick={() =>
@@ -628,6 +642,60 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
           );
         })}
 
+        {isActiveMerchant || merchantAccount ? (
+          <button
+            type="button"
+            onClick={() => navigate('merchant')}
+            className="w-full px-5 py-4 flex items-center justify-between text-start bg-emerald-50/70 hover:bg-emerald-50 transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-3.5 text-sm font-bold text-[#111114]">
+              <Store className="w-5 h-5 text-emerald-600" />
+              <span>{t.profile.merchantDashboard}</span>
+              {unreadNotificationsCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold tabular-nums">
+                  {unreadNotificationsCount}
+                </span>
+              )}
+            </span>
+            <RowChevron className="w-4 h-4 text-emerald-700" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate('sell')}
+            className="w-full px-5 py-4 flex items-center justify-between text-start hover:bg-[#FAFAFB] transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-3.5 text-sm font-semibold text-[#111114]">
+              <Store className="w-5 h-5 text-[#DF1B33]" />
+              <span>{t.profile.sellOnSafqa}</span>
+              {merchantApplication && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    merchantApplication.status === 'pending'
+                      ? 'bg-amber-50 text-amber-700'
+                      : merchantApplication.status === 'rejected'
+                      ? 'bg-red-50 text-[#DF1B33]'
+                      : 'bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  {merchantApplication.status === 'pending'
+                    ? isRtl
+                      ? 'قيد المراجعة'
+                      : 'Under Review'
+                    : merchantApplication.status === 'rejected'
+                    ? isRtl
+                      ? 'مرفوض'
+                      : 'Rejected'
+                    : isRtl
+                    ? 'مقبول'
+                    : 'Approved'}
+                </span>
+              )}
+            </span>
+            <RowChevron className="w-4 h-4 text-neutral-400" />
+          </button>
+        )}
+
         {isAdmin && (
           <button
             type="button"
@@ -651,6 +719,47 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
           <span>{t.profile.logOut}</span>
         </button>
       </div>
+
+      {/* Recent Notifications */}
+      {userNotifications.length > 0 && (
+        <div className="bg-white rounded-3xl border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display font-bold text-sm text-[#111114] flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#DF1B33]" />
+              <span>{isRtl ? 'الإشعارات' : 'Notifications'}</span>
+            </h2>
+            {unreadNotificationsCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-red-50 text-[#DF1B33] text-[10px] font-bold tabular-nums">
+                {unreadNotificationsCount} {isRtl ? 'جديد' : 'new'}
+              </span>
+            )}
+          </div>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {userNotifications.slice(0, 6).map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => {
+                  if (!n.read) void markUserNotificationRead(n.id);
+                }}
+                className={`w-full text-start p-3 rounded-2xl border transition-colors cursor-pointer ${
+                  n.read
+                    ? 'bg-[#FAFAFB] border-neutral-100 text-neutral-600'
+                    : 'bg-red-50/40 border-[#DF1B33]/20 text-[#111114]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold">{isRtl ? n.titleAr : n.titleEn}</p>
+                  {!n.read && <span className="w-2 h-2 rounded-full bg-[#DF1B33] shrink-0" />}
+                </div>
+                <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
+                  {isRtl ? n.messageAr : n.messageEn}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
