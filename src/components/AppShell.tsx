@@ -86,8 +86,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     return (
       <div className="min-h-screen flex flex-col bg-white text-[var(--brand-ink)]">
         <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-            <BrandLogo size="sm" />
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between">
+            <BrandLogo size="md" />
             {storeConfig.allowLanguageSwitch !== false && (
               <div className="inline-flex items-center p-1 rounded-full bg-[var(--brand-input-bg)] border border-neutral-200/70">
                 <button
@@ -149,25 +149,25 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
   const isHome = currentPage === 'home';
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
-  const activeBrand = isRtl
-    ? storeConfig.brandNameAr || 'صفقة'
-    : storeConfig.brandNameEn || 'Safqah';
+  const activeBrand = (
+    isRtl ? storeConfig.brandNameAr ?? 'صفقة' : storeConfig.brandNameEn ?? 'Safqah'
+  ).trim();
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[var(--brand-ink)] relative">
 
       {/* Desktop Header */}
       <header className="hidden md:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        <div className="max-w-7xl mx-auto px-6 lg:px-8 h-[76px] flex items-center justify-between gap-6">
           {/* Zone 1: Brand Wordmark + Location Pill */}
           <div className="flex items-center gap-4 shrink-0">
             <button
               type="button"
               onClick={() => navigate('home')}
               className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] rounded-md"
-              aria-label="Safqah · صفقة Home"
+              aria-label="Home"
             >
-              <BrandLogo size="sm" />
+              <BrandLogo size="header" />
             </button>
 
             <button
@@ -335,7 +335,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
       {/* Mobile Header */}
       <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
-        <div className="px-4 h-14 flex items-center justify-between">
+        <div className="px-4 h-[68px] flex items-center justify-between">
           {isHome ? (
             <button
               type="button"
@@ -358,7 +358,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
           <div className="flex items-center justify-center">
             {isHome ? (
-              <BrandLogo size="sm" />
+              <BrandLogo size="header" />
             ) : (
               <h1 className="font-display font-bold text-base text-[#111114] truncate max-w-[200px]">
                 {pageTitles[currentPage] || activeBrand}
@@ -429,7 +429,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
           <aside className="relative w-72 max-w-[82vw] h-full bg-white p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
             <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <BrandLogo size="sm" />
+                <BrandLogo size="md" />
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
@@ -633,7 +633,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       <footer className="hidden md:block relative z-10 border-t border-neutral-100 bg-[#FAFAFB]/95 backdrop-blur-xs mt-auto">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-10 flex flex-col lg:flex-row items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-4">
-            <BrandLogo size="sm" />
+            <BrandLogo size="md" />
             <div className="text-xs text-neutral-500 space-y-0.5 text-center sm:text-start">
               <p>{t.nav.footerTagline}</p>
               {(storeConfig.contactEmail || storeConfig.contactPhone) && (
@@ -704,9 +704,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   </a>
                 ) : null;
               })()}
-            <span>
-              © {new Date().getFullYear()} {activeBrand}
-            </span>
+            {activeBrand && (
+              <span>
+                © {new Date().getFullYear()} {activeBrand}
+              </span>
+            )}
           </div>
         </div>
       </footer>

@@ -4,7 +4,7 @@ import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { DEFAULT_BRAND_LOGO_URL } from '../utils/brandTheme';
 
 interface BrandLogoProps {
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'header' | 'lg' | 'xl';
   showSubtitle?: boolean;
   onDark?: boolean;
   className?: string;
@@ -21,13 +21,18 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   const sizes = {
     sm: {
-      img: 'h-9 sm:h-10 max-w-[140px]',
+      img: 'h-11 sm:h-12 max-w-[160px]',
       fallback: 'text-xl',
       sub: 'text-[10px] tracking-[0.18em]',
     },
     md: {
-      img: 'h-11 sm:h-12 max-w-[170px]',
+      img: 'h-12 sm:h-14 max-w-[190px]',
       fallback: 'text-2xl',
+      sub: 'text-[11px] tracking-[0.22em]',
+    },
+    header: {
+      img: 'h-[54px] sm:h-[60px] max-w-[210px]',
+      fallback: 'text-2xl sm:text-[26px]',
       sub: 'text-[11px] tracking-[0.22em]',
     },
     lg: {
@@ -42,8 +47,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
     },
   }[size];
 
-  const brandEn = storeConfig.brandNameEn?.trim() || 'Safqah';
-  const brandAr = storeConfig.brandNameAr?.trim() || 'صفقة';
+  const brandEn = (storeConfig.brandNameEn ?? 'Safqah').trim();
+  const brandAr = (storeConfig.brandNameAr ?? 'صفقة').trim();
   const rawLogo = storeConfig.logoUrl?.trim() || DEFAULT_BRAND_LOGO_URL;
   const resolvedLogo = useResolvedAssetUrl(rawLogo);
 

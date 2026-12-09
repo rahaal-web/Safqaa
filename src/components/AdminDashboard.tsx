@@ -604,19 +604,19 @@ export const AdminDashboard: React.FC = () => {
   const [defaultCountryInput, setDefaultCountryInput] = useState(
     storeConfig.defaultCountryCode || 'EG'
   );
-  const [brandNameEn, setBrandNameEn] = useState(storeConfig.brandNameEn || 'Safqah');
-  const [brandNameAr, setBrandNameAr] = useState(storeConfig.brandNameAr || 'صفقة');
+  const [brandNameEn, setBrandNameEn] = useState(storeConfig.brandNameEn ?? 'Safqah');
+  const [brandNameAr, setBrandNameAr] = useState(storeConfig.brandNameAr ?? 'صفقة');
   const [browserTitleEn, setBrowserTitleEn] = useState(
-    storeConfig.browserTitleEn || 'صفقة | Safqah'
+    storeConfig.browserTitleEn ?? 'صفقة | Safqah'
   );
   const [browserTitleAr, setBrowserTitleAr] = useState(
-    storeConfig.browserTitleAr || 'صفقة | Safqah'
+    storeConfig.browserTitleAr ?? 'صفقة | Safqah'
   );
   const [defaultPageTitleEn, setDefaultPageTitleEn] = useState(
-    storeConfig.defaultPageTitleEn || 'Shop Smart Deals'
+    storeConfig.defaultPageTitleEn ?? 'Shop Smart Deals'
   );
   const [defaultPageTitleAr, setDefaultPageTitleAr] = useState(
-    storeConfig.defaultPageTitleAr || 'تسوق أفضل العروض'
+    storeConfig.defaultPageTitleAr ?? 'تسوق أفضل العروض'
   );
   const [siteDescriptionEn, setSiteDescriptionEn] = useState(
     storeConfig.siteDescriptionEn || ''
@@ -764,12 +764,12 @@ export const AdminDashboard: React.FC = () => {
     setFreeThresholdInput(String(storeConfig.freeShippingThreshold));
     setCommissionPercentInput(String(storeConfig.merchantCommissionPercent ?? 10));
     setDefaultCountryInput(storeConfig.defaultCountryCode || 'EG');
-    setBrandNameEn(storeConfig.brandNameEn || 'Safqah');
-    setBrandNameAr(storeConfig.brandNameAr || 'صفقة');
-    setBrowserTitleEn(storeConfig.browserTitleEn || 'صفقة | Safqah');
-    setBrowserTitleAr(storeConfig.browserTitleAr || 'صفقة | Safqah');
-    setDefaultPageTitleEn(storeConfig.defaultPageTitleEn || 'Shop Smart Deals');
-    setDefaultPageTitleAr(storeConfig.defaultPageTitleAr || 'تسوق أفضل العروض');
+    setBrandNameEn(storeConfig.brandNameEn ?? 'Safqah');
+    setBrandNameAr(storeConfig.brandNameAr ?? 'صفقة');
+    setBrowserTitleEn(storeConfig.browserTitleEn ?? 'صفقة | Safqah');
+    setBrowserTitleAr(storeConfig.browserTitleAr ?? 'صفقة | Safqah');
+    setDefaultPageTitleEn(storeConfig.defaultPageTitleEn ?? 'Shop Smart Deals');
+    setDefaultPageTitleAr(storeConfig.defaultPageTitleAr ?? 'تسوق أفضل العروض');
     setSiteDescriptionEn(storeConfig.siteDescriptionEn || '');
     setSiteDescriptionAr(storeConfig.siteDescriptionAr || '');
     setLogoUrl(storeConfig.logoUrl || '');
@@ -5441,55 +5441,114 @@ export const AdminDashboard: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                  {isAr ? 'اسم المتجر (EN)' : 'Store Name (EN)'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-neutral-500">
+                    {isAr ? 'اسم المتجر (EN)' : 'Store Name (EN)'}
+                  </label>
+                  {brandNameEn && (
+                    <button
+                      type="button"
+                      onClick={() => setBrandNameEn('')}
+                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      {isAr ? 'حذف' : 'Clear'}
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={brandNameEn}
                   onChange={(e) => setBrandNameEn(e.target.value)}
+                  placeholder={isAr ? 'اتركه فارغاً لإخفاء الاسم النصي' : 'Leave empty to hide text name'}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                  {isAr ? 'اسم المتجر (AR)' : 'Store Name (AR)'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-neutral-500">
+                    {isAr ? 'اسم المتجر (AR)' : 'Store Name (AR)'}
+                  </label>
+                  {brandNameAr && (
+                    <button
+                      type="button"
+                      onClick={() => setBrandNameAr('')}
+                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      {isAr ? 'حذف' : 'Clear'}
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   dir="rtl"
                   value={brandNameAr}
                   onChange={(e) => setBrandNameAr(e.target.value)}
+                  placeholder={isAr ? 'اتركه فارغاً لإخفاء الاسم النصي' : 'Leave empty to hide text name'}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                  {isAr ? 'عنوان التبويب (EN)' : 'Browser Tab Title (EN)'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-neutral-500">
+                    {isAr ? 'عنوان التبويب على المتصفح (EN)' : 'Browser Tab Title (EN)'}
+                  </label>
+                  {browserTitleEn && (
+                    <button
+                      type="button"
+                      onClick={() => setBrowserTitleEn('')}
+                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      {isAr ? 'حذف' : 'Clear'}
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={browserTitleEn}
                   onChange={(e) => setBrowserTitleEn(e.target.value)}
+                  placeholder={isAr ? 'اتركه فارغاً لحذف كتابة المتصفح' : 'Leave empty to hide browser tab text'}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                  {isAr ? 'عنوان التبويب (AR)' : 'Browser Tab Title (AR)'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-neutral-500">
+                    {isAr ? 'عنوان التبويب على المتصفح (AR)' : 'Browser Tab Title (AR)'}
+                  </label>
+                  {browserTitleAr && (
+                    <button
+                      type="button"
+                      onClick={() => setBrowserTitleAr('')}
+                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      {isAr ? 'حذف' : 'Clear'}
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   dir="rtl"
                   value={browserTitleAr}
                   onChange={(e) => setBrowserTitleAr(e.target.value)}
+                  placeholder={isAr ? 'اتركه فارغاً لحذف كتابة المتصفح' : 'Leave empty to hide browser tab text'}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                  {isAr ? 'عنوان الصفحة الافتراضي (EN)' : 'Default Page Title (EN)'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-neutral-500">
+                    {isAr ? 'عنوان الصفحة الافتراضي (EN)' : 'Default Page Title (EN)'}
+                  </label>
+                  {defaultPageTitleEn && (
+                    <button
+                      type="button"
+                      onClick={() => setDefaultPageTitleEn('')}
+                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      {isAr ? 'حذف' : 'Clear'}
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={defaultPageTitleEn}
@@ -5498,9 +5557,20 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-neutral-500 block mb-1">
-                  {isAr ? 'عنوان الصفحة الافتراضي (AR)' : 'Default Page Title (AR)'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-neutral-500">
+                    {isAr ? 'عنوان الصفحة الافتراضي (AR)' : 'Default Page Title (AR)'}
+                  </label>
+                  {defaultPageTitleAr && (
+                    <button
+                      type="button"
+                      onClick={() => setDefaultPageTitleAr('')}
+                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                    >
+                      {isAr ? 'حذف' : 'Clear'}
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   dir="rtl"
@@ -5720,12 +5790,12 @@ export const AdminDashboard: React.FC = () => {
                   );
                   await updateStoreConfigAdmin({
                     ...storeConfig,
-                    brandNameEn: brandNameEn.trim() || 'Safqah',
-                    brandNameAr: brandNameAr.trim() || 'صفقة',
-                    browserTitleEn: browserTitleEn.trim() || 'صفقة | Safqah',
-                    browserTitleAr: browserTitleAr.trim() || 'صفقة | Safqah',
-                    defaultPageTitleEn: defaultPageTitleEn.trim() || 'Shop Smart Deals',
-                    defaultPageTitleAr: defaultPageTitleAr.trim() || 'تسوق أفضل العروض',
+                    brandNameEn: brandNameEn.trim(),
+                    brandNameAr: brandNameAr.trim(),
+                    browserTitleEn: browserTitleEn.trim(),
+                    browserTitleAr: browserTitleAr.trim(),
+                    defaultPageTitleEn: defaultPageTitleEn.trim(),
+                    defaultPageTitleAr: defaultPageTitleAr.trim(),
                     siteDescriptionEn: siteDescriptionEn.trim(),
                     siteDescriptionAr: siteDescriptionAr.trim(),
                     logoUrl: logoUrl.trim(),
@@ -5875,12 +5945,12 @@ export const AdminDashboard: React.FC = () => {
                       freeShippingThreshold: Number(freeThresholdInput) || 350,
                       seeded: catalogSeeded,
                       demoSeeded: storeConfig.demoSeeded,
-                      brandNameEn: brandNameEn.trim() || 'Safqah',
-                      brandNameAr: brandNameAr.trim() || 'صفقة',
-                      browserTitleEn: browserTitleEn.trim() || 'صفقة | Safqah',
-                      browserTitleAr: browserTitleAr.trim() || 'صفقة | Safqah',
-                      defaultPageTitleEn: defaultPageTitleEn.trim() || 'Shop Smart Deals',
-                      defaultPageTitleAr: defaultPageTitleAr.trim() || 'تسوق أفضل العروض',
+                      brandNameEn: brandNameEn.trim(),
+                      brandNameAr: brandNameAr.trim(),
+                      browserTitleEn: browserTitleEn.trim(),
+                      browserTitleAr: browserTitleAr.trim(),
+                      defaultPageTitleEn: defaultPageTitleEn.trim(),
+                      defaultPageTitleAr: defaultPageTitleAr.trim(),
                       siteDescriptionEn: siteDescriptionEn.trim(),
                       siteDescriptionAr: siteDescriptionAr.trim(),
                       logoUrl: logoUrl.trim(),
@@ -6319,12 +6389,12 @@ export const AdminDashboard: React.FC = () => {
                       freeShippingThreshold: Number(freeThresholdInput) || 350,
                       seeded: catalogSeeded,
                       demoSeeded: storeConfig.demoSeeded,
-                      brandNameEn: brandNameEn.trim() || 'Safqah',
-                      brandNameAr: brandNameAr.trim() || 'صفقة',
-                      browserTitleEn: browserTitleEn.trim() || 'صفقة | Safqah',
-                      browserTitleAr: browserTitleAr.trim() || 'صفقة | Safqah',
-                      defaultPageTitleEn: defaultPageTitleEn.trim() || 'Shop Smart Deals',
-                      defaultPageTitleAr: defaultPageTitleAr.trim() || 'تسوق أفضل العروض',
+                      brandNameEn: brandNameEn.trim(),
+                      brandNameAr: brandNameAr.trim(),
+                      browserTitleEn: browserTitleEn.trim(),
+                      browserTitleAr: browserTitleAr.trim(),
+                      defaultPageTitleEn: defaultPageTitleEn.trim(),
+                      defaultPageTitleAr: defaultPageTitleAr.trim(),
                       siteDescriptionEn: siteDescriptionEn.trim(),
                       siteDescriptionAr: siteDescriptionAr.trim(),
                       logoUrl: logoUrl.trim(),

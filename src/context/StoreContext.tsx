@@ -1078,12 +1078,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
 
-    const brandEn = storeConfig.brandNameEn || 'Safqah';
-    const brandAr = storeConfig.brandNameAr || 'صفقة';
-    const baseTitle = isRtl ? `${brandAr} | ${brandEn}` : `${brandEn} | ${brandAr}`;
-    const homeFullTitle = isRtl
-      ? storeConfig.browserTitleAr || 'صفقة | Safqah - تسوق كل اللي تحتاجه'
-      : storeConfig.browserTitleEn || 'Safqah - Shop Everything You Need';
+    const brandEn = (storeConfig.brandNameEn ?? 'Safqah').trim();
+    const brandAr = (storeConfig.brandNameAr ?? 'صفقة').trim();
+    const baseTitle =
+      brandAr && brandEn
+        ? isRtl
+          ? `${brandAr} | ${brandEn}`
+          : `${brandEn} | ${brandAr}`
+        : isRtl
+        ? brandAr || brandEn
+        : brandEn || brandAr;
+
+    const rawBrowserTitle = isRtl
+      ? storeConfig.browserTitleAr
+      : storeConfig.browserTitleEn;
+    const hasExplicitEmptyBrowserTitle =
+      typeof rawBrowserTitle === 'string' && rawBrowserTitle.trim() === '';
+    const homeFullTitle =
+      typeof rawBrowserTitle === 'string'
+        ? rawBrowserTitle.trim() || '\u200E'
+        : isRtl
+        ? 'صفقة | Safqah - تسوق كل اللي تحتاجه'
+        : 'Safqah - Shop Everything You Need';
 
     const viewedProduct =
       currentPage === 'product' && selectedProductId
@@ -1105,13 +1121,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           )
         : undefined;
 
+    const titleSuffix = !hasExplicitEmptyBrowserTitle && baseTitle ? ` | ${baseTitle}` : '';
+
     if (viewedProduct) {
-      document.title = viewedProduct.seoTitle || `${viewedProduct.name} | ${baseTitle}`;
+      document.title = viewedProduct.seoTitle || `${viewedProduct.name}${titleSuffix}`;
     } else if (viewedOffer) {
-      document.title = `${viewedOffer.title} | ${baseTitle}`;
+      document.title = `${viewedOffer.title}${titleSuffix}`;
     } else if (viewedDeptObj) {
       const deptTitle = isRtl ? viewedDeptObj.nameAr : viewedDeptObj.nameEn;
-      document.title = `${deptTitle} | ${baseTitle}`;
+      document.title = `${deptTitle}${titleSuffix}`;
     } else {
       document.title = homeFullTitle;
     }
@@ -1131,12 +1149,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const updateMeta = (selector: string, content: string) => {
       const el = document.querySelector(selector);
-      if (el && content) el.setAttribute('content', content);
+      if (el) el.setAttribute('content', content);
     };
+    const metaTitle = document.title === '\u200E' ? '' : document.title;
     updateMeta('meta[name="description"]', descriptionText);
-    updateMeta('meta[property="og:title"]', document.title);
+    updateMeta('meta[property="og:title"]', metaTitle);
     updateMeta('meta[property="og:description"]', descriptionText);
-    updateMeta('meta[name="twitter:title"]', document.title);
+    updateMeta('meta[name="twitter:title"]', metaTitle);
     updateMeta('meta[name="twitter:description"]', descriptionText);
 
     const arFontName = storeConfig.arabicFontName?.trim() || 'Cairo';

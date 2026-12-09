@@ -42,9 +42,18 @@ export const SplashScreen: React.FC = () => {
     <div className="min-h-screen bg-white flex flex-col justify-between relative overflow-hidden">
       {/* Top Bar: Language Toggle */}
       <div className="relative z-30 w-full max-w-5xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7 flex items-center justify-between">
-        <span className="text-xs font-extrabold tracking-wide text-[var(--brand-ink)]">
-          {storeConfig.brandNameAr || 'صفقة'} | {storeConfig.brandNameEn || 'Safqah'}
-        </span>
+        {(() => {
+          const ar = (storeConfig.brandNameAr ?? 'صفقة').trim();
+          const en = (storeConfig.brandNameEn ?? 'Safqah').trim();
+          const label = ar && en ? `${ar} | ${en}` : ar || en;
+          return label ? (
+            <span className="text-xs font-extrabold tracking-wide text-[var(--brand-ink)]">
+              {label}
+            </span>
+          ) : (
+            <span />
+          );
+        })()}
 
         {storeConfig.allowLanguageSwitch !== false && (
           <div className="inline-flex items-center p-1 rounded-full bg-[var(--brand-input-bg)] border border-neutral-200/80">
