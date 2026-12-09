@@ -304,8 +304,8 @@ service cloud.firestore {
 
     function isValidHeroFeature(f) {
       return f is map
-        && f.keys().hasAll(['icon', 'labelAr', 'labelEn'])
-        && f.keys().hasOnly(['icon', 'labelAr', 'labelEn', 'visible'])
+        && f.keys().toSet().hasAll(['icon', 'labelAr', 'labelEn'].toSet())
+        && f.keys().toSet().hasOnly(['icon', 'labelAr', 'labelEn', 'visible'].toSet())
         && f.icon is string && f.icon.size() >= 1 && f.icon.size() <= 50
         && f.labelAr is string && f.labelAr.size() <= 60
         && f.labelEn is string && f.labelEn.size() <= 60
@@ -313,18 +313,23 @@ service cloud.firestore {
     }
 
     function isValidCategory(data) {
-      return data.keys().hasAll(['id', 'nameEn', 'nameAr', 'iconName', 'accentColor', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly([
-          'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
-          'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
-          'fieldSchema',
-          'designVariant', 'backgroundMode', 'backgroundPreset', 'backgroundValue',
-          'backgroundOpacity', 'backgroundBlur',
-          'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
-          'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
-          'subcategories', 'sortOrder',
-          'active', 'showOnHome', 'createdAt', 'updatedAt'
-        ])
+      let keySet = data.keys().toSet();
+      let requiredKeys = [
+        'id', 'nameEn', 'nameAr', 'iconName', 'accentColor',
+        'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
+      ].toSet();
+      let allowedKeys = [
+        'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
+        'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
+        'fieldSchema', 'designVariant', 'backgroundMode', 'backgroundPreset',
+        'backgroundValue', 'backgroundOpacity'
+      ].toSet().union([
+        'backgroundBlur', 'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
+        'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
+        'subcategories', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
+      ].toSet());
+      return keySet.hasAll(requiredKeys)
+        && keySet.hasOnly(allowedKeys)
         && isValidId(data.id)
         && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
         && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80
@@ -596,22 +601,26 @@ service cloud.firestore {
     }
 
     function isValidStoreConfig(data) {
-      return data.keys().hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
-        && data.keys().hasOnly([
-          'shippingFee', 'freeShippingThreshold', 'seeded', 'demoSeeded',
-          'brandNameEn', 'brandNameAr',
-          'browserTitleEn', 'browserTitleAr',
-          'defaultPageTitleEn', 'defaultPageTitleAr',
-          'siteDescriptionEn', 'siteDescriptionAr',
-          'logoUrl', 'faviconUrl',
-          'contactEmail', 'contactPhone', 'contactAddress',
-          'socialLinks', 'homeSections', 'defaultCountryCode',
-          'arabicFontName', 'arabicFontUrl', 'englishFontName', 'englishFontUrl',
-          'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
-          'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
-          'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
-          'merchantCommissionPercent', 'updatedAt'
-        ])
+      let keySet = data.keys().toSet();
+      let allowedKeys = [
+        'shippingFee', 'freeShippingThreshold', 'seeded', 'demoSeeded',
+        'brandNameEn', 'brandNameAr',
+        'browserTitleEn', 'browserTitleAr',
+        'defaultPageTitleEn', 'defaultPageTitleAr',
+        'siteDescriptionEn', 'siteDescriptionAr',
+        'logoUrl', 'faviconUrl',
+        'contactEmail', 'contactPhone', 'contactAddress',
+        'socialLinks', 'homeSections'
+      ].toSet().union([
+        'defaultCountryCode',
+        'arabicFontName', 'arabicFontUrl', 'englishFontName', 'englishFontUrl',
+        'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
+        'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
+        'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
+        'merchantCommissionPercent', 'updatedAt'
+      ].toSet());
+      return keySet.hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'].toSet())
+        && keySet.hasOnly(allowedKeys)
         && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000
         && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 100000
         && data.seeded is bool
