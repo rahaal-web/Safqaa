@@ -53,6 +53,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     profileReady,
     isUserVerified,
     authLoading,
+    authError,
+    clearAuthError,
     activeCountries,
     selectedCountry,
     selectedZone,
@@ -96,6 +98,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [canRetryRedirect, setCanRetryRedirect] = useState(false);
+
+  useEffect(() => {
+    if (authError) {
+      setErrorMsg(authError);
+    }
+  }, [authError]);
 
   // Phone + Password state
   const regCountries = activeCountries.filter((c) => c.allowRegistration);
@@ -246,9 +255,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     }
   };
 
+  const handleGoogleAuth = async (preferRedirect = false) => {
+    setErrorMsg(null);
+    setCanRetryRedirect(false);
+    clearAuthError();
+    const res = await signInWithGoogle(preferRedirect);
+    if (!res.ok && res.error) {
+      setErrorMsg(res.error);
+      setCanRetryRedirect(Boolean(res.canRetryWithRedirect));
+    }
+  };
+
   const handleSingleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setCanRetryRedirect(false);
+    clearAuthError();
     if (loginChannel === 'phone') {
       const digits = phoneInput.replace(/[^\d]/g, '');
       if (digits.length < 7) {
@@ -673,8 +695,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         </div>
 
                         {errorMsg && (
-                          <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed">
-                            {errorMsg}
+                          <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed space-y-2">
+                            <p>{errorMsg}</p>
+                            {canRetryRedirect && (
+                              <button
+                                type="button"
+                                disabled={authLoading}
+                                onClick={() => void handleGoogleAuth(true)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                              >
+                                {isRtl
+                                  ? 'إكمال الدخول عبر Google بإعادة التوجيه'
+                                  : 'Continue with Google Redirect'}
+                              </button>
+                            )}
                           </div>
                         )}
 
@@ -758,7 +792,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         <button
                           type="button"
                           disabled={authLoading || Boolean(user && !profileReady)}
-                          onClick={() => void signInWithGoogle()}
+                          onClick={() => void handleGoogleAuth(false)}
                           className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
                         >
                           <span className="flex items-center gap-3">
@@ -788,6 +822,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     ) : (
                       /* MULTI-STEP REGISTRATION: Stage 1 Method Choices */
                       <div className="space-y-3">
+                        {errorMsg && (
+                          <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed space-y-2">
+                            <p>{errorMsg}</p>
+                            {canRetryRedirect && (
+                              <button
+                                type="button"
+                                disabled={authLoading}
+                                onClick={() => void handleGoogleAuth(true)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                              >
+                                {isRtl
+                                  ? 'إكمال الدخول عبر Google بإعادة التوجيه'
+                                  : 'Continue with Google Redirect'}
+                              </button>
+                            )}
+                          </div>
+                        )}
                         <button
                           type="button"
                           onClick={() => goStage('phone_number', 1)}
@@ -839,7 +890,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         <button
                           type="button"
                           disabled={authLoading}
-                          onClick={() => void signInWithGoogle()}
+                          onClick={() => void handleGoogleAuth(false)}
                           className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
                         >
                           <span className="flex items-center gap-3">

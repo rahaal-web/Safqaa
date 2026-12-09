@@ -10,10 +10,12 @@ import React, {
 } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   User,
@@ -224,7 +226,11 @@ interface StoreContextValue {
   refreshMerchantState: () => Promise<void>;
   markUserNotificationRead: (notifId: string) => Promise<void>;
   authLoading: boolean;
-  signInWithGoogle: () => Promise<void>;
+  authError: string | null;
+  clearAuthError: () => void;
+  signInWithGoogle: (
+    preferRedirect?: boolean
+  ) => Promise<{ ok: boolean; error?: string; canRetryWithRedirect?: boolean }>;
   signInWithEmail: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
   signUpWithEmail: (
     name: string,
@@ -649,6 +655,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     useState<MerchantApplication | null>(null);
   const [userNotifications, setUserNotifications] = useState<UserNotification[]>([]);
   const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const clearAuthError = useCallback(() => setAuthError(null), []);
 
   // Catalog, Categories, Countries & Config
   const [catalogLoading, setCatalogLoading] = useState(true);
@@ -2031,23 +2039,223 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [userNotifications]
   );
 
-  const signInWithGoogle = useCallback(async () => {
-    setAuthLoading(true);
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      showToast(
-        isRtl
-          ? `أهلاً بك، ${cred.user.displayName || 'عضو صفقة'}!`
-          : `Welcome back, ${cred.user.displayName || 'Member'}!`,
-        'success'
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
-      showToast(msg, 'error');
-    } finally {
-      setAuthLoading(false);
+  const formatGoogleAuthError = useCallback(
+    (err: unknown): { code: string; message: string } => {
+      const code = typeof (err as { code?: unknown })?.code === 'string'
+        ? (err as { code: string }).code
+        : '';
+      const rawMessage = err instanceof Error ? err.message : String(err || '');
+      const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+
+      if (code === 'auth/unauthorized-domain') {
+        return {
+          code,
+          message: isRtl
+            ? `تعذر تسجيل الدخول لأن النطاق الحالي (${hostname}) غير مضاف ضمن النطاقات المصرح بها (Authorized Domains) في Firebase Console.`
+            : `Sign-in failed because "${hostname}" is not added to Authorized Domains in Firebase Console.`,
+        };
+      }
+      if (code === 'auth/popup-blocked') {
+        return {
+          code,
+          message: isRtl
+            ? 'تم حظر نافذة تسجيل الدخول المنبثقة. جرّب السماح بالنوافذ المنبثقة أو استخدام المتابعة بإعادة التوجيه.'
+            : 'The sign-in popup was blocked by the browser. Please allow popups or retry with redirect.',
+        };
+      }
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return {
+          code,
+          message: isRtl
+            ? 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.'
+            : 'The Google sign-in window was closed before completing.',
+        };
+      }
+      if (code === 'auth/operation-not-allowed') {
+        return {
+          code,
+          message: isRtl
+            ? 'تسجيل الدخول بحساب Google غير مفعّل في Firebase Console.'
+            : 'Google Sign-In is not enabled in Firebase Console.',
+        };
+      }
+      if (code === 'auth/network-request-failed') {
+        return {
+          code,
+          message: isRtl
+            ? 'تعذر الاتصال بالإنترنت أو بخدمات Google. تأكد من اتصالك وأعد المحاولة.'
+            : 'Network error while connecting to Google Sign-In. Please check your connection.',
+        };
+      }
+      if (code === 'auth/account-exists-with-different-credential') {
+        return {
+          code,
+          message: isRtl
+            ? 'هذا البريد الإلكتروني مسجل بالفعل بطريقة دخول أخرى.'
+            : 'An account already exists with the same email using a different sign-in method.',
+        };
+      }
+      if (
+        code === 'auth/missing-or-invalid-nonce' ||
+        rawMessage.toLowerCase().includes('missing initial state')
+      ) {
+        return {
+          code,
+          message: isRtl
+            ? 'تعذر إكمال جلسة المصادقة داخل التطبيق المثبّت بسبب قيود المتصفح. جرّب تسجيل الدخول عبر المتصفح أو بالبريد/الهاتف.'
+            : 'Browser storage isolation blocked the redirect session. Try signing in via browser or email/phone.',
+        };
+      }
+      return {
+        code,
+        message: isRtl
+          ? `تعذر تسجيل الدخول بحساب Google${code ? ` (${code})` : ''}. حاول مرة أخرى.`
+          : rawMessage || 'Google sign-in failed.',
+      };
+    },
+    [isRtl]
+  );
+
+  // إتمام تسجيل الدخول في حال العودة من مصادقة Google بإعادة التوجيه (خاصة في وضع التطبيق المثبت PWA)
+  useEffect(() => {
+    let cancelled = false;
+    const hadPendingRedirect = (() => {
+      try {
+        return sessionStorage.getItem('safqa_google_redirect_pending') === '1';
+      } catch {
+        return false;
+      }
+    })();
+
+    if (hadPendingRedirect) {
+      setAuthLoading(true);
     }
-  }, [isRtl, showToast]);
+
+    getRedirectResult(auth)
+      .then((result) => {
+        if (cancelled) return;
+        try {
+          sessionStorage.removeItem('safqa_google_redirect_pending');
+        } catch {
+          // ignore
+        }
+        if (result?.user) {
+          setAuthError(null);
+          showToast(
+            isRtl
+              ? `أهلاً بك، ${result.user.displayName || 'عضو صفقة'}!`
+              : `Welcome back, ${result.user.displayName || 'Member'}!`,
+            'success'
+          );
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        try {
+          sessionStorage.removeItem('safqa_google_redirect_pending');
+        } catch {
+          // ignore
+        }
+        const { message } = formatGoogleAuthError(err);
+        setAuthError(message);
+        showToast(message, 'error');
+      })
+      .finally(() => {
+        if (!cancelled && hadPendingRedirect) {
+          setAuthLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [formatGoogleAuthError, isRtl, showToast]);
+
+  const signInWithGoogle = useCallback(
+    async (
+      preferRedirect = false
+    ): Promise<{ ok: boolean; error?: string; canRetryWithRedirect?: boolean }> => {
+      setAuthLoading(true);
+      setAuthError(null);
+
+      const isStandalone =
+        typeof window !== 'undefined' &&
+        (window.matchMedia?.('(display-mode: standalone)').matches ||
+          (window.navigator as { standalone?: boolean }).standalone === true);
+      const isInIframe = (() => {
+        try {
+          return window.self !== window.top;
+        } catch {
+          return true;
+        }
+      })();
+      const isIOS =
+        typeof navigator !== 'undefined' &&
+        (/iphone|ipad|ipod/i.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+      try {
+        if (!isInIframe && (preferRedirect || (isStandalone && isIOS))) {
+          try {
+            sessionStorage.setItem('safqa_google_redirect_pending', '1');
+          } catch {
+            // ignore
+          }
+          await signInWithRedirect(auth, googleProvider);
+          return { ok: true };
+        }
+
+        const cred = await signInWithPopup(auth, googleProvider);
+        showToast(
+          isRtl
+            ? `أهلاً بك، ${cred.user.displayName || 'عضو صفقة'}!`
+            : `Welcome back, ${cred.user.displayName || 'Member'}!`,
+          'success'
+        );
+        return { ok: true };
+      } catch (err: unknown) {
+        const rawCode =
+          typeof (err as { code?: unknown })?.code === 'string'
+            ? (err as { code: string }).code
+            : '';
+
+        if (
+          !isInIframe &&
+          (rawCode === 'auth/popup-blocked' ||
+            rawCode === 'auth/operation-not-supported-in-this-environment' ||
+            (isStandalone &&
+              (rawCode === 'auth/internal-error' || rawCode === 'auth/web-storage-unsupported')))
+        ) {
+          try {
+            sessionStorage.setItem('safqa_google_redirect_pending', '1');
+          } catch {
+            // ignore
+          }
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return { ok: true };
+          } catch (redirectErr: unknown) {
+            const { message } = formatGoogleAuthError(redirectErr);
+            setAuthError(message);
+            showToast(message, 'error');
+            return { ok: false, error: message };
+          }
+        }
+
+        const { code, message } = formatGoogleAuthError(err);
+        setAuthError(message);
+        showToast(message, 'error');
+        const canRetryWithRedirect =
+          !isInIframe &&
+          isStandalone &&
+          (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request');
+        return { ok: false, error: message, canRetryWithRedirect };
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [formatGoogleAuthError, isRtl, showToast]
+  );
 
   const signInWithEmail = useCallback(
     async (email: string, pass: string) => {
@@ -2711,6 +2919,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     refreshMerchantState,
     markUserNotificationRead,
     authLoading,
+    authError,
+    clearAuthError,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
