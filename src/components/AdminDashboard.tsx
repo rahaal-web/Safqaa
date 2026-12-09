@@ -5778,8 +5778,8 @@ export const AdminDashboard: React.FC = () => {
               </div>
               <p className="text-[11px] text-[var(--text-muted)]">
                 {isAr
-                  ? 'يظهر هذا الشعار تلقائياً في الوضع الداكن (الشريط العلوي، القائمة، التذييل، وشاشة البداية). اضغط "حفظ الهوية والألوان" لتطبيق التغيير.'
-                  : 'Shown automatically across headers, splash, and dark surfaces. Click Save Brand Identity to apply.'}
+                  ? 'يظهر هذا الشعار تلقائياً في الوضع الداكن (الشريط العلوي، القائمة، التذييل، وصفحة الدخول). اضغط "حفظ الهوية والألوان" لتطبيق التغيير.'
+                  : 'Shown automatically across headers, menu, footer, and auth in dark mode. Click Save Brand Identity to apply.'}
               </p>
             </div>
 
