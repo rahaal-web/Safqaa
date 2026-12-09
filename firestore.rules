@@ -905,8 +905,12 @@ service cloud.firestore {
       allow update: if hasPermission('manageCategories')
         && isValidId(categoryId)
         && isValidCategory(incoming())
-        && incoming().id == existing().id
-        && incoming().createdAt == existing().createdAt
+        && incoming().id == categoryId
+        && (!('id' in existing()) || incoming().id == existing().id)
+        && (
+          (!('createdAt' in existing()) && incoming().createdAt == request.time) ||
+          (('createdAt' in existing()) && existing().createdAt is timestamp && incoming().createdAt == existing().createdAt)
+        )
         && incoming().updatedAt == request.time;
       allow delete: if hasPermission('manageCategories') && isValidId(categoryId);
     }

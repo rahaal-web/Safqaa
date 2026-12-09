@@ -18,6 +18,7 @@ import {
 import { DEFAULT_HOME_SECTIONS, DEFAULT_PRODUCT_TYPES } from '../../data/catalogSeed';
 import { useStore } from '../../context/StoreContext';
 import { useResolvedAssetUrl } from '../../hooks/useResolvedAssetUrl';
+import { extractFirebaseErrorDetails } from '../../lib/firebase';
 import {
   saveCategoryAdmin,
   updateStoreConfigAdmin,
@@ -343,8 +344,22 @@ export const AdminCategoryDesignTab: React.FC = () => {
         isAr ? 'تم حفظ تصميم وبانر القسم بنجاح.' : 'Category hero & design saved.',
         'success'
       );
-    } catch {
-      showToast(isAr ? 'تعذر حفظ تصميم القسم.' : 'Failed to save category design.', 'error');
+    } catch (err) {
+      const details = extractFirebaseErrorDetails(err);
+      console.error('Category design save failed:', details);
+      const isPerm =
+        details.code === 'permission-denied' ||
+        details.message.toLowerCase().includes('permission');
+      showToast(
+        isAr
+          ? isPerm
+            ? 'تعذر حفظ تصميم القسم: صلاحية مرفوضة من قواعد Firestore.'
+            : `تعذر حفظ تصميم القسم (${details.code || 'error'}).`
+          : isPerm
+          ? 'Failed to save category design: Firestore permission denied.'
+          : `Failed to save category design (${details.code || 'error'}).`,
+        'error'
+      );
     } finally {
       setSavingDesign(false);
     }

@@ -1097,7 +1097,8 @@ export async function saveCategoryAdmin(
   cat: Omit<Category, 'createdAt' | 'updatedAt'>,
   isNew: boolean
 ): Promise<void> {
-  const path = `categories/${cat.id}`;
+  const safeId = clampString(cat.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || cat.id;
+  const path = `categories/${safeId}`;
   try {
     const validFieldTypes = ['sizes', 'colors', 'brand', 'text', 'number', 'select', 'date'] as const;
     const designVariant =
@@ -1108,27 +1109,39 @@ export async function saveCategoryAdmin(
       cat.backgroundMode === 'image' || cat.backgroundMode === 'color'
         ? cat.backgroundMode
         : 'preset';
+    const safeProductType = VALID_BASE_PRODUCT_TYPES.has(cat.productType)
+      ? cat.productType
+      : 'general';
+    const rawAccent = clampString(cat.accentColor || '#DF1B33', 20);
+    const safeAccent = rawAccent.length >= 4 ? rawAccent : '#DF1B33';
+    const rawOpacity = Number(cat.backgroundOpacity ?? 85);
+    const safeOpacity = Number.isFinite(rawOpacity)
+      ? Math.min(100, Math.max(0, rawOpacity))
+      : 85;
+    const rawBlur = Number(cat.backgroundBlur ?? 0);
+    const safeBlur = Number.isFinite(rawBlur) ? Math.min(24, Math.max(0, rawBlur)) : 0;
+    const rawSortOrder = Number(cat.sortOrder ?? 1);
+    const safeSortOrder = Number.isFinite(rawSortOrder)
+      ? Math.min(10000, Math.max(0, Math.floor(rawSortOrder)))
+      : 1;
 
     const cleanData: Record<string, unknown> = {
-      id: cat.id,
-      nameEn: clampString(cat.nameEn, 80),
-      nameAr: clampString(cat.nameAr, 80),
+      id: safeId,
+      nameEn: clampString(cat.nameEn || cat.nameAr || 'Department', 80) || 'Department',
+      nameAr: clampString(cat.nameAr || cat.nameEn || 'قسم', 80) || 'قسم',
       descriptionEn: clampString(cat.descriptionEn || '', 300),
       descriptionAr: clampString(cat.descriptionAr || '', 300),
-      iconName: clampString(cat.iconName || 'Package', 50),
+      iconName: clampString(cat.iconName || 'Package', 50) || 'Package',
       iconUrl: clampString(cat.iconUrl || '', 1000),
       bannerImage: clampString(cat.bannerImage || '', 1000),
-      accentColor: clampString(cat.accentColor || '#DF1B33', 20),
-      productType: cat.productType || 'general',
+      accentColor: safeAccent,
+      productType: safeProductType,
       designVariant,
       backgroundMode,
       backgroundPreset: clampString(cat.backgroundPreset || 'gradient_soft', 60),
       backgroundValue: clampString(cat.backgroundValue || '', 1000),
-      backgroundOpacity: Math.min(
-        100,
-        Math.max(0, Number(cat.backgroundOpacity ?? 85))
-      ),
-      backgroundBlur: Math.min(24, Math.max(0, Number(cat.backgroundBlur ?? 0))),
+      backgroundOpacity: safeOpacity,
+      backgroundBlur: safeBlur,
       heroTitleAr: clampString(cat.heroTitleAr || '', 80),
       heroTitleEn: clampString(cat.heroTitleEn || '', 80),
       heroSubtitleAr: clampString(cat.heroSubtitleAr || '', 200),
@@ -1141,7 +1154,7 @@ export async function saveCategoryAdmin(
         .slice(0, 30)
         .map((s) => clampString(s, 60))
         .filter(Boolean),
-      sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(cat.sortOrder ?? 1)))),
+      sortOrder: safeSortOrder,
       active: Boolean(cat.active),
       showOnHome: Boolean(cat.showOnHome),
       updatedAt: serverTimestamp(),
@@ -1179,7 +1192,7 @@ export async function saveCategoryAdmin(
       });
     }
 
-    const catRef = doc(db, 'categories', cat.id);
+    const catRef = doc(db, 'categories', safeId);
     if (isNew) {
       await setDoc(catRef, {
         ...cleanData,
@@ -1188,7 +1201,16 @@ export async function saveCategoryAdmin(
     } else {
       const existingSnap = await getDoc(catRef);
       if (existingSnap.exists()) {
-        await updateDoc(catRef, cleanData);
+        const existingData = existingSnap.data() as Record<string, unknown>;
+        const existingCreatedAt = existingData?.createdAt;
+        const hasTimestampCreatedAt =
+          existingCreatedAt !== null &&
+          typeof existingCreatedAt === 'object' &&
+          'seconds' in (existingCreatedAt as Record<string, unknown>);
+        await setDoc(catRef, {
+          ...cleanData,
+          createdAt: hasTimestampCreatedAt ? existingCreatedAt : serverTimestamp(),
+        });
       } else {
         await setDoc(catRef, {
           ...cleanData,
