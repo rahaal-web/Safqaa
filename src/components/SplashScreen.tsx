@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, LogIn, ShoppingBag, Sparkles, UserPlus } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
 import { BrandLogo } from './BrandLogo';
 
@@ -19,24 +19,14 @@ export const SplashScreen: React.FC = () => {
     t,
   } = useStore();
 
-  const [stage, setStage] = useState<'splash' | 'welcome'>('splash');
-
   const EnterArrow = isRtl ? ArrowLeft : ArrowRight;
 
-  // Never keep a signed-in user on the splash/welcome gate
+  // لا تعرض شاشة الترحيب أبداً للمستخدم المسجّل دخوله
   useEffect(() => {
     if (user) {
       navigate(needsRegionSelection ? 'auth' : 'home', { replace: true });
     }
   }, [navigate, needsRegionSelection, user]);
-
-  useEffect(() => {
-    if (stage !== 'splash') return;
-    const timer = window.setTimeout(() => {
-      setStage('welcome');
-    }, 1150);
-    return () => window.clearTimeout(timer);
-  }, [stage]);
 
   const handleGoAuth = (mode: 'login' | 'register') => {
     exitGuestMode();
@@ -84,136 +74,84 @@ export const SplashScreen: React.FC = () => {
         )}
       </div>
 
-      <AnimatePresence mode="wait">
-        {stage === 'splash' ? (
-          /* SCREEN 1: White canvas, two large yellow corner circles, centered logo reveal */
-          <motion.div
-            key="safqah-splash-intro"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.25 } }}
-            onClick={() => setStage('welcome')}
-            className="flex-1 flex flex-col items-center justify-center px-6 py-12 cursor-pointer select-none"
-          >
-            {/* Top-end large yellow corner circle */}
-            <motion.div
-              aria-hidden="true"
-              initial={{ scale: 0.65, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-              className="pointer-events-none absolute -top-28 -end-24 sm:-top-32 sm:-end-24 w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-[var(--brand-primary)]"
-            />
+      {/* Guest-only Welcome — Sign In or Enter Store Directly */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        className="flex-1 flex flex-col justify-between items-center pt-4 sm:pt-8 sm:pb-10"
+      >
+        {/* Subtle corner glow behind logo */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-16 start-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-[var(--brand-primary-soft)] blur-3xl opacity-70"
+        />
 
-            {/* Bottom-start large yellow corner circle */}
-            <motion.div
-              aria-hidden="true"
-              initial={{ scale: 0.65, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.65, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="pointer-events-none absolute -bottom-32 -start-28 sm:-bottom-36 sm:-start-28 w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-[var(--brand-primary)]"
-            />
+        {/* Top White Section: Centered Logo */}
+        <motion.div
+          initial={{ y: -14, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-10 flex-1 flex items-center justify-center px-6 py-8 sm:py-10"
+        >
+          <BrandLogo size="xl" />
+        </motion.div>
 
-            <motion.div
-              initial={{ opacity: 0, scale: 0.86, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className="relative z-10 flex flex-col items-center text-center"
+        {/* Bottom Curved Yellow Panel */}
+        <motion.section
+          initial={{ y: 36, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          className="relative z-20 w-full sm:max-w-lg bg-[var(--brand-primary)] text-[var(--brand-on-primary)] rounded-t-[36px] sm:rounded-[36px] px-6 sm:px-9 pt-8 pb-9 sm:py-9 shadow-[0_-10px_40px_rgba(18,18,17,0.08)] sm:shadow-[0_24px_60px_rgba(18,18,17,0.12)]"
+        >
+          <div className="space-y-2.5 text-start">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/10 text-[var(--brand-on-primary)] text-[11px] font-bold">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{t.splash.guestBadge}</span>
+            </div>
+
+            <h1 className="font-display font-extrabold text-3xl sm:text-[34px] text-[var(--brand-on-primary)] tracking-tight leading-tight">
+              {t.splash.welcomeTitle}
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[var(--brand-on-primary)]/85 leading-relaxed">
+              {t.splash.welcomeDesc}
+            </p>
+          </div>
+
+          <div className="mt-7 space-y-3">
+            {/* Option 1: Sign In */}
+            <button
+              type="button"
+              onClick={() => handleGoAuth('login')}
+              className="w-full min-h-[52px] px-6 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer active:scale-[0.99]"
             >
-              <BrandLogo size="xl" />
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3, duration: 0.35 }}
-                className="mt-6 flex items-center gap-2"
-              >
-                <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)] animate-pulse" />
-                <span className="w-6 h-2 rounded-full bg-[var(--brand-ink)]" />
-                <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)] animate-pulse" />
-              </motion.div>
-            </motion.div>
-          </motion.div>
-        ) : (
-          /* SCREEN 2: Guest-only Welcome — Sign In or Enter Store Directly */
-          <motion.div
-            key="safqah-welcome-stage"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="flex-1 flex flex-col justify-between items-center pt-4 sm:pt-8 sm:pb-10"
-          >
-            {/* Subtle corner glow behind logo */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute top-16 start-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-[var(--brand-primary-soft)] blur-3xl opacity-70"
-            />
+              <LogIn className="w-4 h-4" />
+              <span>{t.splash.signInBtn}</span>
+            </button>
 
-            {/* Top White Section: Centered Logo */}
-            <motion.div
-              initial={{ y: -14, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              className="relative z-10 flex-1 flex items-center justify-center px-6 py-8 sm:py-10"
+            {/* Option 2: Direct Store Entry */}
+            <button
+              type="button"
+              onClick={enterAsGuest}
+              className="w-full min-h-[52px] px-6 rounded-full bg-white hover:bg-neutral-50 text-[var(--brand-ink)] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-xs transition-colors cursor-pointer active:scale-[0.99]"
             >
-              <BrandLogo size="xl" />
-            </motion.div>
+              <ShoppingBag className="w-4 h-4" />
+              <span>{t.splash.directEnterBtn}</span>
+              <EnterArrow className="w-4 h-4" />
+            </button>
 
-            {/* Bottom Curved Yellow Panel */}
-            <motion.section
-              initial={{ y: 36, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="relative z-20 w-full sm:max-w-lg bg-[var(--brand-primary)] text-[var(--brand-on-primary)] rounded-t-[36px] sm:rounded-[36px] px-6 sm:px-9 pt-8 pb-9 sm:py-9 shadow-[0_-10px_40px_rgba(18,18,17,0.08)] sm:shadow-[0_24px_60px_rgba(18,18,17,0.12)]"
+            {/* Secondary: Create New Account */}
+            <button
+              type="button"
+              onClick={() => handleGoAuth('register')}
+              className="w-full min-h-[44px] px-4 rounded-full bg-black/10 hover:bg-black/15 text-[var(--brand-on-primary)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
-              <div className="space-y-2.5 text-start">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/10 text-[var(--brand-on-primary)] text-[11px] font-bold">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{t.splash.guestBadge}</span>
-                </div>
-
-                <h1 className="font-display font-extrabold text-3xl sm:text-[34px] text-[var(--brand-on-primary)] tracking-tight leading-tight">
-                  {t.splash.welcomeTitle}
-                </h1>
-                <p className="text-sm sm:text-base font-medium text-[var(--brand-on-primary)]/85 leading-relaxed">
-                  {t.splash.welcomeDesc}
-                </p>
-              </div>
-
-              <div className="mt-7 space-y-3">
-                {/* Option 1: Sign In */}
-                <button
-                  type="button"
-                  onClick={() => handleGoAuth('login')}
-                  className="w-full min-h-[52px] px-6 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer active:scale-[0.99]"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>{t.splash.signInBtn}</span>
-                </button>
-
-                {/* Option 2: Direct Store Entry */}
-                <button
-                  type="button"
-                  onClick={enterAsGuest}
-                  className="w-full min-h-[52px] px-6 rounded-full bg-white hover:bg-neutral-50 text-[var(--brand-ink)] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-xs transition-colors cursor-pointer active:scale-[0.99]"
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>{t.splash.directEnterBtn}</span>
-                  <EnterArrow className="w-4 h-4" />
-                </button>
-
-                {/* Secondary: Create New Account */}
-                <button
-                  type="button"
-                  onClick={() => handleGoAuth('register')}
-                  className="w-full min-h-[44px] px-4 rounded-full bg-black/10 hover:bg-black/15 text-[var(--brand-on-primary)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <UserPlus className="w-4 h-4" />
-                  <span>{t.splash.newAccountPrompt}</span>
-                </button>
-              </div>
-            </motion.section>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <UserPlus className="w-4 h-4" />
+              <span>{t.splash.newAccountPrompt}</span>
+            </button>
+          </div>
+        </motion.section>
+      </motion.div>
     </div>
   );
 };

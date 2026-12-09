@@ -16,6 +16,7 @@ import { OfferDetailsPage } from './components/OfferDetailsPage';
 import { OrdersPage } from './components/OrdersPage';
 import { ProductDetailsPage } from './components/ProductDetailsPage';
 import { ProfilePage } from './components/ProfilePage';
+import { SafqahIntroSplash } from './components/SafqahIntroSplash';
 import { SearchPage } from './components/SearchPage';
 import { SellOnSafqaPage } from './components/SellOnSafqaPage';
 import { SplashScreen } from './components/SplashScreen';
@@ -37,6 +38,7 @@ const StoreRouter: React.FC = () => {
     isRtl,
   } = useStore();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [showIntroSplash, setShowIntroSplash] = useState(true);
   const [basePage, setBasePage] = useState<AppPage>(
     currentPage === 'product' ? 'home' : currentPage
   );
@@ -63,7 +65,9 @@ const StoreRouter: React.FC = () => {
     }
   };
 
-  if (!authReady || (currentPage === 'splash' && user)) {
+  const isWaitingForAuth = !authReady || (currentPage === 'splash' && Boolean(user));
+
+  if (isWaitingForAuth && !showIntroSplash) {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-4">
         <BrandLogo size="lg" />
@@ -123,49 +127,60 @@ const StoreRouter: React.FC = () => {
 
   return (
     <LayoutGroup>
-      {quotaExceeded && (
-        <div className="sticky top-0 z-50 bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-900">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>
-                {isRtl
-                  ? 'تم استهلاك الحصة التجريبية لخرائط Google مؤقتاً. العناوين اليدوية والتقاط GPS متاحان.'
-                  : 'Google Maps demo key quota reached. Manual address input and GPS coordinates remain active.'}
-              </span>
+      {/* الشاشة الافتتاحية الحقيقية تظهر في كل مرة يُفتح فيها التطبيق قبل ظهور المحتوى */}
+      <AnimatePresence>
+        {showIntroSplash && (
+          <SafqahIntroSplash onComplete={() => setShowIntroSplash(false)} />
+        )}
+      </AnimatePresence>
+
+      {!isWaitingForAuth && (
+        <>
+          {quotaExceeded && (
+            <div className="sticky top-0 z-50 bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-900">
+              <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span>
+                    {isRtl
+                      ? 'تم استهلاك الحصة التجريبية لخرائط Google مؤقتاً. العناوين اليدوية والتقاط GPS متاحان.'
+                      : 'Google Maps demo key quota reached. Manual address input and GPS coordinates remain active.'}
+                  </span>
+                </div>
+                <a
+                  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-bold text-amber-900 underline shrink-0"
+                >
+                  <span>{isRtl ? 'التفاصيل' : 'Learn more'}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
             </div>
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-bold text-amber-900 underline shrink-0"
-            >
-              <span>{isRtl ? 'التفاصيل' : 'Learn more'}</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
-        </div>
-      )}
-
-      <AppShell onHeaderTrash={handleHeaderTrash}>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={basePage}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {renderPage(basePage)}
-          </motion.div>
-        </AnimatePresence>
-
-        <AnimatePresence>
-          {showProductOverlay && (
-            <ProductDetailsPage key={selectedProductId || 'product-detail'} />
           )}
-        </AnimatePresence>
-      </AppShell>
+
+          <AppShell onHeaderTrash={handleHeaderTrash}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={basePage}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {renderPage(basePage)}
+              </motion.div>
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {showProductOverlay && (
+                <ProductDetailsPage key={selectedProductId || 'product-detail'} />
+              )}
+            </AnimatePresence>
+          </AppShell>
+        </>
+      )}
     </LayoutGroup>
   );
 };
