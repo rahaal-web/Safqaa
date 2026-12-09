@@ -192,40 +192,38 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete
       initial={{ opacity: 1 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.45, ease: 'easeOut' } }}
-      className="fixed inset-0 z-[100] bg-[#FFF5D6] flex items-center justify-center p-2.5 sm:p-6 select-none"
+      className="fixed inset-0 z-[100] w-full h-full bg-white overflow-hidden flex flex-col justify-between select-none"
       role="dialog"
       aria-modal="true"
       aria-label={isRtl ? 'الشاشة الافتتاحية لتطبيق صفقة' : 'Safqah splash screen'}
     >
-      {/* الإطار الأبيض بحواف مستديرة مطابق للتصميم */}
-      <div className="relative w-full h-full max-w-[440px] sm:max-h-[860px] bg-white rounded-[30px] sm:rounded-[38px] shadow-[0_24px_70px_rgba(18,18,17,0.12)] overflow-hidden flex flex-col justify-between">
-        {/* 1. ربع الدائرة الصفراء الكبيرة (#FFB800) في الركن العلوي الأيمن */}
-        <motion.div
-          aria-hidden="true"
-          initial={
-            prefersReducedMotion
-              ? { opacity: 1 }
-              : { opacity: 0, scale: 0.35, x: 44, y: -44 }
-          }
-          animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-          transition={{ duration: 0.8, ease: 'easeOut' }}
-          style={{ transformOrigin: 'top right' }}
-          className="pointer-events-none absolute top-0 right-0 w-36 h-36 sm:w-44 sm:h-44 rounded-bl-full bg-[#FFB800]"
-        />
+      {/* 1. ربع الدائرة الصفراء الكبيرة (#FFB800) في الركن العلوي الأيمن */}
+      <motion.div
+        aria-hidden="true"
+        initial={
+          prefersReducedMotion
+            ? { opacity: 1 }
+            : { opacity: 0, scale: 0.35, x: 44, y: -44 }
+        }
+        animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+        transition={{ duration: 0.8, ease: 'easeOut' }}
+        style={{ transformOrigin: 'top right' }}
+        className="pointer-events-none absolute top-0 right-0 w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 rounded-bl-full bg-[#FFB800]"
+      />
 
-        {/* 1. الدائرة الصفراء الكبيرة (#FFB800) في الركن السفلي الأيسر */}
-        <motion.div
-          aria-hidden="true"
-          initial={
-            prefersReducedMotion
-              ? { opacity: 1 }
-              : { opacity: 0, scale: 0.35, x: -64, y: 64 }
-          }
-          animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-          transition={{ duration: 0.8, ease: 'easeOut' }}
-          style={{ transformOrigin: 'bottom left' }}
-          className="pointer-events-none absolute bottom-0 left-0 w-60 h-60 sm:w-72 sm:h-72 rounded-tr-full bg-[#FFB800]"
-        />
+      {/* 1. الدائرة الصفراء الكبيرة (#FFB800) في الركن السفلي الأيسر */}
+      <motion.div
+        aria-hidden="true"
+        initial={
+          prefersReducedMotion
+            ? { opacity: 1 }
+            : { opacity: 0, scale: 0.35, x: -64, y: 64 }
+        }
+        animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+        transition={{ duration: 0.8, ease: 'easeOut' }}
+        style={{ transformOrigin: 'bottom left' }}
+        className="pointer-events-none absolute bottom-0 left-0 w-60 h-60 sm:w-80 sm:h-80 lg:w-96 lg:h-96 rounded-tr-full bg-[#FFB800]"
+      />
 
         {/* الشريط العلوي: زر "تخطي" */}
         <div className="relative z-20 flex items-center justify-start px-5 pt-5 sm:px-6 sm:pt-6">
@@ -321,7 +319,6 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete
             />
           </div>
         </div>
-      </div>
     </motion.div>
   );
 };
