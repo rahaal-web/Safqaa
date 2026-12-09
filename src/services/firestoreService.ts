@@ -39,7 +39,10 @@ import {
   storage,
 } from '../lib/firebase';
 import { cropAndCompressBannerImage } from '../utils/bannerImage';
-import { writeCachedStoreConfig } from '../utils/brandTheme';
+import {
+  DEFAULT_DARK_BRAND_LOGO_URL,
+  writeCachedStoreConfig,
+} from '../utils/brandTheme';
 import {
   Address,
   AdminGrant,
@@ -397,6 +400,7 @@ export async function seedInitialCatalog(force = false): Promise<void> {
       existingConfig?.siteDescriptionAr ??
       'صفقة — متجر شامل للأحذية والملابس والإلكترونيات والسوبر ماركت مع توصيل سريع.',
     logoUrl: existingConfig?.logoUrl ?? '',
+    darkLogoUrl: existingConfig?.darkLogoUrl ?? DEFAULT_DARK_BRAND_LOGO_URL,
     faviconUrl: existingConfig?.faviconUrl ?? '',
     primaryColor: existingConfig?.primaryColor ?? '#FEB401',
     contactEmail: existingConfig?.contactEmail ?? 'support@safqah.store',
@@ -519,6 +523,7 @@ async function markDemoSeededAdmin(demoSeeded: boolean): Promise<void> {
     siteDescriptionAr:
       'صفقة — متجر شامل للأحذية والملابس والإلكترونيات والسوبر ماركت مع توصيل سريع.',
     logoUrl: '',
+    darkLogoUrl: DEFAULT_DARK_BRAND_LOGO_URL,
     faviconUrl: '',
     primaryColor: '#FEB401',
     contactEmail: 'support@safqah.store',
@@ -2210,7 +2215,15 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       ? Math.min(30, Math.max(2, Math.floor(rawBannerSpeed)))
       : 5;
 
-    await setDoc(doc(db, 'storeConfig', 'general'), {
+    const normalizedDarkLogoUrl =
+      config.darkLogoUrl !== undefined
+        ? clampString(config.darkLogoUrl, 1000)
+        : DEFAULT_DARK_BRAND_LOGO_URL;
+
+    const cleanSocialLinks = { ...(config.socialLinks || {}) } as Record<string, string>;
+    delete cleanSocialLinks._darkLogoUrl;
+
+    const payload = {
       shippingFee: Number(config.shippingFee),
       freeShippingThreshold: Number(config.freeShippingThreshold),
       seeded: Boolean(config.seeded),
@@ -2224,12 +2237,13 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       siteDescriptionEn: clampString(config.siteDescriptionEn ?? '', 320),
       siteDescriptionAr: clampString(config.siteDescriptionAr ?? '', 320),
       logoUrl: clampString(config.logoUrl ?? '', 1000),
+      darkLogoUrl: normalizedDarkLogoUrl,
       faviconUrl: clampString(config.faviconUrl ?? '', 1000),
       primaryColor: clampString(config.primaryColor || '#FEB401', 24) || '#FEB401',
       contactEmail: clampString(config.contactEmail ?? '', 200),
       contactPhone: clampString(config.contactPhone ?? '', 40),
       contactAddress: clampString(config.contactAddress ?? '', 240),
-      socialLinks: config.socialLinks || {},
+      socialLinks: cleanSocialLinks,
       homeSections: mergedSections,
       defaultCountryCode: clampString(config.defaultCountryCode || 'EG', 10),
       arabicFontName: clampString(config.arabicFontName ?? 'Cairo', 80),
@@ -2251,7 +2265,25 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       bannerCarouselLimit,
       bannerAutoSlideSeconds,
       updatedAt: serverTimestamp(),
-    });
+    };
+
+    try {
+      await setDoc(doc(db, 'storeConfig', 'general'), payload);
+    } catch (firstErr) {
+      const { code } = extractFirebaseErrorDetails(firstErr);
+      if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+        const { darkLogoUrl: _omit, ...legacyPayload } = payload;
+        await setDoc(doc(db, 'storeConfig', 'general'), {
+          ...legacyPayload,
+          socialLinks: {
+            ...cleanSocialLinks,
+            _darkLogoUrl: normalizedDarkLogoUrl,
+          },
+        });
+      } else {
+        throw firstErr;
+      }
+    }
     writeCachedStoreConfig(config as unknown as Record<string, unknown>);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');

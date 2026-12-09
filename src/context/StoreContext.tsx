@@ -66,6 +66,7 @@ import {
   applyThemeToDocument,
   AppTheme,
   DEFAULT_BRAND_LOGO_URL,
+  DEFAULT_DARK_BRAND_LOGO_URL,
   DEFAULT_PRIMARY_COLOR,
   getInitialTheme,
   getSavedThemePreference,
@@ -372,6 +373,7 @@ const DEFAULT_CONFIG: StoreConfig = {
   siteDescriptionAr:
     'صفقة، متجرك للأحذية والملابس والسوبر ماركت والموبايلات في مكان واحد.',
   logoUrl: '',
+  darkLogoUrl: DEFAULT_DARK_BRAND_LOGO_URL,
   faviconUrl: '',
   primaryColor: DEFAULT_PRIMARY_COLOR,
   contactEmail: 'support@safqah.store',
@@ -1357,9 +1359,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setProductDisplayModeState(resolvedDefaultView);
         }
 
+        const legacyDarkLogo = (
+          remoteConfig.socialLinks as Record<string, unknown> | undefined
+        )?._darkLogoUrl;
+        const resolvedDarkLogoUrl =
+          typeof remoteConfig.darkLogoUrl === 'string'
+            ? remoteConfig.darkLogoUrl
+            : typeof legacyDarkLogo === 'string'
+            ? legacyDarkLogo
+            : DEFAULT_DARK_BRAND_LOGO_URL;
+
         const nextMergedConfig: StoreConfig = {
           ...DEFAULT_CONFIG,
           ...remoteConfig,
+          darkLogoUrl: resolvedDarkLogoUrl,
           homeSections: remoteSections,
           categoriesBtnLabelEn:
             catSec?.buttonLabelEn ||

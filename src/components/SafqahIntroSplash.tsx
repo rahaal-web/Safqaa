@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
+import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
+import { DEFAULT_DARK_BRAND_LOGO_URL } from '../utils/brandTheme';
 import { SafqahHandshakeTagIcon } from './BrandLogo';
 
 /**
@@ -15,8 +17,18 @@ interface SafqahIntroSplashProps {
 }
 
 export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete }) => {
-  const { isRtl } = useStore();
+  const { isRtl, theme, storeConfig } = useStore();
   const prefersReducedMotion = useReducedMotion();
+  const [darkLogoFailed, setDarkLogoFailed] = useState(false);
+
+  const darkLogoRaw = (storeConfig.darkLogoUrl ?? DEFAULT_DARK_BRAND_LOGO_URL).trim();
+  const resolvedDarkLogo = useResolvedAssetUrl(darkLogoRaw);
+  const showDarkImageLogo =
+    theme === 'dark' && Boolean(darkLogoRaw && resolvedDarkLogo && !darkLogoFailed);
+
+  useEffect(() => {
+    setDarkLogoFailed(false);
+  }, [resolvedDarkLogo]);
 
   // مراجع للتحكم في مؤقت الـ 4 ثوانٍ ومنع التنفيذ المكرر عند التخطي
   const timerRef = useRef<number | null>(null);
@@ -105,69 +117,110 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete
         </button>
       </div>
 
-      {/* المنتصف: أيقونة المصافحة + اسم "صفقة" + "SAFQAH" */}
+      {/* المنتصف: أيقونة المصافحة + اسم "صفقة" + "SAFQAH" (أو شعار الوضع الداكن) */}
       <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pb-8">
-        {/* 2. أيقونة المصافحة مع تاج السعر: ظهور تدريجي + نطّة spring + نبضة واحدة خفيفة */}
-        <motion.div
-          initial={
-            prefersReducedMotion
-              ? { opacity: 1, scale: 1 }
-              : { opacity: 0, scale: 0.55 }
-          }
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{
-            type: 'spring',
-            stiffness: 300,
-            damping: 15,
-            mass: 0.85,
-            delay: 0.18,
-          }}
-        >
+        {showDarkImageLogo ? (
           <motion.div
-            animate={prefersReducedMotion ? undefined : { scale: [1, 1.08, 1] }}
+            initial={
+              prefersReducedMotion
+                ? { opacity: 1, scale: 1 }
+                : { opacity: 0, scale: 0.65 }
+            }
+            animate={{ opacity: 1, scale: 1 }}
             transition={{
-              duration: 0.45,
-              delay: 0.92,
-              times: [0, 0.5, 1],
-              ease: 'easeInOut',
+              type: 'spring',
+              stiffness: 280,
+              damping: 16,
+              mass: 0.85,
+              delay: 0.15,
             }}
           >
-            <SafqahHandshakeTagIcon className="w-36 sm:w-40 h-auto" />
-          </motion.div>
-        </motion.div>
-
-        {/* 3. كلمة "صفقة" بالعربي بخط Cairo / Tajawal عريض مع علامة الفتحة الصفراء المميزة، تطلع من تحت لفوق */}
-        <motion.div
-          initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.5, ease: 'easeOut' }}
-          className="relative mt-2 flex flex-col items-center"
-        >
-          <div className="relative inline-flex items-center justify-center" dir="rtl">
-            {/* الشرطة الصفراء المائلة فوق حرف الصاد كما في التصميم */}
-            <span
-              aria-hidden="true"
-              className="absolute -top-0.5 right-3 w-5 h-1.5 rounded-full bg-[#FFB800] -rotate-[22deg]"
-            />
-            <span
-              style={{ fontFamily: "'Cairo', 'Tajawal', system-ui, sans-serif" }}
-              className="text-[48px] sm:text-[56px] font-black leading-[1.05] tracking-tight text-[var(--text-primary)]"
+            <motion.div
+              animate={prefersReducedMotion ? undefined : { scale: [1, 1.05, 1] }}
+              transition={{
+                duration: 0.45,
+                delay: 0.9,
+                times: [0, 0.5, 1],
+                ease: 'easeInOut',
+              }}
             >
-              صفقة
-            </span>
-          </div>
-        </motion.div>
+              <img
+                src={resolvedDarkLogo}
+                alt={isRtl ? 'صفقة | Safqah' : 'Safqah | صفقة'}
+                referrerPolicy="no-referrer"
+                data-no-dim="true"
+                onError={() => setDarkLogoFailed(true)}
+                className={`w-56 sm:w-68 max-w-[78vw] h-auto object-contain ${
+                  darkLogoRaw === DEFAULT_DARK_BRAND_LOGO_URL ? 'mix-blend-lighten rounded-2xl' : ''
+                }`}
+              />
+            </motion.div>
+          </motion.div>
+        ) : (
+          <>
+            {/* 2. أيقونة المصافحة مع تاج السعر: ظهور تدريجي + نطّة spring + نبضة واحدة خفيفة */}
+            <motion.div
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 1, scale: 1 }
+                  : { opacity: 0, scale: 0.55 }
+              }
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{
+                type: 'spring',
+                stiffness: 300,
+                damping: 15,
+                mass: 0.85,
+                delay: 0.18,
+              }}
+            >
+              <motion.div
+                animate={prefersReducedMotion ? undefined : { scale: [1, 1.08, 1] }}
+                transition={{
+                  duration: 0.45,
+                  delay: 0.92,
+                  times: [0, 0.5, 1],
+                  ease: 'easeInOut',
+                }}
+              >
+                <SafqahHandshakeTagIcon className="w-36 sm:w-40 h-auto" />
+              </motion.div>
+            </motion.div>
 
-        {/* 3. كلمة "SAFQAH" بحروف صغيرة متباعدة بتأخير بسيط (ظهور متتابع) */}
-        <motion.span
-          initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, delay: 0.82, ease: 'easeOut' }}
-          style={{ fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif" }}
-          className="mt-2 text-xs sm:text-[13px] font-bold tracking-[0.42em] text-[var(--text-primary)] uppercase ps-[0.42em]"
-        >
-          SAFQAH
-        </motion.span>
+            {/* 3. كلمة "صفقة" بالعربي بخط Cairo / Tajawal عريض مع علامة الفتحة الصفراء المميزة، تطلع من تحت لفوق */}
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.5, ease: 'easeOut' }}
+              className="relative mt-2 flex flex-col items-center"
+            >
+              <div className="relative inline-flex items-center justify-center" dir="rtl">
+                {/* الشرطة الصفراء المائلة فوق حرف الصاد كما في التصميم */}
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-0.5 right-3 w-5 h-1.5 rounded-full bg-[#FFB800] -rotate-[22deg]"
+                />
+                <span
+                  style={{ fontFamily: "'Cairo', 'Tajawal', system-ui, sans-serif" }}
+                  className="text-[48px] sm:text-[56px] font-black leading-[1.05] tracking-tight text-[var(--text-primary)]"
+                >
+                  صفقة
+                </span>
+              </div>
+            </motion.div>
+
+            {/* 3. كلمة "SAFQAH" بحروف صغيرة متباعدة بتأخير بسيط (ظهور متتابع) */}
+            <motion.span
+              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.82, ease: 'easeOut' }}
+              style={{ fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif" }}
+              className="mt-2 text-xs sm:text-[13px] font-bold tracking-[0.42em] text-[var(--text-primary)] uppercase ps-[0.42em]"
+            >
+              SAFQAH
+            </motion.span>
+          </>
+        )}
       </div>
 
       {/* 4. شريط تقدم أصفر رفيع في أسفل الشاشة يمتلي على مدار الـ 4 ثواني */}

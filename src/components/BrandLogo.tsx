@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
+import { DEFAULT_DARK_BRAND_LOGO_URL } from '../utils/brandTheme';
 
 /**
  * أيقونة المصافحة مع بطاقة السعر بصيغة SVG شفافة تماماً (بدون خلفية بيضاء)
@@ -156,8 +157,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   onDark = false,
   className = '',
 }) => {
-  const { storeConfig, lang } = useStore();
-  const [logoImgFailed, setLogoImgFailed] = useState(false);
+  const { storeConfig, lang, theme } = useStore();
+  const [failedLogoUrls, setFailedLogoUrls] = useState<Record<string, boolean>>({});
 
   const sizes = {
     sm: {
@@ -204,12 +205,27 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   const brandEn = (storeConfig.brandNameEn ?? 'Safqah').trim() || 'Safqah';
   const brandAr = (storeConfig.brandNameAr ?? 'صفقة').trim() || 'صفقة';
-  const customUploadedLogo = storeConfig.logoUrl?.trim() || '';
-  const resolvedCustomLogo = useResolvedAssetUrl(customUploadedLogo);
+  const isDarkSurface = onDark || theme === 'dark';
 
-  useEffect(() => {
-    setLogoImgFailed(false);
-  }, [resolvedCustomLogo]);
+  const lightLogoRaw = storeConfig.logoUrl?.trim() || '';
+  const darkLogoRaw = (storeConfig.darkLogoUrl ?? DEFAULT_DARK_BRAND_LOGO_URL).trim();
+
+  const resolvedLightLogo = useResolvedAssetUrl(lightLogoRaw);
+  const resolvedDarkLogo = useResolvedAssetUrl(darkLogoRaw);
+
+  const canUseDarkLogo =
+    isDarkSurface && Boolean(darkLogoRaw && resolvedDarkLogo && !failedLogoUrls[resolvedDarkLogo]);
+  const canUseLightLogo =
+    Boolean(lightLogoRaw && resolvedLightLogo && !failedLogoUrls[resolvedLightLogo]);
+
+  const activeLogoRaw = canUseDarkLogo ? darkLogoRaw : canUseLightLogo ? lightLogoRaw : '';
+  const activeResolvedLogo = canUseDarkLogo
+    ? resolvedDarkLogo
+    : canUseLightLogo
+    ? resolvedLightLogo
+    : '';
+  const isDefaultBlackBgDarkAsset =
+    canUseDarkLogo && activeLogoRaw === DEFAULT_DARK_BRAND_LOGO_URL;
 
   const textColorClass = onDark
     ? 'text-[#EDEDED]'
@@ -218,21 +234,27 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   return (
     <div className={`inline-flex flex-col items-center select-none ${className}`}>
-      {customUploadedLogo && resolvedCustomLogo && !logoImgFailed ? (
+      {activeResolvedLogo ? (
         <div
           className={`inline-flex items-center justify-center transition-all duration-300 ${
-            onDark
+            canUseDarkLogo
+              ? ''
+              : onDark
               ? 'drop-shadow-[0_0_2px_rgba(255,255,255,0.65)]'
               : 'dark:drop-shadow-[0_0_2px_rgba(255,255,255,0.55)]'
           }`}
         >
           <img
-            src={resolvedCustomLogo}
+            src={activeResolvedLogo}
             alt={lang === 'ar' ? `${brandAr} | ${brandEn}` : `${brandEn} | ${brandAr}`}
             referrerPolicy="no-referrer"
             data-no-dim="true"
-            onError={() => setLogoImgFailed(true)}
-            className={`${sizes.img} w-auto object-contain shrink-0`}
+            onError={() =>
+              setFailedLogoUrls((prev) => ({ ...prev, [activeResolvedLogo]: true }))
+            }
+            className={`${sizes.img} w-auto object-contain shrink-0 ${
+              isDefaultBlackBgDarkAsset ? 'mix-blend-lighten rounded-lg' : ''
+            }`}
           />
         </div>
       ) : (

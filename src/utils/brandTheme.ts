@@ -1,5 +1,7 @@
 export const DEFAULT_BRAND_LOGO_URL =
   '/assets/aistudio/________________________e153c3f1.png';
+export const DEFAULT_DARK_BRAND_LOGO_URL =
+  '/assets/aistudio/file_00000000b4ac82108fec42b02c074ca4_b679b7e2.png';
 
 export const DEFAULT_PRIMARY_COLOR = '#FEB401';
 export const DEFAULT_PRIMARY_HOVER = '#E5A100';
@@ -294,6 +296,7 @@ export function writeCachedStoreConfig(config: Record<string, unknown>): void {
       englishFontUrl: config.englishFontUrl,
       faviconUrl: config.faviconUrl,
       logoUrl: config.logoUrl,
+      darkLogoUrl: config.darkLogoUrl,
       defaultLanguage: config.defaultLanguage,
       allowLanguageSwitch: config.allowLanguageSwitch,
       categoriesBtnLabelEn: config.categoriesBtnLabelEn,

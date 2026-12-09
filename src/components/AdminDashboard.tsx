@@ -103,6 +103,7 @@ import {
   UserRole,
 } from '../types/store';
 import {
+  DEFAULT_DARK_BRAND_LOGO_URL,
   DEFAULT_PRIMARY_COLOR,
   getContrastTextColor,
   normalizeHexColor,
@@ -625,6 +626,9 @@ export const AdminDashboard: React.FC = () => {
     storeConfig.siteDescriptionAr || ''
   );
   const [logoUrl, setLogoUrl] = useState(storeConfig.logoUrl || '');
+  const [darkLogoUrl, setDarkLogoUrl] = useState(
+    storeConfig.darkLogoUrl ?? DEFAULT_DARK_BRAND_LOGO_URL
+  );
   const [faviconUrl, setFaviconUrl] = useState(storeConfig.faviconUrl || '');
   const [primaryColor, setPrimaryColor] = useState(
     normalizeHexColor(storeConfig.primaryColor, DEFAULT_PRIMARY_COLOR)
@@ -686,6 +690,7 @@ export const AdminDashboard: React.FC = () => {
   const [savingWebsite, setSavingWebsite] = useState(false);
 
   const resolvedPreviewLogo = useResolvedAssetUrl(logoUrl);
+  const resolvedPreviewDarkLogo = useResolvedAssetUrl(darkLogoUrl);
   const resolvedPreviewFavicon = useResolvedAssetUrl(faviconUrl);
   const resolvedPreviewArFont = useResolvedAssetUrl(arabicFontUrl);
   const resolvedPreviewEnFont = useResolvedAssetUrl(englishFontUrl);
@@ -773,6 +778,7 @@ export const AdminDashboard: React.FC = () => {
     setSiteDescriptionEn(storeConfig.siteDescriptionEn || '');
     setSiteDescriptionAr(storeConfig.siteDescriptionAr || '');
     setLogoUrl(storeConfig.logoUrl || '');
+    setDarkLogoUrl(storeConfig.darkLogoUrl ?? DEFAULT_DARK_BRAND_LOGO_URL);
     setFaviconUrl(storeConfig.faviconUrl || '');
     setPrimaryColor(normalizeHexColor(storeConfig.primaryColor, DEFAULT_PRIMARY_COLOR));
     setContactEmail(storeConfig.contactEmail || '');
@@ -912,6 +918,7 @@ export const AdminDashboard: React.FC = () => {
         siteDescriptionEn: storeConfig.siteDescriptionEn || '',
         siteDescriptionAr: storeConfig.siteDescriptionAr || '',
         logoUrl: storeConfig.logoUrl || '',
+        darkLogoUrl: storeConfig.darkLogoUrl ?? DEFAULT_DARK_BRAND_LOGO_URL,
         faviconUrl: storeConfig.faviconUrl || '',
         primaryColor: storeConfig.primaryColor || DEFAULT_PRIMARY_COLOR,
         contactEmail: storeConfig.contactEmail || '',
@@ -3640,6 +3647,7 @@ export const AdminDashboard: React.FC = () => {
                         siteDescriptionEn: storeConfig.siteDescriptionEn || '',
                         siteDescriptionAr: storeConfig.siteDescriptionAr || '',
                         logoUrl: storeConfig.logoUrl || '',
+                        darkLogoUrl: storeConfig.darkLogoUrl ?? DEFAULT_DARK_BRAND_LOGO_URL,
                         faviconUrl: storeConfig.faviconUrl || '',
                         primaryColor: storeConfig.primaryColor || DEFAULT_PRIMARY_COLOR,
                         contactEmail: storeConfig.contactEmail || '',
@@ -5342,7 +5350,18 @@ export const AdminDashboard: React.FC = () => {
                     </div>
 
                     <div className="rounded-2xl bg-[#121211] border border-white/10 p-3 flex flex-col items-center justify-center gap-1.5 min-h-[76px]">
-                      {resolvedPreviewLogo ? (
+                      {resolvedPreviewDarkLogo ? (
+                        <img
+                          src={resolvedPreviewDarkLogo}
+                          alt={brandNameAr || brandNameEn}
+                          data-no-dim="true"
+                          className={`h-9 max-w-[110px] object-contain ${
+                            darkLogoUrl.trim() === DEFAULT_DARK_BRAND_LOGO_URL
+                              ? 'mix-blend-lighten rounded-lg'
+                              : ''
+                          }`}
+                        />
+                      ) : resolvedPreviewLogo ? (
                         <img
                           src={resolvedPreviewLogo}
                           alt={brandNameAr || brandNameEn}
@@ -5624,10 +5643,10 @@ export const AdminDashboard: React.FC = () => {
               />
             </div>
 
-            {/* Logo Uploader */}
+            {/* Logo Uploader (Light Mode) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
-                <span>{isAr ? 'شعار الموقع (Logo)' : 'Brand Logo'}</span>
+                <span>{isAr ? 'شعار الموقع — الوضع الفاتح (Light Logo)' : 'Brand Logo (Light Mode)'}</span>
                 {logoUrl && (
                   <button
                     type="button"
@@ -5675,6 +5694,93 @@ export const AdminDashboard: React.FC = () => {
                   className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
               </div>
+            </div>
+
+            {/* Dark Mode Logo Uploader */}
+            <div className="space-y-2 p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+                <span>
+                  {isAr
+                    ? 'شعار الوضع الداكن (Dark Mode Logo)'
+                    : 'Dark Mode Logo'}
+                </span>
+                <div className="flex items-center gap-3">
+                  {darkLogoUrl.trim() !== DEFAULT_DARK_BRAND_LOGO_URL && (
+                    <button
+                      type="button"
+                      onClick={() => setDarkLogoUrl(DEFAULT_DARK_BRAND_LOGO_URL)}
+                      className="text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
+                    >
+                      {isAr ? 'استعادة الأيقونة الافتراضية' : 'Restore Default'}
+                    </button>
+                  )}
+                  {darkLogoUrl.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setDarkLogoUrl('')}
+                      className="text-red-600 dark:text-red-400 cursor-pointer"
+                    >
+                      {isAr ? 'إزالة' : 'Clear'}
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {resolvedPreviewDarkLogo && (
+                  <div className="w-14 h-10 rounded-xl bg-[#121211] border border-white/10 flex items-center justify-center p-1 shrink-0">
+                    <img
+                      src={resolvedPreviewDarkLogo}
+                      alt={isAr ? 'معاينة شعار الوضع الداكن' : 'Dark logo preview'}
+                      data-no-dim="true"
+                      className={`max-h-8 w-auto object-contain ${
+                        darkLogoUrl.trim() === DEFAULT_DARK_BRAND_LOGO_URL
+                          ? 'mix-blend-lighten rounded'
+                          : ''
+                      }`}
+                    />
+                  </div>
+                )}
+                <label className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 inline me-1" />
+                  <span>
+                    {assetUploadPct?.startsWith('darklogo:')
+                      ? `${assetUploadPct.split(':')[1]}%`
+                      : isAr
+                      ? 'تغيير شعار الدارك مود'
+                      : 'Upload Dark Logo'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setAssetUploadPct('darklogo:10');
+                      try {
+                        const url = await uploadStoreAsset(f, 'branding', (pct) =>
+                          setAssetUploadPct(`darklogo:${pct}`)
+                        );
+                        setDarkLogoUrl(url);
+                      } finally {
+                        setAssetUploadPct(null);
+                      }
+                    }}
+                  />
+                </label>
+                <input
+                  type="text"
+                  value={darkLogoUrl}
+                  onChange={(e) => setDarkLogoUrl(e.target.value)}
+                  placeholder={isAr ? 'رابط شعار الوضع الداكن...' : 'Dark mode logo URL...'}
+                  className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
+                />
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {isAr
+                  ? 'يظهر هذا الشعار تلقائياً في الوضع الداكن (الشريط العلوي، القائمة، التذييل، وشاشة البداية). اضغط "حفظ الهوية والألوان" لتطبيق التغيير.'
+                  : 'Shown automatically across headers, splash, and dark surfaces. Click Save Brand Identity to apply.'}
+              </p>
             </div>
 
             {/* Favicon Uploader */}
@@ -5801,6 +5907,7 @@ export const AdminDashboard: React.FC = () => {
                     siteDescriptionEn: siteDescriptionEn.trim(),
                     siteDescriptionAr: siteDescriptionAr.trim(),
                     logoUrl: logoUrl.trim(),
+                    darkLogoUrl: darkLogoUrl.trim(),
                     faviconUrl: faviconUrl.trim(),
                     primaryColor: normalizedPrimary,
                     categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqah Categories',
@@ -5956,6 +6063,7 @@ export const AdminDashboard: React.FC = () => {
                       siteDescriptionEn: siteDescriptionEn.trim(),
                       siteDescriptionAr: siteDescriptionAr.trim(),
                       logoUrl: logoUrl.trim(),
+                      darkLogoUrl: darkLogoUrl.trim(),
                       faviconUrl: faviconUrl.trim(),
                       primaryColor: normalizeHexColor(primaryColor, DEFAULT_PRIMARY_COLOR),
                       contactEmail: contactEmail.trim(),
@@ -6229,6 +6337,7 @@ export const AdminDashboard: React.FC = () => {
                         Number(freeThresholdInput) || storeConfig.freeShippingThreshold,
                       seeded: catalogSeeded,
                       demoSeeded: storeConfig.demoSeeded,
+                      darkLogoUrl: storeConfig.darkLogoUrl ?? DEFAULT_DARK_BRAND_LOGO_URL,
                       primaryColor: normalizeHexColor(primaryColor, DEFAULT_PRIMARY_COLOR),
                       homeSections,
                       productTypes: productTypesList,
@@ -6400,6 +6509,7 @@ export const AdminDashboard: React.FC = () => {
                       siteDescriptionEn: siteDescriptionEn.trim(),
                       siteDescriptionAr: siteDescriptionAr.trim(),
                       logoUrl: logoUrl.trim(),
+                      darkLogoUrl: darkLogoUrl.trim(),
                       faviconUrl: faviconUrl.trim(),
                       primaryColor: normalizeHexColor(primaryColor, DEFAULT_PRIMARY_COLOR),
                       contactEmail: contactEmail.trim(),

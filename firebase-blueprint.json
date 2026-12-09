@@ -846,6 +846,7 @@
         "siteDescriptionEn": { "type": "string", "maxLength": 320 },
         "siteDescriptionAr": { "type": "string", "maxLength": 320 },
         "logoUrl": { "type": "string", "maxLength": 1000 },
+        "darkLogoUrl": { "type": "string", "maxLength": 1000 },
         "faviconUrl": { "type": "string", "maxLength": 1000 },
         "primaryColor": { "type": "string", "maxLength": 24 },
         "contactEmail": { "type": "string", "maxLength": 200 },

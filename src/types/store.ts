@@ -558,6 +558,7 @@ export interface StoreConfig {
   siteDescriptionEn?: string;
   siteDescriptionAr?: string;
   logoUrl?: string;
+  darkLogoUrl?: string;
   faviconUrl?: string;
   primaryColor?: string;
   contactEmail?: string;
