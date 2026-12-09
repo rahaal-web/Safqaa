@@ -323,8 +323,39 @@ export const AdminCategoryDesignTab: React.FC = () => {
     setSavingDesign(true);
     setSaveErrorDiag(null);
     try {
-      await saveCategoryAdmin(
-        {
+      const payloadToSave = {
+        ...selectedCat,
+        bannerImage: heroBannerImage.trim(),
+        heroTitleAr: heroTitleAr.trim(),
+        heroTitleEn: heroTitleEn.trim(),
+        heroSubtitleAr: heroSubtitleAr.trim(),
+        heroSubtitleEn: heroSubtitleEn.trim(),
+        heroCtaAr: heroCtaAr.trim(),
+        heroCtaEn: heroCtaEn.trim(),
+        heroBgColor: heroBgColor.trim(),
+        heroShowFeatures,
+        heroFeatures,
+        designVariant,
+        backgroundMode,
+        backgroundPreset,
+        backgroundValue,
+        backgroundOpacity,
+        backgroundBlur,
+      };
+      await saveCategoryAdmin(payloadToSave, false);
+      await refreshCatalog();
+      showToast(
+        isAr ? 'تم حفظ تصميم وبانر القسم بنجاح.' : 'Category hero & design saved.',
+        'success'
+      );
+    } catch (err) {
+      const details = extractFirebaseErrorDetails(err);
+      console.error('Category design save failed:', details);
+      const isPerm =
+        details.code === 'permission-denied' ||
+        details.message.toLowerCase().includes('permission');
+      if (isPerm) {
+        const diag = await diagnoseCategoryWriteFailure(selectedCat.id, {
           ...selectedCat,
           bannerImage: heroBannerImage.trim(),
           heroTitleAr: heroTitleAr.trim(),
@@ -342,22 +373,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
           backgroundValue,
           backgroundOpacity,
           backgroundBlur,
-        },
-        false
-      );
-      await refreshCatalog();
-      showToast(
-        isAr ? 'تم حفظ تصميم وبانر القسم بنجاح.' : 'Category hero & design saved.',
-        'success'
-      );
-    } catch (err) {
-      const details = extractFirebaseErrorDetails(err);
-      console.error('Category design save failed:', details);
-      const isPerm =
-        details.code === 'permission-denied' ||
-        details.message.toLowerCase().includes('permission');
-      if (isPerm) {
-        const diag = await diagnoseCategoryWriteFailure(selectedCat.id);
+        });
         setSaveErrorDiag({
           message: isAr ? diag.causeAr : diag.causeEn,
           details: diag.details,

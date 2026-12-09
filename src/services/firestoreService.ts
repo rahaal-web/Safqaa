@@ -1243,7 +1243,10 @@ export async function saveCategoryAdmin(
   }
 }
 
-export async function diagnoseCategoryWriteFailure(categoryId: string): Promise<{
+export async function diagnoseCategoryWriteFailure(
+  categoryId: string,
+  attemptedCat?: Omit<Category, 'createdAt' | 'updatedAt'>
+): Promise<{
   causeAr: string;
   causeEn: string;
   details: string;
@@ -1270,12 +1273,14 @@ export async function diagnoseCategoryWriteFailure(categoryId: string): Promise<
   let adminExists = false;
   let adminRole: string | null = null;
   let adminPerms: unknown = null;
+  let adminRawKeys: string[] = [];
   if (user?.uid) {
     try {
       const aSnap = await getDocFromServer(doc(db, 'admins', user.uid));
       if (aSnap.exists()) {
         adminExists = true;
         const aData = aSnap.data() as Record<string, unknown>;
+        adminRawKeys = Object.keys(aData);
         adminRole = typeof aData.role === 'string' ? aData.role : null;
         adminPerms = aData.permissions ?? null;
       }
@@ -1285,18 +1290,59 @@ export async function diagnoseCategoryWriteFailure(categoryId: string): Promise<
   }
 
   let catExists = false;
-  let catHasCreatedAt = false;
-  let catHasId = false;
+  let catData: Record<string, unknown> | null = null;
+  let catFetchErr = '';
   try {
     const cSnap = await getDocFromServer(doc(db, 'categories', categoryId));
     if (cSnap.exists()) {
       catExists = true;
-      const cData = cSnap.data() as Record<string, unknown>;
-      catHasCreatedAt = 'createdAt' in cData;
-      catHasId = 'id' in cData;
+      catData = cSnap.data() as Record<string, unknown>;
     }
-  } catch {
-    // ignore
+  } catch (e) {
+    catFetchErr = e instanceof Error ? e.message : String(e);
+  }
+
+  const ALLOWED_KEYS = new Set([
+    'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
+    'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
+    'fieldSchema',
+    'designVariant', 'backgroundMode', 'backgroundPreset', 'backgroundValue',
+    'backgroundOpacity', 'backgroundBlur',
+    'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
+    'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
+    'subcategories', 'sortOrder',
+    'active', 'showOnHome', 'createdAt', 'updatedAt',
+  ]);
+
+  const catKeys = catData ? Object.keys(catData) : [];
+  const strayKeys = catKeys.filter((k) => !ALLOWED_KEYS.has(k));
+  const rawCreatedAt = catData?.createdAt;
+  const createdAtKind =
+    rawCreatedAt === undefined
+      ? 'missing'
+      : rawCreatedAt === null
+      ? 'null'
+      : typeof rawCreatedAt === 'object' && 'seconds' in (rawCreatedAt as Record<string, unknown>)
+      ? 'timestamp'
+      : typeof rawCreatedAt;
+  const catIdVal = catData?.id;
+  const catSortOrder = catData?.sortOrder;
+  const catProductType = catData?.productType;
+  const catFieldSchema0 = Array.isArray(catData?.fieldSchema) ? catData?.fieldSchema[0] : undefined;
+
+  const schemaIssues: string[] = [];
+  if (attemptedCat) {
+    if (!attemptedCat.nameEn?.trim()) schemaIssues.push('nameEn empty');
+    if (!attemptedCat.nameAr?.trim()) schemaIssues.push('nameAr empty');
+    if ((attemptedCat.bannerImage || '').length > 1000) schemaIssues.push('bannerImage>1000');
+    if ((attemptedCat.backgroundValue || '').length > 1000) schemaIssues.push('backgroundValue>1000');
+    if (Array.isArray(attemptedCat.heroFeatures)) {
+      attemptedCat.heroFeatures.forEach((f, idx) => {
+        if (!f.icon) schemaIssues.push(`feat[${idx}].icon empty`);
+        if ((f.labelAr || '').length > 60) schemaIssues.push(`feat[${idx}].labelAr>60`);
+        if ((f.labelEn || '').length > 60) schemaIssues.push(`feat[${idx}].labelEn>60`);
+      });
+    }
   }
 
   const isBootstrapped = isBootstrappedAdminEmail(emailClaim) && emailVerifiedClaim;
@@ -1307,7 +1353,26 @@ export async function diagnoseCategoryWriteFailure(categoryId: string): Promise<
       adminPerms.includes('manageCategories') ||
       adminPerms.includes('manageWebsiteSettings'));
 
-  const details = `uid=${user?.uid || 'none'}, provider=${signInProvider || 'none'}, email=${emailClaim || 'none'}, emailVerified=${String(emailVerifiedClaim)}, adminDoc=${adminExists}(${adminRole || '-'}), catId=${categoryId}, catExists=${catExists}, catIdField=${catHasId}, catCreatedAt=${catHasCreatedAt}, db=${projectId}/${dbId}`;
+  const details = [
+    `uid=${user?.uid || 'none'}`,
+    `provider=${signInProvider || 'none'}`,
+    `email=${emailClaim || 'none'}`,
+    `emailVerified=${String(emailVerifiedClaim)}`,
+    `adminDoc=${adminExists}(role=${adminRole || 'none'},keys=${adminRawKeys.join('+')},perms=${Array.isArray(adminPerms) ? adminPerms.join('+') : String(adminPerms)})`,
+    `catId=${categoryId}`,
+    `catExists=${catExists}`,
+    `catIdField=${String(catIdVal)}`,
+    `createdAt=${createdAtKind}`,
+    `sortOrder=${String(catSortOrder)}(${typeof catSortOrder})`,
+    `productType=${String(catProductType)}`,
+    `strayKeys=${strayKeys.join('+') || 'none'}`,
+    `fieldSchema0=${catFieldSchema0 ? JSON.stringify(catFieldSchema0) : 'none'}`,
+    `schemaIssues=${schemaIssues.join('+') || 'none'}`,
+    catFetchErr ? `catFetchErr=${catFetchErr}` : '',
+    `db=${projectId}/${dbId}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   if (!user) {
     return {
