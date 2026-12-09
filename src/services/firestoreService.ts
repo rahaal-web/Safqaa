@@ -1125,6 +1125,41 @@ export async function saveCategoryAdmin(
       ? Math.min(10000, Math.max(0, Math.floor(rawSortOrder)))
       : 1;
 
+    const sanitizeFieldSchemaList = (rawList: unknown[]) =>
+      rawList
+        .slice(0, 25)
+        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+        .map((f, idx) => {
+          const rawType = String(f.type || 'text');
+          const fType = (validFieldTypes as readonly string[]).includes(rawType)
+            ? rawType
+            : 'text';
+          const safeFieldId =
+            clampString(String(f.id || '').replace(/[^a-zA-Z0-9_-]/g, ''), 60) ||
+            `field_${idx + 1}`;
+          const entry: Record<string, unknown> = {
+            id: safeFieldId,
+            labelEn: clampString(String(f.labelEn || f.labelAr || safeFieldId), 80) || safeFieldId,
+            labelAr: clampString(String(f.labelAr || f.labelEn || safeFieldId), 80) || safeFieldId,
+            type: fType,
+            required: Boolean(f.required),
+            isBuiltIn: Boolean(f.isBuiltIn),
+          };
+          if (Array.isArray(f.options) && f.options.length > 0) {
+            entry.options = f.options
+              .slice(0, 30)
+              .map((o) => clampString(String(o || ''), 60))
+              .filter(Boolean);
+          }
+          if (typeof f.placeholderEn === 'string' && f.placeholderEn.trim()) {
+            entry.placeholderEn = clampString(f.placeholderEn, 100);
+          }
+          if (typeof f.placeholderAr === 'string' && f.placeholderAr.trim()) {
+            entry.placeholderAr = clampString(f.placeholderAr, 100);
+          }
+          return entry;
+        });
+
     const cleanData: Record<string, unknown> = {
       id: safeId,
       nameEn: clampString(cat.nameEn || cat.nameAr || 'Department', 80) || 'Department',
@@ -1150,9 +1185,9 @@ export async function saveCategoryAdmin(
       heroCtaEn: clampString(cat.heroCtaEn || '', 40),
       heroBgColor: clampString(cat.heroBgColor || '', 24),
       heroShowFeatures: cat.heroShowFeatures !== false,
-      subcategories: (cat.subcategories || [])
+      subcategories: (Array.isArray(cat.subcategories) ? cat.subcategories : [])
         .slice(0, 30)
-        .map((s) => clampString(s, 60))
+        .map((s) => clampString(String(s || ''), 60))
         .filter(Boolean),
       sortOrder: safeSortOrder,
       active: Boolean(cat.active),
@@ -1170,27 +1205,7 @@ export async function saveCategoryAdmin(
     }
 
     if (Array.isArray(cat.fieldSchema)) {
-      cleanData.fieldSchema = cat.fieldSchema.slice(0, 25).map((f) => {
-        const fType = validFieldTypes.includes(f.type) ? f.type : 'text';
-        const safeFieldId = clampString(f.id.replace(/[^a-zA-Z0-9_-]/g, ''), 60) || `field_${Date.now()}`;
-        const entry: Record<string, unknown> = {
-          id: safeFieldId,
-          labelEn: clampString(f.labelEn || f.labelAr || safeFieldId, 80) || safeFieldId,
-          labelAr: clampString(f.labelAr || f.labelEn || safeFieldId, 80) || safeFieldId,
-          type: fType,
-          required: Boolean(f.required),
-          isBuiltIn: Boolean(f.isBuiltIn),
-        };
-        if (Array.isArray(f.options) && f.options.length > 0) {
-          entry.options = f.options
-            .slice(0, 30)
-            .map((o) => clampString(o, 60))
-            .filter(Boolean);
-        }
-        if (f.placeholderEn) entry.placeholderEn = clampString(f.placeholderEn, 100);
-        if (f.placeholderAr) entry.placeholderAr = clampString(f.placeholderAr, 100);
-        return entry;
-      });
+      cleanData.fieldSchema = sanitizeFieldSchemaList(cat.fieldSchema);
     }
 
     const ALLOWED_CATEGORY_KEYS = new Set([
@@ -1215,6 +1230,9 @@ export async function saveCategoryAdmin(
       const existingSnap = await getDoc(catRef);
       if (existingSnap.exists()) {
         const existingData = existingSnap.data() as Record<string, unknown>;
+        if (!('fieldSchema' in cleanData) && Array.isArray(existingData?.fieldSchema)) {
+          cleanData.fieldSchema = sanitizeFieldSchemaList(existingData.fieldSchema);
+        }
         const existingCreatedAt = existingData?.createdAt;
         const hasTimestampCreatedAt =
           existingCreatedAt !== null &&
@@ -1224,7 +1242,14 @@ export async function saveCategoryAdmin(
           (k) => !ALLOWED_CATEGORY_KEYS.has(k)
         );
         if (hasTimestampCreatedAt && !hasStrayKeys && existingData?.id === safeId) {
-          await updateDoc(catRef, cleanData);
+          const updatePayload: Record<string, unknown> = { ...cleanData };
+          if (!('fieldSchema' in updatePayload) && 'fieldSchema' in existingData) {
+            updatePayload.fieldSchema = deleteField();
+          }
+          if (!('heroFeatures' in updatePayload) && 'heroFeatures' in existingData) {
+            updatePayload.heroFeatures = deleteField();
+          }
+          await updateDoc(catRef, updatePayload);
         } else {
           await setDoc(catRef, {
             ...cleanData,
@@ -1316,6 +1341,17 @@ export async function diagnoseCategoryWriteFailure(
 
   const catKeys = catData ? Object.keys(catData) : [];
   const strayKeys = catKeys.filter((k) => !ALLOWED_KEYS.has(k));
+  const nullKeys = catData
+    ? Object.entries(catData)
+        .filter(([, v]) => v === null)
+        .map(([k]) => k)
+    : [];
+  const describeFieldKind = (val: unknown): string => {
+    if (val === undefined) return 'missing';
+    if (val === null) return 'null';
+    if (Array.isArray(val)) return `array(${val.length})`;
+    return typeof val;
+  };
   const rawCreatedAt = catData?.createdAt;
   const createdAtKind =
     rawCreatedAt === undefined
@@ -1328,9 +1364,17 @@ export async function diagnoseCategoryWriteFailure(
   const catIdVal = catData?.id;
   const catSortOrder = catData?.sortOrder;
   const catProductType = catData?.productType;
+  const fieldSchemaKind = describeFieldKind(catData?.fieldSchema);
+  const heroFeaturesKind = describeFieldKind(catData?.heroFeatures);
   const catFieldSchema0 = Array.isArray(catData?.fieldSchema) ? catData?.fieldSchema[0] : undefined;
 
   const schemaIssues: string[] = [];
+  if (catData && 'fieldSchema' in catData && !Array.isArray(catData.fieldSchema)) {
+    schemaIssues.push(`server.fieldSchema=${fieldSchemaKind}`);
+  }
+  if (catData && 'heroFeatures' in catData && !Array.isArray(catData.heroFeatures)) {
+    schemaIssues.push(`server.heroFeatures=${heroFeaturesKind}`);
+  }
   if (attemptedCat) {
     if (!attemptedCat.nameEn?.trim()) schemaIssues.push('nameEn empty');
     if (!attemptedCat.nameAr?.trim()) schemaIssues.push('nameAr empty');
@@ -1366,6 +1410,9 @@ export async function diagnoseCategoryWriteFailure(
     `sortOrder=${String(catSortOrder)}(${typeof catSortOrder})`,
     `productType=${String(catProductType)}`,
     `strayKeys=${strayKeys.join('+') || 'none'}`,
+    `nullKeys=${nullKeys.join('+') || 'none'}`,
+    `fieldSchema=${fieldSchemaKind}`,
+    `heroFeatures=${heroFeaturesKind}`,
     `fieldSchema0=${catFieldSchema0 ? JSON.stringify(catFieldSchema0) : 'none'}`,
     `schemaIssues=${schemaIssues.join('+') || 'none'}`,
     catFetchErr ? `catFetchErr=${catFetchErr}` : '',
