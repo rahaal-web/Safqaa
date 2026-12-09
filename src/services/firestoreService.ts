@@ -1396,8 +1396,10 @@ export async function diagnoseCategoryWriteFailure(
   }
 
   let cleanKeysSummary = 'none';
+  let cleanPayload: Record<string, unknown> | null = null;
   if (attemptedCat) {
     const { cleanData } = buildCleanCategoryPayload(attemptedCat);
+    cleanPayload = cleanData;
     cleanKeysSummary = `${Object.keys(cleanData).length}k`;
     const badCleanKeys = Object.keys(cleanData).filter((k) => !ALLOWED_KEYS.has(k));
     if (badCleanKeys.length > 0) schemaIssues.push(`badCleanKeys=${badCleanKeys.join('+')}`);
@@ -1436,9 +1438,11 @@ export async function diagnoseCategoryWriteFailure(
   }
 
   let probeUpdatedAt = 'skipped';
+  const rejectedFields: string[] = [];
   if (catExists && user) {
+    const catDocRef = doc(db, 'categories', categoryId);
     try {
-      await updateDoc(doc(db, 'categories', categoryId), {
+      await updateDoc(catDocRef, {
         updatedAt: serverTimestamp(),
       });
       probeUpdatedAt = 'ok';
@@ -1446,6 +1450,74 @@ export async function diagnoseCategoryWriteFailure(
       const code =
         e && typeof e === 'object' && 'code' in e ? String((e as { code?: unknown }).code) : 'err';
       probeUpdatedAt = `denied(${code})`;
+    }
+
+    if (probeUpdatedAt === 'ok' && cleanPayload && catData) {
+      const revertKeys = async (keys: string[]) => {
+        const revertPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+        keys.forEach((k) => {
+          revertPatch[k] = k in catData! ? catData![k] : deleteField();
+        });
+        try {
+          await updateDoc(catDocRef, revertPatch);
+        } catch {
+          // ignore
+        }
+      };
+
+      const candidateKeys = Object.keys(cleanPayload).filter(
+        (k) => k !== 'id' && k !== 'updatedAt'
+      );
+      const groups: string[][] = [
+        candidateKeys.filter((k) =>
+          [
+            'nameAr', 'nameEn', 'descriptionAr', 'descriptionEn',
+            'iconName', 'iconUrl', 'accentColor', 'productType',
+            'subcategories', 'sortOrder', 'active', 'showOnHome', 'fieldSchema',
+          ].includes(k)
+        ),
+        candidateKeys.filter((k) => k === 'bannerImage'),
+        candidateKeys.filter((k) =>
+          [
+            'designVariant', 'backgroundMode', 'backgroundPreset',
+            'backgroundValue', 'backgroundOpacity', 'backgroundBlur',
+          ].includes(k)
+        ),
+        candidateKeys.filter((k) =>
+          [
+            'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
+            'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures',
+          ].includes(k)
+        ),
+        candidateKeys.filter((k) => k === 'heroFeatures'),
+      ].filter((g) => g.length > 0);
+
+      for (const group of groups) {
+        const patch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+        group.forEach((k) => {
+          patch[k] = cleanPayload![k];
+        });
+        try {
+          await updateDoc(catDocRef, patch);
+          await revertKeys(group);
+        } catch {
+          if (group.length === 1) {
+            rejectedFields.push(`${group[0]}=${JSON.stringify(cleanPayload![group[0]])?.slice(0, 60)}`);
+          } else {
+            for (const key of group) {
+              try {
+                await updateDoc(catDocRef, {
+                  [key]: cleanPayload![key],
+                  updatedAt: serverTimestamp(),
+                });
+                await revertKeys([key]);
+              } catch {
+                rejectedFields.push(`${key}=${JSON.stringify(cleanPayload![key])?.slice(0, 60)}`);
+              }
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1470,6 +1542,7 @@ export async function diagnoseCategoryWriteFailure(
     `createdAt=${createdAtKind}`,
     `sortOrder=${String(catSortOrder)}(${typeof catSortOrder})`,
     `productType=${String(catProductType)}`,
+    `serverKeys=${catKeys.join('+') || 'none'}`,
     `strayKeys=${strayKeys.join('+') || 'none'}`,
     `nullKeys=${nullKeys.join('+') || 'none'}`,
     `fieldSchema=${fieldSchemaKind}`,
@@ -1477,6 +1550,7 @@ export async function diagnoseCategoryWriteFailure(
     `fieldSchema0=${catFieldSchema0 ? JSON.stringify(catFieldSchema0) : 'none'}`,
     `clean=${cleanKeysSummary}`,
     `probeUpdatedAt=${probeUpdatedAt}`,
+    `rejectedFields=${rejectedFields.join(' | ') || 'none'}`,
     `schemaIssues=${schemaIssues.join('+') || 'none'}`,
     catFetchErr ? `catFetchErr=${catFetchErr}` : '',
     `db=${projectId}/${dbId}`,
