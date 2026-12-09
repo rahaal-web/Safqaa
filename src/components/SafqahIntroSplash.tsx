@@ -77,7 +77,7 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete
         animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
         transition={{ duration: 0.8, ease: 'easeOut' }}
         style={{ transformOrigin: 'top right' }}
-        className="pointer-events-none absolute top-0 right-0 w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 rounded-bl-full bg-[#FFB800]"
+        className="pointer-events-none absolute top-0 right-0 w-32 h-32 sm:w-44 sm:h-44 lg:w-52 lg:h-52 rounded-bl-full bg-[#FFB800]"
       />
 
       {/* 1. الدائرة الصفراء الكبيرة (#FFB800) في الركن السفلي الأيسر */}
@@ -91,7 +91,7 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete
         animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
         transition={{ duration: 0.8, ease: 'easeOut' }}
         style={{ transformOrigin: 'bottom left' }}
-        className="pointer-events-none absolute bottom-0 left-0 w-60 h-60 sm:w-80 sm:h-80 lg:w-96 lg:h-96 rounded-tr-full bg-[#FFB800]"
+        className="pointer-events-none absolute bottom-0 left-0 w-36 h-36 sm:w-56 sm:h-56 lg:w-72 lg:h-72 rounded-tr-full bg-[#FFB800]"
       />
 
       {/* الشريط العلوي: زر "تخطي" */}
@@ -106,7 +106,7 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete
       </div>
 
       {/* المنتصف: أيقونة المصافحة + اسم "صفقة" + "SAFQAH" */}
-      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pb-8">
+      <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pb-14 sm:pb-12">
         {/* 2. أيقونة المصافحة مع تاج السعر: ظهور تدريجي + نطّة spring + نبضة واحدة خفيفة */}
         <motion.div
           initial={
@@ -168,6 +168,26 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete
         >
           SAFQAH
         </motion.span>
+
+        {/* 4. الشعار اللفظي أسفل SAFQAH */}
+        <motion.div
+          dir="rtl"
+          initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 1.05, ease: 'easeOut' }}
+          className="mt-4 flex flex-col items-center gap-2"
+        >
+          <p
+            style={{ fontFamily: "'Tajawal', 'Cairo', system-ui, sans-serif" }}
+            className="text-[17px] sm:text-xl font-extrabold text-[var(--text-primary)] tracking-normal drop-shadow-xs"
+          >
+            تشتري وانت كسبان
+          </p>
+          <span
+            aria-hidden="true"
+            className="w-12 h-[3px] rounded-full bg-[#FFB800]"
+          />
+        </motion.div>
       </div>
 
       {/* 4. شريط تقدم أصفر رفيع في أسفل الشاشة يمتلي على مدار الـ 4 ثواني */}
