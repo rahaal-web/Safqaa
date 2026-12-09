@@ -41,7 +41,8 @@ service cloud.firestore {
       return ('email_verified' in request.auth.token)
         && request.auth.token.email_verified == true
         && ('email' in request.auth.token)
-        && request.auth.token.email in ['mfeshmeny2@gmail.com', 'voar44@gmail.com', 'cicadac03@gmail.com'];
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in ['mfeshmeny2@gmail.com', 'voar44@gmail.com', 'cicadac03@gmail.com'];
     }
 
     function adminGrantAllowsAny(grant, perms) {
@@ -896,19 +897,19 @@ service cloud.firestore {
     match /categories/{categoryId} {
       allow get: if isValidId(categoryId);
       allow list: if true;
-      allow create: if hasPermission('manageCategories')
+      allow create: if hasAnyPermission(['manageCategories', 'manageWebsiteSettings'])
         && isValidId(categoryId)
         && isValidCategory(incoming())
         && incoming().id == categoryId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if hasPermission('manageCategories')
+      allow update: if hasAnyPermission(['manageCategories', 'manageWebsiteSettings'])
         && isValidId(categoryId)
         && isValidCategory(incoming())
         && incoming().id == categoryId
         && (!('id' in existing()) || incoming().id == existing().id)
         && (
-          (!('createdAt' in existing()) && incoming().createdAt == request.time) ||
+          ((!('createdAt' in existing()) || !(existing().createdAt is timestamp)) && incoming().createdAt == request.time) ||
           (('createdAt' in existing()) && existing().createdAt is timestamp && incoming().createdAt == existing().createdAt)
         )
         && incoming().updatedAt == request.time;

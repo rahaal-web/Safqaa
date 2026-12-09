@@ -20,6 +20,7 @@ import { useStore } from '../../context/StoreContext';
 import { useResolvedAssetUrl } from '../../hooks/useResolvedAssetUrl';
 import { extractFirebaseErrorDetails } from '../../lib/firebase';
 import {
+  diagnoseCategoryWriteFailure,
   saveCategoryAdmin,
   updateStoreConfigAdmin,
   uploadStoreAsset,
@@ -117,6 +118,10 @@ export const AdminCategoryDesignTab: React.FC = () => {
     typeof selectedCat?.backgroundBlur === 'number' ? selectedCat.backgroundBlur : 0
   );
   const [savingDesign, setSavingDesign] = useState(false);
+  const [saveErrorDiag, setSaveErrorDiag] = useState<{
+    message: string;
+    details: string;
+  } | null>(null);
   const [uploadingBg, setUploadingBg] = useState(false);
 
   // Global Categories Button Style State
@@ -316,6 +321,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
   const handleSaveCategoryDesign = async () => {
     if (!selectedCat) return;
     setSavingDesign(true);
+    setSaveErrorDiag(null);
     try {
       await saveCategoryAdmin(
         {
@@ -350,16 +356,20 @@ export const AdminCategoryDesignTab: React.FC = () => {
       const isPerm =
         details.code === 'permission-denied' ||
         details.message.toLowerCase().includes('permission');
-      showToast(
-        isAr
-          ? isPerm
-            ? 'تعذر حفظ تصميم القسم: صلاحية مرفوضة من قواعد Firestore.'
-            : `تعذر حفظ تصميم القسم (${details.code || 'error'}).`
-          : isPerm
-          ? 'Failed to save category design: Firestore permission denied.'
-          : `Failed to save category design (${details.code || 'error'}).`,
-        'error'
-      );
+      if (isPerm) {
+        const diag = await diagnoseCategoryWriteFailure(selectedCat.id);
+        setSaveErrorDiag({
+          message: isAr ? diag.causeAr : diag.causeEn,
+          details: diag.details,
+        });
+        showToast(isAr ? diag.causeAr : diag.causeEn, 'error');
+      } else {
+        const msg = isAr
+          ? `تعذر حفظ تصميم القسم (${details.code || 'error'}).`
+          : `Failed to save category design (${details.code || 'error'}).`;
+        setSaveErrorDiag({ message: msg, details: details.message });
+        showToast(msg, 'error');
+      }
     } finally {
       setSavingDesign(false);
     }
@@ -1116,6 +1126,15 @@ export const AdminCategoryDesignTab: React.FC = () => {
                   </span>
                 )}
               </div>
+
+              {saveErrorDiag && (
+                <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-900 space-y-1">
+                  <p className="text-xs font-bold">{saveErrorDiag.message}</p>
+                  <p className="text-[11px] font-mono text-red-700/90 break-all" dir="ltr">
+                    {saveErrorDiag.details}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Live Hero Preview Column */}

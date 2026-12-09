@@ -1172,10 +1172,11 @@ export async function saveCategoryAdmin(
     if (Array.isArray(cat.fieldSchema)) {
       cleanData.fieldSchema = cat.fieldSchema.slice(0, 25).map((f) => {
         const fType = validFieldTypes.includes(f.type) ? f.type : 'text';
+        const safeFieldId = clampString(f.id.replace(/[^a-zA-Z0-9_-]/g, ''), 60) || `field_${Date.now()}`;
         const entry: Record<string, unknown> = {
-          id: clampString(f.id.replace(/[^a-zA-Z0-9_-]/g, ''), 60) || `field_${Date.now()}`,
-          labelEn: clampString(f.labelEn || f.labelAr || f.id, 80) || f.id,
-          labelAr: clampString(f.labelAr || f.labelEn || f.id, 80) || f.id,
+          id: safeFieldId,
+          labelEn: clampString(f.labelEn || f.labelAr || safeFieldId, 80) || safeFieldId,
+          labelAr: clampString(f.labelAr || f.labelEn || safeFieldId, 80) || safeFieldId,
           type: fType,
           required: Boolean(f.required),
           isBuiltIn: Boolean(f.isBuiltIn),
@@ -1192,6 +1193,18 @@ export async function saveCategoryAdmin(
       });
     }
 
+    const ALLOWED_CATEGORY_KEYS = new Set([
+      'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
+      'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
+      'fieldSchema',
+      'designVariant', 'backgroundMode', 'backgroundPreset', 'backgroundValue',
+      'backgroundOpacity', 'backgroundBlur',
+      'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
+      'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
+      'subcategories', 'sortOrder',
+      'active', 'showOnHome', 'createdAt', 'updatedAt',
+    ]);
+
     const catRef = doc(db, 'categories', safeId);
     if (isNew) {
       await setDoc(catRef, {
@@ -1207,10 +1220,17 @@ export async function saveCategoryAdmin(
           existingCreatedAt !== null &&
           typeof existingCreatedAt === 'object' &&
           'seconds' in (existingCreatedAt as Record<string, unknown>);
-        await setDoc(catRef, {
-          ...cleanData,
-          createdAt: hasTimestampCreatedAt ? existingCreatedAt : serverTimestamp(),
-        });
+        const hasStrayKeys = Object.keys(existingData || {}).some(
+          (k) => !ALLOWED_CATEGORY_KEYS.has(k)
+        );
+        if (hasTimestampCreatedAt && !hasStrayKeys && existingData?.id === safeId) {
+          await updateDoc(catRef, cleanData);
+        } else {
+          await setDoc(catRef, {
+            ...cleanData,
+            createdAt: hasTimestampCreatedAt ? existingCreatedAt : serverTimestamp(),
+          });
+        }
       } else {
         await setDoc(catRef, {
           ...cleanData,
@@ -1221,6 +1241,111 @@ export async function saveCategoryAdmin(
   } catch (error) {
     handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
   }
+}
+
+export async function diagnoseCategoryWriteFailure(categoryId: string): Promise<{
+  causeAr: string;
+  causeEn: string;
+  details: string;
+}> {
+  const user = auth.currentUser;
+  const projectId = firebaseConfig.projectId;
+  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  let signInProvider: string | null = null;
+  let emailVerifiedClaim = false;
+  let emailClaim = '';
+
+  try {
+    const tokenRes = await user?.getIdTokenResult();
+    if (tokenRes) {
+      signInProvider = tokenRes.signInProvider || null;
+      const claims = tokenRes.claims as Record<string, unknown>;
+      emailVerifiedClaim = claims.email_verified === true;
+      emailClaim = typeof claims.email === 'string' ? claims.email : '';
+    }
+  } catch {
+    // ignore
+  }
+
+  let adminExists = false;
+  let adminRole: string | null = null;
+  let adminPerms: unknown = null;
+  if (user?.uid) {
+    try {
+      const aSnap = await getDocFromServer(doc(db, 'admins', user.uid));
+      if (aSnap.exists()) {
+        adminExists = true;
+        const aData = aSnap.data() as Record<string, unknown>;
+        adminRole = typeof aData.role === 'string' ? aData.role : null;
+        adminPerms = aData.permissions ?? null;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  let catExists = false;
+  let catHasCreatedAt = false;
+  let catHasId = false;
+  try {
+    const cSnap = await getDocFromServer(doc(db, 'categories', categoryId));
+    if (cSnap.exists()) {
+      catExists = true;
+      const cData = cSnap.data() as Record<string, unknown>;
+      catHasCreatedAt = 'createdAt' in cData;
+      catHasId = 'id' in cData;
+    }
+  } catch {
+    // ignore
+  }
+
+  const isBootstrapped = isBootstrappedAdminEmail(emailClaim) && emailVerifiedClaim;
+  const hasPermInDoc =
+    adminExists &&
+    (adminRole === 'super_admin' ||
+      !Array.isArray(adminPerms) ||
+      adminPerms.includes('manageCategories') ||
+      adminPerms.includes('manageWebsiteSettings'));
+
+  const details = `uid=${user?.uid || 'none'}, provider=${signInProvider || 'none'}, email=${emailClaim || 'none'}, emailVerified=${String(emailVerifiedClaim)}, adminDoc=${adminExists}(${adminRole || '-'}), catId=${categoryId}, catExists=${catExists}, catIdField=${catHasId}, catCreatedAt=${catHasCreatedAt}, db=${projectId}/${dbId}`;
+
+  if (!user) {
+    return {
+      causeAr: 'جلسة تسجيل الدخول غير نشطة. سجل الدخول مجدداً.',
+      causeEn: 'Not signed in. Please sign in again.',
+      details,
+    };
+  }
+  if (user.isAnonymous) {
+    return {
+      causeAr: 'الحساب الحالي مجهول ولا يملك صلاحيات الإدارة.',
+      causeEn: 'Anonymous account cannot modify categories.',
+      details,
+    };
+  }
+  if (!isBootstrapped && !hasPermInDoc) {
+    return {
+      causeAr:
+        !emailVerifiedClaim && isBootstrappedAdminEmail(user.email)
+          ? 'تم تسجيل الدخول بطريقة لا توثّق البريد الإلكتروني في التوكن. سجّل الدخول عبر Google أو أضف صلاحية manageCategories في وثيقة admins.'
+          : 'حسابك الحالي لا يملك صلاحية "إدارة الأقسام" (manageCategories) في وثيقة admins على الخادم.',
+      causeEn:
+        'Your signed-in account lacks verified bootstrapped admin status or manageCategories permission in admins/{uid}.',
+      details,
+    };
+  }
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(categoryId)) {
+    return {
+      causeAr: `معرّف القسم (${categoryId}) يحتوي على رموز غير مسموح بها في القواعد.`,
+      causeEn: `Category ID "${categoryId}" contains invalid characters.`,
+      details,
+    };
+  }
+  return {
+    causeAr: `صلاحيات الحساب وبيانات القسم سليمة، لكن قاعدة البيانات "${dbId}" ترفض الكتابة (تأكد من نشر أحدث firestore.rules على "${dbId}").`,
+    causeEn: `Account permissions look valid, but Firestore "${dbId}" denied the write. Ensure latest firestore.rules are deployed to "${dbId}".`,
+    details,
+  };
 }
 
 export async function deleteCategoryAdmin(categoryId: string): Promise<void> {
