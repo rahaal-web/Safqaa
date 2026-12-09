@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
@@ -122,6 +124,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
     message: string;
     details: string;
   } | null>(null);
+  const [copiedDiag, setCopiedDiag] = useState(false);
   const [uploadingBg, setUploadingBg] = useState(false);
 
   // Global Categories Button Style State
@@ -1144,8 +1147,31 @@ export const AdminCategoryDesignTab: React.FC = () => {
               </div>
 
               {saveErrorDiag && (
-                <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-900 space-y-1">
-                  <p className="text-xs font-bold">{saveErrorDiag.message}</p>
+                <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-900 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold">{saveErrorDiag.message}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(saveErrorDiag.details).catch(() => {});
+                        setCopiedDiag(true);
+                        window.setTimeout(() => setCopiedDiag(false), 2000);
+                      }}
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-200 hover:bg-red-100/60 text-[11px] font-bold text-red-800 transition-colors cursor-pointer"
+                    >
+                      {copiedDiag ? (
+                        <>
+                          <Check className="w-3 h-3" />
+                          <span>{isAr ? 'تم النسخ' : 'Copied'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>{isAr ? 'نسخ التفاصيل' : 'Copy details'}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                   <p className="text-[11px] font-mono text-red-700/90 break-all" dir="ltr">
                     {saveErrorDiag.details}
                   </p>

@@ -1093,121 +1093,129 @@ export async function deleteProductAdmin(productId: string): Promise<void> {
   }
 }
 
+function buildCleanCategoryPayload(cat: Omit<Category, 'createdAt' | 'updatedAt'>): {
+  safeId: string;
+  cleanData: Record<string, unknown>;
+} {
+  const safeId = clampString(cat.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || cat.id;
+  const validFieldTypes = ['sizes', 'colors', 'brand', 'text', 'number', 'select', 'date'] as const;
+  const designVariant =
+    cat.designVariant === 'layout_2' || cat.designVariant === 'layout_3'
+      ? cat.designVariant
+      : 'layout_1';
+  const backgroundMode =
+    cat.backgroundMode === 'image' || cat.backgroundMode === 'color'
+      ? cat.backgroundMode
+      : 'preset';
+  const safeProductType = VALID_BASE_PRODUCT_TYPES.has(cat.productType)
+    ? cat.productType
+    : 'general';
+  const rawAccent = clampString(cat.accentColor || '#DF1B33', 20);
+  const safeAccent = rawAccent.length >= 4 ? rawAccent : '#DF1B33';
+  const rawOpacity = Number(cat.backgroundOpacity ?? 85);
+  const safeOpacity = Number.isFinite(rawOpacity)
+    ? Math.min(100, Math.max(0, rawOpacity))
+    : 85;
+  const rawBlur = Number(cat.backgroundBlur ?? 0);
+  const safeBlur = Number.isFinite(rawBlur) ? Math.min(24, Math.max(0, rawBlur)) : 0;
+  const rawSortOrder = Number(cat.sortOrder ?? 1);
+  const safeSortOrder = Number.isFinite(rawSortOrder)
+    ? Math.min(10000, Math.max(0, Math.floor(rawSortOrder)))
+    : 1;
+
+  const sanitizeFieldSchemaList = (rawList: unknown[]) =>
+    rawList
+      .slice(0, 25)
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map((f, idx) => {
+        const rawType = String(f.type || 'text');
+        const fType = (validFieldTypes as readonly string[]).includes(rawType)
+          ? rawType
+          : 'text';
+        const safeFieldId =
+          clampString(String(f.id || '').replace(/[^a-zA-Z0-9_-]/g, ''), 60) ||
+          `field_${idx + 1}`;
+        const entry: Record<string, unknown> = {
+          id: safeFieldId,
+          labelEn: clampString(String(f.labelEn || f.labelAr || safeFieldId), 80) || safeFieldId,
+          labelAr: clampString(String(f.labelAr || f.labelEn || safeFieldId), 80) || safeFieldId,
+          type: fType,
+          required: Boolean(f.required),
+          isBuiltIn: Boolean(f.isBuiltIn),
+        };
+        if (Array.isArray(f.options) && f.options.length > 0) {
+          entry.options = f.options
+            .slice(0, 30)
+            .map((o) => clampString(String(o || ''), 60))
+            .filter(Boolean);
+        }
+        if (typeof f.placeholderEn === 'string' && f.placeholderEn.trim()) {
+          entry.placeholderEn = clampString(f.placeholderEn, 100);
+        }
+        if (typeof f.placeholderAr === 'string' && f.placeholderAr.trim()) {
+          entry.placeholderAr = clampString(f.placeholderAr, 100);
+        }
+        return entry;
+      });
+
+  const cleanData: Record<string, unknown> = {
+    id: safeId,
+    nameEn: clampString(cat.nameEn || cat.nameAr || 'Department', 80) || 'Department',
+    nameAr: clampString(cat.nameAr || cat.nameEn || 'قسم', 80) || 'قسم',
+    descriptionEn: clampString(cat.descriptionEn || '', 300),
+    descriptionAr: clampString(cat.descriptionAr || '', 300),
+    iconName: clampString(cat.iconName || 'Package', 50) || 'Package',
+    iconUrl: clampString(cat.iconUrl || '', 1000),
+    bannerImage: clampString(cat.bannerImage || '', 1000),
+    accentColor: safeAccent,
+    productType: safeProductType,
+    designVariant,
+    backgroundMode,
+    backgroundPreset: clampString(cat.backgroundPreset || 'gradient_soft', 60),
+    backgroundValue: clampString(cat.backgroundValue || '', 1000),
+    backgroundOpacity: safeOpacity,
+    backgroundBlur: safeBlur,
+    heroTitleAr: clampString(cat.heroTitleAr || '', 80),
+    heroTitleEn: clampString(cat.heroTitleEn || '', 80),
+    heroSubtitleAr: clampString(cat.heroSubtitleAr || '', 200),
+    heroSubtitleEn: clampString(cat.heroSubtitleEn || '', 200),
+    heroCtaAr: clampString(cat.heroCtaAr || '', 40),
+    heroCtaEn: clampString(cat.heroCtaEn || '', 40),
+    heroBgColor: clampString(cat.heroBgColor || '', 24),
+    heroShowFeatures: cat.heroShowFeatures !== false,
+    subcategories: (Array.isArray(cat.subcategories) ? cat.subcategories : [])
+      .slice(0, 30)
+      .map((s) => clampString(String(s || ''), 60))
+      .filter(Boolean),
+    sortOrder: safeSortOrder,
+    active: Boolean(cat.active),
+    showOnHome: Boolean(cat.showOnHome),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (Array.isArray(cat.heroFeatures) && cat.heroFeatures.length > 0) {
+    cleanData.heroFeatures = cat.heroFeatures.slice(0, 3).map((feat) => ({
+      icon: clampString(feat.icon || 'Sparkles', 50) || 'Sparkles',
+      labelAr: clampString(feat.labelAr || feat.labelEn || '', 60),
+      labelEn: clampString(feat.labelEn || feat.labelAr || '', 60),
+      visible: feat.visible !== false,
+    }));
+  }
+
+  if (Array.isArray(cat.fieldSchema)) {
+    cleanData.fieldSchema = sanitizeFieldSchemaList(cat.fieldSchema);
+  }
+
+  return { safeId, cleanData };
+}
+
 export async function saveCategoryAdmin(
   cat: Omit<Category, 'createdAt' | 'updatedAt'>,
   isNew: boolean
 ): Promise<void> {
-  const safeId = clampString(cat.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || cat.id;
+  const { safeId, cleanData } = buildCleanCategoryPayload(cat);
   const path = `categories/${safeId}`;
   try {
-    const validFieldTypes = ['sizes', 'colors', 'brand', 'text', 'number', 'select', 'date'] as const;
-    const designVariant =
-      cat.designVariant === 'layout_2' || cat.designVariant === 'layout_3'
-        ? cat.designVariant
-        : 'layout_1';
-    const backgroundMode =
-      cat.backgroundMode === 'image' || cat.backgroundMode === 'color'
-        ? cat.backgroundMode
-        : 'preset';
-    const safeProductType = VALID_BASE_PRODUCT_TYPES.has(cat.productType)
-      ? cat.productType
-      : 'general';
-    const rawAccent = clampString(cat.accentColor || '#DF1B33', 20);
-    const safeAccent = rawAccent.length >= 4 ? rawAccent : '#DF1B33';
-    const rawOpacity = Number(cat.backgroundOpacity ?? 85);
-    const safeOpacity = Number.isFinite(rawOpacity)
-      ? Math.min(100, Math.max(0, rawOpacity))
-      : 85;
-    const rawBlur = Number(cat.backgroundBlur ?? 0);
-    const safeBlur = Number.isFinite(rawBlur) ? Math.min(24, Math.max(0, rawBlur)) : 0;
-    const rawSortOrder = Number(cat.sortOrder ?? 1);
-    const safeSortOrder = Number.isFinite(rawSortOrder)
-      ? Math.min(10000, Math.max(0, Math.floor(rawSortOrder)))
-      : 1;
-
-    const sanitizeFieldSchemaList = (rawList: unknown[]) =>
-      rawList
-        .slice(0, 25)
-        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-        .map((f, idx) => {
-          const rawType = String(f.type || 'text');
-          const fType = (validFieldTypes as readonly string[]).includes(rawType)
-            ? rawType
-            : 'text';
-          const safeFieldId =
-            clampString(String(f.id || '').replace(/[^a-zA-Z0-9_-]/g, ''), 60) ||
-            `field_${idx + 1}`;
-          const entry: Record<string, unknown> = {
-            id: safeFieldId,
-            labelEn: clampString(String(f.labelEn || f.labelAr || safeFieldId), 80) || safeFieldId,
-            labelAr: clampString(String(f.labelAr || f.labelEn || safeFieldId), 80) || safeFieldId,
-            type: fType,
-            required: Boolean(f.required),
-            isBuiltIn: Boolean(f.isBuiltIn),
-          };
-          if (Array.isArray(f.options) && f.options.length > 0) {
-            entry.options = f.options
-              .slice(0, 30)
-              .map((o) => clampString(String(o || ''), 60))
-              .filter(Boolean);
-          }
-          if (typeof f.placeholderEn === 'string' && f.placeholderEn.trim()) {
-            entry.placeholderEn = clampString(f.placeholderEn, 100);
-          }
-          if (typeof f.placeholderAr === 'string' && f.placeholderAr.trim()) {
-            entry.placeholderAr = clampString(f.placeholderAr, 100);
-          }
-          return entry;
-        });
-
-    const cleanData: Record<string, unknown> = {
-      id: safeId,
-      nameEn: clampString(cat.nameEn || cat.nameAr || 'Department', 80) || 'Department',
-      nameAr: clampString(cat.nameAr || cat.nameEn || 'قسم', 80) || 'قسم',
-      descriptionEn: clampString(cat.descriptionEn || '', 300),
-      descriptionAr: clampString(cat.descriptionAr || '', 300),
-      iconName: clampString(cat.iconName || 'Package', 50) || 'Package',
-      iconUrl: clampString(cat.iconUrl || '', 1000),
-      bannerImage: clampString(cat.bannerImage || '', 1000),
-      accentColor: safeAccent,
-      productType: safeProductType,
-      designVariant,
-      backgroundMode,
-      backgroundPreset: clampString(cat.backgroundPreset || 'gradient_soft', 60),
-      backgroundValue: clampString(cat.backgroundValue || '', 1000),
-      backgroundOpacity: safeOpacity,
-      backgroundBlur: safeBlur,
-      heroTitleAr: clampString(cat.heroTitleAr || '', 80),
-      heroTitleEn: clampString(cat.heroTitleEn || '', 80),
-      heroSubtitleAr: clampString(cat.heroSubtitleAr || '', 200),
-      heroSubtitleEn: clampString(cat.heroSubtitleEn || '', 200),
-      heroCtaAr: clampString(cat.heroCtaAr || '', 40),
-      heroCtaEn: clampString(cat.heroCtaEn || '', 40),
-      heroBgColor: clampString(cat.heroBgColor || '', 24),
-      heroShowFeatures: cat.heroShowFeatures !== false,
-      subcategories: (Array.isArray(cat.subcategories) ? cat.subcategories : [])
-        .slice(0, 30)
-        .map((s) => clampString(String(s || ''), 60))
-        .filter(Boolean),
-      sortOrder: safeSortOrder,
-      active: Boolean(cat.active),
-      showOnHome: Boolean(cat.showOnHome),
-      updatedAt: serverTimestamp(),
-    };
-
-    if (Array.isArray(cat.heroFeatures) && cat.heroFeatures.length > 0) {
-      cleanData.heroFeatures = cat.heroFeatures.slice(0, 3).map((feat) => ({
-        icon: clampString(feat.icon || 'Sparkles', 50) || 'Sparkles',
-        labelAr: clampString(feat.labelAr || feat.labelEn || '', 60),
-        labelEn: clampString(feat.labelEn || feat.labelAr || '', 60),
-        visible: feat.visible !== false,
-      }));
-    }
-
-    if (Array.isArray(cat.fieldSchema)) {
-      cleanData.fieldSchema = sanitizeFieldSchemaList(cat.fieldSchema);
-    }
-
     const ALLOWED_CATEGORY_KEYS = new Set([
       'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
       'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
@@ -1227,11 +1235,17 @@ export async function saveCategoryAdmin(
         createdAt: serverTimestamp(),
       });
     } else {
-      const existingSnap = await getDoc(catRef);
+      const existingSnap = await getDocFromServer(catRef);
       if (existingSnap.exists()) {
         const existingData = existingSnap.data() as Record<string, unknown>;
         if (!('fieldSchema' in cleanData) && Array.isArray(existingData?.fieldSchema)) {
-          cleanData.fieldSchema = sanitizeFieldSchemaList(existingData.fieldSchema);
+          const rebuilt = buildCleanCategoryPayload({
+            ...cat,
+            fieldSchema: existingData.fieldSchema as Category['fieldSchema'],
+          });
+          if ('fieldSchema' in rebuilt.cleanData) {
+            cleanData.fieldSchema = rebuilt.cleanData.fieldSchema;
+          }
         }
         const existingCreatedAt = existingData?.createdAt;
         const hasTimestampCreatedAt =
@@ -1241,15 +1255,19 @@ export async function saveCategoryAdmin(
         const hasStrayKeys = Object.keys(existingData || {}).some(
           (k) => !ALLOWED_CATEGORY_KEYS.has(k)
         );
-        if (hasTimestampCreatedAt && !hasStrayKeys && existingData?.id === safeId) {
-          const updatePayload: Record<string, unknown> = { ...cleanData };
-          if (!('fieldSchema' in updatePayload) && 'fieldSchema' in existingData) {
-            updatePayload.fieldSchema = deleteField();
-          }
-          if (!('heroFeatures' in updatePayload) && 'heroFeatures' in existingData) {
-            updatePayload.heroFeatures = deleteField();
-          }
-          await updateDoc(catRef, updatePayload);
+        const hasNullFields = Object.values(existingData || {}).some((v) => v === null);
+        const hasInvalidOptionalArrays =
+          ('fieldSchema' in existingData && !Array.isArray(existingData.fieldSchema)) ||
+          ('heroFeatures' in existingData && !Array.isArray(existingData.heroFeatures));
+
+        if (
+          hasTimestampCreatedAt &&
+          !hasStrayKeys &&
+          !hasNullFields &&
+          !hasInvalidOptionalArrays &&
+          existingData?.id === safeId
+        ) {
+          await updateDoc(catRef, cleanData);
         } else {
           await setDoc(catRef, {
             ...cleanData,
@@ -1279,6 +1297,7 @@ export async function diagnoseCategoryWriteFailure(
   const user = auth.currentUser;
   const projectId = firebaseConfig.projectId;
   const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'unknown';
   let signInProvider: string | null = null;
   let emailVerifiedClaim = false;
   let emailClaim = '';
@@ -1375,17 +1394,58 @@ export async function diagnoseCategoryWriteFailure(
   if (catData && 'heroFeatures' in catData && !Array.isArray(catData.heroFeatures)) {
     schemaIssues.push(`server.heroFeatures=${heroFeaturesKind}`);
   }
+
+  let cleanKeysSummary = 'none';
   if (attemptedCat) {
+    const { cleanData } = buildCleanCategoryPayload(attemptedCat);
+    cleanKeysSummary = `${Object.keys(cleanData).length}k`;
+    const badCleanKeys = Object.keys(cleanData).filter((k) => !ALLOWED_KEYS.has(k));
+    if (badCleanKeys.length > 0) schemaIssues.push(`badCleanKeys=${badCleanKeys.join('+')}`);
+    const nullCleanKeys = Object.entries(cleanData)
+      .filter(([, v]) => v === null || v === undefined)
+      .map(([k]) => k);
+    if (nullCleanKeys.length > 0) schemaIssues.push(`nullClean=${nullCleanKeys.join('+')}`);
+    if (!Number.isInteger(cleanData.sortOrder)) {
+      schemaIssues.push(`clean.sortOrder=${String(cleanData.sortOrder)}`);
+    }
     if (!attemptedCat.nameEn?.trim()) schemaIssues.push('nameEn empty');
     if (!attemptedCat.nameAr?.trim()) schemaIssues.push('nameAr empty');
     if ((attemptedCat.bannerImage || '').length > 1000) schemaIssues.push('bannerImage>1000');
     if ((attemptedCat.backgroundValue || '').length > 1000) schemaIssues.push('backgroundValue>1000');
+    if ((attemptedCat.iconUrl || '').length > 1000) schemaIssues.push('iconUrl>1000');
     if (Array.isArray(attemptedCat.heroFeatures)) {
+      if (attemptedCat.heroFeatures.length > 3) schemaIssues.push(`heroFeatures.len=${attemptedCat.heroFeatures.length}`);
       attemptedCat.heroFeatures.forEach((f, idx) => {
         if (!f.icon) schemaIssues.push(`feat[${idx}].icon empty`);
         if ((f.labelAr || '').length > 60) schemaIssues.push(`feat[${idx}].labelAr>60`);
         if ((f.labelEn || '').length > 60) schemaIssues.push(`feat[${idx}].labelEn>60`);
       });
+    }
+    const checkOpacity = Number(attemptedCat.backgroundOpacity ?? 85);
+    if (!Number.isFinite(checkOpacity) || checkOpacity < 0 || checkOpacity > 100) {
+      schemaIssues.push(`bgOpacity=${String(attemptedCat.backgroundOpacity)}`);
+    }
+    const checkBlur = Number(attemptedCat.backgroundBlur ?? 0);
+    if (!Number.isFinite(checkBlur) || checkBlur < 0 || checkBlur > 24) {
+      schemaIssues.push(`bgBlur=${String(attemptedCat.backgroundBlur)}`);
+    }
+    const checkSort = Number(attemptedCat.sortOrder ?? 1);
+    if (!Number.isFinite(checkSort) || checkSort < 0 || checkSort > 10000) {
+      schemaIssues.push(`sortOrder=${String(attemptedCat.sortOrder)}`);
+    }
+  }
+
+  let probeUpdatedAt = 'skipped';
+  if (catExists && user) {
+    try {
+      await updateDoc(doc(db, 'categories', categoryId), {
+        updatedAt: serverTimestamp(),
+      });
+      probeUpdatedAt = 'ok';
+    } catch (e) {
+      const code =
+        e && typeof e === 'object' && 'code' in e ? String((e as { code?: unknown }).code) : 'err';
+      probeUpdatedAt = `denied(${code})`;
     }
   }
 
@@ -1398,6 +1458,7 @@ export async function diagnoseCategoryWriteFailure(
       adminPerms.includes('manageWebsiteSettings'));
 
   const details = [
+    `origin=${origin}`,
     `uid=${user?.uid || 'none'}`,
     `provider=${signInProvider || 'none'}`,
     `email=${emailClaim || 'none'}`,
@@ -1414,6 +1475,8 @@ export async function diagnoseCategoryWriteFailure(
     `fieldSchema=${fieldSchemaKind}`,
     `heroFeatures=${heroFeaturesKind}`,
     `fieldSchema0=${catFieldSchema0 ? JSON.stringify(catFieldSchema0) : 'none'}`,
+    `clean=${cleanKeysSummary}`,
+    `probeUpdatedAt=${probeUpdatedAt}`,
     `schemaIssues=${schemaIssues.join('+') || 'none'}`,
     catFetchErr ? `catFetchErr=${catFetchErr}` : '',
     `db=${projectId}/${dbId}`,
@@ -1454,8 +1517,8 @@ export async function diagnoseCategoryWriteFailure(
     };
   }
   return {
-    causeAr: `صلاحيات الحساب وبيانات القسم سليمة، لكن قاعدة البيانات "${dbId}" ترفض الكتابة (تأكد من نشر أحدث firestore.rules على "${dbId}").`,
-    causeEn: `Account permissions look valid, but Firestore "${dbId}" denied the write. Ensure latest firestore.rules are deployed to "${dbId}".`,
+    causeAr: `تم رفض الكتابة على قاعدة البيانات "${dbId}". اضغط "نسخ التفاصيل" وأرسلها في المحادثة.`,
+    causeEn: `Write to "${dbId}" was denied. Click "Copy details" and share them.`,
     details,
   };
 }
