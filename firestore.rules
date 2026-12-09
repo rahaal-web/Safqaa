@@ -304,8 +304,8 @@ service cloud.firestore {
 
     function isValidHeroFeature(f) {
       return f is map
-        && f.keys().toSet().hasAll(['icon', 'labelAr', 'labelEn'].toSet())
-        && f.keys().toSet().hasOnly(['icon', 'labelAr', 'labelEn', 'visible'].toSet())
+        && f.keys().hasAll(['icon', 'labelAr', 'labelEn'])
+        && f.keys().hasOnly(['icon', 'labelAr', 'labelEn', 'visible'])
         && f.icon is string && f.icon.size() >= 1 && f.icon.size() <= 50
         && f.labelAr is string && f.labelAr.size() <= 60
         && f.labelEn is string && f.labelEn.size() <= 60
@@ -317,7 +317,7 @@ service cloud.firestore {
       let requiredKeys = [
         'id', 'nameEn', 'nameAr', 'iconName', 'accentColor',
         'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
-      ].toSet();
+      ];
       let allowedKeys = [
         'id', 'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
         'iconName', 'iconUrl', 'bannerImage', 'accentColor', 'productType',
@@ -329,7 +329,7 @@ service cloud.firestore {
         'subcategories', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
       ].toSet());
       return keySet.hasAll(requiredKeys)
-        && keySet.hasOnly(allowedKeys)
+        && keySet.difference(allowedKeys).size() == 0
         && isValidId(data.id)
         && data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 80
         && data.nameAr is string && data.nameAr.size() >= 1 && data.nameAr.size() <= 80
@@ -619,8 +619,8 @@ service cloud.firestore {
         'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
         'merchantCommissionPercent', 'updatedAt'
       ].toSet());
-      return keySet.hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'].toSet())
-        && keySet.hasOnly(allowedKeys)
+      return keySet.hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
+        && keySet.difference(allowedKeys).size() == 0
         && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000
         && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 100000
         && data.seeded is bool
