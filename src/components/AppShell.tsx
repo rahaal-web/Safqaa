@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Bell,
   Check,
   CheckCircle2,
   Heart,
@@ -18,20 +17,16 @@ import {
   Settings,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Store,
   Trash2,
-  TrendingDown,
   User,
   X,
 } from 'lucide-react';
 import { CartToastData, useHistoryOverlay, useStore } from '../context/StoreContext';
-import { AlertToastItem } from '../types/store';
 import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { LiquidBottomNav } from './LiquidBottomNav';
-import { NotificationsDrawer } from './NotificationsDrawer';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SafqaCategoriesSheet } from './SafqaCategoriesSheet';
 import { SneakerImage } from './SneakerImage';
@@ -58,7 +53,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     isAdmin,
     isActiveMerchant,
     unreadNotificationsCount,
-    setNotificationsDrawerOpen,
     selectedCountry,
     selectedZone,
     needsRegionSelection,
@@ -70,8 +64,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     dismissToast,
     cartToast,
     dismissCartToast,
-    alertToasts,
-    dismissAlertToast,
   } = useStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -289,26 +281,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
             <button
               type="button"
-              onClick={() => setNotificationsDrawerOpen(true)}
-              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer"
-              aria-label={t.notifications.openDrawer}
-            >
-              <Bell className="w-5 h-5" />
-              {unreadNotificationsCount > 0 && (
-                <motion.span
-                  key={unreadNotificationsCount}
-                  initial={{ scale: 0.55 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-                  className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold flex items-center justify-center tabular-nums"
-                >
-                  {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
-                </motion.span>
-              )}
-            </button>
-
-            <button
-              type="button"
               onClick={() => navigate('wishlist')}
               className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer"
               aria-label={t.nav.wishlist}
@@ -394,27 +366,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setNotificationsDrawerOpen(true)}
-              className="relative w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
-              aria-label={t.notifications.openDrawer}
-            >
-              <Bell className="w-4 h-4" />
-              {unreadNotificationsCount > 0 && (
-                <motion.span
-                  key={unreadNotificationsCount}
-                  initial={{ scale: 0.55 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-                  className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold flex items-center justify-center tabular-nums"
-                >
-                  {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
-                </motion.span>
-              )}
-            </button>
-
+          <div className="flex items-center">
             {currentPage === 'collections' ? (
               <button
                 type="button"
@@ -558,25 +510,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     </button>
                   );
                 })}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    setNotificationsDrawerOpen(true);
-                  }}
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-neutral-700 hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer"
-                >
-                  <span className="flex items-center gap-3">
-                    <Bell className="w-4 h-4" />
-                    <span>{t.notifications.title}</span>
-                  </span>
-                  {unreadNotificationsCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold tabular-nums">
-                      {unreadNotificationsCount}
-                    </span>
-                  )}
-                </button>
 
                 {isActiveMerchant ? (
                   <button
@@ -778,29 +711,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
         </div>
       </footer>
 
-      {/* Mobile Navigation Bar, Categories Sheet & Notifications Drawer */}
+      {/* Mobile Navigation Bar & Categories Bottom Sheet */}
       {currentPage !== 'product' && currentPage !== 'checkout' && <LiquidBottomNav />}
       <SafqaCategoriesSheet />
-      <NotificationsDrawer />
-
-      <AlertToastStack
-        toasts={alertToasts}
-        hasCartToast={Boolean(cartToast)}
-        onDismiss={dismissAlertToast}
-        onAction={(item) => {
-          dismissAlertToast(item.id);
-          if (item.actionPage === 'product' && item.actionProductId) {
-            navigate('product', {
-              productId: item.actionProductId,
-              layoutOrigin: 'toast',
-            });
-          } else if (item.actionPage === 'offer' && item.actionOfferId) {
-            navigate('offer', { offerId: item.actionOfferId });
-          } else if (item.actionPage) {
-            navigate(item.actionPage);
-          }
-        }}
-      />
 
       <CartToastBanner
         cartToast={cartToast}
@@ -930,156 +843,6 @@ const ToastBanner: React.FC<{
           <X className="w-4 h-4" />
         </button>
       </div>
-    </div>
-  );
-};
-
-const AlertToastCard: React.FC<{
-  item: AlertToastItem;
-  onDismiss: (id: string) => void;
-  onAction: (item: AlertToastItem) => void;
-}> = ({ item, onDismiss, onAction }) => {
-  const [hovered, setHovered] = useState(false);
-
-  useEffect(() => {
-    if (hovered) return;
-    const timer = window.setTimeout(() => {
-      onDismiss(item.id);
-    }, 5500);
-    return () => window.clearTimeout(timer);
-  }, [hovered, item.id, onDismiss]);
-
-  const categoryStyle = (() => {
-    if (item.category === 'price_drop') {
-      return {
-        accent: 'bg-emerald-500 text-white',
-        labelColor: 'text-emerald-400',
-        Icon: TrendingDown,
-      };
-    }
-    if (item.category === 'promotion') {
-      return {
-        accent: 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]',
-        labelColor: 'text-[var(--brand-primary)]',
-        Icon: Sparkles,
-      };
-    }
-    if (item.category === 'order_update') {
-      return {
-        accent: 'bg-sky-500 text-white',
-        labelColor: 'text-sky-400',
-        Icon: Package,
-      };
-    }
-    return {
-      accent: 'bg-neutral-600 text-white',
-      labelColor: 'text-neutral-300',
-      Icon: Bell,
-    };
-  })();
-
-  const Icon = categoryStyle.Icon;
-
-  return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 28, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 18, scale: 0.94 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      role="status"
-      aria-live="polite"
-      className="pointer-events-auto w-full bg-[#111114]/95 backdrop-blur-md text-white rounded-2xl p-3.5 shadow-[0_18px_44px_rgba(0,0,0,0.28)] border border-white/10 flex items-center gap-3"
-    >
-      {/* Thumbnail or category icon */}
-      {item.image ? (
-        <div className="relative w-12 h-12 rounded-xl bg-[#F5F5F7] shrink-0 overflow-hidden">
-          <SneakerImage
-            src={item.image}
-            alt={item.title}
-            className="w-full h-full object-cover"
-          />
-          <span
-            className={`absolute bottom-0.5 end-0.5 w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-[#111114] ${categoryStyle.accent}`}
-          >
-            <Icon className="w-2.5 h-2.5" />
-          </span>
-        </div>
-      ) : (
-        <div
-          className={`w-10 h-10 rounded-xl shrink-0 flex items-center justify-center ${categoryStyle.accent}`}
-        >
-          <Icon className="w-5 h-5" />
-        </div>
-      )}
-
-      {/* Copy */}
-      <div className="flex-1 min-w-0 space-y-0.5">
-        <div className="flex items-center gap-1.5 min-w-0">
-          {item.badgeText && (
-            <span
-              className={`text-[10px] font-extrabold uppercase tracking-wide shrink-0 ${categoryStyle.labelColor}`}
-            >
-              {item.badgeText}
-            </span>
-          )}
-          <p className="font-display font-bold text-xs sm:text-sm text-white truncate">
-            {item.title}
-          </p>
-        </div>
-        <p className="text-[11px] text-white/75 line-clamp-2 leading-snug">{item.message}</p>
-      </div>
-
-      {/* CTA & Dismiss */}
-      <div className="flex items-center gap-1 shrink-0">
-        {item.actionLabel && item.actionPage && (
-          <button
-            type="button"
-            onClick={() => onAction(item)}
-            className="px-3 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] text-[11px] font-extrabold whitespace-nowrap transition-colors cursor-pointer"
-          >
-            {item.actionLabel}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => onDismiss(item.id)}
-          aria-label="Dismiss alert"
-          className="w-8 h-8 rounded-full hover:bg-white/10 text-white/60 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-    </motion.div>
-  );
-};
-
-const AlertToastStack: React.FC<{
-  toasts: AlertToastItem[];
-  hasCartToast: boolean;
-  onDismiss: (id: string) => void;
-  onAction: (item: AlertToastItem) => void;
-}> = ({ toasts, hasCartToast, onDismiss, onAction }) => {
-  if (toasts.length === 0) return null;
-
-  return (
-    <div
-      className={`fixed inset-x-4 md:inset-x-auto md:end-6 z-[58] md:w-[410px] pointer-events-none flex flex-col gap-2.5 transition-all ${
-        hasCartToast ? 'bottom-44 md:bottom-24' : 'bottom-24 md:bottom-6'
-      }`}
-    >
-      <AnimatePresence initial={false}>
-        {toasts.map((item) => (
-          <AlertToastCard
-            key={item.id}
-            item={item}
-            onDismiss={onDismiss}
-            onAction={onAction}
-          />
-        ))}
-      </AnimatePresence>
     </div>
   );
 };

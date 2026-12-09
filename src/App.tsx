@@ -36,7 +36,6 @@ const StoreRouter: React.FC = () => {
     guestMode,
     needsRegionSelection,
     isRtl,
-    setStorefrontEntered,
   } = useStore();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [showIntroSplash, setShowIntroSplash] = useState(true);
@@ -49,10 +48,6 @@ const StoreRouter: React.FC = () => {
       setBasePage(currentPage);
     }
   }, [currentPage]);
-
-  useEffect(() => {
-    setStorefrontEntered(!showIntroSplash);
-  }, [setStorefrontEntered, showIntroSplash]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setQuotaExceeded(true);
