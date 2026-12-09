@@ -103,6 +103,11 @@ import {
   UserRole,
 } from '../types/store';
 import {
+  DEFAULT_PRIMARY_COLOR,
+  getContrastTextColor,
+  normalizeHexColor,
+} from '../utils/brandTheme';
+import {
   FIELD_LIBRARY_SUGGESTIONS,
   formatCartItemVariantParts,
   getDefaultFieldsForProductType,
@@ -176,7 +181,7 @@ const AdminReceiptBlock: React.FC<{
       <button
         type="button"
         onClick={() => onPreview(resolved)}
-        className="group relative inline-flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-neutral-200 hover:border-[#DF1B33] transition-colors cursor-pointer"
+        className="group relative inline-flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-neutral-200 hover:border-[var(--brand-primary)] transition-colors cursor-pointer"
       >
         <img
           src={resolved}
@@ -184,10 +189,10 @@ const AdminReceiptBlock: React.FC<{
           className="w-20 h-20 rounded-xl object-cover bg-[#F5F5F7]"
         />
         <div className="text-start space-y-1 pe-2">
-          <span className="text-xs font-bold text-[#111114] block">
+          <span className="text-xs font-bold text-[#121211] block">
             {isAr ? 'عرض الإيصال بالحجم الكامل' : 'View Full Receipt'}
           </span>
-          <span className="text-[11px] text-[#DF1B33] font-semibold inline-flex items-center gap-1">
+          <span className="text-[11px] text-[#121211] font-semibold inline-flex items-center gap-1 underline decoration-[var(--brand-primary)] decoration-2">
             <Eye className="w-3.5 h-3.5" />
             {isAr ? 'تكبير الصورة' : 'Zoom Image'}
           </span>
@@ -511,7 +516,7 @@ export const AdminDashboard: React.FC = () => {
   const [cIconName, setCIconName] = useState('Package');
   const [cIconUrl, setCIconUrl] = useState('');
   const [cBannerUrl, setCBannerUrl] = useState('');
-  const [cAccent, setCAccent] = useState('#DF1B33');
+  const [cAccent, setCAccent] = useState(DEFAULT_PRIMARY_COLOR);
   const [cProdType, setCProdType] = useState<ProductType>('general');
   const [cFieldSchema, setCFieldSchema] = useState<CategoryFieldDefinition[]>(
     getDefaultFieldsForProductType('general')
@@ -599,13 +604,13 @@ export const AdminDashboard: React.FC = () => {
   const [defaultCountryInput, setDefaultCountryInput] = useState(
     storeConfig.defaultCountryCode || 'EG'
   );
-  const [brandNameEn, setBrandNameEn] = useState(storeConfig.brandNameEn || 'Safqa');
+  const [brandNameEn, setBrandNameEn] = useState(storeConfig.brandNameEn || 'Safqah');
   const [brandNameAr, setBrandNameAr] = useState(storeConfig.brandNameAr || 'صفقة');
   const [browserTitleEn, setBrowserTitleEn] = useState(
-    storeConfig.browserTitleEn || 'Safqa · Multi-Category Store'
+    storeConfig.browserTitleEn || 'صفقة | Safqah'
   );
   const [browserTitleAr, setBrowserTitleAr] = useState(
-    storeConfig.browserTitleAr || 'صفقة · متجر صفقة الشامل'
+    storeConfig.browserTitleAr || 'صفقة | Safqah'
   );
   const [defaultPageTitleEn, setDefaultPageTitleEn] = useState(
     storeConfig.defaultPageTitleEn || 'Shop Smart Deals'
@@ -621,6 +626,10 @@ export const AdminDashboard: React.FC = () => {
   );
   const [logoUrl, setLogoUrl] = useState(storeConfig.logoUrl || '');
   const [faviconUrl, setFaviconUrl] = useState(storeConfig.faviconUrl || '');
+  const [primaryColor, setPrimaryColor] = useState(
+    normalizeHexColor(storeConfig.primaryColor, DEFAULT_PRIMARY_COLOR)
+  );
+  const [savingBrandIdentity, setSavingBrandIdentity] = useState(false);
   const [contactEmail, setContactEmail] = useState(storeConfig.contactEmail || '');
   const [contactPhone, setContactPhone] = useState(storeConfig.contactPhone || '');
   const [contactAddress, setContactAddress] = useState(storeConfig.contactAddress || '');
@@ -634,13 +643,13 @@ export const AdminDashboard: React.FC = () => {
   const [englishFontName, setEnglishFontName] = useState(storeConfig.englishFontName || 'Outfit');
   const [englishFontUrl, setEnglishFontUrl] = useState(storeConfig.englishFontUrl || '');
   const [categoriesBtnLabelEn, setCategoriesBtnLabelEn] = useState(
-    storeConfig.categoriesBtnLabelEn || 'Safqa Categories'
+    storeConfig.categoriesBtnLabelEn || 'Safqah Categories'
   );
   const [categoriesBtnLabelAr, setCategoriesBtnLabelAr] = useState(
     storeConfig.categoriesBtnLabelAr || 'أقسام صفقة'
   );
   const [categoriesBtnColor, setCategoriesBtnColor] = useState(
-    storeConfig.categoriesBtnColor || '#DF1B33'
+    storeConfig.categoriesBtnColor || DEFAULT_PRIMARY_COLOR
   );
   const [categoriesBtnStyle, setCategoriesBtnStyle] = useState<CategoriesButtonStyle>(
     storeConfig.categoriesBtnStyle || 'accent'
@@ -755,16 +764,17 @@ export const AdminDashboard: React.FC = () => {
     setFreeThresholdInput(String(storeConfig.freeShippingThreshold));
     setCommissionPercentInput(String(storeConfig.merchantCommissionPercent ?? 10));
     setDefaultCountryInput(storeConfig.defaultCountryCode || 'EG');
-    setBrandNameEn(storeConfig.brandNameEn || 'Safqa');
+    setBrandNameEn(storeConfig.brandNameEn || 'Safqah');
     setBrandNameAr(storeConfig.brandNameAr || 'صفقة');
-    setBrowserTitleEn(storeConfig.browserTitleEn || 'Safqa · Multi-Category Store');
-    setBrowserTitleAr(storeConfig.browserTitleAr || 'صفقة · متجر صفقة الشامل');
+    setBrowserTitleEn(storeConfig.browserTitleEn || 'صفقة | Safqah');
+    setBrowserTitleAr(storeConfig.browserTitleAr || 'صفقة | Safqah');
     setDefaultPageTitleEn(storeConfig.defaultPageTitleEn || 'Shop Smart Deals');
     setDefaultPageTitleAr(storeConfig.defaultPageTitleAr || 'تسوق أفضل العروض');
     setSiteDescriptionEn(storeConfig.siteDescriptionEn || '');
     setSiteDescriptionAr(storeConfig.siteDescriptionAr || '');
     setLogoUrl(storeConfig.logoUrl || '');
     setFaviconUrl(storeConfig.faviconUrl || '');
+    setPrimaryColor(normalizeHexColor(storeConfig.primaryColor, DEFAULT_PRIMARY_COLOR));
     setContactEmail(storeConfig.contactEmail || '');
     setContactPhone(storeConfig.contactPhone || '');
     setContactAddress(storeConfig.contactAddress || '');
@@ -775,9 +785,9 @@ export const AdminDashboard: React.FC = () => {
     setArabicFontUrl(storeConfig.arabicFontUrl || '');
     setEnglishFontName(storeConfig.englishFontName || 'Outfit');
     setEnglishFontUrl(storeConfig.englishFontUrl || '');
-    setCategoriesBtnLabelEn(storeConfig.categoriesBtnLabelEn || 'Safqa Categories');
+    setCategoriesBtnLabelEn(storeConfig.categoriesBtnLabelEn || 'Safqah Categories');
     setCategoriesBtnLabelAr(storeConfig.categoriesBtnLabelAr || 'أقسام صفقة');
-    setCategoriesBtnColor(storeConfig.categoriesBtnColor || '#DF1B33');
+    setCategoriesBtnColor(storeConfig.categoriesBtnColor || DEFAULT_PRIMARY_COLOR);
     setCategoriesBtnStyle(storeConfig.categoriesBtnStyle || 'accent');
     setDefaultLanguageInput(storeConfig.defaultLanguage === 'ar' ? 'ar' : 'en');
     setAllowLanguageSwitchInput(storeConfig.allowLanguageSwitch !== false);
@@ -856,21 +866,21 @@ export const AdminDashboard: React.FC = () => {
   if (!isAdmin || availableTabs.length === 0) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <div className="w-14 h-14 rounded-full bg-red-50 text-[#DF1B33] mx-auto flex items-center justify-center">
+        <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 mx-auto flex items-center justify-center">
           <ShieldAlert className="w-7 h-7" />
         </div>
-        <h1 className="font-display font-bold text-2xl text-[#111114]">
+        <h1 className="font-display font-bold text-2xl text-[#121211]">
           {isAr ? 'صلاحية الإدارة مطلوبة' : 'Admin Access Required'}
         </h1>
         <p className="text-sm text-neutral-500">
           {isAr
-            ? 'هذه اللوحة مخصصة لمديري متجر صفقة (Safqa) الموثقين فقط.'
-            : 'This studio is restricted to verified Safqa · صفقة administrators.'}
+            ? 'هذه اللوحة مخصصة لمديري متجر صفقة (Safqah) الموثقين فقط.'
+            : 'This studio is restricted to verified صفقة | Safqah administrators.'}
         </p>
         <button
           type="button"
           onClick={() => navigate('home')}
-          className="px-6 py-3 rounded-full bg-[#111114] text-white text-sm font-semibold cursor-pointer"
+          className="px-6 py-3 rounded-full bg-[var(--brand-ink)] text-white text-sm font-semibold cursor-pointer"
         >
           {isAr ? 'العودة إلى المتجر' : 'Return to Store'}
         </button>
@@ -893,16 +903,17 @@ export const AdminDashboard: React.FC = () => {
         freeShippingThreshold: storeConfig.freeShippingThreshold,
         seeded: catalogSeeded,
         demoSeeded: storeConfig.demoSeeded,
-        brandNameEn: storeConfig.brandNameEn || 'Safqa',
+        brandNameEn: storeConfig.brandNameEn || 'Safqah',
         brandNameAr: storeConfig.brandNameAr || 'صفقة',
-        browserTitleEn: storeConfig.browserTitleEn || 'Safqa · Multi-Category Store',
-        browserTitleAr: storeConfig.browserTitleAr || 'صفقة · متجر صفقة الشامل',
+        browserTitleEn: storeConfig.browserTitleEn || 'صفقة | Safqah',
+        browserTitleAr: storeConfig.browserTitleAr || 'صفقة | Safqah',
         defaultPageTitleEn: storeConfig.defaultPageTitleEn || 'Shop Smart Deals',
         defaultPageTitleAr: storeConfig.defaultPageTitleAr || 'تسوق أفضل العروض',
         siteDescriptionEn: storeConfig.siteDescriptionEn || '',
         siteDescriptionAr: storeConfig.siteDescriptionAr || '',
         logoUrl: storeConfig.logoUrl || '',
         faviconUrl: storeConfig.faviconUrl || '',
+        primaryColor: storeConfig.primaryColor || DEFAULT_PRIMARY_COLOR,
         contactEmail: storeConfig.contactEmail || '',
         contactPhone: storeConfig.contactPhone || '',
         contactAddress: storeConfig.contactAddress || '',
@@ -916,9 +927,9 @@ export const AdminDashboard: React.FC = () => {
         arabicFontUrl: storeConfig.arabicFontUrl || '',
         englishFontName: storeConfig.englishFontName || 'Outfit',
         englishFontUrl: storeConfig.englishFontUrl || '',
-        categoriesBtnLabelEn: storeConfig.categoriesBtnLabelEn || 'Safqa Categories',
+        categoriesBtnLabelEn: storeConfig.categoriesBtnLabelEn || 'Safqah Categories',
         categoriesBtnLabelAr: storeConfig.categoriesBtnLabelAr || 'أقسام صفقة',
-        categoriesBtnColor: storeConfig.categoriesBtnColor || '#DF1B33',
+        categoriesBtnColor: storeConfig.categoriesBtnColor || DEFAULT_PRIMARY_COLOR,
         categoriesBtnStyle: storeConfig.categoriesBtnStyle || 'accent',
         defaultLanguage: storeConfig.defaultLanguage || 'en',
         allowLanguageSwitch: storeConfig.allowLanguageSwitch !== false,
@@ -1312,7 +1323,7 @@ export const AdminDashboard: React.FC = () => {
           soldCount: existingProd?.soldCount ?? 0,
           isDemo: existingProd?.isDemo ?? false,
           merchantId: existingProd?.merchantId || 'store',
-          merchantName: existingProd?.merchantName || 'Safqa Store',
+          merchantName: existingProd?.merchantName || 'Safqah Store',
           merchantActive: existingProd?.merchantActive ?? true,
           approvalStatus: existingProd?.approvalStatus || 'approved',
         },
@@ -1372,7 +1383,7 @@ export const AdminDashboard: React.FC = () => {
     setCIconName('Package');
     setCIconUrl('');
     setCBannerUrl('');
-    setCAccent('#DF1B33');
+    setCAccent(DEFAULT_PRIMARY_COLOR);
     setCProdType('general');
     setCFieldSchema(getDefaultFieldsForProductType('general'));
     setNewFieldLabelAr('');
@@ -1396,7 +1407,7 @@ export const AdminDashboard: React.FC = () => {
     setCIconName(cat.iconName || 'Package');
     setCIconUrl(cat.iconUrl || '');
     setCBannerUrl(cat.bannerImage || '');
-    setCAccent(cat.accentColor || '#DF1B33');
+    setCAccent(cat.accentColor || DEFAULT_PRIMARY_COLOR);
     setCProdType(cat.productType || 'general');
     setCFieldSchema(resolveCategoryFields(cat, cat.productType || 'general'));
     setNewFieldLabelAr('');
@@ -1978,7 +1989,7 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setTab(null)}
-                  className="text-[#DF1B33] font-semibold hover:underline cursor-pointer"
+                  className="text-[#121211] font-semibold underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                 >
                   {isAr ? 'العودة لكل مربعات لوحة التحكم' : 'All Dashboard Sections'}
                 </button>
@@ -1993,7 +2004,7 @@ export const AdminDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => void Promise.all([refreshCatalog(), loadAdminRecords()])}
-            className="px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-[#111114] inline-flex items-center gap-1.5 hover:bg-[#F5F5F7] cursor-pointer"
+            className="px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-[#121211] inline-flex items-center gap-1.5 hover:bg-[#F5F5F7] cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingAdminData ? 'animate-spin' : ''}`} />
             <span>{t.admin.sync}</span>
@@ -2003,7 +2014,7 @@ export const AdminDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => void publishLaunchCatalog()}
-              className="px-4 py-2 rounded-full bg-[#DF1B33] text-white text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold cursor-pointer"
             >
               {t.admin.publishCatalog}
             </button>
@@ -2028,23 +2039,23 @@ export const AdminDashboard: React.FC = () => {
                   key={tile.id}
                   type="button"
                   onClick={() => setTab(tile.id)}
-                  className="relative min-h-[144px] sm:min-h-[168px] p-5 sm:p-6 rounded-3xl bg-white border border-neutral-100 hover:border-[#DF1B33]/40 shadow-xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center gap-3.5 group cursor-pointer"
+                  className="relative min-h-[144px] sm:min-h-[168px] p-5 sm:p-6 rounded-3xl bg-white border border-neutral-100 hover:border-[var(--brand-primary)] shadow-xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center gap-3.5 group cursor-pointer"
                 >
                   {tile.badge && (
                     <span
                       className={`absolute top-3.5 end-3.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
                         tile.alert
-                          ? 'bg-[#DF1B33] text-white'
+                          ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
                           : 'bg-[#F5F5F7] text-neutral-700'
                       }`}
                     >
                       {tile.badge}
                     </span>
                   )}
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#F5F5F7] text-[#111114] group-hover:bg-[#DF1B33] group-hover:text-white transition-colors flex items-center justify-center">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#F5F5F7] text-[#121211] group-hover:bg-[var(--brand-primary)] group-hover:text-[var(--brand-on-primary)] transition-colors flex items-center justify-center">
                     <Icon className="w-7 h-7 sm:w-8 sm:h-8" />
                   </div>
-                  <span className="font-display font-bold text-sm sm:text-base text-[#111114]">
+                  <span className="font-display font-bold text-sm sm:text-base text-[#121211]">
                     {tile.label}
                   </span>
                 </button>
@@ -2081,7 +2092,8 @@ export const AdminDashboard: React.FC = () => {
               <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114] mt-1 tabular-nums">
                 {analytics.totalOrders}
               </p>
-              <span className="text-[11px] text-[#DF1B33] font-medium tabular-nums">
+              <span className="text-[11px] text-[#121211] font-semibold tabular-nums inline-flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] inline-block" />
                 {analytics.pendingOrders}{' '}
                 {isAr ? 'بانتظار التجهيز' : 'awaiting fulfillment'}
               </span>
@@ -2103,7 +2115,7 @@ export const AdminDashboard: React.FC = () => {
               <span className="text-xs text-neutral-500">
                 {isAr ? 'تنبيهات انخفاض المخزون' : 'Low Stock Alerts'}
               </span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#DF1B33] mt-1 tabular-nums">
+              <p className="font-display font-extrabold text-2xl sm:text-3xl text-red-600 mt-1 tabular-nums">
                 {analytics.lowStock.length}
               </p>
               <span className="text-[11px] text-neutral-400">
@@ -2133,7 +2145,7 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                       <div className="h-2.5 rounded-full bg-[#F5F5F7] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#DF1B33] transition-all duration-300"
+                          className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-300"
                           style={{ width: `${widthPct}%` }}
                         />
                       </div>
@@ -2245,7 +2257,7 @@ export const AdminDashboard: React.FC = () => {
                 type="button"
                 disabled={demoCount === 0}
                 onClick={() => setConfirmDeleteDemo(true)}
-                className="px-4 py-2.5 rounded-full bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-red-200 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-red-50"
+                className="px-4 py-2.5 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-red-200 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-red-50"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>
@@ -2259,8 +2271,8 @@ export const AdminDashboard: React.FC = () => {
                 onClick={() => setShowTypesManager((prev) => !prev)}
                 className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-colors cursor-pointer ${
                   showTypesManager
-                    ? 'bg-[#111114] text-white border-[#111114]'
-                    : 'bg-white text-[#111114] border-neutral-200 hover:bg-[#F5F5F7]'
+                    ? 'bg-[var(--brand-ink)] text-white border-[var(--brand-ink)]'
+                    : 'bg-white text-[#121211] border-neutral-200 hover:bg-[#F5F5F7]'
                 }`}
               >
                 <Layers className="w-4 h-4" />
@@ -2273,7 +2285,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={openNewProductForm}
-                className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isAr ? 'إضافة منتج جديد' : 'Add Product'}</span>
@@ -2308,7 +2320,7 @@ export const AdminDashboard: React.FC = () => {
                 onClick={() => setProductFilter(chip.id)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   productFilter === chip.id
-                    ? 'bg-[#111114] text-white'
+                    ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] font-bold'
                     : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
                 }`}
               >
@@ -2321,8 +2333,8 @@ export const AdminDashboard: React.FC = () => {
             <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-200 shadow-xs space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-[#DF1B33]" />
+                  <h3 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[#121211]" />
                     <span>
                       {isAr ? 'إدارة أنواع المنتجات وإضافة نوع جديد' : 'Manage & Add Product Types'}
                     </span>
@@ -2346,7 +2358,7 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={openNewProductTypeForm}
-                    className="px-4 py-2 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{isAr ? 'إضافة نوع منتج' : 'Add Type'}</span>
@@ -2499,7 +2511,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setPtFields((prev) => ({ ...prev, material: e.target.checked }))
                           }
-                          className="accent-[#DF1B33]"
+                          className="accent-[#121211]"
                         />
                         <span>{isAr ? 'الخامة / المادة' : 'Material'}</span>
                       </label>
@@ -2510,7 +2522,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setPtFields((prev) => ({ ...prev, weightVolume: e.target.checked }))
                           }
-                          className="accent-[#DF1B33]"
+                          className="accent-[#121211]"
                         />
                         <span>{isAr ? 'الوزن والحجم' : 'Weight & Volume'}</span>
                       </label>
@@ -2521,7 +2533,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setPtFields((prev) => ({ ...prev, expiryDate: e.target.checked }))
                           }
-                          className="accent-[#DF1B33]"
+                          className="accent-[#121211]"
                         />
                         <span>{isAr ? 'تاريخ الصلاحية' : 'Expiry Date'}</span>
                       </label>
@@ -2532,7 +2544,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setPtFields((prev) => ({ ...prev, modelWarranty: e.target.checked }))
                           }
-                          className="accent-[#DF1B33]"
+                          className="accent-[#121211]"
                         />
                         <span>{isAr ? 'الموديل والضمان' : 'Model & Warranty'}</span>
                       </label>
@@ -2552,7 +2564,7 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="submit"
                       disabled={savingProductTypes}
-                      className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
                     >
                       {savingProductTypes
                         ? isAr
@@ -2657,7 +2669,7 @@ export const AdminDashboard: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEditProductTypeForm(pt)}
-                            className="text-xs font-semibold text-[#111114] hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                            className="text-xs font-semibold text-[#121211] hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                             <span>{isAr ? 'تعديل' : 'Edit'}</span>
@@ -2667,7 +2679,7 @@ export const AdminDashboard: React.FC = () => {
                               type="button"
                               disabled={savingProductTypes}
                               onClick={() => handleDeleteProductType(pt.id)}
-                              className="text-xs font-semibold text-neutral-400 hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              className="text-xs font-semibold text-neutral-400 hover:text-red-600 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               <span>{isAr ? 'حذف' : 'Delete'}</span>
@@ -2933,7 +2945,7 @@ export const AdminDashboard: React.FC = () => {
                           openEditCategoryForm(selectedCatObjForProduct);
                         }
                       }}
-                      className="text-[11px] font-semibold text-[#DF1B33] hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                     >
                       {isAr ? 'تعديل حقول هذا القسم' : 'Edit category fields'}
                     </button>
@@ -3081,7 +3093,7 @@ export const AdminDashboard: React.FC = () => {
                                   );
                                   setCustomOptionInput('');
                                 }}
-                                className="text-xs font-bold text-[#DF1B33] cursor-pointer"
+                                className="text-xs font-extrabold text-[#121211] cursor-pointer"
                               >
                                 +
                               </button>
@@ -3114,7 +3126,7 @@ export const AdminDashboard: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setPColors((prev) => prev.filter((_, i) => i !== idx))}
-                                className="text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                                className="text-neutral-400 hover:text-red-600 cursor-pointer"
                               >
                                 ×
                               </button>
@@ -3145,7 +3157,7 @@ export const AdminDashboard: React.FC = () => {
                                 ]);
                                 setNewColorName('');
                               }}
-                              className="text-xs font-bold text-[#DF1B33] cursor-pointer"
+                              className="text-xs font-extrabold text-[#121211] cursor-pointer"
                             >
                               {isAr ? '+ إضافة' : '+ Add'}
                             </button>
@@ -3212,7 +3224,7 @@ export const AdminDashboard: React.FC = () => {
                     className="px-3 py-2 rounded-xl bg-white text-xs font-medium"
                   >
                     <option value="">
-                      {isAr ? '+ اختر من مكتبة استوديو صفقة' : '+ Add from Safqa Studio Library'}
+                      {isAr ? '+ اختر من مكتبة استوديو صفقة' : '+ Add from Safqah Studio Library'}
                     </option>
                     {STUDIO_SNEAKER_IMAGES.map((item) => (
                       <option key={item.url} value={item.url}>
@@ -3278,7 +3290,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={pFeatured}
                     onChange={(e) => setPFeatured(e.target.checked)}
-                    className="accent-[#DF1B33]"
+                    className="accent-[#121211]"
                   />
                   <span>{isAr ? 'منتج مميز' : 'Featured'}</span>
                 </label>
@@ -3287,7 +3299,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={pBestSeller}
                     onChange={(e) => setPBestSeller(e.target.checked)}
-                    className="accent-[#DF1B33]"
+                    className="accent-[#121211]"
                   />
                   <span>{isAr ? 'الأكثر مبيعاً' : 'Best Seller'}</span>
                 </label>
@@ -3296,7 +3308,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={pActive}
                     onChange={(e) => setPActive(e.target.checked)}
-                    className="accent-[#DF1B33]"
+                    className="accent-[#121211]"
                   />
                   <span>{isAr ? 'مفعّل في المتجر' : 'Active on Storefront'}</span>
                 </label>
@@ -3305,7 +3317,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingProduct}
-                className="px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
                 {savingProduct
                   ? isAr
@@ -3372,7 +3384,7 @@ export const AdminDashboard: React.FC = () => {
                         </span>
                       )}
                       {prod.approvalStatus === 'rejected' && (
-                        <span className="px-1.5 py-0.5 rounded bg-red-50 text-[#DF1B33] text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">
                           {isAr ? 'مرفوض' : 'Rejected'}
                         </span>
                       )}
@@ -3395,7 +3407,7 @@ export const AdminDashboard: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openEditProductForm(prod)}
-                        className="text-xs font-semibold text-[#111114] hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-[#121211] hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>{isAr ? 'تعديل' : 'Edit'}</span>
@@ -3403,7 +3415,7 @@ export const AdminDashboard: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDeleteProductTarget(prod)}
-                        className="text-xs font-semibold text-neutral-400 hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-neutral-400 hover:text-red-600 inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>{isAr ? 'حذف' : 'Delete'}</span>
@@ -3461,7 +3473,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={openNewCategoryForm}
-                className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isAr ? 'إضافة قسم جديد' : 'Add Category'}</span>
@@ -3473,8 +3485,8 @@ export const AdminDashboard: React.FC = () => {
             <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h3 className="font-display font-bold text-base sm:text-lg text-[#111114] flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-[#DF1B33]" />
+                  <h3 className="font-display font-bold text-base sm:text-lg text-[#121211] flex items-center gap-2">
+                    <Palette className="w-4 h-4 text-[#121211]" />
                     <span>
                       {isAr
                         ? 'تخصيص زر الأقسام واسمه وشكله'
@@ -3529,7 +3541,7 @@ export const AdminDashboard: React.FC = () => {
                     maxLength={60}
                     value={categoriesBtnLabelEn}
                     onChange={(e) => setCategoriesBtnLabelEn(e.target.value)}
-                    placeholder="Safqa Categories"
+                    placeholder="Safqah Categories"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
                   />
                 </div>
@@ -3552,8 +3564,8 @@ export const AdminDashboard: React.FC = () => {
                         onClick={() => setCategoriesBtnStyle(opt.id)}
                         className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                           categoriesBtnStyle === opt.id
-                            ? 'bg-white text-[#111114] shadow-xs'
-                            : 'text-neutral-500 hover:text-[#111114]'
+                            ? 'bg-white text-[#121211] shadow-xs'
+                            : 'text-neutral-500 hover:text-[#121211]'
                         }`}
                       >
                         {isAr ? opt.ar : opt.en}
@@ -3568,7 +3580,7 @@ export const AdminDashboard: React.FC = () => {
                   </label>
                   <div className="flex items-center justify-between gap-2 bg-[#F5F5F7] px-3 py-2 rounded-xl">
                     <div className="flex items-center gap-1.5">
-                      {['#DF1B33', '#111114', '#2563EB', '#059669', '#D97706', '#7C3AED'].map(
+                      {['#FEB401', '#121211', '#2563EB', '#059669', '#D97706', '#7C3AED'].map(
                         (sw) => (
                           <button
                             key={sw}
@@ -3578,7 +3590,7 @@ export const AdminDashboard: React.FC = () => {
                             style={{ backgroundColor: sw }}
                             className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
                               categoriesBtnColor.toLowerCase() === sw.toLowerCase()
-                                ? 'ring-2 ring-offset-2 ring-[#111114] scale-110'
+                                ? 'ring-2 ring-offset-2 ring-[#121211] scale-110'
                                 : 'opacity-80 hover:opacity-100'
                             }`}
                           />
@@ -3600,8 +3612,8 @@ export const AdminDashboard: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setCategoriesBtnLabelAr('أقسام صفقة');
-                    setCategoriesBtnLabelEn('Safqa Categories');
-                    setCategoriesBtnColor('#DF1B33');
+                    setCategoriesBtnLabelEn('Safqah Categories');
+                    setCategoriesBtnColor(DEFAULT_PRIMARY_COLOR);
                     setCategoriesBtnStyle('accent');
                   }}
                   className="px-4 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-semibold text-neutral-700 cursor-pointer"
@@ -3619,16 +3631,17 @@ export const AdminDashboard: React.FC = () => {
                         freeShippingThreshold: storeConfig.freeShippingThreshold,
                         seeded: catalogSeeded,
                         demoSeeded: storeConfig.demoSeeded,
-                        brandNameEn: storeConfig.brandNameEn || 'Safqa',
+                        brandNameEn: storeConfig.brandNameEn || 'Safqah',
                         brandNameAr: storeConfig.brandNameAr || 'صفقة',
-                        browserTitleEn: storeConfig.browserTitleEn || 'Safqa · Multi-Category Store',
-                        browserTitleAr: storeConfig.browserTitleAr || 'صفقة · متجر صفقة الشامل',
+                        browserTitleEn: storeConfig.browserTitleEn || 'صفقة | Safqah',
+                        browserTitleAr: storeConfig.browserTitleAr || 'صفقة | Safqah',
                         defaultPageTitleEn: storeConfig.defaultPageTitleEn || 'Shop Smart Deals',
                         defaultPageTitleAr: storeConfig.defaultPageTitleAr || 'تسوق أفضل العروض',
                         siteDescriptionEn: storeConfig.siteDescriptionEn || '',
                         siteDescriptionAr: storeConfig.siteDescriptionAr || '',
                         logoUrl: storeConfig.logoUrl || '',
                         faviconUrl: storeConfig.faviconUrl || '',
+                        primaryColor: storeConfig.primaryColor || DEFAULT_PRIMARY_COLOR,
                         contactEmail: storeConfig.contactEmail || '',
                         contactPhone: storeConfig.contactPhone || '',
                         contactAddress: storeConfig.contactAddress || '',
@@ -3642,9 +3655,9 @@ export const AdminDashboard: React.FC = () => {
                         arabicFontUrl: storeConfig.arabicFontUrl || '',
                         englishFontName: storeConfig.englishFontName || 'Outfit',
                         englishFontUrl: storeConfig.englishFontUrl || '',
-                        categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqa Categories',
+                        categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqah Categories',
                         categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
-                        categoriesBtnColor: categoriesBtnColor.trim() || '#DF1B33',
+                        categoriesBtnColor: categoriesBtnColor.trim() || DEFAULT_PRIMARY_COLOR,
                         categoriesBtnStyle,
                         defaultLanguage: storeConfig.defaultLanguage || 'en',
                         allowLanguageSwitch: storeConfig.allowLanguageSwitch !== false,
@@ -3671,7 +3684,7 @@ export const AdminDashboard: React.FC = () => {
                       setSavingCatBtn(false);
                     }
                   }}
-                  className="px-5 py-2.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
                 >
                   {savingCatBtn
                     ? t.auth.pleaseWait
@@ -3845,7 +3858,7 @@ export const AdminDashboard: React.FC = () => {
                               {field.type}
                             </span>
                             {field.required && (
-                              <span className="px-2 py-0.5 rounded-md bg-red-50 text-[10px] font-bold text-[#DF1B33]">
+                              <span className="px-2 py-0.5 rounded-md bg-red-50 text-[10px] font-bold text-red-700">
                                 {isAr ? 'إلزامي' : 'Required'}
                               </span>
                             )}
@@ -3885,7 +3898,7 @@ export const AdminDashboard: React.FC = () => {
                                   )
                                 )
                               }
-                              className="accent-[#DF1B33]"
+                              className="accent-[#121211]"
                             />
                             <span>{isAr ? 'إلزامي' : 'Required'}</span>
                           </label>
@@ -3895,7 +3908,7 @@ export const AdminDashboard: React.FC = () => {
                               setCFieldSchema((prev) => prev.filter((_, i) => i !== idx))
                             }
                             aria-label={`Remove ${field.labelEn}`}
-                            className="p-1.5 rounded-lg hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                            className="p-1.5 rounded-lg hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -3962,7 +3975,7 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleAddCustomCategoryField}
-                      className="px-3 py-2 rounded-xl bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold transition-colors cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold transition-colors cursor-pointer"
                     >
                       {isAr ? '+ إضافة الحقل' : '+ Add Field'}
                     </button>
@@ -3985,7 +3998,7 @@ export const AdminDashboard: React.FC = () => {
                       type="checkbox"
                       checked={newFieldRequired}
                       onChange={(e) => setNewFieldRequired(e.target.checked)}
-                      className="accent-[#DF1B33]"
+                      className="accent-[#121211]"
                     />
                     <span>{isAr ? 'حقل إلزامي عند إضافة المنتج' : 'Required on product form'}</span>
                   </label>
@@ -4081,7 +4094,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={cActive}
                     onChange={(e) => setCActive(e.target.checked)}
-                    className="accent-[#DF1B33]"
+                    className="accent-[#121211]"
                   />
                   <span>{isAr ? 'القسم مفعّل' : 'Active Category'}</span>
                 </label>
@@ -4090,7 +4103,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={cShowOnHome}
                     onChange={(e) => setCShowOnHome(e.target.checked)}
-                    className="accent-[#DF1B33]"
+                    className="accent-[#121211]"
                   />
                   <span>{isAr ? 'إظهار في الصفحة الرئيسية' : 'Show on Homepage'}</span>
                 </label>
@@ -4099,7 +4112,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingCat}
-                className="px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold cursor-pointer"
+                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer"
               >
                 {savingCat
                   ? t.auth.pleaseWait
@@ -4125,10 +4138,10 @@ export const AdminDashboard: React.FC = () => {
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: `${cat.accentColor || '#DF1B33'}18` }}
+                      style={{ backgroundColor: `${cat.accentColor || DEFAULT_PRIMARY_COLOR}18` }}
                     >
                       {renderCategoryIcon(cat.iconName, 'w-5 h-5', {
-                        color: cat.accentColor || '#DF1B33',
+                        color: cat.accentColor || DEFAULT_PRIMARY_COLOR,
                       })}
                     </div>
                     <div className="min-w-0">
@@ -4165,7 +4178,7 @@ export const AdminDashboard: React.FC = () => {
                         await refreshCatalog();
                         showToast(isAr ? 'تم حذف القسم.' : 'Category deleted.', 'info');
                       }}
-                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
                       aria-label="Delete category"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -4200,7 +4213,7 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={resetOfferForm}
-                    className="text-xs font-semibold text-[#DF1B33] cursor-pointer"
+                    className="text-xs font-semibold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                   >
                     {isAr ? 'عرض جديد' : 'New Offer'}
                   </button>
@@ -4344,7 +4357,7 @@ export const AdminDashboard: React.FC = () => {
                                 checked ? prev.filter((x) => x !== p.id) : [...prev, p.id]
                               )
                             }
-                            className="accent-[#DF1B33]"
+                            className="accent-[#121211]"
                           />
                           <span className="truncate">{p.name}</span>
                         </label>
@@ -4386,7 +4399,7 @@ export const AdminDashboard: React.FC = () => {
                   type="checkbox"
                   checked={oActive}
                   onChange={(e) => setOActive(e.target.checked)}
-                  className="accent-[#DF1B33]"
+                  className="accent-[#121211]"
                 />
                 <span>{isAr ? 'تفعيل العرض الآن' : 'Offer Active'}</span>
               </label>
@@ -4394,7 +4407,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingOffer}
-                className="px-6 py-2.5 rounded-full bg-[#DF1B33] text-white text-sm font-semibold cursor-pointer"
+                className="px-6 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer"
               >
                 {savingOffer
                   ? t.auth.pleaseWait
@@ -4455,7 +4468,7 @@ export const AdminDashboard: React.FC = () => {
                       await refreshCatalog();
                       showToast(isAr ? 'تم حذف العرض.' : 'Offer deleted.', 'info');
                     }}
-                    className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                    className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
                     aria-label="Delete offer"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -4521,7 +4534,7 @@ export const AdminDashboard: React.FC = () => {
                   onClick={() => setOrderFilter(st)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
                     orderFilter === st
-                      ? 'bg-[#DF1B33] text-white'
+                      ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] font-bold'
                       : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
                   }`}
                 >
@@ -4529,7 +4542,7 @@ export const AdminDashboard: React.FC = () => {
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
                       orderFilter === st
-                        ? 'bg-white/20 text-white'
+                        ? 'bg-black/15 text-[#121211]'
                         : 'bg-white text-neutral-700'
                     }`}
                   >
@@ -4550,7 +4563,7 @@ export const AdminDashboard: React.FC = () => {
                     ? 'بحث برقم الطلب، العميل، الهاتف، أو المنتج...'
                     : 'Search order #, customer, phone, or item...'
                 }
-                className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
               />
             </div>
           </div>
@@ -4582,7 +4595,7 @@ export const AdminDashboard: React.FC = () => {
                         setSelectedOrderId(ord.id);
                       }
                     }}
-                    className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 hover:border-[#DF1B33]/40 shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer group"
+                    className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 hover:border-[var(--brand-primary)] shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer group"
                   >
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
                       {/* Item Thumbnail Stack */}
@@ -4645,7 +4658,7 @@ export const AdminDashboard: React.FC = () => {
 
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-400">
                           <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-[#DF1B33]" />
+                            <MapPin className="w-3 h-3 text-[#121211]" />
                             {ord.shippingAddress.city}, {ord.shippingAddress.country}
                           </span>
                           <span>·</span>
@@ -4660,7 +4673,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-100">
-                      <span className="font-display font-extrabold text-lg text-[#DF1B33] tabular-nums">
+                      <span className="font-display font-extrabold text-lg text-[#121211] tabular-nums">
                         {formatOrderMoney(ord, ord.total)}
                       </span>
 
@@ -4671,7 +4684,7 @@ export const AdminDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setSelectedOrderId(ord.id)}
-                          className="px-3.5 py-2 rounded-full bg-[#111114] group-hover:bg-[#DF1B33] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="px-3.5 py-2 rounded-full bg-[var(--brand-ink)] group-hover:bg-[var(--brand-primary)] text-white group-hover:text-[var(--brand-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>{isAr ? 'عرض التفاصيل' : 'View'}</span>
@@ -4739,9 +4752,9 @@ export const AdminDashboard: React.FC = () => {
                         <span
                           className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase ${
                             u.role === 'super_admin' || isRootSuper
-                              ? 'bg-[#DF1B33] text-white'
+                              ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
                               : u.role === 'admin'
-                              ? 'bg-[#111114] text-white'
+                              ? 'bg-[var(--brand-ink)] text-white'
                               : 'bg-[#F5F5F7] text-neutral-600'
                           }`}
                         >
@@ -4770,7 +4783,7 @@ export const AdminDashboard: React.FC = () => {
                                 setEditUserPerms(u.permissions || []);
                               }
                             }}
-                            className="px-3 py-1 rounded-full border border-neutral-200 text-[11px] font-semibold text-[#111114] hover:border-[#DF1B33] cursor-pointer"
+                            className="px-3 py-1 rounded-full border border-neutral-200 text-[11px] font-semibold text-[#121211] hover:border-[var(--brand-primary)] cursor-pointer"
                           >
                             {editingUserUid === u.uid
                               ? isAr
@@ -4840,7 +4853,7 @@ export const AdminDashboard: React.FC = () => {
                                           : [...prev, perm]
                                       )
                                     }
-                                    className="accent-[#DF1B33]"
+                                    className="accent-[#121211]"
                                   />
                                   <span>
                                     {isAr
@@ -4883,7 +4896,7 @@ export const AdminDashboard: React.FC = () => {
                               setSavingUserRole(false);
                             }
                           }}
-                          className="px-5 py-2 rounded-full bg-[#DF1B33] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-5 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>
@@ -4918,7 +4931,7 @@ export const AdminDashboard: React.FC = () => {
                   <div key={ticket.id} className="p-4 rounded-2xl bg-[#F5F5F7] space-y-1">
                     <div className="flex justify-between text-xs font-semibold">
                       <span>{ticket.subject}</span>
-                      <span className="text-[#DF1B33]">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
                         {isAr ? (ticket.status === 'Open' ? 'مفتوحة' : 'تم الحل') : ticket.status}
                       </span>
                     </div>
@@ -4942,7 +4955,7 @@ export const AdminDashboard: React.FC = () => {
             <button
               type="button"
               onClick={openNewCountryForm}
-              className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{isAr ? 'إضافة دولة جديدة' : 'Add Country'}</span>
@@ -5140,7 +5153,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={ctActive}
                     onChange={(e) => setCtActive(e.target.checked)}
-                    className="accent-[#DF1B33]"
+                    className="accent-[#121211]"
                   />
                   <span>{isAr ? 'دولة مفعّلة' : 'Active Country'}</span>
                 </label>
@@ -5149,7 +5162,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={ctAllowReg}
                     onChange={(e) => setCtAllowReg(e.target.checked)}
-                    className="accent-[#DF1B33]"
+                    className="accent-[#121211]"
                   />
                   <span>{isAr ? 'السماح بالتسجيل' : 'Allow Registration'}</span>
                 </label>
@@ -5158,7 +5171,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={ctAllowOrders}
                     onChange={(e) => setCtAllowOrders(e.target.checked)}
-                    className="accent-[#DF1B33]"
+                    className="accent-[#121211]"
                   />
                   <span>{isAr ? 'السماح باستقبال الطلبات' : 'Allow Orders'}</span>
                 </label>
@@ -5167,7 +5180,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingCountry}
-                className="px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold cursor-pointer"
+                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer"
               >
                 {savingCountry ? t.auth.pleaseWait : isAr ? 'حفظ الدولة' : 'Save Country'}
               </button>
@@ -5215,7 +5228,7 @@ export const AdminDashboard: React.FC = () => {
                           );
                         }
                       }}
-                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
                       aria-label="Delete country"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -5275,40 +5288,156 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 8: WEBSITE SETTINGS, BRANDING, FAVICON, FONTS & HOMEPAGE LAYOUT */}
       {tab === 'website' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Brand Name, Logo, Favicon & SEO Titles */}
+          {/* Brand Name, Colors, Logo, Favicon & SEO Titles */}
           <div className="lg:col-span-6 bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-5">
-            <h2 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
-              <Palette className="w-5 h-5 text-[#DF1B33]" />
+            <h2 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
+              <Palette className="w-5 h-5 text-[#121211]" />
               <span>
                 {isAr
-                  ? 'هوية الموقع، الأيقونة والشعار'
-                  : 'Site Identity, Titles, Logo & Favicon'}
+                  ? 'الهوية والألوان، الشعار والأيقونة'
+                  : 'Brand Identity, Colors, Logo & Favicon'}
               </span>
             </h2>
 
-            <div className="p-4 rounded-2xl bg-[#F5F5F7] flex flex-wrap items-center justify-between gap-4">
-              {resolvedPreviewLogo ? (
-                <div className="inline-flex items-center gap-2">
-                  <img
-                    src={resolvedPreviewLogo}
-                    alt={brandNameAr || brandNameEn}
-                    className="h-9 max-w-[140px] object-contain"
-                  />
-                  <span className="font-display font-extrabold text-xl text-[#111114]">
-                    {isAr ? brandNameAr : brandNameEn}
-                  </span>
-                </div>
-              ) : (
-                <BrandLogo size="md" />
-              )}
+            {/* 3-Surface BrandLogo Contrast Preview */}
+            {(() => {
+              const safePrimary = normalizeHexColor(primaryColor, DEFAULT_PRIMARY_COLOR);
+              const onSafePrimary = getContrastTextColor(safePrimary);
+              return (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="rounded-2xl bg-white border border-neutral-200 p-3 flex flex-col items-center justify-center gap-1.5 min-h-[76px]">
+                      {resolvedPreviewLogo ? (
+                        <img
+                          src={resolvedPreviewLogo}
+                          alt={brandNameAr || brandNameEn}
+                          className="h-9 max-w-[110px] object-contain"
+                        />
+                      ) : (
+                        <BrandLogo size="sm" />
+                      )}
+                      <span className="text-[10px] font-semibold text-neutral-500">
+                        {isAr ? 'على الأبيض' : 'On White'}
+                      </span>
+                    </div>
 
-              {resolvedPreviewFavicon && (
-                <div className="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-neutral-200">
-                  <img src={resolvedPreviewFavicon} alt="Favicon" className="w-5 h-5 object-contain" />
-                  <span className="text-[11px] font-semibold text-neutral-600">Favicon</span>
+                    <div
+                      className="rounded-2xl p-3 flex flex-col items-center justify-center gap-1.5 min-h-[76px] border border-black/10"
+                      style={{ backgroundColor: safePrimary, color: onSafePrimary }}
+                    >
+                      {resolvedPreviewLogo ? (
+                        <img
+                          src={resolvedPreviewLogo}
+                          alt={brandNameAr || brandNameEn}
+                          className="h-9 max-w-[110px] object-contain"
+                        />
+                      ) : (
+                        <BrandLogo size="sm" />
+                      )}
+                      <span className="text-[10px] font-bold">
+                        {isAr ? 'على الأساسي' : 'On Primary'}
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#121211] p-3 flex flex-col items-center justify-center gap-1.5 min-h-[76px]">
+                      {resolvedPreviewLogo ? (
+                        <img
+                          src={resolvedPreviewLogo}
+                          alt={brandNameAr || brandNameEn}
+                          className="h-9 max-w-[110px] object-contain"
+                        />
+                      ) : (
+                        <BrandLogo size="sm" onDark />
+                      )}
+                      <span className="text-[10px] font-semibold text-neutral-300">
+                        {isAr ? 'على الداكن' : 'On Dark'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Primary Brand Color Controls */}
+                  <div className="p-4 rounded-2xl bg-[#F4F4F6] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-bold text-[#121211] block">
+                          {isAr ? 'اللون الأساسي للموقع (يتطبق على كل الصفحات)' : 'Primary Brand Color (Global)'}
+                        </span>
+                        <span className="text-[11px] text-neutral-500">
+                          {isAr
+                            ? 'يتم استخراج درجة النص والتباين تلقائياً للوضوح التام.'
+                            : 'Text contrast and soft surfaces adapt automatically.'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPrimaryColor(DEFAULT_PRIMARY_COLOR)}
+                        className="px-3 py-1 rounded-full bg-white hover:bg-neutral-200 text-[11px] font-semibold text-[#121211] cursor-pointer border border-neutral-200"
+                      >
+                        {isAr ? 'أصفر صفقة الافتراضي' : 'Reset (#FEB401)'}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={safePrimary}
+                          onChange={(e) => setPrimaryColor(e.target.value.toUpperCase())}
+                          aria-label={isAr ? 'اختيار اللون الأساسي' : 'Primary brand color picker'}
+                          className="w-9 h-9 rounded-xl cursor-pointer border border-neutral-200 bg-white p-0.5 shrink-0"
+                        />
+                        <input
+                          type="text"
+                          dir="ltr"
+                          maxLength={24}
+                          value={primaryColor}
+                          onChange={(e) => setPrimaryColor(e.target.value)}
+                          placeholder="#FEB401"
+                          className="w-28 px-3 py-2 rounded-xl bg-white text-xs font-mono font-bold text-[#121211] border border-neutral-200"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {['#FEB401', '#F59E0B', '#EAB308', '#121211'].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setPrimaryColor(preset)}
+                            aria-label={`Preset ${preset}`}
+                            style={{ backgroundColor: preset }}
+                            className={`w-6 h-6 rounded-full cursor-pointer border border-black/15 transition-transform ${
+                              safePrimary.toLowerCase() === preset.toLowerCase()
+                                ? 'ring-2 ring-offset-2 ring-[#121211] scale-110'
+                                : 'opacity-85 hover:opacity-100'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="px-3 py-1 rounded-full text-[11px] font-bold"
+                          style={{ backgroundColor: safePrimary, color: onSafePrimary }}
+                        >
+                          {isAr ? 'شارة مميزة' : 'Highlight Badge'}
+                        </span>
+                        <span className="px-3 py-1 rounded-full bg-[#121211] text-white text-[11px] font-bold">
+                          {isAr ? 'زر رئيسي' : 'Primary CTA'}
+                        </span>
+                      </div>
+                      {resolvedPreviewFavicon && (
+                        <div className="inline-flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-neutral-200">
+                          <img src={resolvedPreviewFavicon} alt="Favicon" className="w-4 h-4 object-contain" />
+                          <span className="text-[10px] font-semibold text-neutral-600">Favicon</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
+              );
+            })()}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -5431,14 +5560,14 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setLogoUrl('')}
-                    className="text-[#DF1B33] cursor-pointer"
+                    className="text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                   >
-                    {isAr ? 'استعادة الافتراضي' : 'Reset'}
+                    {isAr ? 'استعادة الشعار الافتراضي' : 'Reset Default'}
                   </button>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
-                <label className="px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-semibold cursor-pointer">
+                <label className="px-4 py-2 rounded-full bg-[var(--brand-ink)] text-white text-xs font-semibold cursor-pointer">
                   <Upload className="w-3.5 h-3.5 inline me-1" />
                   <span>
                     {assetUploadPct?.startsWith('logo:')
@@ -5484,14 +5613,14 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setFaviconUrl('')}
-                    className="text-[#DF1B33] cursor-pointer"
+                    className="text-red-600 cursor-pointer"
                   >
                     {isAr ? 'إزالة' : 'Clear'}
                   </button>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
-                <label className="px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-semibold cursor-pointer">
+                <label className="px-4 py-2 rounded-full bg-[var(--brand-ink)] text-white text-xs font-semibold cursor-pointer">
                   <Upload className="w-3.5 h-3.5 inline me-1" />
                   <span>
                     {assetUploadPct?.startsWith('fav:')
@@ -5578,6 +5707,72 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
             </div>
+
+            <button
+              type="button"
+              disabled={savingBrandIdentity}
+              onClick={async () => {
+                setSavingBrandIdentity(true);
+                try {
+                  const normalizedPrimary = normalizeHexColor(
+                    primaryColor,
+                    DEFAULT_PRIMARY_COLOR
+                  );
+                  await updateStoreConfigAdmin({
+                    ...storeConfig,
+                    brandNameEn: brandNameEn.trim() || 'Safqah',
+                    brandNameAr: brandNameAr.trim() || 'صفقة',
+                    browserTitleEn: browserTitleEn.trim() || 'صفقة | Safqah',
+                    browserTitleAr: browserTitleAr.trim() || 'صفقة | Safqah',
+                    defaultPageTitleEn: defaultPageTitleEn.trim() || 'Shop Smart Deals',
+                    defaultPageTitleAr: defaultPageTitleAr.trim() || 'تسوق أفضل العروض',
+                    siteDescriptionEn: siteDescriptionEn.trim(),
+                    siteDescriptionAr: siteDescriptionAr.trim(),
+                    logoUrl: logoUrl.trim(),
+                    faviconUrl: faviconUrl.trim(),
+                    primaryColor: normalizedPrimary,
+                    categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqah Categories',
+                    categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
+                    categoriesBtnColor: categoriesBtnColor.trim() || normalizedPrimary,
+                    categoriesBtnStyle,
+                    contactEmail: contactEmail.trim(),
+                    contactPhone: contactPhone.trim(),
+                    contactAddress: contactAddress.trim(),
+                    socialLinks: {
+                      instagram: socialInstagram.trim(),
+                      whatsapp: socialWhatsapp.trim(),
+                      facebook: socialFacebook.trim(),
+                    },
+                  });
+                  await refreshCatalog();
+                  showToast(
+                    isAr
+                      ? 'تم حفظ الهوية والشعار والألوان وتطبيقها على المتجر بالكامل.'
+                      : 'Brand identity, logo, and primary color applied site-wide!',
+                    'success'
+                  );
+                } catch (err) {
+                  const reason = err instanceof Error ? err.message : '';
+                  showToast(
+                    isAr
+                      ? `فشل حفظ الهوية والألوان.${reason ? ` (${reason})` : ''}`
+                      : `Failed saving brand identity.${reason ? ` (${reason})` : ''}`,
+                    'error'
+                  );
+                } finally {
+                  setSavingBrandIdentity(false);
+                }
+              }}
+              className="w-full py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {savingBrandIdentity
+                ? isAr
+                  ? 'جاري الحفظ...'
+                  : 'Saving...'
+                : isAr
+                ? 'حفظ الهوية والألوان'
+                : 'Save Brand Identity & Colors'}
+            </button>
           </div>
 
           {/* Right Column: Language Settings, Typography, Homepage Sections Order & Save */}
@@ -5586,8 +5781,8 @@ export const AdminDashboard: React.FC = () => {
             <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
-                    <Globe className="w-5 h-5 text-[#DF1B33]" />
+                  <h2 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
+                    <Globe className="w-5 h-5 text-[#121211]" />
                     <span>
                       {isAr ? 'لغة الموقع وتفعيل التبديل' : 'Site Language & Switcher Control'}
                     </span>
@@ -5621,7 +5816,7 @@ export const AdminDashboard: React.FC = () => {
                   aria-checked={allowLanguageSwitchInput}
                   onClick={() => setAllowLanguageSwitchInput((v) => !v)}
                   className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-                    allowLanguageSwitchInput ? 'bg-[#DF1B33]' : 'bg-neutral-300'
+                    allowLanguageSwitchInput ? 'bg-[var(--brand-primary)]' : 'bg-neutral-300'
                   }`}
                 >
                   <span
@@ -5648,8 +5843,8 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setDefaultLanguageInput('ar')}
                     className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                       defaultLanguageInput === 'ar'
-                        ? 'bg-[#DF1B33] text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-[#111114]'
+                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
+                        : 'text-neutral-600 hover:text-[#121211]'
                     }`}
                   >
                     العربية (AR · RTL)
@@ -5659,8 +5854,8 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setDefaultLanguageInput('en')}
                     className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                       defaultLanguageInput === 'en'
-                        ? 'bg-[#111114] text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-[#111114]'
+                        ? 'bg-[var(--brand-ink)] text-white shadow-xs'
+                        : 'text-neutral-600 hover:text-[#121211]'
                     }`}
                   >
                     English (EN · LTR)
@@ -5680,16 +5875,17 @@ export const AdminDashboard: React.FC = () => {
                       freeShippingThreshold: Number(freeThresholdInput) || 350,
                       seeded: catalogSeeded,
                       demoSeeded: storeConfig.demoSeeded,
-                      brandNameEn: brandNameEn.trim() || 'Safqa',
+                      brandNameEn: brandNameEn.trim() || 'Safqah',
                       brandNameAr: brandNameAr.trim() || 'صفقة',
-                      browserTitleEn: browserTitleEn.trim() || 'Safqa',
-                      browserTitleAr: browserTitleAr.trim() || 'صفقة',
+                      browserTitleEn: browserTitleEn.trim() || 'صفقة | Safqah',
+                      browserTitleAr: browserTitleAr.trim() || 'صفقة | Safqah',
                       defaultPageTitleEn: defaultPageTitleEn.trim() || 'Shop Smart Deals',
                       defaultPageTitleAr: defaultPageTitleAr.trim() || 'تسوق أفضل العروض',
                       siteDescriptionEn: siteDescriptionEn.trim(),
                       siteDescriptionAr: siteDescriptionAr.trim(),
                       logoUrl: logoUrl.trim(),
                       faviconUrl: faviconUrl.trim(),
+                      primaryColor: normalizeHexColor(primaryColor, DEFAULT_PRIMARY_COLOR),
                       contactEmail: contactEmail.trim(),
                       contactPhone: contactPhone.trim(),
                       contactAddress: contactAddress.trim(),
@@ -5704,9 +5900,9 @@ export const AdminDashboard: React.FC = () => {
                       arabicFontUrl: arabicFontUrl.trim(),
                       englishFontName: englishFontName.trim() || 'Outfit',
                       englishFontUrl: englishFontUrl.trim(),
-                      categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqa Categories',
+                      categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqah Categories',
                       categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
-                      categoriesBtnColor: categoriesBtnColor.trim() || '#DF1B33',
+                      categoriesBtnColor: categoriesBtnColor.trim() || DEFAULT_PRIMARY_COLOR,
                       categoriesBtnStyle,
                       defaultLanguage: defaultLanguageInput,
                       allowLanguageSwitch: allowLanguageSwitchInput,
@@ -5736,7 +5932,7 @@ export const AdminDashboard: React.FC = () => {
                     setSavingLangSettings(false);
                   }
                 }}
-                className="w-full py-2.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                className="w-full py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {savingLangSettings
                   ? isAr
@@ -5750,8 +5946,8 @@ export const AdminDashboard: React.FC = () => {
 
             {/* Custom AR/EN Typography */}
             <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
-              <h2 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
-                <Type className="w-5 h-5 text-[#DF1B33]" />
+              <h2 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
+                <Type className="w-5 h-5 text-[#121211]" />
                 <span>{isAr ? 'الخطوط المخصصة (عربي / إنجليزي)' : 'Custom Fonts (AR & EN)'}</span>
               </h2>
 
@@ -5847,7 +6043,7 @@ export const AdminDashboard: React.FC = () => {
                   }}
                   className="text-xs bg-white/80 rounded-xl px-3 py-2"
                 >
-                  English Preview: {brandNameEn || 'Safqa'} — Multi-Category Commerce
+                  English Preview: {brandNameEn || 'Safqah'} — Multi-Category Commerce
                 </p>
               </div>
             </div>
@@ -5856,8 +6052,8 @@ export const AdminDashboard: React.FC = () => {
             <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
-                    <Grid className="w-5 h-5 text-[#DF1B33]" />
+                  <h2 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
+                    <Grid className="w-5 h-5 text-[#121211]" />
                     <span>
                       {isAr ? 'طريقة عرض المنتجات والشبكة' : 'Product Display & Grid Columns'}
                     </span>
@@ -5880,8 +6076,8 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setDefaultProductView('list')}
                     className={`py-2.5 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                       defaultProductView === 'list'
-                        ? 'bg-[#111114] text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-[#111114]'
+                        ? 'bg-[var(--brand-ink)] text-white shadow-xs'
+                        : 'text-neutral-600 hover:text-[#121211]'
                     }`}
                   >
                     <List className="w-4 h-4" />
@@ -5892,8 +6088,8 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setDefaultProductView('grid')}
                     className={`py-2.5 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                       defaultProductView === 'grid'
-                        ? 'bg-[#DF1B33] text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-[#111114]'
+                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
+                        : 'text-neutral-600 hover:text-[#121211]'
                     }`}
                   >
                     <Grid className="w-4 h-4" />
@@ -5961,6 +6157,7 @@ export const AdminDashboard: React.FC = () => {
                         Number(freeThresholdInput) || storeConfig.freeShippingThreshold,
                       seeded: catalogSeeded,
                       demoSeeded: storeConfig.demoSeeded,
+                      primaryColor: normalizeHexColor(primaryColor, DEFAULT_PRIMARY_COLOR),
                       homeSections,
                       productTypes: productTypesList,
                       defaultProductView,
@@ -5984,7 +6181,7 @@ export const AdminDashboard: React.FC = () => {
                     setSavingDisplaySettings(false);
                   }
                 }}
-                className="w-full py-2.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                className="w-full py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {savingDisplaySettings
                   ? isAr
@@ -6020,7 +6217,7 @@ export const AdminDashboard: React.FC = () => {
                             )
                           )
                         }
-                        className="accent-[#DF1B33]"
+                        className="accent-[#121211]"
                       />
                       <span>
                         {isAr ? SECTION_LABELS[sec.id].ar : SECTION_LABELS[sec.id].en}
@@ -6122,16 +6319,17 @@ export const AdminDashboard: React.FC = () => {
                       freeShippingThreshold: Number(freeThresholdInput) || 350,
                       seeded: catalogSeeded,
                       demoSeeded: storeConfig.demoSeeded,
-                      brandNameEn: brandNameEn.trim() || 'Safqa',
+                      brandNameEn: brandNameEn.trim() || 'Safqah',
                       brandNameAr: brandNameAr.trim() || 'صفقة',
-                      browserTitleEn: browserTitleEn.trim() || 'Safqa',
-                      browserTitleAr: browserTitleAr.trim() || 'صفقة',
+                      browserTitleEn: browserTitleEn.trim() || 'صفقة | Safqah',
+                      browserTitleAr: browserTitleAr.trim() || 'صفقة | Safqah',
                       defaultPageTitleEn: defaultPageTitleEn.trim() || 'Shop Smart Deals',
                       defaultPageTitleAr: defaultPageTitleAr.trim() || 'تسوق أفضل العروض',
                       siteDescriptionEn: siteDescriptionEn.trim(),
                       siteDescriptionAr: siteDescriptionAr.trim(),
                       logoUrl: logoUrl.trim(),
                       faviconUrl: faviconUrl.trim(),
+                      primaryColor: normalizeHexColor(primaryColor, DEFAULT_PRIMARY_COLOR),
                       contactEmail: contactEmail.trim(),
                       contactPhone: contactPhone.trim(),
                       contactAddress: contactAddress.trim(),
@@ -6146,9 +6344,9 @@ export const AdminDashboard: React.FC = () => {
                       arabicFontUrl: arabicFontUrl.trim(),
                       englishFontName: englishFontName.trim() || 'Outfit',
                       englishFontUrl: englishFontUrl.trim(),
-                      categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqa Categories',
+                      categoriesBtnLabelEn: categoriesBtnLabelEn.trim() || 'Safqah Categories',
                       categoriesBtnLabelAr: categoriesBtnLabelAr.trim() || 'أقسام صفقة',
-                      categoriesBtnColor: categoriesBtnColor.trim() || '#DF1B33',
+                      categoriesBtnColor: categoriesBtnColor.trim() || DEFAULT_PRIMARY_COLOR,
                       categoriesBtnStyle,
                       defaultLanguage: defaultLanguageInput,
                       allowLanguageSwitch: allowLanguageSwitchInput,
@@ -6166,8 +6364,8 @@ export const AdminDashboard: React.FC = () => {
                     }
                     showToast(
                       isAr
-                        ? 'تم حفظ كافة إعدادات الموقع والخطوط والأقسام بنجاح.'
-                        : 'Website settings, branding, favicon & layout saved!',
+                        ? 'تم حفظ كافة إعدادات الموقع والهوية والخطوط والأقسام بنجاح.'
+                        : 'Website settings, brand identity, favicon & layout saved!',
                       'success'
                     );
                   } catch {
@@ -6179,7 +6377,7 @@ export const AdminDashboard: React.FC = () => {
                     setSavingWebsite(false);
                   }
                 }}
-                className="w-full py-3.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                className="w-full py-3.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {savingWebsite
                   ? isAr
@@ -6305,8 +6503,8 @@ export const AdminDashboard: React.FC = () => {
                         className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-default ${
                           active
                             ? st === 'Cancelled'
-                              ? 'bg-[#DF1B33] text-white shadow-xs'
-                              : 'bg-[#111114] text-white shadow-xs'
+                              ? 'bg-red-600 text-white shadow-xs'
+                              : 'bg-[var(--brand-ink)] text-white shadow-xs'
                             : 'bg-white text-neutral-700 hover:bg-neutral-200'
                         }`}
                       >
@@ -6321,7 +6519,7 @@ export const AdminDashboard: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="rounded-2xl border border-neutral-100 p-4 space-y-3 bg-white">
                   <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
-                    <User className="w-4 h-4 text-[#DF1B33]" />
+                    <User className="w-4 h-4 text-[#121211]" />
                     <span>{isAr ? 'بيانات العميل' : 'Customer Details'}</span>
                   </div>
 
@@ -6389,7 +6587,7 @@ export const AdminDashboard: React.FC = () => {
                 {/* 3. Delivery Address & GPS Pin */}
                 <div className="rounded-2xl border border-neutral-100 p-4 space-y-3 bg-white">
                   <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
-                    <MapPin className="w-4 h-4 text-[#DF1B33]" />
+                    <MapPin className="w-4 h-4 text-[#121211]" />
                     <span>{isAr ? 'عنوان التوصيل' : 'Delivery Address'}</span>
                   </div>
 
@@ -6430,7 +6628,7 @@ export const AdminDashboard: React.FC = () => {
                         href={`https://www.google.com/maps?q=${selectedOrder.shippingAddress.lat},${selectedOrder.shippingAddress.lng}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-primary-soft)] hover:bg-[var(--brand-primary)]/30 text-[#121211] text-xs font-semibold"
                       >
                         <MapPin className="w-3.5 h-3.5" />
                         <span>{isAr ? 'فتح الموقع على الخريطة' : 'Open Pin on Google Maps'}</span>
@@ -6444,7 +6642,7 @@ export const AdminDashboard: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
-                    <Package className="w-4 h-4 text-[#DF1B33]" />
+                    <Package className="w-4 h-4 text-[#121211]" />
                     <span>
                       {isAr
                         ? `المنتجات المطلوبة (${selectedOrder.items.reduce((s, i) => s + (i.quantity || 1), 0)} قطعة)`
@@ -6497,7 +6695,7 @@ export const AdminDashboard: React.FC = () => {
                                       <span>{vp.colorName}</span>
                                     </span>
                                   )}
-                                  <span className="px-2.5 py-1 rounded-lg bg-red-50 text-[#DF1B33] text-xs font-bold tabular-nums">
+                                  <span className="px-2.5 py-1 rounded-lg bg-[var(--brand-primary-soft)] text-[#121211] text-xs font-bold tabular-nums">
                                     {isAr ? 'الكمية:' : 'Qty:'} ×{item.quantity}
                                   </span>
                                 </div>
@@ -6527,7 +6725,7 @@ export const AdminDashboard: React.FC = () => {
                     {selectedOrder.paymentMethod === 'cod' ? (
                       <Banknote className="w-4 h-4 text-emerald-600" />
                     ) : (
-                      <CreditCard className="w-4 h-4 text-[#DF1B33]" />
+                      <CreditCard className="w-4 h-4 text-[#121211]" />
                     )}
                     <span>
                       {isAr ? 'طريقة الدفع:' : 'Payment Method:'}{' '}
@@ -6573,7 +6771,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <div className="flex justify-between pt-2 border-t border-neutral-200/80 text-base font-extrabold text-[#111114]">
                     <span>{t.cart.total}</span>
-                    <span className="text-[#DF1B33] text-lg tabular-nums">
+                    <span className="text-[#121211] text-lg tabular-nums">
                       {formatOrderMoney(selectedOrder, selectedOrder.total)}
                     </span>
                   </div>
@@ -6613,7 +6811,7 @@ export const AdminDashboard: React.FC = () => {
             onClick={(e) => e.stopPropagation()}
             className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-4"
           >
-            <div className="w-12 h-12 rounded-2xl bg-red-50 text-[#DF1B33] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
               <Trash2 className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
@@ -6659,7 +6857,7 @@ export const AdminDashboard: React.FC = () => {
                     setDeletingDemo(false);
                   }
                 }}
-                className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="px-5 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {deletingDemo
                   ? isAr

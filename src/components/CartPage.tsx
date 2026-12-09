@@ -48,7 +48,7 @@ export const CartPage: React.FC = () => {
       : effectiveShippingFee;
   const total = cartSubtotal + shippingFee;
 
-  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqa';
+  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqah';
   const defaultAddr =
     userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
   const cartWhatsappUrl =
@@ -98,7 +98,7 @@ export const CartPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void clearCart()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-[#DF1B33] hover:text-[#DF1B33] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-red-600 hover:text-red-600 transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{t.cart.clearCart}</span>
@@ -118,7 +118,7 @@ export const CartPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('collections')}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold hover:bg-[#C21429] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[var(--brand-ink)] text-white text-sm font-semibold hover:bg-[var(--brand-ink-hover)] transition-colors cursor-pointer"
           >
             <span>{t.cart.shopSneakers}</span>
             <ArrowIcon className="w-4 h-4" />
@@ -160,7 +160,7 @@ export const CartPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => navigate('product', { productId: item.productId })}
-                            className="font-display font-bold text-base text-[#111114] truncate block hover:text-[#DF1B33] cursor-pointer text-start"
+                            className="font-display font-bold text-base text-[#121211] truncate block hover:underline cursor-pointer text-start"
                           >
                             {item.name}
                           </button>
@@ -200,7 +200,7 @@ export const CartPage: React.FC = () => {
                           >
                             <Heart
                               className={`w-4 h-4 ${
-                                isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-neutral-500'
+                                isWishlisted ? 'text-[#121211] fill-[var(--brand-primary)]' : 'text-neutral-500'
                               }`}
                             />
                           </button>
@@ -209,7 +209,7 @@ export const CartPage: React.FC = () => {
                             whileTap={{ scale: 0.88 }}
                             onClick={() => void removeFromCart(item.id)}
                             aria-label={`Remove ${item.name}`}
-                            className="p-1.5 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                            className="p-1.5 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </motion.button>
@@ -291,7 +291,7 @@ export const CartPage: React.FC = () => {
                 <span className="font-display font-bold text-base text-[#111114]">
                   {t.cart.total}
                 </span>
-                <span className="font-display font-extrabold text-xl text-[#DF1B33] tabular-nums">
+                <span className="font-display font-extrabold text-xl text-[#121211] tabular-nums">
                   {formatPrice(total)}
                 </span>
               </div>
@@ -307,7 +307,7 @@ export const CartPage: React.FC = () => {
                   navigate('checkout');
                 }
               }}
-              className="w-full py-3.5 px-6 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer"
+              className="w-full py-3.5 px-6 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer"
             >
               <span>{user ? t.cart.checkout : t.cart.signInCheckout}</span>
               <ArrowIcon className="w-4 h-4" />
@@ -346,7 +346,7 @@ export const CartPage: React.FC = () => {
                   navigate('checkout');
                 }
               }}
-              className="px-6 py-3 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white font-bold text-sm flex items-center gap-2 shadow-md cursor-pointer shrink-0"
+              className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white font-bold text-sm flex items-center gap-2 shadow-md cursor-pointer shrink-0"
             >
               <span>{user ? t.cart.checkout : t.cart.signInCheckout}</span>
               <ArrowIcon className="w-4 h-4" />

@@ -12,6 +12,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { CategoriesButtonStyle, Category } from '../types/store';
+import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
 import { renderCategoryIcon } from '../utils/categoryIcons';
 
 interface SafqaCategoriesButtonProps {
@@ -37,7 +38,11 @@ const CategoryMenuThumb: React.FC<{ cat: Category }> = ({ cat }) => {
       />
     );
   }
-  return <>{renderCategoryIcon(cat.iconName, 'w-4 h-4', { color: cat.accentColor || '#DF1B33' })}</>;
+  const fallbackAccent =
+    cat.accentColor && cat.accentColor.toUpperCase() !== '#DF1B33'
+      ? cat.accentColor
+      : '#121211';
+  return <>{renderCategoryIcon(cat.iconName, 'w-4 h-4', { color: fallbackAccent })}</>;
 };
 
 export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
@@ -66,10 +71,15 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
 
   const label = isRtl
     ? (previewOverride?.labelAr ?? storeConfig.categoriesBtnLabelAr)?.trim() || 'أقسام صفقة'
-    : (previewOverride?.labelEn ?? storeConfig.categoriesBtnLabelEn)?.trim() || 'Safqa Categories';
+    : (previewOverride?.labelEn ?? storeConfig.categoriesBtnLabelEn)?.trim() || 'Safqah Categories';
 
+  const rawBtnColor = (previewOverride?.color ?? storeConfig.categoriesBtnColor)?.trim();
+  const brandPrimary = storeConfig.primaryColor?.trim() || DEFAULT_PRIMARY_COLOR;
   const color =
-    (previewOverride?.color ?? storeConfig.categoriesBtnColor)?.trim() || '#DF1B33';
+    rawBtnColor && rawBtnColor.toUpperCase() !== '#DF1B33'
+      ? rawBtnColor
+      : brandPrimary;
+  const onAccentColor = getContrastTextColor(color);
   const styleMode: CategoriesButtonStyle =
     previewOverride?.style ?? storeConfig.categoriesBtnStyle ?? 'accent';
 
@@ -109,37 +119,37 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
     styleMode === 'accent'
       ? {
           backgroundColor: color,
-          color: '#FFFFFF',
+          color: onAccentColor,
           boxShadow: `0 6px 18px -6px ${color}88`,
         }
       : styleMode === 'dark'
       ? {
-          backgroundColor: '#111114',
+          backgroundColor: '#121211',
           color: '#FFFFFF',
-          boxShadow: '0 6px 18px -6px rgba(17,17,20,0.4)',
+          boxShadow: '0 6px 18px -6px rgba(18,18,17,0.35)',
         }
       : {
-          backgroundColor: `${color}14`,
-          color: '#111114',
-          borderColor: `${color}45`,
+          backgroundColor: `${color}22`,
+          color: '#121211',
+          borderColor: `${color}66`,
         };
 
   const iconBadgeStyle: React.CSSProperties =
     styleMode === 'accent'
-      ? { backgroundColor: 'rgba(255,255,255,0.2)', color: '#FFFFFF' }
+      ? {
+          backgroundColor:
+            onAccentColor === '#121211' ? 'rgba(18,18,17,0.12)' : 'rgba(255,255,255,0.2)',
+          color: onAccentColor,
+        }
       : styleMode === 'dark'
       ? { backgroundColor: `${color}2E`, color }
-      : { backgroundColor: `${color}22`, color };
+      : { backgroundColor: color, color: onAccentColor };
 
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
       <button
         type="button"
         onClick={() => {
-          if (variant === 'preview') {
-            setOpen((v) => !v);
-            return;
-          }
           setOpen((v) => !v);
         }}
         aria-expanded={open}
@@ -149,11 +159,11 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
           styleMode === 'soft' ? '' : 'border-transparent'
         } ${
           variant === 'header'
-            ? 'px-3.5 py-1.5 text-xs sm:text-[13px] hover:brightness-110 active:scale-[0.98]'
+            ? 'px-3.5 py-1.5 text-xs sm:text-[13px] hover:brightness-105 active:scale-[0.98]'
             : 'px-4 py-2.5 text-xs sm:text-sm h-11 hover:brightness-105 active:scale-[0.98]'
         } ${
           isCollectionsActive && variant !== 'preview'
-            ? 'ring-2 ring-offset-2 ring-[#DF1B33]/35'
+            ? 'ring-2 ring-offset-2 ring-[var(--brand-primary)]/60'
             : ''
         }`}
       >
@@ -191,19 +201,19 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.98 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="fixed inset-x-3 bottom-20 z-50 md:absolute md:inset-x-auto md:bottom-auto md:top-full md:mt-2.5 md:start-0 md:w-[460px] lg:w-[540px] max-h-[72vh] overflow-y-auto bg-white rounded-3xl border border-neutral-200/90 shadow-[0_24px_60px_rgba(17,17,20,0.18)] p-4 sm:p-5 space-y-4"
+              className="fixed inset-x-3 bottom-20 z-50 md:absolute md:inset-x-auto md:bottom-auto md:top-full md:mt-2.5 md:start-0 md:w-[460px] lg:w-[540px] max-h-[72vh] overflow-y-auto bg-white rounded-3xl border border-neutral-200/90 shadow-[0_24px_60px_rgba(18,18,17,0.18)] p-4 sm:p-5 space-y-4"
             >
               {/* Popover Header */}
               <div className="flex items-center justify-between gap-3 pb-3 border-b border-neutral-100">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     className="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: `${color}18`, color }}
+                    style={{ backgroundColor: color, color: onAccentColor }}
                   >
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="font-display font-extrabold text-sm sm:text-base text-[#111114] truncate">
+                    <p className="font-display font-extrabold text-sm sm:text-base text-[var(--brand-ink)] truncate">
                       {label}
                     </p>
                     <p className="text-[11px] text-neutral-500">
@@ -225,9 +235,9 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                           setOpen(false);
                           navigate('admin');
                         }}
-                        className="px-2.5 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[11px] font-semibold text-[#111114] inline-flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-full bg-[var(--brand-input-bg)] hover:bg-neutral-200 text-[11px] font-bold text-[var(--brand-ink)] inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <SlidersHorizontal className="w-3 h-3 text-[#DF1B33]" />
+                        <SlidersHorizontal className="w-3 h-3 text-[var(--brand-ink)]" />
                         <span>{isRtl ? 'تعديل' : 'Edit'}</span>
                       </button>
                     )}
@@ -236,7 +246,7 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label={isRtl ? 'إغلاق' : 'Close'}
-                    className="w-8 h-8 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-neutral-600 flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-[var(--brand-input-bg)] hover:bg-neutral-200 text-neutral-600 flex items-center justify-center cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -249,8 +259,8 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                 onClick={() => handleSelectCategory('All')}
                 className={`w-full px-4 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                   currentPage === 'collections' && selectedCategory === 'All'
-                    ? 'bg-[#111114] text-white'
-                    : 'bg-[#F5F5F7] hover:bg-neutral-200/80 text-[#111114]'
+                    ? 'bg-[var(--brand-ink)] text-white'
+                    : 'bg-[var(--brand-input-bg)] hover:bg-neutral-200/80 text-[var(--brand-ink)]'
                 }`}
               >
                 <span>{isRtl ? 'عرض جميع المنتجات والأقسام' : 'Browse All Categories & Products'}</span>
@@ -276,13 +286,17 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                       (selectedCategory === cat.id ||
                         selectedCategory === cat.nameEn ||
                         selectedCategory === cat.nameAr);
+                    const catAccent =
+                      cat.accentColor && cat.accentColor.toUpperCase() !== '#DF1B33'
+                        ? cat.accentColor
+                        : brandPrimary;
 
                     return (
                       <div
                         key={cat.id}
                         className={`rounded-2xl border p-3 transition-all ${
                           isSelected
-                            ? 'border-[#DF1B33] bg-red-50/40'
+                            ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]'
                             : 'border-neutral-100 bg-[#FAFAFB] hover:bg-white hover:border-neutral-300'
                         }`}
                       >
@@ -295,13 +309,13 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                             <div
                               className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                               style={{
-                                backgroundColor: `${cat.accentColor || '#DF1B33'}18`,
+                                backgroundColor: `${catAccent}22`,
                               }}
                             >
                               <CategoryMenuThumb cat={cat} />
                             </div>
                             <div className="min-w-0">
-                              <span className="font-display font-bold text-xs sm:text-sm text-[#111114] block truncate">
+                              <span className="font-display font-bold text-xs sm:text-sm text-[var(--brand-ink)] block truncate">
                                 {isRtl ? cat.nameAr : cat.nameEn}
                               </span>
                               <span className="text-[11px] text-neutral-500 tabular-nums">
@@ -319,7 +333,7 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                                 key={sub}
                                 type="button"
                                 onClick={() => handleSelectCategory(cat.id, sub)}
-                                className="px-2 py-0.5 rounded-lg bg-white border border-neutral-200/80 hover:border-[#DF1B33] text-[10px] font-semibold text-neutral-700 hover:text-[#DF1B33] transition-colors cursor-pointer"
+                                className="px-2 py-0.5 rounded-lg bg-white border border-neutral-200/80 hover:border-[var(--brand-ink)] text-[10px] font-semibold text-neutral-700 hover:text-[var(--brand-ink)] transition-colors cursor-pointer"
                               >
                                 {t.categories[sub] || sub}
                               </button>

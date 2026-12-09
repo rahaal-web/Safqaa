@@ -73,8 +73,8 @@ const BannerSlideCard: React.FC<{
     (isRtl ? banner.subtitleAr : banner.subtitleEn) || banner.subtitleAr || banner.subtitleEn;
   const ctaText =
     (isRtl ? banner.ctaAr : banner.ctaEn) || (isRtl ? 'تسوق الآن' : 'Shop Now');
-  const bgColor = banner.bgColor || '#FACC15';
-  const textColor = banner.textColor || '#111114';
+  const bgColor = banner.bgColor || '#FEB401';
+  const textColor = banner.textColor || '#121211';
   const darkSurface = isDarkHex(bgColor);
   const isLightWhite =
     bgColor.toLowerCase() === '#ffffff' || bgColor.toLowerCase() === '#fff';
@@ -85,7 +85,7 @@ const BannerSlideCard: React.FC<{
     <>
       <span>{ctaText}</span>
       <span
-        className={`rounded-full bg-white text-[#111114] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+        className={`rounded-full bg-white text-[#121211] flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
           isForcedMobile ? 'w-6 h-6' : 'w-6 h-6 sm:w-8 sm:h-8'
         }`}
       >
@@ -94,7 +94,7 @@ const BannerSlideCard: React.FC<{
     </>
   );
 
-  const ctaClassName = `group inline-flex items-center gap-2.5 sm:gap-3 rounded-full bg-[#111114] text-white font-bold shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer ${
+  const ctaClassName = `group inline-flex items-center gap-2.5 sm:gap-3 rounded-full bg-[#121211] text-white font-bold shadow-md hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer ${
     darkSurface ? 'border border-white/20' : ''
   } ${
     isForcedMobile
@@ -128,9 +128,9 @@ const BannerSlideCard: React.FC<{
               d="M-40,220 C120,120 260,310 460,180 C610,85 710,20 840,60 L840,340 L-40,340 Z"
               fill={
                 darkSurface
-                  ? 'rgba(250, 204, 21, 0.14)'
+                  ? 'rgba(254, 180, 1, 0.16)'
                   : isLightWhite
-                  ? 'rgba(250, 204, 21, 0.24)'
+                  ? 'rgba(254, 180, 1, 0.24)'
                   : 'rgba(255, 255, 255, 0.24)'
               }
             />
@@ -140,8 +140,8 @@ const BannerSlideCard: React.FC<{
                 darkSurface
                   ? 'rgba(255, 255, 255, 0.06)'
                   : isLightWhite
-                  ? 'rgba(17, 17, 20, 0.04)'
-                  : 'rgba(17, 17, 20, 0.06)'
+                  ? 'rgba(18, 18, 17, 0.04)'
+                  : 'rgba(18, 18, 17, 0.06)'
               }
             />
             <circle
@@ -150,9 +150,9 @@ const BannerSlideCard: React.FC<{
               r="118"
               fill={
                 darkSurface
-                  ? 'rgba(250, 204, 21, 0.16)'
+                  ? 'rgba(254, 180, 1, 0.18)'
                   : isLightWhite
-                  ? 'rgba(250, 204, 21, 0.28)'
+                  ? 'rgba(254, 180, 1, 0.28)'
                   : 'rgba(255, 255, 255, 0.28)'
               }
             />
@@ -171,7 +171,7 @@ const BannerSlideCard: React.FC<{
           <div className={isForcedMobile ? 'space-y-2 z-20' : 'space-y-2 sm:space-y-3 z-20'}>
             {badgeText && (
               <span
-                className={`inline-flex items-center px-3 py-1 rounded-full font-bold tracking-tight bg-[#111114] text-white ${
+                className={`inline-flex items-center px-3 py-1 rounded-full font-bold tracking-tight bg-[#121211] text-white ${
                   darkSurface ? 'border border-white/20' : ''
                 } ${isForcedMobile ? 'text-[10px]' : 'text-[10px] sm:text-xs'}`}
               >
@@ -435,7 +435,7 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
                 aria-current={isCurrent ? 'true' : undefined}
                 className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
                   isCurrent
-                    ? 'w-7 bg-[#111114]'
+                    ? 'w-7 bg-[#121211]'
                     : 'w-2 bg-neutral-300 hover:bg-neutral-400'
                 }`}
               />

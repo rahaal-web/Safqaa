@@ -50,7 +50,7 @@ export const ProductDeleteConfirmModal: React.FC<ProductDeleteConfirmModalProps>
         className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-5"
       >
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-red-50 text-[#DF1B33] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
             <Trash2 className="w-5 h-5" />
           </div>
           <div>
@@ -105,7 +105,7 @@ export const ProductDeleteConfirmModal: React.FC<ProductDeleteConfirmModalProps>
             type="button"
             disabled={deleting}
             onClick={() => void onConfirm()}
-            className="px-6 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+            className="px-6 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
           >
             {deleting
               ? isAr

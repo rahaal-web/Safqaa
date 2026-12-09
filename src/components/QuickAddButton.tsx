@@ -45,10 +45,10 @@ export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
 
   const baseStyles =
     variant === 'dark'
-      ? 'bg-[#111114] text-white border-[#111114] hover:bg-[#DF1B33] hover:border-[#DF1B33]'
+      ? 'bg-[var(--brand-ink)] text-white border-[var(--brand-ink)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)] hover:border-[var(--brand-primary)]'
       : variant === 'card'
-      ? 'bg-white/95 text-[#111114] border-white/60 shadow-md hover:bg-white'
-      : 'bg-white text-[#111114] border-neutral-200 hover:bg-[#DF1B33] hover:text-white hover:border-[#DF1B33]';
+      ? 'bg-white/95 text-[var(--brand-ink)] border-white/60 shadow-md hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)]'
+      : 'bg-white text-[var(--brand-ink)] border-neutral-200 hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)] hover:border-[var(--brand-primary)]';
 
   return (
     <motion.button

@@ -59,6 +59,11 @@ import {
   upsertUserProfile,
 } from '../services/firestoreService';
 import { getTranslations, TranslationBundle } from '../i18n/translations';
+import {
+  applyBrandThemeToDocument,
+  DEFAULT_BRAND_LOGO_URL,
+  DEFAULT_PRIMARY_COLOR,
+} from '../utils/brandTheme';
 import { NO_COLOR_SENTINEL, NO_SIZE_SENTINEL } from '../utils/categoryFields';
 import {
   isSyntheticPhoneEmail,
@@ -185,6 +190,11 @@ interface StoreContextValue {
   authReady: boolean;
   profileReady: boolean;
   user: User | null;
+  guestMode: boolean;
+  enterAsGuest: () => void;
+  exitGuestMode: () => void;
+  authInitialMode: 'login' | 'register';
+  setAuthInitialMode: (mode: 'login' | 'register') => void;
   userProfile: UserProfile | null;
   isUserVerified: boolean;
   isAdmin: boolean;
@@ -311,6 +321,7 @@ const COUNTRY_STORAGE_KEY = 'safqa_country_v1';
 const ZONE_STORAGE_KEY = 'safqa_zone_v1';
 const PENDING_PHONE_KEY = 'safqa_pending_phone_v1';
 const DISPLAY_MODE_KEY = 'safqa_display_mode_v1';
+const GUEST_MODE_KEY = 'safqah_guest_mode_v1';
 
 const VALID_PAGES: AppPage[] = [
   'splash',
@@ -336,19 +347,20 @@ const DEFAULT_CONFIG: StoreConfig = {
   freeShippingThreshold: 1500,
   seeded: false,
   demoSeeded: false,
-  brandNameEn: 'Safqa',
+  brandNameEn: 'Safqah',
   brandNameAr: 'صفقة',
-  browserTitleEn: 'Safqa - Shop Everything You Need',
-  browserTitleAr: 'صفقة | Safqa - تسوق كل اللي تحتاجه',
+  browserTitleEn: 'Safqah - Shop Everything You Need',
+  browserTitleAr: 'صفقة | Safqah - تسوق كل اللي تحتاجه',
   defaultPageTitleEn: 'Footwear, Fashion, Supermarket & Mobiles',
   defaultPageTitleAr: 'أحذية وملابس وسوبر ماركت وموبايلات',
   siteDescriptionEn:
-    'Safqa — your store for footwear, fashion, supermarket, and mobiles in one place.',
+    'Safqah — your store for footwear, fashion, supermarket, and mobiles in one place.',
   siteDescriptionAr:
     'صفقة، متجرك للأحذية والملابس والسوبر ماركت والموبايلات في مكان واحد.',
   logoUrl: '',
   faviconUrl: '',
-  contactEmail: 'support@safqa.store',
+  primaryColor: DEFAULT_PRIMARY_COLOR,
+  contactEmail: 'support@safqah.store',
   contactPhone: '+20 100 000 0000',
   contactAddress: 'Cairo · Riyadh · Dubai',
   socialLinks: {},
@@ -358,9 +370,9 @@ const DEFAULT_CONFIG: StoreConfig = {
   arabicFontUrl: '',
   englishFontName: 'Outfit',
   englishFontUrl: '',
-  categoriesBtnLabelEn: 'Safqa Categories',
+  categoriesBtnLabelEn: 'Safqah Categories',
   categoriesBtnLabelAr: 'أقسام صفقة',
-  categoriesBtnColor: '#DF1B33',
+  categoriesBtnColor: DEFAULT_PRIMARY_COLOR,
   categoriesBtnStyle: 'accent',
   defaultLanguage: 'ar',
   allowLanguageSwitch: true,
@@ -567,6 +579,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [authReady, setAuthReady] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [guestMode, setGuestMode] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(GUEST_MODE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -815,16 +835,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const authGateRef = useRef<{ ready: boolean; loggedIn: boolean; needsRegion: boolean }>({
+  const authGateRef = useRef<{
+    ready: boolean;
+    loggedIn: boolean;
+    guest: boolean;
+    needsRegion: boolean;
+  }>({
     ready: false,
     loggedIn: false,
+    guest: false,
     needsRegion: false,
   });
 
   const navigate = useCallback((page: AppPage, opts?: NavigateOptions) => {
     let targetPage = page;
     const gate = authGateRef.current;
-    if (gate.ready && (!gate.loggedIn || gate.needsRegion)) {
+    if (gate.ready && ((gate.loggedIn && gate.needsRegion) || (!gate.loggedIn && !gate.guest))) {
       if (targetPage !== 'splash' && targetPage !== 'auth') {
         targetPage = 'auth';
       }
@@ -983,7 +1009,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const gate = authGateRef.current;
-    if (gate.ready && (!gate.loggedIn || gate.needsRegion)) {
+    if (gate.ready && ((gate.loggedIn && gate.needsRegion) || (!gate.loggedIn && !gate.guest))) {
       if (latestSnapRef.current.page !== 'splash') {
         navigate('splash', { replace: true });
       }
@@ -1017,11 +1043,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       admin: 'home',
       sell: 'profile',
       merchant: 'profile',
-      auth: 'home',
+      auth: 'splash',
       profile: 'home',
     };
     navigate(parentMap[page] || 'home', { replace: true });
   }, [navigate]);
+
+  // Inject dynamic Safqah theme tokens whenever primaryColor changes
+  useEffect(() => {
+    applyBrandThemeToDocument(storeConfig.primaryColor);
+  }, [storeConfig.primaryColor]);
 
   // Apply RTL/LTR direction, dynamic <head> title/meta/favicon, and custom uploaded EN/AR fonts
   useEffect(() => {
@@ -1029,12 +1060,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
 
-    const brandEn = storeConfig.brandNameEn || 'Safqa';
+    const brandEn = storeConfig.brandNameEn || 'Safqah';
     const brandAr = storeConfig.brandNameAr || 'صفقة';
     const baseTitle = isRtl ? `${brandAr} | ${brandEn}` : `${brandEn} | ${brandAr}`;
     const homeFullTitle = isRtl
-      ? storeConfig.browserTitleAr || 'صفقة | Safqa - تسوق كل اللي تحتاجه'
-      : storeConfig.browserTitleEn || 'Safqa - Shop Everything You Need';
+      ? storeConfig.browserTitleAr || 'صفقة | Safqah - تسوق كل اللي تحتاجه'
+      : storeConfig.browserTitleEn || 'Safqah - Shop Everything You Need';
 
     const viewedProduct =
       currentPage === 'product' && selectedProductId
@@ -1097,7 +1128,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const [resolvedArUrl, resolvedEnUrl, resolvedFavicon] = await Promise.all([
         resolveStoreAssetUrl(storeConfig.arabicFontUrl),
         resolveStoreAssetUrl(storeConfig.englishFontUrl),
-        resolveStoreAssetUrl(storeConfig.faviconUrl),
+        resolveStoreAssetUrl(storeConfig.faviconUrl || DEFAULT_BRAND_LOGO_URL),
       ]);
       if (cancelled) return;
 
@@ -1531,18 +1562,55 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return false;
   }, [activeCountries, authReady, profileReady, selectedZone, user, userProfile]);
 
+  const enterAsGuest = useCallback(() => {
+    setGuestMode(true);
+    try {
+      sessionStorage.setItem(GUEST_MODE_KEY, '1');
+    } catch {
+      // ignore
+    }
+    authGateRef.current.guest = true;
+    navigate('home', { replace: true });
+  }, [navigate]);
+
+  const exitGuestMode = useCallback(() => {
+    setGuestMode(false);
+    try {
+      sessionStorage.removeItem(GUEST_MODE_KEY);
+    } catch {
+      // ignore
+    }
+    authGateRef.current.guest = false;
+  }, []);
+
   authGateRef.current = {
     ready: authReady && profileReady,
     loggedIn: Boolean(user),
+    guest: guestMode,
     needsRegion: needsRegionSelection,
   };
 
   useEffect(() => {
     if (!authReady || !profileReady) return;
-    if ((!user || needsRegionSelection) && currentPage !== 'splash' && currentPage !== 'auth') {
+    if (user && needsRegionSelection && currentPage !== 'splash' && currentPage !== 'auth') {
       navigate('auth', { replace: true });
+      return;
     }
-  }, [authReady, currentPage, navigate, needsRegionSelection, profileReady, user]);
+    if (!user && !guestMode && currentPage !== 'splash' && currentPage !== 'auth') {
+      // If user opened a direct storefront link (e.g. ?p=home), allow seamless guest browsing except restricted account pages
+      const protectedPages: AppPage[] = ['checkout', 'orders', 'profile', 'sell', 'merchant', 'admin'];
+      if (!protectedPages.includes(currentPage)) {
+        setGuestMode(true);
+        try {
+          sessionStorage.setItem(GUEST_MODE_KEY, '1');
+        } catch {
+          // ignore
+        }
+      } else {
+        navigate('auth', { replace: true });
+      }
+    }
+  }, [authReady, currentPage, guestMode, navigate, needsRegionSelection, profileReady, user]);
 
   const selectRegion = useCallback(
     async (countryCode: string, zone: string) => {
@@ -1712,6 +1780,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       setProfileReady(false);
       setUser(fbUser);
+      setGuestMode(false);
+      try {
+        sessionStorage.removeItem(GUEST_MODE_KEY);
+      } catch {
+        // ignore
+      }
 
       const verified = isAccountVerified(fbUser);
       try {
@@ -2521,6 +2595,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     authReady,
     profileReady,
     user,
+    guestMode,
+    enterAsGuest,
+    exitGuestMode,
+    authInitialMode,
+    setAuthInitialMode,
     userProfile,
     isUserVerified: isAccountVerified(user),
     isAdmin: isAdmin || bootstrappedAdmin,

@@ -58,7 +58,7 @@ export const WishlistPage: React.FC = () => {
           <button
             type="button"
             onClick={clearWishlist}
-            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-[#DF1B33] hover:text-[#DF1B33] transition-colors cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-600 hover:border-red-600 hover:text-red-600 transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{t.wishlist.clearAll}</span>
@@ -68,7 +68,7 @@ export const WishlistPage: React.FC = () => {
 
       {savedProducts.length === 0 ? (
         <div className="bg-[#F5F5F7] rounded-3xl p-12 text-center space-y-4">
-          <div className="w-14 h-14 rounded-full bg-white mx-auto flex items-center justify-center text-[#DF1B33] shadow-xs">
+          <div className="w-14 h-14 rounded-full bg-[var(--brand-primary)] mx-auto flex items-center justify-center text-[var(--brand-on-primary)] shadow-xs">
             <Heart className="w-6 h-6" />
           </div>
           <h2 className="font-display font-bold text-xl text-[#111114]">
@@ -80,7 +80,7 @@ export const WishlistPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('collections')}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold hover:bg-[#C21429] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[var(--brand-ink)] text-white text-sm font-semibold hover:bg-[var(--brand-ink-hover)] transition-colors cursor-pointer"
           >
             <span>{t.wishlist.explore}</span>
             <ArrowIcon className="w-4 h-4" />
@@ -135,9 +135,9 @@ export const WishlistPage: React.FC = () => {
                         void toggleWishlist(product.id);
                       }}
                       aria-label={`Remove ${product.name} from wishlist`}
-                      className="p-2 rounded-full hover:bg-red-50 cursor-pointer shrink-0"
+                      className="p-2 rounded-full hover:bg-neutral-100 cursor-pointer shrink-0"
                     >
-                      <Heart className="w-5 h-5 text-[#DF1B33] fill-[#DF1B33]" />
+                      <Heart className="w-5 h-5 text-[#121211] fill-[var(--brand-primary)]" />
                     </button>
                   </div>
 

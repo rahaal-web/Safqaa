@@ -32,6 +32,7 @@ const StoreRouter: React.FC = () => {
     toggleWishlist,
     authReady,
     user,
+    guestMode,
     needsRegionSelection,
     isRtl,
   } = useStore();
@@ -65,17 +66,22 @@ const StoreRouter: React.FC = () => {
   if (!authReady && currentPage !== 'splash') {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-4">
-        <BrandLogo size="lg" showSubtitle />
-        <div className="w-6 h-6 rounded-full border-2 border-neutral-200 border-t-[#DF1B33] animate-spin" />
+        <BrandLogo size="lg" />
+        <div className="w-6 h-6 rounded-full border-2 border-neutral-200 border-t-[var(--brand-primary)] animate-spin" />
       </div>
     );
   }
+
+  const protectedPages: AppPage[] = ['checkout', 'orders', 'profile', 'sell', 'merchant', 'admin'];
 
   const renderPage = (page: AppPage) => {
     if (page === 'splash') {
       return <SplashScreen />;
     }
-    if (!user || needsRegionSelection) {
+    if ((user && needsRegionSelection) || (!user && !guestMode)) {
+      return <AuthPage quotaExceeded={quotaExceeded} />;
+    }
+    if (!user && protectedPages.includes(page)) {
       return <AuthPage quotaExceeded={quotaExceeded} />;
     }
     switch (page) {
@@ -113,7 +119,7 @@ const StoreRouter: React.FC = () => {
   };
 
   const showProductOverlay =
-    currentPage === 'product' && Boolean(user) && !needsRegionSelection;
+    currentPage === 'product' && (Boolean(user) || guestMode) && !needsRegionSelection;
 
   return (
     <LayoutGroup>

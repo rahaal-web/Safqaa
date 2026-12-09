@@ -66,6 +66,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     signOutUser,
     saveProfileChanges,
     navigate,
+    enterAsGuest,
+    authInitialMode,
     showToast,
     t,
     isRtl,
@@ -79,8 +81,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     user && needsRegionSelection ? 'country' : 'method'
   );
   const [navDirection, setNavDirection] = useState<1 | -1>(1);
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register'>(authInitialMode || 'login');
   const [loginChannel, setLoginChannel] = useState<'phone' | 'email'>('phone');
+
+  useEffect(() => {
+    if (!user && stage === 'method') {
+      setMode(authInitialMode);
+    }
+  }, [authInitialMode, stage, user]);
 
   // Credentials state
   const [name, setName] = useState('');
@@ -373,7 +381,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       const newAddr: Address = {
         id: `addr-${Date.now()}`,
         label: addrLabel,
-        fullName: userProfile?.displayName || user?.displayName || name || 'Safqa Member',
+        fullName: userProfile?.displayName || user?.displayName || name || 'Safqah Member',
         phone: userProfile?.phone || user?.phoneNumber || phoneInput || selectedCountry.dialCode,
         street: pickedLocation.street.trim(),
         building: pickedLocation.building.trim(),
@@ -410,15 +418,59 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
   const isSingleStepLogin = mode === 'login' && stage === 'method';
 
+  const headerTitle = (() => {
+    switch (stage) {
+      case 'method':
+        return mode === 'login' ? t.auth.signIn : t.auth.createAccount;
+      case 'phone_number':
+        return t.auth.phoneStepTitle;
+      case 'phone_password':
+      case 'email_password':
+        return mode === 'login'
+          ? t.auth.passwordStepTitleLogin
+          : t.auth.passwordStepTitleRegister;
+      case 'email_address':
+        return t.auth.emailStepTitle;
+      case 'country':
+        return t.auth.chooseCountryTitle;
+      case 'region':
+        return t.auth.selectZoneLabel;
+      case 'location':
+        return t.auth.stepLocation;
+    }
+  })();
+
+  const headerSubtitle = (() => {
+    switch (stage) {
+      case 'method':
+        return mode === 'login' ? t.auth.singleLoginDesc : t.auth.chooseMethodDesc;
+      case 'phone_number':
+        return t.auth.phoneStepDesc;
+      case 'phone_password':
+      case 'email_password':
+        return t.auth.passwordStepDesc;
+      case 'email_address':
+        return t.auth.emailStepDesc;
+      case 'country':
+        return t.auth.chooseCountryDesc;
+      case 'region':
+        return t.auth.selectZoneRequired;
+      case 'location':
+        return isRtl
+          ? 'حدد موقعك على الخريطة لتوصيل أسرع وأدق.'
+          : 'Pin your address on the map for faster delivery.';
+    }
+  })();
+
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 sm:py-10">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
-        {/* Desktop Editorial Side Panel (hidden on mobile to keep phone flow ultra-clean) */}
-        <aside className="hidden lg:flex lg:col-span-5 bg-[#F5F5F7] rounded-3xl p-8 flex-col justify-between border border-neutral-200/70">
+    <div className="min-h-[calc(100vh-4rem)] lg:py-8 lg:px-6 bg-white lg:bg-[var(--brand-input-bg)]/70">
+      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-8 items-stretch">
+        {/* Desktop Editorial Brand Panel */}
+        <aside className="hidden lg:flex lg:col-span-5 bg-white rounded-3xl p-8 flex-col justify-between border border-neutral-200/80 shadow-xs">
           <div className="space-y-6">
-            <BrandLogo size="md" showSubtitle />
+            <BrandLogo size="lg" />
             <div className="space-y-2 pt-2">
-              <h2 className="font-display font-extrabold text-2xl text-[#111114] leading-snug text-balance">
+              <h2 className="font-display font-extrabold text-2xl text-[var(--brand-ink)] leading-snug text-balance">
                 {isSingleStepLogin ? t.auth.welcomeBack : t.auth.createAccount}
               </h2>
               <p className="text-sm text-neutral-600 leading-relaxed">
@@ -437,10 +489,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <span
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
                         isCompleted
-                          ? 'bg-[#111114] text-white'
+                          ? 'bg-[var(--brand-ink)] text-white'
                           : isCurrent
-                          ? 'bg-[#DF1B33] text-white'
-                          : 'bg-white text-neutral-400 border border-neutral-200'
+                          ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                          : 'bg-[var(--brand-input-bg)] text-neutral-400 border border-neutral-200'
                       }`}
                     >
                       {isCompleted ? <Check className="w-4 h-4" /> : m.num}
@@ -448,7 +500,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <span
                       className={`text-sm font-semibold ${
                         isCurrent
-                          ? 'text-[#111114]'
+                          ? 'text-[var(--brand-ink)]'
                           : isCompleted
                           ? 'text-neutral-700'
                           : 'text-neutral-400'
@@ -462,199 +514,489 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
             </ol>
           )}
 
-          <div className="pt-4 border-t border-neutral-200/80 text-xs text-neutral-500">
+          <div className="pt-4 border-t border-neutral-100 text-xs text-neutral-500">
             {t.nav.footerTagline}
           </div>
         </aside>
 
-        {/* Main Focused Step Surface */}
+        {/* Main Screen 3: Yellow Curved Top Header + Overlapping White Card */}
         <div className="lg:col-span-7 flex flex-col justify-center">
-          {/* Calm Mobile-First Top Bar + Continuous Progress Track (multi-step only for register / region setup) */}
-          <div className="mb-4 space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={handleBackStep}
-                className="min-h-[44px] px-1 inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
-              >
-                <BackIcon className="w-4 h-4" />
-                <span>{t.product.back}</span>
-              </button>
+          <div className="bg-white lg:rounded-[32px] overflow-hidden lg:border lg:border-neutral-200/80 lg:shadow-[0_20px_50px_rgba(18,18,17,0.08)] flex flex-col min-h-[calc(100vh-4rem)] lg:min-h-0">
+            {/* Yellow Curved Header */}
+            <div className="bg-[var(--brand-primary)] text-[var(--brand-on-primary)] px-5 sm:px-8 pt-5 pb-12 sm:pt-7 sm:pb-14">
+              <div className="flex items-center justify-between gap-3 mb-5">
+                <button
+                  type="button"
+                  onClick={handleBackStep}
+                  aria-label={t.product.back}
+                  className="min-h-[40px] px-2.5 -ms-2 rounded-full inline-flex items-center gap-1.5 text-sm font-bold text-[var(--brand-on-primary)] hover:bg-black/10 transition-colors cursor-pointer"
+                >
+                  <BackIcon className="w-4 h-4" />
+                  <span>{t.product.back}</span>
+                </button>
 
-              <div className="flex items-center gap-3">
-                {!isSingleStepLogin && (
-                  <span className="text-xs font-semibold text-neutral-500 tabular-nums">
-                    {t.auth.stepOf} {currentStepNum} {t.auth.ofTotal} {totalSteps}
-                    <span aria-hidden="true"> · </span>
-                    <span className="text-[#111114]">{currentStepTitle}</span>
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {stage === 'method' && !user ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setMode((m) => (m === 'login' ? 'register' : 'login'));
+                      }}
+                      className="min-h-[38px] px-4 rounded-full bg-white/90 hover:bg-white text-[var(--brand-ink)] text-xs font-extrabold transition-colors cursor-pointer shadow-xs"
+                    >
+                      {mode === 'login' ? t.auth.register : t.auth.signIn}
+                    </button>
+                  ) : !isSingleStepLogin ? (
+                    <span className="text-xs font-bold text-[var(--brand-on-primary)]/85 tabular-nums">
+                      {t.auth.stepOf} {currentStepNum} {t.auth.ofTotal} {totalSteps}
+                    </span>
+                  ) : null}
 
-                {user && !ACCOUNT_STAGES.includes(stage) && (
-                  <button
-                    type="button"
-                    onClick={() => void signOutUser()}
-                    className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold text-[#DF1B33] hover:underline cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>{t.profile.logOut}</span>
-                  </button>
-                )}
+                  {user && !ACCOUNT_STAGES.includes(stage) && (
+                    <button
+                      type="button"
+                      onClick={() => void signOutUser()}
+                      className="min-h-[38px] px-3 rounded-full bg-[var(--brand-ink)] text-white inline-flex items-center gap-1.5 text-xs font-bold hover:opacity-90 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>{t.profile.logOut}</span>
+                    </button>
+                  )}
+                </div>
               </div>
+
+              <div className="space-y-1.5">
+                <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--brand-on-primary)] leading-tight text-balance">
+                  {headerTitle}
+                </h1>
+                <p className="text-xs sm:text-sm font-medium text-[var(--brand-on-primary)]/85 leading-relaxed max-w-md">
+                  {headerSubtitle}
+                </p>
+              </div>
+
+              {!isSingleStepLogin && (
+                <div
+                  className="mt-4 h-1.5 w-full bg-black/15 rounded-full overflow-hidden"
+                  role="progressbar"
+                  aria-valuenow={progressPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="h-full bg-[var(--brand-ink)] rounded-full transition-all duration-300 ease-out"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              )}
             </div>
 
-            {!isSingleStepLogin && (
-              <div
-                className="h-1.5 w-full bg-neutral-100 rounded-full overflow-hidden"
-                role="progressbar"
-                aria-valuenow={progressPct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div
-                  className="h-full bg-[#DF1B33] rounded-full transition-all duration-300 ease-out"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Focused Stage Card */}
-          <div className="bg-white rounded-3xl p-5 sm:p-8 border border-neutral-100 shadow-[0_12px_36px_rgba(0,0,0,0.06)] overflow-hidden">
-            <AnimatePresence mode="wait">
-              {/* STAGE 1: Single-step Login OR Multi-step Registration Method Selector */}
-              {stage === 'method' && (
-                <motion.div
-                  key={`stage-method-${mode}`}
-                  initial={{ opacity: 0, x: slideOffset }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -slideOffset }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-6"
-                >
-                  <div className="flex flex-col items-center text-center space-y-2 lg:items-start lg:text-start">
-                    <div className="lg:hidden pb-1">
-                      <BrandLogo size="md" />
+            {/* Overlapping White Rounded Card */}
+            <div className="-mt-7 relative z-10 flex-1 bg-white rounded-t-[32px] px-5 sm:px-8 pt-6 pb-8">
+              <AnimatePresence mode="wait">
+                {/* STAGE 1: Single-step Login OR Multi-step Registration Method Selector */}
+                {stage === 'method' && (
+                  <motion.div
+                    key={`stage-method-${mode}`}
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
+                    {/* Clean Mode Switch Pills */}
+                    <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--brand-input-bg)]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setMode('login');
+                        }}
+                        className={`min-h-[42px] rounded-full text-sm font-bold transition-all cursor-pointer ${
+                          mode === 'login'
+                            ? 'bg-white text-[var(--brand-ink)] shadow-xs'
+                            : 'text-neutral-500 hover:text-[var(--brand-ink)]'
+                        }`}
+                      >
+                        {t.auth.signIn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setMode('register');
+                        }}
+                        className={`min-h-[42px] rounded-full text-sm font-bold transition-all cursor-pointer ${
+                          mode === 'register'
+                            ? 'bg-white text-[var(--brand-ink)] shadow-xs'
+                            : 'text-neutral-500 hover:text-[var(--brand-ink)]'
+                        }`}
+                      >
+                        {t.auth.register}
+                      </button>
                     </div>
-                    <h1 className="font-display font-extrabold text-2xl text-[#111114] text-balance">
-                      {mode === 'login' ? t.auth.welcomeBack : t.auth.chooseMethodTitle}
-                    </h1>
-                    <p className="text-sm text-neutral-500">
-                      {mode === 'login' ? t.auth.singleLoginDesc : t.auth.chooseMethodDesc}
-                    </p>
-                  </div>
 
-                  {/* Single Clean Mode Switch */}
-                  <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F5F5F7]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setMode('login');
-                      }}
-                      className={`min-h-[44px] rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-                        mode === 'login'
-                          ? 'bg-white text-[#111114] shadow-xs'
-                          : 'text-neutral-500 hover:text-[#111114]'
-                      }`}
-                    >
-                      {t.auth.signIn}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setMode('register');
-                      }}
-                      className={`min-h-[44px] rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-                        mode === 'register'
-                          ? 'bg-white text-[#111114] shadow-xs'
-                          : 'text-neutral-500 hover:text-[#111114]'
-                      }`}
-                    >
-                      {t.auth.register}
-                    </button>
-                  </div>
+                    {mode === 'login' ? (
+                      /* SINGLE-STEP LOGIN FORM */
+                      <form onSubmit={handleSingleLoginSubmit} className="space-y-4">
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrorMsg(null);
+                              setLoginChannel('phone');
+                            }}
+                            className={`min-h-[42px] px-3 rounded-full border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                              loginChannel === 'phone'
+                                ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                                : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                            }`}
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                            <span>{t.auth.phoneTab}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrorMsg(null);
+                              setLoginChannel('email');
+                            }}
+                            className={`min-h-[42px] px-3 rounded-full border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                              loginChannel === 'email'
+                                ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                                : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                            }`}
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>{t.auth.emailTab}</span>
+                          </button>
+                        </div>
 
-                  {mode === 'login' ? (
-                    /* SINGLE-STEP LOGIN FORM */
-                    <form onSubmit={handleSingleLoginSubmit} className="space-y-4">
-                      {/* Phone vs Email login tab */}
-                      <div className="grid grid-cols-2 gap-2">
+                        {errorMsg && (
+                          <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                            {errorMsg}
+                          </div>
+                        )}
+
+                        {loginChannel === 'phone' ? (
+                          <div className="flex gap-2">
+                            <select
+                              value={dialCountry.code}
+                              onChange={(e) => setDialCountryCode(e.target.value)}
+                              aria-label="Country code"
+                              className="h-12 px-3.5 rounded-full bg-[var(--brand-input-bg)] text-xs font-bold text-[var(--brand-ink)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                            >
+                              {dialCountryOptions.map((c) => (
+                                <option key={c.id} value={c.code}>
+                                  {c.flag} {c.dialCode}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="tel"
+                              inputMode="tel"
+                              required
+                              dir="ltr"
+                              value={phoneInput}
+                              onChange={(e) => setPhoneInput(e.target.value)}
+                              placeholder={t.auth.phonePlaceholder}
+                              className="flex-1 min-w-0 h-12 px-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                            />
+                          </div>
+                        ) : (
+                          <div className="relative">
+                            <Mail className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                            <input
+                              type="email"
+                              required
+                              dir="ltr"
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                              placeholder={t.auth.emailPlaceholder}
+                              className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                            />
+                          </div>
+                        )}
+
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            minLength={6}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder={t.auth.passwordPlaceholder}
+                            className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[var(--brand-ink)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
+                          >
+                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+
                         <button
-                          type="button"
-                          onClick={() => {
-                            setErrorMsg(null);
-                            setLoginChannel('phone');
-                          }}
-                          className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                            loginChannel === 'phone'
-                              ? 'border-[#111114] bg-[#111114] text-white'
-                              : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
-                          }`}
+                          type="submit"
+                          disabled={authLoading || Boolean(user && !profileReady)}
+                          className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-sm"
                         >
-                          <Phone className="w-3.5 h-3.5" />
-                          <span>{t.auth.phoneTab}</span>
+                          {authLoading || Boolean(user && !profileReady)
+                            ? t.auth.pleaseWait
+                            : t.auth.signIn}
                         </button>
+
+                        <div className="flex items-center gap-3 py-1 text-xs text-neutral-400">
+                          <div className="flex-1 h-px bg-neutral-100" />
+                          <span>{t.auth.orEmail}</span>
+                          <div className="flex-1 h-px bg-neutral-100" />
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() => {
-                            setErrorMsg(null);
-                            setLoginChannel('email');
-                          }}
-                          className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                            loginChannel === 'email'
-                              ? 'border-[#111114] bg-[#111114] text-white'
-                              : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
-                          }`}
+                          disabled={authLoading || Boolean(user && !profileReady)}
+                          onClick={() => void signInWithGoogle()}
+                          className="w-full min-h-[52px] px-5 rounded-full bg-white border border-neutral-200 hover:border-[var(--brand-ink)] text-[var(--brand-ink)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs"
                         >
-                          <Mail className="w-3.5 h-3.5" />
-                          <span>{t.auth.emailTab}</span>
+                          <span className="flex items-center gap-3">
+                            <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                              <path
+                                fill="#4285F4"
+                                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                              />
+                              <path
+                                fill="#34A853"
+                                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+                              />
+                              <path
+                                fill="#FBBC05"
+                                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+                              />
+                              <path
+                                fill="#EA4335"
+                                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+                              />
+                            </svg>
+                            <span>{t.auth.googleBtn}</span>
+                          </span>
+                          <ForwardIcon className="w-4 h-4 text-neutral-500 shrink-0" />
+                        </button>
+                      </form>
+                    ) : (
+                      /* MULTI-STEP REGISTRATION: Stage 1 Method Choices */
+                      <div className="space-y-3">
+                        <button
+                          type="button"
+                          onClick={() => goStage('phone_number', 1)}
+                          className="w-full min-h-[64px] p-4 rounded-2xl border border-neutral-200 hover:border-[var(--brand-ink)] bg-white text-start flex items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-11 h-11 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0">
+                              <Phone className="w-5 h-5" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="font-bold text-sm text-[var(--brand-ink)] truncate">
+                                {t.auth.continueWithPhone}
+                              </p>
+                              <p className="text-xs text-neutral-500 truncate">
+                                {t.auth.continueWithPhoneSub}
+                              </p>
+                            </div>
+                          </div>
+                          <ChevronForward className="w-5 h-5 text-neutral-400 shrink-0" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => goStage('email_address', 1)}
+                          className="w-full min-h-[64px] p-4 rounded-2xl border border-neutral-200 hover:border-[var(--brand-ink)] bg-white text-start flex items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-11 h-11 rounded-full bg-[var(--brand-input-bg)] text-[var(--brand-ink)] flex items-center justify-center shrink-0">
+                              <Mail className="w-5 h-5" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="font-bold text-sm text-[var(--brand-ink)] truncate">
+                                {t.auth.continueWithEmail}
+                              </p>
+                              <p className="text-xs text-neutral-500 truncate">
+                                {t.auth.continueWithEmailSub}
+                              </p>
+                            </div>
+                          </div>
+                          <ChevronForward className="w-5 h-5 text-neutral-400 shrink-0" />
+                        </button>
+
+                        <div className="flex items-center gap-3 py-1 text-xs text-neutral-400">
+                          <div className="flex-1 h-px bg-neutral-100" />
+                          <span>{t.auth.orEmail}</span>
+                          <div className="flex-1 h-px bg-neutral-100" />
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={authLoading}
+                          onClick={() => void signInWithGoogle()}
+                          className="w-full min-h-[52px] px-5 rounded-full bg-white border border-neutral-200 hover:border-[var(--brand-ink)] text-[var(--brand-ink)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs"
+                        >
+                          <span className="flex items-center gap-3">
+                            <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                              <path
+                                fill="#4285F4"
+                                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                              />
+                              <path
+                                fill="#34A853"
+                                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+                              />
+                              <path
+                                fill="#FBBC05"
+                                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+                              />
+                              <path
+                                fill="#EA4335"
+                                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+                              />
+                            </svg>
+                            <span>{t.auth.googleBtn}</span>
+                          </span>
+                          <ForwardIcon className="w-4 h-4 text-neutral-500 shrink-0" />
                         </button>
                       </div>
+                    )}
 
-                      {errorMsg && (
-                        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-[#DF1B33] leading-relaxed">
-                          {errorMsg}
-                        </div>
-                      )}
+                    {/* Guest Browsing Option */}
+                    <div className="pt-2 text-center">
+                      <button
+                        type="button"
+                        onClick={enterAsGuest}
+                        className="min-h-[42px] px-5 rounded-full text-xs font-bold text-neutral-600 hover:text-[var(--brand-ink)] hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{t.splash.guestBtn}</span>
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
 
-                      {loginChannel === 'phone' ? (
-                        <div className="flex gap-2">
-                          <select
-                            value={dialCountry.code}
-                            onChange={(e) => setDialCountryCode(e.target.value)}
-                            aria-label="Country code"
-                            className="h-12 px-3 rounded-2xl bg-[#F5F5F7] text-xs font-bold text-[#111114] shrink-0 focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                          >
-                            {dialCountryOptions.map((c) => (
-                              <option key={c.id} value={c.code}>
-                                {c.flag} {c.dialCode}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="tel"
-                            inputMode="tel"
-                            required
-                            dir="ltr"
-                            value={phoneInput}
-                            onChange={(e) => setPhoneInput(e.target.value)}
-                            placeholder={t.auth.phonePlaceholder}
-                            className="flex-1 min-w-0 h-12 px-4 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                          />
-                        </div>
-                      ) : (
+                {/* STAGE 2A-PHONE: Phone Number Only */}
+                {stage === 'phone_number' && (
+                  <motion.form
+                    key="stage-phone-number"
+                    onSubmit={handlePhoneNumberNext}
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>{mode === 'login' ? t.auth.signIn : t.auth.register}</span>
+                    </div>
+
+                    {errorMsg && (
+                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                        {errorMsg}
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
+                      <select
+                        value={dialCountry.code}
+                        onChange={(e) => setDialCountryCode(e.target.value)}
+                        aria-label="Country code"
+                        className="h-12 px-3.5 rounded-full bg-[var(--brand-input-bg)] text-xs font-bold text-[var(--brand-ink)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                      >
+                        {dialCountryOptions.map((c) => (
+                          <option key={c.id} value={c.code}>
+                            {c.flag} {c.dialCode}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        required
+                        autoFocus
+                        dir="ltr"
+                        value={phoneInput}
+                        onChange={(e) => setPhoneInput(e.target.value)}
+                        placeholder={t.auth.phonePlaceholder}
+                        className="flex-1 min-w-0 h-12 px-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
+                    >
+                      <span>{t.auth.nextStep}</span>
+                      <ForwardIcon className="w-4 h-4" />
+                    </button>
+
+                    <div className="text-center pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setLoginChannel('phone');
+                          setMode('login');
+                          goStage('method', -1);
+                        }}
+                        className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer"
+                      >
+                        {t.auth.switchToLogin}
+                      </button>
+                    </div>
+                  </motion.form>
+                )}
+
+                {/* STAGE 2B-PHONE: Password (+ Full Name if Register) */}
+                {stage === 'phone_password' && (
+                  <motion.form
+                    key="stage-phone-password"
+                    onSubmit={handlePhonePasswordSubmit}
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
+                      <span dir="ltr" className="font-bold text-[var(--brand-ink)]">
+                        {dialCountry.flag} {dialCountry.dialCode} {phoneInput}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => goStage('phone_number', -1)}
+                        className="font-bold text-[var(--brand-ink)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1"
+                      >
+                        {t.auth.changeValue}
+                      </button>
+                    </div>
+
+                    {errorMsg && (
+                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                        {errorMsg}
+                      </div>
+                    )}
+
+                    <div className="space-y-3.5">
+                      {mode === 'register' && (
                         <div className="relative">
-                          <Mail className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                          <User className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                           <input
-                            type="email"
+                            type="text"
                             required
-                            dir="ltr"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder={t.auth.emailPlaceholder}
-                            className="w-full h-12 ps-11 pe-4 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                            autoFocus
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder={t.checkout.fullName}
+                            className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                           />
                         </div>
                       )}
@@ -664,721 +1006,436 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         <input
                           type={showPassword ? 'text' : 'password'}
                           required
+                          autoFocus={mode === 'login'}
                           minLength={6}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={t.auth.passwordPlaceholder}
-                          className="w-full h-12 ps-11 pe-12 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                          className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((v) => !v)}
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[#111114] absolute top-1/2 -translate-y-1/2 end-1 cursor-pointer"
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[var(--brand-ink)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
                       </div>
+                    </div>
 
-                      <button
-                        type="submit"
-                        disabled={authLoading || Boolean(user && !profileReady)}
-                        className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
-                      >
-                        {authLoading || Boolean(user && !profileReady)
-                          ? t.auth.pleaseWait
-                          : t.auth.signIn}
-                      </button>
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+                    >
+                      {authLoading
+                        ? t.auth.pleaseWait
+                        : mode === 'login'
+                        ? t.auth.signIn
+                        : t.auth.register}
+                    </button>
 
-                      <div className="flex items-center gap-3 py-1 text-xs text-neutral-400">
-                        <div className="flex-1 h-px bg-neutral-100" />
-                        <span>{t.auth.orEmail}</span>
-                        <div className="flex-1 h-px bg-neutral-100" />
-                      </div>
-
+                    <div className="text-center">
                       <button
                         type="button"
-                        disabled={authLoading || Boolean(user && !profileReady)}
-                        onClick={() => void signInWithGoogle()}
-                        className="w-full min-h-[52px] px-5 rounded-2xl bg-[#111114] hover:bg-neutral-800 text-white text-sm font-semibold flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setLoginChannel('phone');
+                          setMode('login');
+                          goStage('method', -1);
+                        }}
+                        className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer"
                       >
-                        <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
-                          <path
-                            fill="#EA4335"
-                            d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
-                          />
-                        </svg>
-                        <span>{t.auth.googleBtn}</span>
-                      </button>
-                    </form>
-                  ) : (
-                    /* MULTI-STEP REGISTRATION: Stage 1 Method Choices */
-                    <div className="space-y-3">
-                      <button
-                        type="button"
-                        onClick={() => goStage('phone_number', 1)}
-                        className="w-full min-h-[64px] p-4 rounded-2xl border border-neutral-200 hover:border-[#111114] bg-white text-start flex items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <span className="w-11 h-11 rounded-2xl bg-[#DF1B33]/10 text-[#DF1B33] flex items-center justify-center shrink-0">
-                            <Phone className="w-5 h-5" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="font-bold text-sm text-[#111114] truncate">
-                              {t.auth.continueWithPhone}
-                            </p>
-                            <p className="text-xs text-neutral-500 truncate">
-                              {t.auth.continueWithPhoneSub}
-                            </p>
-                          </div>
-                        </div>
-                        <ChevronForward className="w-5 h-5 text-neutral-400 shrink-0" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => goStage('email_address', 1)}
-                        className="w-full min-h-[64px] p-4 rounded-2xl border border-neutral-200 hover:border-[#111114] bg-white text-start flex items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <span className="w-11 h-11 rounded-2xl bg-[#F5F5F7] text-[#111114] flex items-center justify-center shrink-0">
-                            <Mail className="w-5 h-5" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="font-bold text-sm text-[#111114] truncate">
-                              {t.auth.continueWithEmail}
-                            </p>
-                            <p className="text-xs text-neutral-500 truncate">
-                              {t.auth.continueWithEmailSub}
-                            </p>
-                          </div>
-                        </div>
-                        <ChevronForward className="w-5 h-5 text-neutral-400 shrink-0" />
-                      </button>
-
-                      <div className="flex items-center gap-3 py-1 text-xs text-neutral-400">
-                        <div className="flex-1 h-px bg-neutral-100" />
-                        <span>{t.auth.orEmail}</span>
-                        <div className="flex-1 h-px bg-neutral-100" />
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={authLoading}
-                        onClick={() => void signInWithGoogle()}
-                        className="w-full min-h-[52px] px-5 rounded-2xl bg-[#111114] hover:bg-neutral-800 text-white text-sm font-semibold flex items-center justify-center gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
-                      >
-                        <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
-                          <path
-                            fill="#EA4335"
-                            d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
-                          />
-                        </svg>
-                        <span>{t.auth.googleBtn}</span>
+                        {t.auth.switchToLogin}
                       </button>
                     </div>
-                  )}
-                </motion.div>
-              )}
+                  </motion.form>
+                )}
 
-              {/* STAGE 2A-PHONE: Phone Number Only */}
-              {stage === 'phone_number' && (
-                <motion.form
-                  key="stage-phone-number"
-                  onSubmit={handlePhoneNumberNext}
-                  initial={{ opacity: 0, x: slideOffset }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -slideOffset }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 text-[#DF1B33] text-xs font-bold">
-                      <Phone className="w-4 h-4" />
+                {/* STAGE 2A-EMAIL: Email Address Only */}
+                {stage === 'email_address' && (
+                  <motion.form
+                    key="stage-email-address"
+                    onSubmit={handleEmailNext}
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                      <Mail className="w-3.5 h-3.5" />
                       <span>{mode === 'login' ? t.auth.signIn : t.auth.register}</span>
                     </div>
-                    <h1 className="font-display font-extrabold text-2xl text-[#111114] text-balance">
-                      {t.auth.phoneStepTitle}
-                    </h1>
-                    <p className="text-sm text-neutral-500">{t.auth.phoneStepDesc}</p>
-                  </div>
 
-                  {errorMsg && (
-                    <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-[#DF1B33] leading-relaxed">
-                      {errorMsg}
-                    </div>
-                  )}
-
-                  <div className="flex gap-2">
-                    <select
-                      value={dialCountry.code}
-                      onChange={(e) => setDialCountryCode(e.target.value)}
-                      aria-label="Country code"
-                      className="h-12 px-3 rounded-2xl bg-[#F5F5F7] text-xs font-bold text-[#111114] shrink-0 focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                    >
-                      {dialCountryOptions.map((c) => (
-                        <option key={c.id} value={c.code}>
-                          {c.flag} {c.dialCode}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="tel"
-                      inputMode="tel"
-                      required
-                      autoFocus
-                      dir="ltr"
-                      value={phoneInput}
-                      onChange={(e) => setPhoneInput(e.target.value)}
-                      placeholder={t.auth.phonePlaceholder}
-                      className="flex-1 min-w-0 h-12 px-4 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
-                  >
-                    <span>{t.auth.nextStep}</span>
-                    <ForwardIcon className="w-4 h-4" />
-                  </button>
-
-                  <div className="text-center pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setLoginChannel('phone');
-                        setMode('login');
-                        goStage('method', -1);
-                      }}
-                      className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
-                    >
-                      {t.auth.switchToLogin}
-                    </button>
-                  </div>
-                </motion.form>
-              )}
-
-              {/* STAGE 2B-PHONE: Password (+ Full Name if Register) */}
-              {stage === 'phone_password' && (
-                <motion.form
-                  key="stage-phone-password"
-                  onSubmit={handlePhonePasswordSubmit}
-                  initial={{ opacity: 0, x: slideOffset }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -slideOffset }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
-                      <span dir="ltr" className="font-semibold text-[#111114]">
-                        {dialCountry.flag} {dialCountry.dialCode} {phoneInput}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => goStage('phone_number', -1)}
-                        className="font-semibold text-[#DF1B33] hover:underline cursor-pointer min-h-[36px] px-1"
-                      >
-                        {t.auth.changeValue}
-                      </button>
-                    </div>
-                    <h1 className="font-display font-extrabold text-2xl text-[#111114] text-balance">
-                      {mode === 'login'
-                        ? t.auth.passwordStepTitleLogin
-                        : t.auth.passwordStepTitleRegister}
-                    </h1>
-                    <p className="text-sm text-neutral-500">{t.auth.passwordStepDesc}</p>
-                  </div>
-
-                  {errorMsg && (
-                    <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-[#DF1B33] leading-relaxed">
-                      {errorMsg}
-                    </div>
-                  )}
-
-                  <div className="space-y-3.5">
-                    {mode === 'register' && (
-                      <div className="relative">
-                        <User className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
-                        <input
-                          type="text"
-                          required
-                          autoFocus
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder={t.checkout.fullName}
-                          className="w-full h-12 ps-11 pe-4 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                        />
+                    {errorMsg && (
+                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                        {errorMsg}
                       </div>
                     )}
 
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        autoFocus={mode === 'login'}
-                        minLength={6}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={t.auth.passwordPlaceholder}
-                        className="w-full h-12 ps-11 pe-12 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                      />
+                    <input
+                      type="email"
+                      required
+                      autoFocus
+                      dir="ltr"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={t.auth.emailPlaceholder}
+                      className="w-full h-12 px-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                    />
+
+                    <button
+                      type="submit"
+                      className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
+                    >
+                      <span>{t.auth.nextStep}</span>
+                      <ForwardIcon className="w-4 h-4" />
+                    </button>
+
+                    <div className="text-center pt-1">
                       <button
                         type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[#111114] absolute top-1/2 -translate-y-1/2 end-1 cursor-pointer"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setLoginChannel('email');
+                          setMode('login');
+                          goStage('method', -1);
+                        }}
+                        className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer"
                       >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        {t.auth.switchToLogin}
                       </button>
                     </div>
-                  </div>
+                  </motion.form>
+                )}
 
-                  <button
-                    type="submit"
-                    disabled={authLoading}
-                    className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+                {/* STAGE 2B-EMAIL: Password (+ Full Name if Register) */}
+                {stage === 'email_password' && (
+                  <motion.form
+                    key="stage-email-password"
+                    onSubmit={handleEmailPasswordSubmit}
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
                   >
-                    {authLoading
-                      ? t.auth.pleaseWait
-                      : mode === 'login'
-                      ? t.auth.signIn
-                      : t.auth.register}
-                  </button>
-
-                  <div className="text-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setLoginChannel('phone');
-                        setMode('login');
-                        goStage('method', -1);
-                      }}
-                      className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
-                    >
-                      {t.auth.switchToLogin}
-                    </button>
-                  </div>
-                </motion.form>
-              )}
-
-              {/* STAGE 2A-EMAIL: Email Address Only */}
-              {stage === 'email_address' && (
-                <motion.form
-                  key="stage-email-address"
-                  onSubmit={handleEmailNext}
-                  initial={{ opacity: 0, x: slideOffset }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -slideOffset }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 text-[#DF1B33] text-xs font-bold">
-                      <Mail className="w-4 h-4" />
-                      <span>{mode === 'login' ? t.auth.signIn : t.auth.register}</span>
-                    </div>
-                    <h1 className="font-display font-extrabold text-2xl text-[#111114] text-balance">
-                      {t.auth.emailStepTitle}
-                    </h1>
-                    <p className="text-sm text-neutral-500">{t.auth.emailStepDesc}</p>
-                  </div>
-
-                  {errorMsg && (
-                    <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-[#DF1B33] leading-relaxed">
-                      {errorMsg}
-                    </div>
-                  )}
-
-                  <input
-                    type="email"
-                    required
-                    autoFocus
-                    dir="ltr"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={t.auth.emailPlaceholder}
-                    className="w-full h-12 px-4 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                  />
-
-                  <button
-                    type="submit"
-                    className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
-                  >
-                    <span>{t.auth.nextStep}</span>
-                    <ForwardIcon className="w-4 h-4" />
-                  </button>
-
-                  <div className="text-center pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setLoginChannel('email');
-                        setMode('login');
-                        goStage('method', -1);
-                      }}
-                      className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
-                    >
-                      {t.auth.switchToLogin}
-                    </button>
-                  </div>
-                </motion.form>
-              )}
-
-              {/* STAGE 2B-EMAIL: Password (+ Full Name if Register) */}
-              {stage === 'email_password' && (
-                <motion.form
-                  key="stage-email-password"
-                  onSubmit={handleEmailPasswordSubmit}
-                  initial={{ opacity: 0, x: slideOffset }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -slideOffset }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
-                >
-                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
-                      <span dir="ltr" className="font-semibold text-[#111114] truncate">
+                      <span dir="ltr" className="font-bold text-[var(--brand-ink)] truncate">
                         {email}
                       </span>
                       <button
                         type="button"
                         onClick={() => goStage('email_address', -1)}
-                        className="font-semibold text-[#DF1B33] hover:underline cursor-pointer min-h-[36px] px-1 shrink-0"
+                        className="font-bold text-[var(--brand-ink)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1 shrink-0"
                       >
                         {t.auth.changeValue}
                       </button>
                     </div>
-                    <h1 className="font-display font-extrabold text-2xl text-[#111114] text-balance">
-                      {mode === 'login'
-                        ? t.auth.passwordStepTitleLogin
-                        : t.auth.passwordStepTitleRegister}
-                    </h1>
-                    <p className="text-sm text-neutral-500">{t.auth.passwordStepDesc}</p>
-                  </div>
 
-                  {errorMsg && (
-                    <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs text-[#DF1B33] leading-relaxed">
-                      {errorMsg}
-                    </div>
-                  )}
-
-                  <div className="space-y-3.5">
-                    {mode === 'register' && (
-                      <div className="relative">
-                        <User className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
-                        <input
-                          type="text"
-                          required
-                          autoFocus
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder={t.checkout.fullName}
-                          className="w-full h-12 ps-11 pe-4 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                        />
+                    {errorMsg && (
+                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                        {errorMsg}
                       </div>
                     )}
 
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
-                      <input
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        autoFocus={mode === 'login'}
-                        minLength={6}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder={t.auth.passwordPlaceholder}
-                        className="w-full h-12 ps-11 pe-12 rounded-2xl bg-[#F5F5F7] text-base focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                      />
+                    <div className="space-y-3.5">
+                      {mode === 'register' && (
+                        <div className="relative">
+                          <User className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                          <input
+                            type="text"
+                            required
+                            autoFocus
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder={t.checkout.fullName}
+                            className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                          />
+                        </div>
+                      )}
+
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          autoFocus={mode === 'login'}
+                          minLength={6}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder={t.auth.passwordPlaceholder}
+                          className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[var(--brand-ink)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+                    >
+                      {authLoading
+                        ? t.auth.pleaseWait
+                        : mode === 'login'
+                        ? t.auth.signIn
+                        : t.auth.register}
+                    </button>
+
+                    <div className="text-center">
                       <button
                         type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[#111114] absolute top-1/2 -translate-y-1/2 end-1 cursor-pointer"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setLoginChannel('email');
+                          setMode('login');
+                          goStage('method', -1);
+                        }}
+                        className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer"
                       >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        {t.auth.switchToLogin}
                       </button>
                     </div>
-                  </div>
+                  </motion.form>
+                )}
 
-                  <button
-                    type="submit"
-                    disabled={authLoading}
-                    className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+                {/* STAGE 3A: Select Country Only */}
+                {stage === 'country' && (
+                  <motion.div
+                    key="stage-country"
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
                   >
-                    {authLoading
-                      ? t.auth.pleaseWait
-                      : mode === 'login'
-                      ? t.auth.signIn
-                      : t.auth.register}
-                  </button>
-
-                  <div className="text-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null);
-                        setLoginChannel('email');
-                        setMode('login');
-                        goStage('method', -1);
-                      }}
-                      className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
-                    >
-                      {t.auth.switchToLogin}
-                    </button>
-                  </div>
-                </motion.form>
-              )}
-
-              {/* STAGE 3A: Select Country Only */}
-              {stage === 'country' && (
-                <motion.div
-                  key="stage-country"
-                  initial={{ opacity: 0, x: slideOffset }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -slideOffset }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2 text-[#DF1B33] text-xs font-bold">
-                      <Globe className="w-4 h-4" />
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                      <Globe className="w-3.5 h-3.5" />
                       <span>{t.auth.stepCountry}</span>
                     </div>
-                    <h2 className="font-display font-extrabold text-2xl text-[#111114] text-balance">
-                      {t.auth.chooseCountryTitle}
-                    </h2>
-                    <p className="text-sm text-neutral-500">{t.auth.chooseCountryDesc}</p>
-                  </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {activeCountries.map((c) => {
-                      const active = c.code === draftCountry.code;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => handleSelectCountry(c.code)}
-                          className={`min-h-[64px] p-4 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99] ${
-                            active
-                              ? 'border-[#DF1B33] bg-red-50/40 shadow-xs'
-                              : 'border-neutral-200 bg-[#F5F5F7]/60 hover:bg-[#F5F5F7]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span className="text-3xl leading-none shrink-0">{c.flag}</span>
-                            <div className="min-w-0">
-                              <p className="font-bold text-sm text-[#111114] truncate">
-                                {isRtl ? c.nameAr : c.nameEn}
-                              </p>
-                              <p className="text-xs text-neutral-500 truncate">
-                                {c.dialCode} · {c.currencyCode} ({c.currencySymbol})
-                              </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {activeCountries.map((c) => {
+                        const active = c.code === draftCountry.code;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => handleSelectCountry(c.code)}
+                            className={`min-h-[64px] p-4 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99] ${
+                              active
+                                ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
+                                : 'border-neutral-200 bg-[var(--brand-input-bg)]/60 hover:bg-[var(--brand-input-bg)]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="text-3xl leading-none shrink-0">{c.flag}</span>
+                              <div className="min-w-0">
+                                <p className="font-bold text-sm text-[var(--brand-ink)] truncate">
+                                  {isRtl ? c.nameAr : c.nameEn}
+                                </p>
+                                <p className="text-xs text-neutral-500 truncate">
+                                  {c.dialCode} · {c.currencyCode} ({c.currencySymbol})
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                          <ChevronForward className="w-4 h-4 text-neutral-400 shrink-0" />
-                        </button>
-                      );
-                    })}
-                  </div>
+                            <ChevronForward className="w-4 h-4 text-neutral-500 shrink-0" />
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                  {availableZones.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => goStage('region', 1)}
-                      className="w-full h-12 rounded-2xl bg-[#111114] hover:bg-neutral-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <span>{t.auth.nextStep}</span>
-                      <ForwardIcon className="w-4 h-4" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={savingRegion}
-                      onClick={() => void handleConfirmRegion(false)}
-                      className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <span>{savingRegion ? t.auth.pleaseWait : t.auth.enterWithRegion}</span>
-                      <ForwardIcon className="w-4 h-4" />
-                    </button>
-                  )}
-                </motion.div>
-              )}
+                    {availableZones.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => goStage('region', 1)}
+                        className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <span>{t.auth.nextStep}</span>
+                        <ForwardIcon className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={savingRegion}
+                        onClick={() => void handleConfirmRegion(false)}
+                        className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <span>{savingRegion ? t.auth.pleaseWait : t.auth.enterWithRegion}</span>
+                        <ForwardIcon className="w-4 h-4" />
+                      </button>
+                    )}
+                  </motion.div>
+                )}
 
-              {/* STAGE 3B: Select Delivery Region Only */}
-              {stage === 'region' && (
-                <motion.div
-                  key="stage-region"
-                  initial={{ opacity: 0, x: slideOffset }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -slideOffset }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
-                >
-                  <div className="space-y-1.5">
+                {/* STAGE 3B: Select Delivery Region Only */}
+                {stage === 'region' && (
+                  <motion.div
+                    key="stage-region"
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
                     <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
-                      <span className="font-semibold text-[#111114]">
+                      <span className="font-bold text-[var(--brand-ink)]">
                         {draftCountry.flag}{' '}
                         {isRtl ? draftCountry.nameAr : draftCountry.nameEn}
                       </span>
                       <button
                         type="button"
                         onClick={() => goStage('country', -1)}
-                        className="font-semibold text-[#DF1B33] hover:underline cursor-pointer min-h-[36px] px-1"
+                        className="font-bold text-[var(--brand-ink)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1"
                       >
                         {t.auth.changeCountry}
                       </button>
                     </div>
-                    <h2 className="font-display font-extrabold text-2xl text-[#111114] text-balance">
-                      {t.auth.selectZoneLabel}
-                    </h2>
-                    <p className="text-sm text-neutral-500">{t.auth.selectZoneRequired}</p>
-                  </div>
 
-                  {availableZones.length > 6 && (
-                    <div className="relative">
-                      <Search className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={zoneQuery}
-                        onChange={(e) => setZoneQuery(e.target.value)}
-                        placeholder={t.auth.searchZonePlaceholder}
-                        className="w-full h-11 ps-11 pe-4 rounded-2xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
-                      />
+                    {availableZones.length > 6 && (
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={zoneQuery}
+                          onChange={(e) => setZoneQuery(e.target.value)}
+                          placeholder={t.auth.searchZonePlaceholder}
+                          className="w-full h-11 ps-11 pe-5 rounded-full bg-[var(--brand-input-bg)] text-sm text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        />
+                      </div>
+                    )}
+
+                    {filteredZones.length === 0 ? (
+                      <p className="py-6 text-center text-sm text-neutral-500">
+                        {t.auth.noZonesMatch}
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pe-1">
+                        {filteredZones.map((zone) => {
+                          const active = draftZone === zone;
+                          return (
+                            <button
+                              key={zone}
+                              type="button"
+                              onClick={() => setDraftZone(zone)}
+                              className={`min-h-[48px] px-4 py-3 rounded-2xl border text-sm font-bold text-start transition-all cursor-pointer flex items-center justify-between gap-2 active:scale-[0.99] ${
+                                active
+                                  ? 'bg-[var(--brand-ink)] text-white border-[var(--brand-ink)] shadow-xs'
+                                  : 'bg-[var(--brand-input-bg)] text-[var(--brand-ink)] border-transparent hover:border-neutral-300'
+                              }`}
+                            >
+                              <span className="truncate">{zone}</span>
+                              {active && (
+                                <CheckCircle2 className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="space-y-2.5 pt-2">
+                      <button
+                        type="button"
+                        disabled={!canConfirmRegion || savingRegion}
+                        onClick={() => void handleConfirmRegion(false)}
+                        className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <span>{savingRegion ? t.auth.pleaseWait : t.auth.enterWithRegion}</span>
+                        <ForwardIcon className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!canConfirmRegion || savingRegion}
+                        onClick={() => void handleConfirmRegion(true)}
+                        className="w-full min-h-[44px] rounded-full border border-neutral-200 hover:border-[var(--brand-ink)] text-[var(--brand-ink)] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <MapPin className="w-4 h-4 text-[var(--brand-primary)]" />
+                        <span>{t.auth.continueToMap}</span>
+                      </button>
                     </div>
-                  )}
+                  </motion.div>
+                )}
 
-                  {filteredZones.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-neutral-500">
-                      {t.auth.noZonesMatch}
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pe-1">
-                      {filteredZones.map((zone) => {
-                        const active = draftZone === zone;
-                        return (
-                          <button
-                            key={zone}
-                            type="button"
-                            onClick={() => setDraftZone(zone)}
-                            className={`min-h-[48px] px-4 py-3 rounded-2xl border text-sm font-semibold text-start transition-all cursor-pointer flex items-center justify-between gap-2 active:scale-[0.99] ${
-                              active
-                                ? 'bg-[#111114] text-white border-[#111114] shadow-xs'
-                                : 'bg-[#F5F5F7] text-[#111114] border-transparent hover:border-neutral-300'
-                            }`}
-                          >
-                            <span className="truncate">{zone}</span>
-                            {active && (
-                              <CheckCircle2 className="w-4 h-4 text-[#DF1B33] shrink-0" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <div className="space-y-2.5 pt-2">
-                    <button
-                      type="button"
-                      disabled={!canConfirmRegion || savingRegion}
-                      onClick={() => void handleConfirmRegion(false)}
-                      className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
-                    >
-                      <span>{savingRegion ? t.auth.pleaseWait : t.auth.enterWithRegion}</span>
-                      <ForwardIcon className="w-4 h-4" />
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={!canConfirmRegion || savingRegion}
-                      onClick={() => void handleConfirmRegion(true)}
-                      className="w-full min-h-[44px] rounded-2xl border border-neutral-200 hover:border-[#111114] text-[#111114] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
-                    >
-                      <MapPin className="w-4 h-4 text-[#DF1B33]" />
-                      <span>{t.auth.continueToMap}</span>
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-
-              {/* STAGE 4: Optional Delivery Map Pin */}
-              {stage === 'location' && (
-                <motion.div
-                  key="stage-location"
-                  initial={{ opacity: 0, x: slideOffset }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -slideOffset }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="space-y-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-[#DF1B33] text-xs font-bold">
-                        <MapPin className="w-4 h-4" />
+                {/* STAGE 4: Optional Delivery Map Pin */}
+                {stage === 'location' && (
+                  <motion.div
+                    key="stage-location"
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                        <MapPin className="w-3.5 h-3.5" />
                         <span>
                           {draftCountry.flag}{' '}
                           {isRtl ? draftCountry.nameAr : draftCountry.nameEn}
                           {draftZone ? ` · ${draftZone}` : ''}
                         </span>
                       </div>
-                      <h2 className="font-display font-extrabold text-xl text-[#111114]">
-                        {t.auth.stepLocation}
-                      </h2>
+
+                      <div className="flex items-center gap-1.5">
+                        {['Home', 'Work', 'Other'].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setAddrLabel(preset)}
+                            className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                              addrLabel === preset
+                                ? 'bg-[var(--brand-ink)] text-white'
+                                : 'bg-[var(--brand-input-bg)] text-neutral-700'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      {['Home', 'Work', 'Other'].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setAddrLabel(preset)}
-                          className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
-                            addrLabel === preset
-                              ? 'bg-[#111114] text-white'
-                              : 'bg-[#F5F5F7] text-neutral-700'
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
+                    <LocationMapPicker
+                      country={draftCountry}
+                      initialCity={draftZone}
+                      onChange={setPickedLocation}
+                      quotaExceeded={quotaExceeded}
+                    />
+
+                    <div className="space-y-2.5 pt-2">
+                      <button
+                        type="button"
+                        disabled={savingLocation || (pickedLocation ? !pickedLocation.withinZone : false)}
+                        onClick={() => void handleFinishLocation()}
+                        className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {savingLocation ? t.auth.pleaseWait : t.auth.saveLocationFinish}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate('home', { replace: true })}
+                        className="w-full min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer flex items-center justify-center gap-1.5"
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>{t.auth.skipLocation}</span>
+                      </button>
                     </div>
-                  </div>
-
-                  <LocationMapPicker
-                    country={draftCountry}
-                    initialCity={draftZone}
-                    onChange={setPickedLocation}
-                    quotaExceeded={quotaExceeded}
-                  />
-
-                  <div className="space-y-2.5 pt-2">
-                    <button
-                      type="button"
-                      disabled={savingLocation || (pickedLocation ? !pickedLocation.withinZone : false)}
-                      onClick={() => void handleFinishLocation()}
-                      className="w-full h-12 rounded-2xl bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
-                    >
-                      {savingLocation ? t.auth.pleaseWait : t.auth.saveLocationFinish}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => navigate('home', { replace: true })}
-                      className="w-full min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer flex items-center justify-center gap-1.5"
-                    >
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>{t.auth.skipLocation}</span>
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
       </div>

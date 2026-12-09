@@ -9,10 +9,10 @@ export interface ProductThemePalette {
 
 const CARD_PALETTES: ProductThemePalette[] = [
   {
-    bg: '#DF1B33',
-    bgGradient: 'linear-gradient(155deg, #F02840 0%, #C81228 100%)',
-    accent: '#DF1B33',
-    ring: 'rgba(223, 27, 51, 0.30)',
+    bg: '#FEB401',
+    bgGradient: 'linear-gradient(155deg, #FFC633 0%, #E5A100 100%)',
+    accent: '#D99400',
+    ring: 'rgba(254, 180, 1, 0.35)',
   },
   {
     bg: '#F59E0B',
@@ -53,7 +53,7 @@ export function getProductCardTheme(
 ): ProductThemePalette {
   if (colorOverrideHex) {
     const hex = colorOverrideHex.toLowerCase();
-    if (hex === '#df1b33' || hex === '#e01624') return CARD_PALETTES[0];
+    if (hex === '#feb401' || hex === '#df1b33' || hex === '#e01624') return CARD_PALETTES[0];
     if (hex === '#eab308' || hex === '#f59e0b' || hex === '#d97706') return CARD_PALETTES[1];
     if (hex === '#2563eb' || hex === '#1e6bff') return CARD_PALETTES[2];
     if (hex === '#16a34a' || hex === '#0d9488') return CARD_PALETTES[3];

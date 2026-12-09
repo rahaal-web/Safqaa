@@ -204,7 +204,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
               onClick={() => setStatusFilter(tab.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 statusFilter === tab.id
-                  ? 'bg-[#DF1B33] text-white'
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
                   : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
               }`}
             >
@@ -224,7 +224,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                 ? 'بحث بالمنتج، العميل، أو التعليق...'
                 : 'Search product, customer, or comment...'
             }
-            className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+            className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
           />
         </div>
       </div>
@@ -374,7 +374,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => setDeleteTarget(review)}
-                      className="px-3.5 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{isAr ? 'حذف' : 'Delete'}</span>
@@ -456,7 +456,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-4"
           >
-            <div className="w-11 h-11 rounded-2xl bg-red-50 text-[#DF1B33] flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
               <Trash2 className="w-5 h-5" />
             </div>
             <div className="space-y-1">
@@ -483,7 +483,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                 type="button"
                 disabled={deleting}
                 onClick={() => void handleConfirmDelete()}
-                className="px-6 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="px-6 py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {deleting
                   ? isAr

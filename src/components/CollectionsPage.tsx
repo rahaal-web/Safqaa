@@ -72,11 +72,21 @@ const CategoryBanner: React.FC<{ category: Category; count: number }> = ({
           style={{
             backgroundColor: dark
               ? 'rgba(255,255,255,0.16)'
-              : `${category.accentColor || '#DF1B33'}18`,
+              : !category.accentColor ||
+                category.accentColor.toUpperCase() === '#DF1B33' ||
+                category.accentColor.toUpperCase() === '#FEB401'
+              ? 'var(--brand-primary)'
+              : `${category.accentColor}18`,
           }}
         >
           {renderCategoryIcon(category.iconName, 'w-6 h-6', {
-            color: dark ? '#FFFFFF' : category.accentColor || '#DF1B33',
+            color: dark
+              ? '#FFFFFF'
+              : !category.accentColor ||
+                category.accentColor.toUpperCase() === '#DF1B33' ||
+                category.accentColor.toUpperCase() === '#FEB401'
+              ? 'var(--brand-on-primary)'
+              : category.accentColor,
           })}
         </div>
 
@@ -322,10 +332,10 @@ export const CollectionsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setSelectedSubcategory('All')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
               selectedSubcategory === 'All'
-                ? 'bg-[#DF1B33] text-white'
-                : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
+                ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
+                : 'bg-[#F4F4F6] text-neutral-600 hover:bg-neutral-200'
             }`}
           >
             {t.collections.allSubcategories}
@@ -335,10 +345,10 @@ export const CollectionsPage: React.FC = () => {
               key={sub}
               type="button"
               onClick={() => setSelectedSubcategory(sub)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                 selectedSubcategory === sub
-                  ? 'bg-[#DF1B33] text-white'
-                  : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
+                  : 'bg-[#F4F4F6] text-neutral-600 hover:bg-neutral-200'
               }`}
             >
               {t.categories[sub] || sub}

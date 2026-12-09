@@ -4,12 +4,19 @@ import { Check, LayoutGrid, Sparkles, X } from 'lucide-react';
 import { useHistoryOverlay, useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category } from '../types/store';
+import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
 import { renderCategoryIcon } from '../utils/categoryIcons';
 import { SneakerImage } from './SneakerImage';
 
-const CategoryTileVisual: React.FC<{ cat: Category }> = ({ cat }) => {
+const CategoryTileVisual: React.FC<{ cat: Category; defaultPrimary: string }> = ({
+  cat,
+  defaultPrimary,
+}) => {
   const resolvedIcon = useResolvedAssetUrl(cat.iconUrl);
-  const accent = cat.accentColor || '#DF1B33';
+  const accent =
+    cat.accentColor && cat.accentColor.toUpperCase() !== '#DF1B33'
+      ? cat.accentColor
+      : defaultPrimary;
 
   if (cat.bannerImage) {
     return (
@@ -27,7 +34,7 @@ const CategoryTileVisual: React.FC<{ cat: Category }> = ({ cat }) => {
     return (
       <div
         className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
-        style={{ backgroundColor: `${accent}18` }}
+        style={{ backgroundColor: `${accent}20` }}
       >
         <img src={resolvedIcon} alt={cat.nameEn} className="w-6 h-6 object-contain" />
       </div>
@@ -37,7 +44,7 @@ const CategoryTileVisual: React.FC<{ cat: Category }> = ({ cat }) => {
   return (
     <div
       className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
-      style={{ backgroundColor: `${accent}1A` }}
+      style={{ backgroundColor: `${accent}22` }}
     >
       {renderCategoryIcon(cat.iconName, 'w-5 h-5', { color: accent })}
     </div>
@@ -61,6 +68,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
 
   const currentSelectionId =
     currentPage === 'collections' ? selectedCategory : 'All';
+  const brandPrimary = storeConfig.primaryColor?.trim() || DEFAULT_PRIMARY_COLOR;
 
   const activeProducts = useMemo(
     () => products.filter((p) => p.active && p.status !== 'draft'),
@@ -80,7 +88,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
 
   const titleLabel = isRtl
     ? storeConfig.categoriesBtnLabelAr?.trim() || 'أقسام صفقة'
-    : storeConfig.categoriesBtnLabelEn?.trim() || 'Safqa Categories';
+    : storeConfig.categoriesBtnLabelEn?.trim() || 'Safqah Categories';
 
   return (
     <AnimatePresence>
@@ -107,18 +115,18 @@ export const SafqaCategoriesSheet: React.FC = () => {
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.9 }}
-            className="relative z-10 w-full max-w-lg bg-white rounded-t-[32px] shadow-[0_-20px_60px_rgba(17,17,20,0.22)] flex flex-col max-h-[82dvh] overflow-hidden"
+            className="relative z-10 w-full max-w-lg bg-white rounded-t-[32px] shadow-[0_-20px_60px_rgba(18,18,17,0.22)] flex flex-col max-h-[82dvh] overflow-hidden"
           >
             {/* Drag Handle & Sticky Sheet Header */}
             <div className="px-5 pt-3 pb-3.5 border-b border-neutral-100 shrink-0 bg-white">
               <div className="w-10 h-1.5 rounded-full bg-neutral-200 mx-auto mb-3" />
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-2xl bg-[#DF1B33]/10 text-[#DF1B33] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-2xl bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] flex items-center justify-center shrink-0">
                     <LayoutGrid className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="font-display font-extrabold text-base sm:text-lg text-[#111114] truncate">
+                    <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--brand-ink)] truncate">
                       {titleLabel}
                     </h2>
                     <p className="text-[11px] text-neutral-500">
@@ -133,7 +141,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                   type="button"
                   onClick={() => setCategoriesSheetOpen(false)}
                   aria-label={isRtl ? 'إغلاق' : 'Close'}
-                  className="w-9 h-9 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-neutral-700 flex items-center justify-center shrink-0 cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-[var(--brand-input-bg)] hover:bg-neutral-200 text-neutral-700 flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -148,16 +156,16 @@ export const SafqaCategoriesSheet: React.FC = () => {
                 onClick={() => selectDepartment('All', { navigateTo: 'collections' })}
                 className={`w-full rounded-2xl p-3.5 border-2 transition-all flex items-center justify-between gap-3 cursor-pointer ${
                   currentSelectionId === 'All' && currentPage === 'collections'
-                    ? 'border-[#111114] bg-[#111114] text-white shadow-md'
-                    : 'border-neutral-100 bg-[#F5F5F7] hover:bg-neutral-200/70 text-[#111114]'
+                    ? 'border-[var(--brand-ink)] bg-[var(--brand-ink)] text-white shadow-md'
+                    : 'border-neutral-100 bg-[var(--brand-input-bg)] hover:bg-neutral-200/70 text-[var(--brand-ink)]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                       currentSelectionId === 'All' && currentPage === 'collections'
-                        ? 'bg-white/15 text-white'
-                        : 'bg-white text-[#DF1B33]'
+                        ? 'bg-white/15 text-[var(--brand-primary)]'
+                        : 'bg-white text-[var(--brand-ink)]'
                     }`}
                   >
                     <Sparkles className="w-4 h-4" />
@@ -184,14 +192,14 @@ export const SafqaCategoriesSheet: React.FC = () => {
                   <span
                     className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums ${
                       currentSelectionId === 'All' && currentPage === 'collections'
-                        ? 'bg-[#DF1B33] text-white'
-                        : 'bg-white text-[#111114]'
+                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                        : 'bg-white text-[var(--brand-ink)]'
                     }`}
                   >
                     {activeProducts.length}
                   </span>
                   {currentSelectionId === 'All' && currentPage === 'collections' && (
-                    <Check className="w-4 h-4 text-white" />
+                    <Check className="w-4 h-4 text-[var(--brand-primary)]" />
                   )}
                 </div>
               </button>
@@ -211,14 +219,18 @@ export const SafqaCategoriesSheet: React.FC = () => {
                       currentSelectionId === cat.id ||
                       currentSelectionId === cat.nameEn ||
                       currentSelectionId === cat.nameAr;
-                    const accent = cat.accentColor || '#DF1B33';
+                    const accent =
+                      cat.accentColor && cat.accentColor.toUpperCase() !== '#DF1B33'
+                        ? cat.accentColor
+                        : brandPrimary;
+                    const accentOnText = getContrastTextColor(accent);
 
                     return (
                       <div
                         key={cat.id}
                         style={{
                           borderColor: isSelected ? accent : undefined,
-                          backgroundColor: isSelected ? `${accent}0D` : undefined,
+                          backgroundColor: isSelected ? `${accent}14` : undefined,
                         }}
                         className={`rounded-3xl border-2 p-3 transition-all flex flex-col justify-between gap-2.5 ${
                           isSelected
@@ -232,13 +244,13 @@ export const SafqaCategoriesSheet: React.FC = () => {
                           className="w-full text-start space-y-2.5 cursor-pointer"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <CategoryTileVisual cat={cat} />
+                            <CategoryTileVisual cat={cat} defaultPrimary={brandPrimary} />
 
                             <div className="flex flex-col items-end gap-1 shrink-0">
                               <span
                                 style={{
-                                  backgroundColor: isSelected ? accent : `${accent}16`,
-                                  color: isSelected ? '#FFFFFF' : accent,
+                                  backgroundColor: isSelected ? accent : `${accent}20`,
+                                  color: isSelected ? accentOnText : '#121211',
                                 }}
                                 className="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums inline-flex items-center gap-1"
                               >
@@ -248,10 +260,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                                 </span>
                               </span>
                               {isSelected && (
-                                <span
-                                  style={{ color: accent }}
-                                  className="text-[10px] font-extrabold"
-                                >
+                                <span className="text-[10px] font-extrabold text-[var(--brand-ink)]">
                                   {isRtl ? 'المختار' : 'Active'}
                                 </span>
                               )}
@@ -259,7 +268,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                           </div>
 
                           <div>
-                            <h3 className="font-display font-extrabold text-xs sm:text-sm text-[#111114] leading-snug line-clamp-1">
+                            <h3 className="font-display font-extrabold text-xs sm:text-sm text-[var(--brand-ink)] leading-snug line-clamp-1">
                               {isRtl ? cat.nameAr : cat.nameEn}
                             </h3>
                             <p className="text-[10px] text-neutral-500 mt-0.5 line-clamp-1">

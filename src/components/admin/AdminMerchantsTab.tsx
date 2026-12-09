@@ -446,7 +446,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
           <Clock className="w-3.5 h-3.5" />
           <span>{isAr ? 'طلبات الانضمام' : 'Applications'}</span>
           {pendingAppsCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-[#DF1B33] text-white text-[10px]">
+            <span className="px-1.5 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold">
               {pendingAppsCount}
             </span>
           )}
@@ -456,7 +456,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
           type="button"
           onClick={() => setSubTab('merchants')}
           className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-            subTab === 'merchants' ? 'bg-[#111114] text-white' : 'bg-[#F5F5F7] text-neutral-700'
+            subTab === 'merchants' ? 'bg-[var(--brand-ink)] text-white' : 'bg-[#F5F5F7] text-neutral-700'
           }`}
         >
           <Store className="w-3.5 h-3.5" />
@@ -469,13 +469,13 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
           type="button"
           onClick={() => setSubTab('reviews')}
           className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-            subTab === 'reviews' ? 'bg-[#111114] text-white' : 'bg-[#F5F5F7] text-neutral-700'
+            subTab === 'reviews' ? 'bg-[var(--brand-ink)] text-white' : 'bg-[#F5F5F7] text-neutral-700'
           }`}
         >
           <Package className="w-3.5 h-3.5" />
           <span>{isAr ? 'مراجعة المنتجات والتعديلات' : 'Product Reviews'}</span>
           {reviewQueue.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-[#DF1B33] text-white text-[10px]">
+            <span className="px-1.5 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold">
               {reviewQueue.length}
             </span>
           )}
@@ -507,7 +507,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                             ? 'bg-amber-50 text-amber-700'
                             : app.status === 'approved'
                             ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-red-50 text-[#DF1B33]'
+                            : 'bg-red-50 text-red-700'
                         }`}
                       >
                         {app.status === 'pending'
@@ -551,7 +551,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                           setRejectAppTarget(app);
                           setRejectAppReason('');
                         }}
-                        className="px-4 py-2 rounded-full bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-4 py-2 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <XCircle className="w-3.5 h-3.5" />
                         <span>{isAr ? 'رفض' : 'Reject'}</span>
@@ -574,7 +574,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                 </div>
 
                 {app.rejectionReason && (
-                  <p className="text-xs text-[#DF1B33] font-semibold">
+                  <p className="text-xs text-red-700 font-semibold">
                     {isAr ? 'سبب الرفض: ' : 'Rejection reason: '}
                     {app.rejectionReason}
                   </p>
@@ -625,7 +625,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
               className="flex flex-wrap items-center gap-2.5"
             >
               <span className="text-xs font-bold text-[#111114] inline-flex items-center gap-1.5">
-                <Percent className="w-4 h-4 text-[#DF1B33]" />
+                <Percent className="w-4 h-4 text-[#121211]" />
                 <span>{isAr ? 'نسبة عمولة الموقع من التجار:' : 'Merchant Commission Rate:'}</span>
               </span>
               <div className="flex items-center gap-1.5">
@@ -642,7 +642,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                 <button
                   type="submit"
                   disabled={savingCommission}
-                  className="px-4 py-1.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-4 py-1.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {savingCommission ? '...' : isAr ? 'حفظ' : 'Save'}
                 </button>
@@ -658,7 +658,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                   setPromoteStoreName(`${promotableUsers[0].displayName} Store`);
                 }
               }}
-              className="px-4 py-2 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <UserPlus className="w-4 h-4" />
               <span>{isAr ? 'ترقية مستخدم مسجل إلى تاجر' : 'Promote User to Merchant'}</span>
@@ -725,7 +725,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                               checked ? prev.filter((id) => id !== cat.id) : [...prev, cat.id]
                             )
                           }
-                          className="accent-[#DF1B33]"
+                          className="accent-[#121211]"
                         />
                         <span>{isAr ? cat.nameAr : cat.nameEn}</span>
                       </label>
@@ -738,7 +738,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                 <button
                   type="submit"
                   disabled={promoting}
-                  className="px-5 py-2 rounded-full bg-[#DF1B33] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
                   {promoting ? '...' : isAr ? 'تفعيل التاجر' : 'Activate Merchant'}
                 </button>
@@ -779,7 +779,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                               ? 'bg-emerald-50 text-emerald-700'
                               : m.status === 'suspended'
                               ? 'bg-amber-50 text-amber-700'
-                              : 'bg-red-50 text-[#DF1B33]'
+                              : 'bg-red-50 text-red-700'
                           }`}
                         >
                           {m.status === 'active'
@@ -811,7 +811,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedMerchantId(m.userId)}
-                        className="px-3.5 py-1.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
                       >
                         <span>{isAr ? 'صفحة التاجر والإحصائيات' : 'Stats & Products'}</span>
                         <ViewArrowIcon className="w-3.5 h-3.5" />
@@ -847,7 +847,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                               setSuspendMerchantTarget({ merchant: m, nextStatus: 'revoked' });
                               setSuspendReason('');
                             }}
-                            className="px-3.5 py-1.5 rounded-full bg-red-50 text-[#DF1B33] text-xs font-semibold cursor-pointer"
+                            className="px-3.5 py-1.5 rounded-full bg-red-50 text-red-700 text-xs font-semibold cursor-pointer"
                           >
                             {isAr ? 'إلغاء الصلاحية' : 'Revoke'}
                           </button>
@@ -878,7 +878,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                   </div>
 
                   {m.suspendedReason && m.status !== 'active' && (
-                    <p className="text-xs text-[#DF1B33] font-semibold">
+                    <p className="text-xs text-red-700 font-semibold">
                       {isAr ? 'السبب: ' : 'Reason: '}
                       {m.suspendedReason}
                     </p>
@@ -966,7 +966,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                           setRejectProductTarget(prod);
                           setRejectProductReason('');
                         }}
-                        className="px-4 py-2 rounded-full bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                        className="px-4 py-2 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                       >
                         <XCircle className="w-3.5 h-3.5" />
                         <span>{isAr ? 'رفض مع سبب' : 'Reject'}</span>
@@ -1042,7 +1042,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                           checked ? prev.filter((id) => id !== cat.id) : [...prev, cat.id]
                         )
                       }
-                      className="accent-[#DF1B33]"
+                      className="accent-[#121211]"
                     />
                     <span>{isAr ? cat.nameAr : cat.nameEn}</span>
                   </label>
@@ -1083,7 +1083,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4"
           >
-            <h3 className="font-display font-bold text-lg text-[#DF1B33]">
+            <h3 className="font-display font-bold text-lg text-red-700">
               {isAr ? `رفض طلب ${rejectAppTarget.storeName}` : `Reject ${rejectAppTarget.storeName}`}
             </h3>
             <textarea
@@ -1105,7 +1105,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
               <button
                 type="submit"
                 disabled={processingApp}
-                className="px-5 py-2 rounded-full bg-[#DF1B33] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {processingApp ? '...' : isAr ? 'تأكيد الرفض' : 'Confirm Reject'}
               </button>
@@ -1149,7 +1149,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                           checked ? prev.filter((id) => id !== cat.id) : [...prev, cat.id]
                         )
                       }
-                      className="accent-[#DF1B33]"
+                      className="accent-[#121211]"
                     />
                     <span>{isAr ? cat.nameAr : cat.nameEn}</span>
                   </label>
@@ -1168,7 +1168,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
                 type="button"
                 disabled={savingMerchantStatus || editMerchantCats.length === 0}
                 onClick={() => void handleSaveMerchantCats()}
-                className="px-5 py-2 rounded-full bg-[#DF1B33] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {savingMerchantStatus ? '...' : isAr ? 'حفظ الأقسام' : 'Save Categories'}
               </button>
@@ -1190,7 +1190,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4"
           >
-            <h3 className="font-display font-bold text-lg text-[#DF1B33] flex items-center gap-2">
+            <h3 className="font-display font-bold text-lg text-red-700 flex items-center gap-2">
               <ShieldAlert className="w-5 h-5" />
               <span>
                 {suspendMerchantTarget.nextStatus === 'suspended'
@@ -1226,7 +1226,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
               <button
                 type="submit"
                 disabled={savingMerchantStatus}
-                className="px-5 py-2 rounded-full bg-[#DF1B33] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {savingMerchantStatus ? '...' : isAr ? 'تأكيد الإجراء' : 'Confirm'}
               </button>
@@ -1248,7 +1248,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4"
           >
-            <h3 className="font-display font-bold text-lg text-[#DF1B33]">
+            <h3 className="font-display font-bold text-lg text-red-700">
               {rejectProductTarget.hasPendingEdit
                 ? isAr
                   ? 'رفض التعديل المعلق'
@@ -1276,7 +1276,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
               <button
                 type="submit"
                 disabled={Boolean(processingProdReviewId)}
-                className="px-5 py-2 rounded-full bg-[#DF1B33] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {processingProdReviewId ? '...' : isAr ? 'تأكيد الرفض وإرسال إشعار' : 'Reject & Notify'}
               </button>

@@ -338,7 +338,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
               <button
                 type="button"
                 onClick={() => onSuspendOrRevoke(merchant, 'revoked')}
-                className="px-3.5 py-2 rounded-full bg-red-50 hover:bg-red-100 text-[#DF1B33] text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-2 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer"
               >
                 {isAr ? 'إلغاء الصلاحية' : 'Revoke'}
               </button>
@@ -374,7 +374,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                       ? 'bg-emerald-50 text-emerald-700'
                       : merchant.status === 'suspended'
                       ? 'bg-amber-50 text-amber-700'
-                      : 'bg-red-50 text-[#DF1B33]'
+                      : 'bg-red-50 text-red-700'
                   }`}
                 >
                   {merchant.status === 'active'
@@ -410,7 +410,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
           <div className="bg-[#F5F5F7] rounded-2xl p-3 sm:p-3.5 min-w-[210px]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold text-neutral-600 flex items-center gap-1">
-                <Percent className="w-3.5 h-3.5 text-[#DF1B33]" />
+                <Percent className="w-3.5 h-3.5 text-[#121211]" />
                 <span>{isAr ? 'نسبة عمولة الموقع' : 'Platform Commission'}</span>
               </span>
               {!editingCommission && (
@@ -420,7 +420,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                     setCommissionInput(String(commissionPercent ?? 10));
                     setEditingCommission(true);
                   }}
-                  className="text-[11px] font-bold text-[#DF1B33] hover:underline cursor-pointer"
+                  className="text-[11px] font-bold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                 >
                   {isAr ? 'تعديل' : 'Edit'}
                 </button>
@@ -473,7 +473,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
       <div className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-bold text-[#111114]">
-            <Calendar className="w-4 h-4 text-[#DF1B33]" />
+            <Calendar className="w-4 h-4 text-[#121211]" />
             <span>
               {isAr
                 ? 'فلترة الإحصائيات والمبيعات بالتاريخ (الطلبات المسلمة فقط للمبيعات)'
@@ -535,7 +535,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
             <button
               type="button"
               onClick={() => applyDatePreset('all')}
-              className="text-xs font-bold text-[#DF1B33] hover:underline cursor-pointer"
+              className="text-xs font-bold text-red-700 hover:underline cursor-pointer"
             >
               {isAr ? 'مسح التاريخ' : 'Clear Dates'}
             </button>
@@ -582,9 +582,9 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
             <span className="text-xs font-semibold">
               {isAr ? 'الطلبات الملغية' : 'Cancelled Orders'}
             </span>
-            <XCircle className="w-4 h-4 text-[#DF1B33]" />
+            <XCircle className="w-4 h-4 text-red-600" />
           </div>
-          <p className="font-display font-extrabold text-2xl text-[#DF1B33] tabular-nums">
+          <p className="font-display font-extrabold text-2xl text-red-700 tabular-nums">
             {stats.cancelledOrdersCount}
           </p>
           <p className="text-[11px] text-neutral-500">
@@ -635,9 +635,9 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                 ? `عمولتي (${stats.commissionRate}%)`
                 : `Admin Commission (${stats.commissionRate}%)`}
             </span>
-            <Percent className="w-4 h-4 text-[#DF1B33]" />
+            <Percent className="w-4 h-4 text-[#121211]" />
           </div>
-          <p className="font-display font-extrabold text-xl sm:text-2xl text-[#DF1B33] tabular-nums">
+          <p className="font-display font-extrabold text-xl sm:text-2xl text-[#121211] tabular-nums">
             {formatPrice(stats.adminCommission)}
           </p>
           <p className="text-[11px] text-neutral-500">
@@ -667,7 +667,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
       <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-display font-bold text-base sm:text-lg text-[#111114] flex items-center gap-2">
-            <Award className="w-5 h-5 text-[#DF1B33]" />
+            <Award className="w-5 h-5 text-[var(--brand-primary)]" />
             <span>{isAr ? 'أكثر منتجاته طلباً (تم التوصيل)' : 'Top Ordered Products (Delivered)'}</span>
           </h3>
         </div>
@@ -700,7 +700,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                     {tp.name}
                   </p>
                   <p className="text-[11px] text-neutral-600 tabular-nums flex items-center gap-1.5">
-                    <ShoppingBag className="w-3 h-3 text-[#DF1B33]" />
+                    <ShoppingBag className="w-3 h-3 text-[#121211]" />
                     <span>
                       {isAr
                         ? `${tp.qty} قطعة (${tp.ordersCount} طلب)`
@@ -742,7 +742,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
               placeholder={
                 isAr ? 'ابحث في منتجات التاجر...' : 'Search merchant products...'
               }
-              className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+              className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
             />
           </div>
         </div>
@@ -782,7 +782,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
               onClick={() => setProductStatusFilter(f.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 productStatusFilter === f.id
-                  ? 'bg-[#DF1B33] text-white'
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
                   : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
               }`}
             >
@@ -821,7 +821,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                         {prod.name}
                       </p>
                       {isRejected ? (
-                        <span className="px-2 py-0.5 rounded-full bg-red-50 text-[#DF1B33] text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold">
                           {isAr ? 'مرفوض' : 'Rejected'}
                         </span>
                       ) : isPending ? (
@@ -851,7 +851,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                     </p>
 
                     {prod.rejectionReason && isRejected && (
-                      <p className="text-[11px] text-[#DF1B33] truncate">
+                      <p className="text-[11px] text-red-700 truncate">
                         {isAr ? 'السبب:' : 'Reason:'} {prod.rejectionReason}
                       </p>
                     )}
@@ -870,7 +870,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                           <button
                             type="button"
                             onClick={() => onRejectProduct(prod)}
-                            className="text-[11px] font-bold text-[#DF1B33] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            className="text-[11px] font-bold text-red-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
                             <XCircle className="w-3.5 h-3.5" />
                             <span>{isAr ? 'رفض' : 'Reject'}</span>
@@ -880,7 +880,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                       <button
                         type="button"
                         onClick={() => onDeleteProduct(prod)}
-                        className="text-[11px] font-semibold text-neutral-400 hover:text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-semibold text-neutral-400 hover:text-red-600 inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>{isAr ? 'حذف' : 'Delete'}</span>

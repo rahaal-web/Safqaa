@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Product } from '../types/store';
+import { getContrastTextColor } from '../utils/brandTheme';
 import { getProductCardTheme } from '../utils/sneakerCutout';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerImage } from './SneakerImage';
@@ -169,6 +170,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
         {products.map((product, idx) => {
           const isActive = idx === activeIdx;
           const theme = getProductCardTheme(product, idx);
+          const isLightCard = getContrastTextColor(theme.bg) === '#121211';
           const isWishlisted = wishlistIds.includes(product.id);
 
           const cardBgLayoutId = `${originId}-bg-${product.id}`;
@@ -228,13 +230,17 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                 <div className="min-w-0 text-start">
                   <motion.h3
                     layoutId={cardTitleLayoutId}
-                    className="font-display font-extrabold text-xl sm:text-2xl text-white tracking-tight leading-tight truncate"
+                    className={`font-display font-extrabold text-xl sm:text-2xl tracking-tight leading-tight truncate ${
+                      isLightCard ? 'text-[#121211]' : 'text-white'
+                    }`}
                   >
                     {product.name}
                   </motion.h3>
                   <motion.p
                     layoutId={cardPriceLayoutId}
-                    className="font-display font-bold text-base sm:text-lg text-white/95 mt-0.5 tabular-nums"
+                    className={`font-display font-bold text-base sm:text-lg mt-0.5 tabular-nums ${
+                      isLightCard ? 'text-[#121211]/85' : 'text-white/95'
+                    }`}
                   >
                     {formatPrice(product.price)}
                   </motion.p>
@@ -247,10 +253,22 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                     void toggleWishlist(product.id);
                   }}
                   aria-label="Toggle wishlist"
-                  className="w-9 h-9 rounded-full bg-white/18 flex items-center justify-center text-white hover:bg-white/28 transition-colors shrink-0 cursor-pointer"
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                    isLightCard
+                      ? 'bg-black/10 text-[#121211] hover:bg-black/20'
+                      : 'bg-white/18 text-white hover:bg-white/28'
+                  }`}
                 >
                   <Heart
-                    className={`w-4 h-4 ${isWishlisted ? 'fill-white text-white' : 'text-white'}`}
+                    className={`w-4 h-4 ${
+                      isWishlisted
+                        ? isLightCard
+                          ? 'fill-[#121211] text-[#121211]'
+                          : 'fill-white text-white'
+                        : isLightCard
+                        ? 'text-[#121211]'
+                        : 'text-white'
+                    }`}
                   />
                 </button>
               </div>
@@ -302,7 +320,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
               onClick={() => scrollToIndex(idx)}
               aria-label={`Focus ${p.name}`}
               className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                idx === activeIdx ? 'w-6 bg-[#111114]' : 'w-1.5 bg-neutral-300 hover:bg-neutral-400'
+                idx === activeIdx ? 'w-6 bg-[#121211]' : 'w-1.5 bg-neutral-300 hover:bg-neutral-400'
               }`}
             />
           ))}

@@ -97,9 +97,9 @@ export const OfferDetailsPage: React.FC = () => {
       </div>
 
       {/* Hero Banner Card */}
-      <section className="bg-[#F5F5F7] rounded-3xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+      <section className="bg-[#F4F4F6] rounded-3xl p-6 sm:p-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
         <div className="space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-[#DF1B33] text-white text-xs font-bold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5" />
             <span>
               {offer.discountPercent > 0
@@ -110,7 +110,7 @@ export const OfferDetailsPage: React.FC = () => {
             </span>
           </div>
 
-          <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-[#111114] tracking-tight">
+          <h1 className="font-display font-extrabold text-2xl sm:text-4xl text-[#121211] tracking-tight">
             {offer.title}
           </h1>
           <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
@@ -119,7 +119,7 @@ export const OfferDetailsPage: React.FC = () => {
 
           {(offer.startDate || offer.endDate) && (
             <div className="flex items-center gap-2 text-xs text-neutral-500">
-              <Calendar className="w-4 h-4 text-[#DF1B33]" />
+              <Calendar className="w-4 h-4 text-[#121211]" />
               <span>
                 {t.offer.validPeriod}: {offer.startDate || '—'} → {offer.endDate || '—'}
               </span>
@@ -131,9 +131,9 @@ export const OfferDetailsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="px-5 py-3 rounded-full bg-white border border-neutral-200 hover:border-[#DF1B33] text-sm font-bold text-[#111114] inline-flex items-center gap-2.5 cursor-pointer"
+                className="px-5 py-3 rounded-full bg-white border border-neutral-200 hover:border-[var(--brand-primary)] text-sm font-bold text-[#121211] inline-flex items-center gap-2.5 cursor-pointer"
               >
-                <Tag className="w-4 h-4 text-[#DF1B33]" />
+                <Tag className="w-4 h-4 text-[#121211]" />
                 <span className="font-mono">{offer.code}</span>
                 <Copy className="w-3.5 h-3.5 text-neutral-400" />
               </button>
@@ -142,7 +142,7 @@ export const OfferDetailsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('collections', { category: offer.category || 'All' })}
-              className="px-6 py-3 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-primary)] text-white hover:text-[var(--brand-on-primary)] text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               <span>
                 {t.offer.shopCategory} ({getCategoryLabel(offer.category)})

@@ -38,14 +38,14 @@ const VISUAL_PRESETS: Record<
     ),
   },
   'shoes/basketball': {
-    bg: 'from-[#FEE2E2] via-[#FECACA] to-[#EF4444]/30',
-    accent: '#991B1B',
+    bg: 'from-[#FFF7DC] via-[#FDE68A] to-[#FEB401]/35',
+    accent: '#121211',
     badge: 'COURT PRO',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
         <path d="M14 60C16 42 26 28 38 24L48 18L60 30C68 38 78 42 82 48C84 52 82 60 76 62H18C14 62 12 61 14 60Z" fill="#18181B" />
-        <path d="M16 62H80L78 68H18L16 62Z" fill="#DF1B33" />
-        <path d="M34 32L52 44" stroke="#DF1B33" strokeWidth="3.5" strokeLinecap="round" />
+        <path d="M16 62H80L78 68H18L16 62Z" fill="#FEB401" />
+        <path d="M34 32L52 44" stroke="#FEB401" strokeWidth="3.5" strokeLinecap="round" />
       </svg>
     ),
   },
@@ -191,14 +191,14 @@ const VISUAL_PRESETS: Record<
     ),
   },
   'clothing/hoodie': {
-    bg: 'from-[#EDE9FE] via-[#DDD6FE] to-[#A78BFA]/30',
-    accent: '#5B21B6',
+    bg: 'from-[#F4F4F5] via-[#E4E4E7] to-[#A1A1AA]/30',
+    accent: '#18181B',
     badge: '440GSM COTTON',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
-        <path d="M32 22C36 14 60 14 64 22L78 34L72 50L66 46V78H30V46L24 50L18 34L32 22Z" fill="#1E1B4B" />
-        <path d="M38 22C42 29 54 29 58 22" stroke="#A78BFA" strokeWidth="2.5" strokeLinecap="round" />
-        <rect x="37" y="54" width="22" height="14" rx="4" fill="#312E81" />
+        <path d="M32 22C36 14 60 14 64 22L78 34L72 50L66 46V78H30V46L24 50L18 34L32 22Z" fill="#18181B" />
+        <path d="M38 22C42 29 54 29 58 22" stroke="#FEB401" strokeWidth="2.5" strokeLinecap="round" />
+        <rect x="37" y="54" width="22" height="14" rx="4" fill="#27272A" />
       </svg>
     ),
   },
@@ -216,14 +216,14 @@ const VISUAL_PRESETS: Record<
     ),
   },
   'clothing/activewear': {
-    bg: 'from-[#FEE2E2] via-[#FECACA] to-[#F87171]/30',
-    accent: '#B91C1C',
+    bg: 'from-[#FFF7DC] via-[#FDE68A] to-[#FEB401]/35',
+    accent: '#121211',
     badge: 'AEROKNIT',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
         <path d="M34 18H62L74 34L66 46L60 40V78H36V40L30 46L22 34L34 18Z" fill="#18181B" />
-        <path d="M36 42H60" stroke="#DF1B33" strokeWidth="3" />
-        <path d="M40 24L48 32L56 24" stroke="#DF1B33" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M36 42H60" stroke="#FEB401" strokeWidth="3" />
+        <path d="M40 24L48 32L56 24" stroke="#FEB401" strokeWidth="2.5" strokeLinecap="round" />
       </svg>
     ),
   },
@@ -373,14 +373,14 @@ const VISUAL_PRESETS: Record<
     ),
   },
   'electronics/speaker': {
-    bg: 'from-[#FEE2E2] via-[#FECACA] to-[#DF1B33]/25',
-    accent: '#991B1B',
+    bg: 'from-[#FFF7DC] via-[#FDE68A] to-[#FEB401]/30',
+    accent: '#121211',
     badge: '360 HI-FI SOUND',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
         <rect x="26" y="14" width="44" height="68" rx="14" fill="#18181B" />
         <circle cx="48" cy="36" r="9" fill="#3F3F46" />
-        <circle cx="48" cy="60" r="13" fill="#DF1B33" />
+        <circle cx="48" cy="60" r="13" fill="#FEB401" />
       </svg>
     ),
   },
@@ -529,13 +529,13 @@ const VISUAL_PRESETS: Record<
     ),
   },
   'accessories/bag': {
-    bg: 'from-[#F4F4F5] via-[#E4E4E7] to-[#DF1B33]/20',
+    bg: 'from-[#F4F4F5] via-[#E4E4E7] to-[#FEB401]/25',
     accent: '#18181B',
     badge: 'CORDURA SLING',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-20 h-20">
         <rect x="20" y="30" width="56" height="42" rx="12" fill="#18181B" />
-        <path d="M24 44H72" stroke="#DF1B33" strokeWidth="3" />
+        <path d="M24 44H72" stroke="#FEB401" strokeWidth="3" />
         <rect x="40" y="38" width="16" height="10" rx="3" fill="#3F3F46" />
       </svg>
     ),
@@ -567,7 +567,7 @@ const VISUAL_PRESETS: Record<
   'banner/supermarket': {
     bg: 'from-[#16A34A] via-[#15803D] to-[#064E3B]',
     accent: '#FFFFFF',
-    badge: 'SAFQA FRESH MARKET',
+    badge: 'SAFQAH FRESH MARKET',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-24 h-24 opacity-90">
         <path d="M18 36H78L70 74H26L18 36Z" fill="white" fillOpacity="0.22" stroke="white" strokeWidth="2.5" strokeLinejoin="round" />
@@ -576,9 +576,9 @@ const VISUAL_PRESETS: Record<
     ),
   },
   'banner/clothing': {
-    bg: 'from-[#7C3AED] via-[#5B21B6] to-[#1E1B4B]',
+    bg: 'from-[#3F3F46] via-[#27272A] to-[#121211]',
     accent: '#FFFFFF',
-    badge: 'SAFQA EDITORIAL',
+    badge: 'SAFQAH EDITORIAL',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-24 h-24 opacity-90">
         <path d="M32 22L48 30L64 22L78 36L70 52L64 46V78H32V46L26 52L18 36L32 22Z" fill="white" fillOpacity="0.18" stroke="white" strokeWidth="2.5" />
@@ -588,7 +588,7 @@ const VISUAL_PRESETS: Record<
   'banner/electronics': {
     bg: 'from-[#2563EB] via-[#1D4ED8] to-[#0F172A]',
     accent: '#FFFFFF',
-    badge: 'SAFQA TECH & MOBILES',
+    badge: 'SAFQAH TECH & MOBILES',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-24 h-24 opacity-90">
         <rect x="30" y="14" width="36" height="68" rx="8" fill="white" fillOpacity="0.18" stroke="white" strokeWidth="2.5" />
@@ -599,7 +599,7 @@ const VISUAL_PRESETS: Record<
   'banner/home': {
     bg: 'from-[#D97706] via-[#B45309] to-[#451A03]',
     accent: '#FFFFFF',
-    badge: 'SAFQA HOME STUDIO',
+    badge: 'SAFQAH HOME STUDIO',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-24 h-24 opacity-90">
         <path d="M16 44L48 18L80 44V78H16V44Z" fill="white" fillOpacity="0.18" stroke="white" strokeWidth="2.5" strokeLinejoin="round" />
@@ -609,7 +609,7 @@ const VISUAL_PRESETS: Record<
   'banner/beauty': {
     bg: 'from-[#EC4899] via-[#BE185D] to-[#500724]',
     accent: '#FFFFFF',
-    badge: 'SAFQA BEAUTY LAB',
+    badge: 'SAFQAH BEAUTY LAB',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-24 h-24 opacity-90">
         <rect x="30" y="30" width="36" height="48" rx="10" fill="white" fillOpacity="0.18" stroke="white" strokeWidth="2.5" />
@@ -620,7 +620,7 @@ const VISUAL_PRESETS: Record<
   'banner/accessories': {
     bg: 'from-[#27272A] via-[#18181B] to-[#09090B]',
     accent: '#FFFFFF',
-    badge: 'SAFQA GEAR',
+    badge: 'SAFQAH GEAR',
     icon: (
       <svg viewBox="0 0 96 96" fill="none" className="w-24 h-24 opacity-90">
         <circle cx="48" cy="48" r="22" fill="white" fillOpacity="0.14" stroke="white" strokeWidth="2.5" />
@@ -691,7 +691,7 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
             strokeWidth="2.5"
             strokeLinejoin="round"
           />
-          <path d="M12 34H72" stroke="#DF1B33" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M12 34H72" stroke="#FEB401" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
         <span className="text-xs font-medium text-neutral-500 text-center truncate max-w-full">
           {fallbackLabel || alt}

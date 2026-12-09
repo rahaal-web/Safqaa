@@ -76,7 +76,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           className="w-24 h-24 sm:w-32 sm:h-28 bg-[#F5F5F7] rounded-2xl overflow-hidden shrink-0 relative flex items-center justify-center"
         >
           {discountPct > 0 && (
-            <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[#DF1B33] text-white text-[10px] font-bold">
+            <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
               -{discountPct}%
             </span>
           )}
@@ -100,7 +100,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="flex items-start justify-between gap-2">
             <motion.h3
               layoutId={`${originId}-title-${product.id}`}
-              className="font-display font-bold text-sm sm:text-base text-[#111114] line-clamp-2 group-hover:text-[#DF1B33] transition-colors"
+              className="font-display font-bold text-sm sm:text-base text-[#121211] line-clamp-2 group-hover:underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 transition-colors"
             >
               {product.name}
             </motion.h3>
@@ -116,7 +116,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             >
               <Heart
                 className={`w-4 h-4 transition-colors ${
-                  isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-neutral-600'
+                  isWishlisted ? 'text-[#121211] fill-[var(--brand-primary)]' : 'text-neutral-600'
                 }`}
               />
             </button>
@@ -242,7 +242,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             <Heart
               className={`${dense ? 'w-3.5 h-3.5' : 'w-4 h-4'} transition-colors ${
-                isWishlisted ? 'text-[#DF1B33] fill-[#DF1B33]' : 'text-neutral-700'
+                isWishlisted ? 'text-[#121211] fill-[var(--brand-primary)]' : 'text-neutral-700'
               }`}
             />
           </button>
@@ -281,7 +281,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         } bg-[#F5F5F7] rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center relative`}
       >
         {discountPct > 0 && (
-          <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[#DF1B33] text-white text-[10px] font-bold">
+          <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
             -{discountPct}%
           </span>
         )}

@@ -559,6 +559,7 @@ export interface StoreConfig {
   siteDescriptionAr?: string;
   logoUrl?: string;
   faviconUrl?: string;
+  primaryColor?: string;
   contactEmail?: string;
   contactPhone?: string;
   contactAddress?: string;

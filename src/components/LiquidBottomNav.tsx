@@ -108,8 +108,6 @@ export const LiquidBottomNav: React.FC = () => {
     return () => ro.disconnect();
   }, []);
 
-  const accentColor = '#DF1B33';
-
   const handleToggleSwitcher = () => {
     setSwitchSpinCount((c) => c + 1);
     setCategoriesSheetOpen(!categoriesSheetOpen);
@@ -134,33 +132,29 @@ export const LiquidBottomNav: React.FC = () => {
         className="relative flex flex-col items-center justify-center h-[58px] cursor-pointer focus:outline-none"
       >
         <motion.div
-          animate={{ y: isActive ? -2 : 0, scale: isActive ? 1.1 : 1 }}
+          animate={{ y: isActive ? -2 : 0, scale: isActive ? 1.08 : 1 }}
           transition={{ type: 'spring', stiffness: 420, damping: 22 }}
-          style={{ color: isActive ? accentColor : undefined }}
           className={`relative flex items-center justify-center transition-colors duration-200 ${
-            isActive ? '' : 'text-neutral-400 hover:text-neutral-700'
+            isActive ? 'text-[var(--brand-ink)]' : 'text-neutral-400 hover:text-neutral-700'
           }`}
         >
-          <Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.35 : 1.85} />
+          <Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.4 : 1.85} />
           {tab.id === 'cart' && cartCount > 0 && (
             <motion.span
               key={cartCount}
               initial={{ scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-              style={{ backgroundColor: accentColor }}
-              className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full text-white text-[9px] font-extrabold flex items-center justify-center tabular-nums"
+              className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[9px] font-extrabold flex items-center justify-center tabular-nums shadow-xs"
             >
               {cartCount}
             </motion.span>
           )}
         </motion.div>
         <span
-          style={{
-            backgroundColor: isActive ? accentColor : 'transparent',
-            opacity: isActive ? 1 : 0,
-          }}
-          className="w-4 h-1 rounded-full mt-1 transition-all duration-200"
+          className={`w-5 h-1 rounded-full mt-1 transition-all duration-200 ${
+            isActive ? 'bg-[var(--brand-primary)] opacity-100' : 'bg-transparent opacity-0'
+          }`}
         />
       </motion.button>
     );
@@ -186,7 +180,7 @@ export const LiquidBottomNav: React.FC = () => {
           width={barWidth}
           height={76}
           viewBox={`0 0 ${barWidth} 76`}
-          className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_12px_28px_rgba(17,17,20,0.14)]"
+          className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_12px_28px_rgba(18,18,17,0.14)]"
           aria-hidden="true"
         >
           <path
@@ -207,14 +201,11 @@ export const LiquidBottomNav: React.FC = () => {
             transition={{ type: 'spring', stiffness: 420, damping: 22 }}
             aria-label={isRtl ? 'تبديل الأقسام' : 'Switch Categories'}
             aria-expanded={categoriesSheetOpen}
-            style={{
-              borderColor: categoriesSheetOpen ? accentColor : '#F3F4F6',
-              color: categoriesSheetOpen ? accentColor : '#111114',
-              boxShadow: categoriesSheetOpen
-                ? `0 12px 26px -6px ${accentColor}55`
-                : '0 10px 24px rgba(17,17,20,0.16)',
-            }}
-            className="w-[52px] h-[52px] rounded-full bg-white border-2 flex items-center justify-center cursor-pointer focus:outline-none"
+            className={`w-[52px] h-[52px] rounded-full border-2 flex items-center justify-center cursor-pointer focus:outline-none transition-all ${
+              categoriesSheetOpen
+                ? 'bg-[var(--brand-primary)] border-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-[0_12px_26px_-6px_rgba(254,180,1,0.55)]'
+                : 'bg-white border-neutral-100 text-[var(--brand-ink)] shadow-[0_10px_24px_rgba(18,18,17,0.16)]'
+            }`}
           >
             <motion.div
               animate={{

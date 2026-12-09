@@ -163,7 +163,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
-  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqa';
+  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqah';
 
   if (confirmedOrder) {
     const isAwaitingConfirm = confirmedOrder.status === 'AwaitingConfirmation';
@@ -237,7 +237,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             </div>
             <div className="flex justify-between border-t border-neutral-200 pt-2">
               <span className="font-bold text-[#111114]">{t.checkout.totalPaid}</span>
-              <span className="font-extrabold text-[#DF1B33] tabular-nums">
+              <span className="font-extrabold text-[#121211] tabular-nums">
                 {confirmedOrder.currencySymbol || selectedCountry.currencySymbol}{' '}
                 {confirmedOrder.total}
               </span>
@@ -295,7 +295,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
         <button
           type="button"
           onClick={() => navigate('auth')}
-          className="px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold cursor-pointer"
+          className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer transition-colors"
         >
           {t.nav.signInRegister}
         </button>
@@ -559,7 +559,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           </h1>
 
           {(errorMsg || countryOrdersDisabled || belowMinimum || !withinZone) && (
-            <div className="bg-red-50 border border-red-200 text-[#DF1B33] text-xs sm:text-sm font-medium rounded-2xl px-4 py-3 flex items-start gap-2.5">
+            <div className="bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm font-medium rounded-2xl px-4 py-3 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 {errorMsg ||
@@ -583,7 +583,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                 <button
                   type="button"
                   onClick={() => setEditingAddress(true)}
-                  className="text-xs font-semibold text-[#DF1B33] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer"
                 >
                   {t.checkout.change}
                 </button>
@@ -645,7 +645,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder={t.checkout.fullName}
-                    className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                    className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                   />
                   <input
                     type="tel"
@@ -653,7 +653,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder={t.checkout.phone}
-                    className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                    className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                   />
                 </div>
 
@@ -661,7 +661,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                   <button
                     type="button"
                     onClick={() => setShowMapPicker((v) => !v)}
-                    className="text-xs font-semibold text-[#DF1B33] hover:underline flex items-center gap-1.5 cursor-pointer"
+                    className="text-xs font-semibold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 flex items-center gap-1.5 cursor-pointer"
                   >
                     <MapPin className="w-3.5 h-3.5" />
                     <span>
@@ -698,7 +698,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                       value={street}
                       onChange={(e) => setStreet(e.target.value)}
                       placeholder={t.checkout.street}
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                     />
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       <input
@@ -790,7 +790,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                       onClick={() => setSelectedMethodId(method.id)}
                       className={`rounded-2xl p-4 border transition-all cursor-pointer ${
                         selected
-                          ? 'border-[#DF1B33] bg-white shadow-xs'
+                          ? 'border-[var(--brand-primary)] bg-white shadow-xs'
                           : 'border-neutral-200 bg-white hover:border-neutral-300'
                       }`}
                     >
@@ -801,12 +801,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                             name="paymentMethod"
                             checked={selected}
                             onChange={() => setSelectedMethodId(method.id)}
-                            className="accent-[#DF1B33] w-4 h-4 shrink-0"
+                            className="accent-[#121211] w-4 h-4 shrink-0"
                           />
                           <div
                             className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                               selected
-                                ? 'bg-[#DF1B33]/10 text-[#DF1B33]'
+                                ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
                                 : 'bg-[#F5F5F7] text-neutral-700'
                             }`}
                           >
@@ -889,7 +889,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                                     <button
                                       type="button"
                                       onClick={() => setPaymentReceiptUrl('')}
-                                      className="text-[11px] font-semibold text-[#DF1B33] inline-flex items-center gap-1 cursor-pointer"
+                                      className="text-[11px] font-semibold text-red-600 inline-flex items-center gap-1 cursor-pointer"
                                     >
                                       <Trash2 className="w-3 h-3" />
                                       <span>{isRtl ? 'حذف' : 'Remove'}</span>
@@ -928,8 +928,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                                     </div>
                                   </div>
                                 ) : (
-                                  <label className="w-full p-4 rounded-2xl border-2 border-dashed border-neutral-300 hover:border-[#DF1B33] bg-[#FAFAFB] flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors">
-                                    <Upload className="w-5 h-5 text-[#DF1B33]" />
+                                  <label className="w-full p-4 rounded-2xl border-2 border-dashed border-neutral-300 hover:border-[var(--brand-primary)] bg-[#FAFAFB] flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors">
+                                    <Upload className="w-5 h-5 text-[#121211]" />
                                     <span className="text-xs font-bold text-[#111114]">
                                       {receiptUploadPct !== null
                                         ? `${isRtl ? 'جاري رفع الإيصال' : 'Uploading receipt'} ${receiptUploadPct}%`
@@ -1019,7 +1019,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                 value={promoInput}
                 onChange={(e) => setPromoInput(e.target.value)}
                 placeholder={t.checkout.promoPlaceholder}
-                className={`w-full py-2.5 rounded-full bg-[#F5F5F7] text-xs font-medium uppercase focus:outline-none focus:ring-2 focus:ring-[#DF1B33] ${
+                className={`w-full py-2.5 rounded-full bg-[#F5F5F7] text-xs font-medium uppercase focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] ${
                   isRtl ? 'pr-9 pl-3' : 'pl-9 pr-3'
                 }`}
               />
@@ -1062,7 +1062,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
               <span className="font-display font-bold text-base text-[#111114]">
                 {t.cart.total}
               </span>
-              <span className="font-display font-extrabold text-xl text-[#DF1B33] tabular-nums">
+              <span className="font-display font-extrabold text-xl text-[#121211] tabular-nums">
                 {formatPrice(total)}
               </span>
             </div>
@@ -1090,7 +1090,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
               !withinZone ||
               enabledPaymentMethods.length === 0
                 ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed shadow-none'
-                : 'bg-[#DF1B33] hover:bg-[#C21429] text-white shadow-[#DF1B33]/25'
+                : 'bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white shadow-black/15'
             }`}
           >
             {submitting ? (

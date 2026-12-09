@@ -38,7 +38,7 @@ const ReceiptThumbnail: React.FC<{
       className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-semibold text-[#111114] cursor-pointer"
     >
       <img src={resolved} alt={label} className="w-6 h-6 rounded-md object-cover border border-neutral-200" />
-      <Eye className="w-3.5 h-3.5 text-[#DF1B33]" />
+      <Eye className="w-3.5 h-3.5 text-[#121211]" />
       <span>{label}</span>
     </button>
   );
@@ -139,7 +139,7 @@ export const OrdersPage: React.FC = () => {
           userProfile?.displayName ||
           user.displayName ||
           user.email?.split('@')[0] ||
-          (isRtl ? 'عميل صفقة' : 'Safqa Customer'),
+          (isRtl ? 'عميل صفقة' : 'Safqah Customer'),
         rating: ratingInput,
         comment: cleanComment,
       });
@@ -172,7 +172,7 @@ export const OrdersPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('auth')}
-          className="px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold cursor-pointer"
+          className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer transition-colors"
         >
           {t.nav.signIn}
         </button>
@@ -280,7 +280,7 @@ export const OrdersPage: React.FC = () => {
                         <div key={step} className="space-y-1.5">
                           <div
                             className={`h-1.5 rounded-full transition-colors ${
-                              active ? 'bg-[#DF1B33]' : 'bg-neutral-200'
+                              active ? 'bg-[var(--brand-primary)]' : 'bg-neutral-200'
                             }`}
                           />
                           <span
@@ -339,7 +339,7 @@ export const OrdersPage: React.FC = () => {
                                   layoutOrigin: 'orders',
                                 })
                               }
-                              className="font-semibold text-sm text-[#111114] hover:text-[#DF1B33] truncate block text-start cursor-pointer"
+                              className="font-semibold text-sm text-[#121211] hover:underline truncate block text-start cursor-pointer"
                             >
                               {item.name}
                             </button>
@@ -412,8 +412,8 @@ export const OrdersPage: React.FC = () => {
                             </div>
                             <p className="text-xs text-neutral-700">{existingReview.comment}</p>
                             {existingReview.adminReply && (
-                              <div className="mt-1.5 ps-2.5 border-s-2 border-[#DF1B33] text-[11px] text-neutral-600 flex items-start gap-1.5">
-                                <MessageSquareReply className="w-3.5 h-3.5 text-[#DF1B33] shrink-0 mt-0.5" />
+                              <div className="mt-1.5 ps-2.5 border-s-2 border-[var(--brand-primary)] text-[11px] text-neutral-600 flex items-start gap-1.5">
+                                <MessageSquareReply className="w-3.5 h-3.5 text-[#121211] shrink-0 mt-0.5" />
                                 <div>
                                   <span className="font-bold text-[#111114]">
                                     {isRtl ? 'رد الإدارة: ' : 'Store Reply: '}
@@ -433,7 +433,7 @@ export const OrdersPage: React.FC = () => {
                   <div className="flex items-center gap-3 flex-wrap">
                     <div>
                       <span className="text-xs text-neutral-500">{t.orders.orderTotal} </span>
-                      <span className="font-display font-extrabold text-base text-[#DF1B33] tabular-nums">
+                      <span className="font-display font-extrabold text-base text-[#121211] tabular-nums">
                         {formatOrderAmt(order.total)}
                       </span>
                     </div>
@@ -451,7 +451,7 @@ export const OrdersPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void cancelOrder(order.id)}
-                      className="text-xs font-semibold text-neutral-500 hover:text-[#DF1B33] cursor-pointer"
+                      className="text-xs font-semibold text-neutral-500 hover:text-red-600 cursor-pointer"
                     >
                       {t.orders.cancelOrder}
                     </button>
@@ -587,7 +587,7 @@ export const OrdersPage: React.FC = () => {
                     ? 'شاركنا رأيك في جودة المنتج وتجربة الشراء...'
                     : 'Share your thoughts about quality and delivery...'
                 }
-                className="w-full px-4 py-3 rounded-2xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                className="w-full px-4 py-3 rounded-2xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
               />
             </div>
 
@@ -603,7 +603,7 @@ export const OrdersPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={submittingReview}
-                className="px-6 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="px-6 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
               >
                 {submittingReview
                   ? isRtl
@@ -645,7 +645,7 @@ export const StatusLabel: React.FC<{ status: OrderStatus }> = ({ status }) => {
       icon: <CheckCircle2 className="w-3.5 h-3.5" />,
     },
     Cancelled: {
-      cls: 'text-[#DF1B33] bg-red-50 border-red-200',
+      cls: 'text-red-700 bg-red-50 border-red-200',
       icon: <XCircle className="w-3.5 h-3.5" />,
     },
   };

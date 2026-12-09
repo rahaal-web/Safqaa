@@ -201,7 +201,7 @@ export const AdminPaymentsTab: React.FC = () => {
         <button
           type="button"
           onClick={openAddForm}
-          className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+          className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>{isAr ? 'إضافة طريقة دفع' : 'Add Method'}</span>
@@ -326,7 +326,7 @@ export const AdminPaymentsTab: React.FC = () => {
                   type="checkbox"
                   checked={requiresReceipt}
                   onChange={(e) => setRequiresReceipt(e.target.checked)}
-                  className="accent-[#DF1B33]"
+                  className="accent-[#121211]"
                 />
                 <span>
                   {isAr
@@ -340,7 +340,7 @@ export const AdminPaymentsTab: React.FC = () => {
                 type="checkbox"
                 checked={enabled}
                 onChange={(e) => setEnabled(e.target.checked)}
-                className="accent-[#DF1B33]"
+                className="accent-[#121211]"
               />
               <span>{isAr ? 'تفعيل في صفحة الدفع' : 'Enabled at Checkout'}</span>
             </label>
@@ -349,7 +349,7 @@ export const AdminPaymentsTab: React.FC = () => {
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-full bg-[#DF1B33] text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60"
+            className="px-6 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60"
           >
             {saving
               ? isAr
@@ -403,7 +403,7 @@ export const AdminPaymentsTab: React.FC = () => {
                     )}
                   </div>
                   {m.accountNumber && (
-                    <p dir="ltr" className="text-xs font-mono font-semibold text-[#DF1B33]">
+                    <p dir="ltr" className="text-xs font-mono font-semibold text-[#121211]">
                       {m.accountNumber}
                     </p>
                   )}
@@ -465,7 +465,7 @@ export const AdminPaymentsTab: React.FC = () => {
                         'Payment method removed.'
                       )
                     }
-                    className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-[#DF1B33] cursor-pointer"
+                    className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
                     aria-label="Delete payment method"
                   >
                     <Trash2 className="w-4 h-4" />

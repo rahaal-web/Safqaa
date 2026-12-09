@@ -11,14 +11,14 @@ export const CATEGORY_BACKGROUND_PRESETS: Array<{
     id: 'gradient_soft',
     labelAr: 'ناعم فاتح',
     labelEn: 'Soft Pearl',
-    cssGradient: 'linear-gradient(135deg, #F5F5F7 0%, #FFFFFF 65%, #FCE7EA 100%)',
+    cssGradient: 'linear-gradient(135deg, #F4F4F6 0%, #FFFFFF 65%, #FFF7DC 100%)',
     isDark: false,
   },
   {
     id: 'crimson_pulse',
-    labelAr: 'أحمر صفقة',
-    labelEn: 'Safqa Crimson',
-    cssGradient: 'linear-gradient(135deg, #1E1B24 0%, #6D1020 55%, #DF1B33 100%)',
+    labelAr: 'ذهبي وأسود صفقة',
+    labelEn: 'Safqah Gold & Ink',
+    cssGradient: 'linear-gradient(135deg, #121211 0%, #2B2410 55%, #FEB401 100%)',
     isDark: true,
   },
   {

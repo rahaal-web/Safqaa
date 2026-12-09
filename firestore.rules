@@ -651,7 +651,7 @@ service cloud.firestore {
         'browserTitleEn', 'browserTitleAr',
         'defaultPageTitleEn', 'defaultPageTitleAr',
         'siteDescriptionEn', 'siteDescriptionAr',
-        'logoUrl', 'faviconUrl',
+        'logoUrl', 'faviconUrl', 'primaryColor',
         'contactEmail', 'contactPhone', 'contactAddress',
         'socialLinks', 'homeSections'
       ].toSet().union([
@@ -678,6 +678,7 @@ service cloud.firestore {
         && (!('siteDescriptionAr' in data) || (data.siteDescriptionAr is string && data.siteDescriptionAr.size() <= 320))
         && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 1000))
         && (!('faviconUrl' in data) || (data.faviconUrl is string && data.faviconUrl.size() <= 1000))
+        && (!('primaryColor' in data) || (data.primaryColor is string && data.primaryColor.size() >= 4 && data.primaryColor.size() <= 24))
         && (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 200))
         && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 40))
         && (!('contactAddress' in data) || (data.contactAddress is string && data.contactAddress.size() <= 240))

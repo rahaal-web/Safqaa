@@ -29,6 +29,7 @@ import {
   resolveCategoryFields,
   resolveCategoryForProduct,
 } from '../utils/categoryFields';
+import { getContrastTextColor } from '../utils/brandTheme';
 import { getProductCardTheme } from '../utils/sneakerCutout';
 import { buildWhatsAppUrl, formatProductWhatsAppMessage } from '../utils/whatsapp';
 import { SneakerImage } from './SneakerImage';
@@ -198,6 +199,7 @@ export const ProductDetailsPage: React.FC = () => {
       ? activeColor?.hex
       : undefined
   );
+  const isLightHero = getContrastTextColor(activeTheme.bg) === '#121211';
 
   const handleSelectThumbnail = (thumb: { idx: number; colorIdx: number }) => {
     setSelectedImageIdx(thumb.idx % Math.max(1, product.images.length));
@@ -225,7 +227,7 @@ export const ProductDetailsPage: React.FC = () => {
   };
 
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
-  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqa';
+  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqah';
   const defaultAddr =
     userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
   const addressSummary = defaultAddr
@@ -321,7 +323,7 @@ export const ProductDetailsPage: React.FC = () => {
           userProfile?.displayName ||
           user.displayName ||
           user.email?.split('@')[0] ||
-          (isRtl ? 'عميل صفقة' : 'Safqa Customer'),
+          (isRtl ? 'عميل صفقة' : 'Safqah Customer'),
         rating: reviewRating,
         comment: clean,
       });
@@ -408,7 +410,11 @@ export const ProductDetailsPage: React.FC = () => {
                 onClick={goBack}
                 whileTap={{ scale: 0.88 }}
                 aria-label={t.product.back}
-                className="w-11 h-11 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
+                className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  isLightHero
+                    ? 'bg-black/10 text-[#121211] hover:bg-black/20'
+                    : 'bg-white/20 text-white hover:bg-white/30'
+                }`}
               >
                 <BackIcon className="w-5 h-5" />
               </motion.button>
@@ -419,7 +425,11 @@ export const ProductDetailsPage: React.FC = () => {
                   onClick={() => navigate('cart')}
                   whileTap={{ scale: 0.9 }}
                   aria-label={t.nav.cart}
-                  className="relative w-11 h-11 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
+                  className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    isLightHero
+                      ? 'bg-black/10 text-[#121211] hover:bg-black/20'
+                      : 'bg-white/20 text-white hover:bg-white/30'
+                  }`}
                 >
                   <ShoppingBag className="w-5 h-5" />
                   {cartCount > 0 && (
@@ -428,7 +438,7 @@ export const ProductDetailsPage: React.FC = () => {
                       initial={{ scale: 0.5 }}
                       animate={{ scale: 1 }}
                       transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-                      className="absolute -top-1 -end-1 min-w-[19px] h-[19px] px-1 rounded-full bg-[#111114] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                      className="absolute -top-1 -end-1 min-w-[19px] h-[19px] px-1 rounded-full bg-[#121211] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
                     >
                       {cartCount}
                     </motion.span>
@@ -440,7 +450,11 @@ export const ProductDetailsPage: React.FC = () => {
                   onClick={() => void toggleWishlist(product.id)}
                   whileTap={{ scale: 0.84 }}
                   aria-label="Toggle favorite"
-                  className="w-11 h-11 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
+                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    isLightHero
+                      ? 'bg-black/10 text-[#121211] hover:bg-black/20'
+                      : 'bg-white/20 text-white hover:bg-white/30'
+                  }`}
                 >
                   <motion.div
                     animate={isWishlisted ? { scale: [1, 1.25, 1] } : { scale: 1 }}
@@ -448,7 +462,13 @@ export const ProductDetailsPage: React.FC = () => {
                   >
                     <Heart
                       className={`w-5 h-5 ${
-                        isWishlisted ? 'fill-white text-white' : 'text-white'
+                        isWishlisted
+                          ? isLightHero
+                            ? 'fill-[#121211] text-[#121211]'
+                            : 'fill-white text-white'
+                          : isLightHero
+                          ? 'text-[#121211]'
+                          : 'text-white'
                       }`}
                     />
                   </motion.div>
@@ -586,7 +606,7 @@ export const ProductDetailsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => scrollToReviews(true)}
-                    className="text-xs font-bold text-[#DF1B33] hover:underline cursor-pointer"
+                    className="text-xs font-bold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 hover:opacity-80 cursor-pointer"
                   >
                     {isRtl ? 'أضف تقييمك ←' : 'Write a review →'}
                   </button>
@@ -595,7 +615,7 @@ export const ProductDetailsPage: React.FC = () => {
                 <div className="flex items-baseline gap-3 pt-1">
                   <motion.span
                     layoutId={`${origin}-price-${product.id}`}
-                    style={{ color: activeTheme.accent }}
+                    style={{ color: isLightHero ? '#121211' : activeTheme.accent }}
                     transition={{ type: 'spring', stiffness: 220, damping: 26 }}
                     className="font-display font-extrabold text-2xl tabular-nums"
                   >
@@ -624,7 +644,7 @@ export const ProductDetailsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setExpandedDesc((v) => !v)}
-                        className="inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#111114] hover:text-[#DF1B33] shrink-0 pb-0.5 cursor-pointer"
+                        className="inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#121211] hover:opacity-75 shrink-0 pb-0.5 cursor-pointer"
                       >
                         <span>
                           {expandedDesc
@@ -780,12 +800,12 @@ export const ProductDetailsPage: React.FC = () => {
                 onClick={() => void handleAddToBag()}
                 whileTap={product.stock > 0 ? { scale: 0.97 } : undefined}
                 transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-                className={`w-full h-14 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-lg transition-colors cursor-pointer ${
+                className={`w-full h-14 rounded-full font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-lg transition-colors cursor-pointer ${
                   product.stock <= 0
                     ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed shadow-none'
                     : addedSuccess
                     ? 'bg-emerald-600 text-white shadow-emerald-600/25'
-                    : 'bg-[#111114] hover:bg-[#1F1F25] text-white shadow-black/15'
+                    : 'bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white shadow-black/15'
                 }`}
               >
                 <AnimatePresence mode="wait" initial={false}>
@@ -966,14 +986,14 @@ export const ProductDetailsPage: React.FC = () => {
                     ? 'اكتب تعليقك ورأيك في المنتج...'
                     : 'Share your thoughts and review about this product...'
                 }
-                className="w-full px-4 py-3 rounded-2xl bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#DF1B33]"
+                className="w-full px-4 py-3 rounded-2xl bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
               />
 
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={submittingReview}
-                  className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
                 >
                   {submittingReview
                     ? isRtl
@@ -986,9 +1006,9 @@ export const ProductDetailsPage: React.FC = () => {
               </div>
             </form>
           ) : (
-            <div className="rounded-2xl bg-[#F5F5F7] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border border-neutral-200/70">
+            <div className="rounded-2xl bg-[#F4F4F6] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border border-neutral-200/70">
               <div className="space-y-0.5">
-                <p className="font-display font-bold text-sm text-[#111114]">
+                <p className="font-display font-bold text-sm text-[#121211]">
                   {isRtl ? 'أضف تقييمك للمنتج' : 'Rate & Review This Product'}
                 </p>
                 <p className="text-xs text-neutral-500">
@@ -1000,7 +1020,7 @@ export const ProductDetailsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('auth')}
-                className="px-5 py-2.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold transition-colors cursor-pointer"
               >
                 {isRtl ? 'تسجيل الدخول للتقييم' : 'Sign In to Review'}
               </button>
@@ -1058,7 +1078,7 @@ export const ProductDetailsPage: React.FC = () => {
                   </p>
                   {rev.adminReply && (
                     <div className="rounded-xl bg-white border border-neutral-200/80 p-3 flex items-start gap-2 text-xs">
-                      <MessageSquareReply className="w-4 h-4 text-[#DF1B33] shrink-0 mt-0.5" />
+                      <MessageSquareReply className="w-4 h-4 text-[#121211] shrink-0 mt-0.5" />
                       <div className="space-y-0.5">
                         <span className="font-bold text-[#111114] block">
                           {isRtl ? 'رد الإدارة' : 'Store Reply'}

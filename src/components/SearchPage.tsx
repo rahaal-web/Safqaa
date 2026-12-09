@@ -185,7 +185,7 @@ export const SearchPage: React.FC = () => {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.search.placeholder}
             aria-label={t.nav.search}
-            className="w-full h-12 ps-12 pe-10 rounded-full bg-[#F5F5F7] border border-transparent focus:border-[#DF1B33] focus:bg-white text-sm text-[#111114] placeholder:text-neutral-400 focus:outline-none transition-all"
+            className="w-full h-12 ps-12 pe-10 rounded-full bg-[#F4F4F6] border border-transparent focus:border-[var(--brand-primary)] focus:bg-white text-sm text-[#121211] placeholder:text-neutral-400 focus:outline-none transition-all"
           />
           {searchQuery && (
             <button
@@ -218,10 +218,10 @@ export const SearchPage: React.FC = () => {
           <button
             type="button"
             onClick={() => handleSelectSearchCategory('All')}
-            className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+            className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
               searchCategory === 'All'
-                ? 'bg-[#DF1B33] text-white'
-                : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                : 'bg-[#F4F4F6] text-neutral-700 hover:bg-neutral-200'
             }`}
           >
             {t.categories.All}
@@ -234,10 +234,10 @@ export const SearchPage: React.FC = () => {
                 key={cat.id}
                 type="button"
                 onClick={() => handleSelectSearchCategory(cat.id)}
-                className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#DF1B33] text-white'
-                    : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                    ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                    : 'bg-[#F4F4F6] text-neutral-700 hover:bg-neutral-200'
                 }`}
               >
                 {isRtl ? cat.nameAr : cat.nameEn}
@@ -309,7 +309,7 @@ export const SearchPage: React.FC = () => {
               step={50}
               value={effectiveMaxLimit}
               onChange={(e) => setSearchMaxPrice(Number(e.target.value))}
-              className="w-full accent-[#DF1B33] cursor-pointer"
+              className="w-full accent-[#121211] cursor-pointer"
             />
           </div>
 
@@ -350,7 +350,7 @@ export const SearchPage: React.FC = () => {
           <button
             type="button"
             onClick={resetFilters}
-            className="font-semibold text-[#DF1B33] hover:underline cursor-pointer"
+            className="font-bold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 hover:opacity-80 cursor-pointer"
           >
             {t.search.reset}
           </button>

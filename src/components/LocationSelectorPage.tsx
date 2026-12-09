@@ -119,7 +119,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
           <span>{t.product.back}</span>
         </button>
         <span className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-[#DF1B33]" />
+          <MapPin className="w-3.5 h-3.5 text-[#121211]" />
           <span>{t.nav.deliverTo}</span>
         </span>
       </div>
@@ -127,7 +127,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
       {/* Country Selector */}
       <section className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
         <div className="flex items-center gap-2">
-          <Globe className="w-5 h-5 text-[#DF1B33]" />
+          <Globe className="w-5 h-5 text-[#121211]" />
           <h1 className="font-display font-bold text-lg text-[#111114]">
             {t.auth.chooseCountryTitle}
           </h1>
@@ -146,7 +146,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
                 }}
                 className={`p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-2 ${
                   active
-                    ? 'border-[#DF1B33] bg-red-50/40 shadow-xs'
+                    ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
                     : 'border-neutral-200 bg-[#F5F5F7]/60 hover:bg-[#F5F5F7]'
                 }`}
               >
@@ -162,7 +162,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
                     </p>
                   </div>
                 </div>
-                {active && <CheckCircle2 className="w-4 h-4 text-[#DF1B33] shrink-0" />}
+                {active && <CheckCircle2 className="w-4 h-4 text-[#121211] shrink-0" />}
               </button>
             );
           })}
@@ -188,7 +188,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
                     }`}
                   >
                     <span>{zone}</span>
-                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[#DF1B33]" />}
+                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--brand-primary)]" />}
                   </button>
                 );
               })}
@@ -263,7 +263,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
             type="button"
             disabled={saving || (picked ? !picked.withinZone : false)}
             onClick={() => void handleSave()}
-            className="px-7 py-3 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+            className="px-7 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
           >
             {saving ? t.auth.pleaseWait : t.profile.saveAddress}
           </button>

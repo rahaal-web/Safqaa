@@ -1,0 +1,116 @@
+export const DEFAULT_BRAND_LOGO_URL =
+  '/assets/aistudio/________________________e153c3f1.png';
+
+export const DEFAULT_PRIMARY_COLOR = '#FEB401';
+export const DEFAULT_PRIMARY_HOVER = '#E5A100';
+export const DEFAULT_PRIMARY_SOFT = '#FFF7DC';
+export const BRAND_INK = '#121211';
+export const BRAND_INK_HOVER = '#262624';
+export const BRAND_SURFACE = '#FFFFFF';
+export const BRAND_INPUT_BG = '#F4F4F6';
+
+export interface BrandThemeTokens {
+  primary: string;
+  primaryHover: string;
+  primarySoft: string;
+  onPrimary: string;
+  ink: string;
+  inkHover: string;
+  surface: string;
+  inputBg: string;
+}
+
+export function normalizeHexColor(
+  raw?: string,
+  fallback: string = DEFAULT_PRIMARY_COLOR
+): string {
+  const cleaned = (raw ?? '').trim();
+  if (!cleaned) return fallback;
+  const withHash = cleaned.startsWith('#') ? cleaned : `#${cleaned}`;
+  if (/^#[0-9a-fA-F]{6}$/.test(withHash)) {
+    return withHash.toUpperCase();
+  }
+  if (/^#[0-9a-fA-F]{3}$/.test(withHash)) {
+    const chars = withHash.slice(1).split('');
+    return `#${chars.map((c) => `${c}${c}`).join('')}`.toUpperCase();
+  }
+  return fallback;
+}
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const normalized = normalizeHexColor(hex);
+  return {
+    r: parseInt(normalized.slice(1, 3), 16),
+    g: parseInt(normalized.slice(3, 5), 16),
+    b: parseInt(normalized.slice(5, 7), 16),
+  };
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  return `#${[clamp(r), clamp(g), clamp(b)]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')}`.toUpperCase();
+}
+
+function mixHex(hexA: string, hexB: string, weightB: number): string {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const w = Math.max(0, Math.min(1, weightB));
+  return rgbToHex(
+    a.r * (1 - w) + b.r * w,
+    a.g * (1 - w) + b.g * w,
+    a.b * (1 - w) + b.b * w
+  );
+}
+
+/**
+ * Computes accessible foreground text color (#121211 or #FFFFFF)
+ * on any background color using WCAG relative luminance.
+ */
+export function getContrastTextColor(bgHex: string): string {
+  const { r, g, b } = hexToRgb(bgHex);
+  const toLinear = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const lum = 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+  return lum > 0.42 ? BRAND_INK : '#FFFFFF';
+}
+
+export function computeBrandThemeTokens(rawPrimary?: string): BrandThemeTokens {
+  const primary = normalizeHexColor(rawPrimary, DEFAULT_PRIMARY_COLOR);
+  const onPrimary = getContrastTextColor(primary);
+  const primaryHover =
+    onPrimary === BRAND_INK
+      ? mixHex(primary, '#000000', 0.12)
+      : mixHex(primary, '#FFFFFF', 0.14);
+  const primarySoft = mixHex(primary, '#FFFFFF', 0.88);
+
+  return {
+    primary,
+    primaryHover,
+    primarySoft,
+    onPrimary,
+    ink: BRAND_INK,
+    inkHover: BRAND_INK_HOVER,
+    surface: BRAND_SURFACE,
+    inputBg: BRAND_INPUT_BG,
+  };
+}
+
+export function applyBrandThemeToDocument(rawPrimary?: string): BrandThemeTokens {
+  const tokens = computeBrandThemeTokens(rawPrimary);
+  if (typeof document !== 'undefined') {
+    const root = document.documentElement;
+    root.style.setProperty('--brand-primary', tokens.primary);
+    root.style.setProperty('--brand-primary-hover', tokens.primaryHover);
+    root.style.setProperty('--brand-primary-soft', tokens.primarySoft);
+    root.style.setProperty('--brand-on-primary', tokens.onPrimary);
+    root.style.setProperty('--brand-ink', tokens.ink);
+    root.style.setProperty('--brand-ink-hover', tokens.inkHover);
+    root.style.setProperty('--brand-surface', tokens.surface);
+    root.style.setProperty('--brand-input-bg', tokens.inputBg);
+  }
+  return tokens;
+}

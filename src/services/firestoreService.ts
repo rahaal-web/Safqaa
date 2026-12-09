@@ -167,7 +167,7 @@ function buildCleanProductPayload(
 
   const cleanCategory = clampString(product.category, 60) || 'General';
   const cleanSubtitle =
-    clampString(product.subtitle || cleanCategory, 160) || cleanCategory || 'Safqa';
+    clampString(product.subtitle || cleanCategory, 160) || cleanCategory || 'Safqah';
   const rawPrice = Number(product.price);
   const safePrice = Number.isFinite(rawPrice)
     ? Math.min(1000000, Math.max(0.01, rawPrice))
@@ -219,7 +219,7 @@ function buildCleanProductPayload(
     soldCount: Math.min(10000000, Math.max(0, Math.floor(Number(product.soldCount || 0)))),
     isDemo: Boolean(product.isDemo),
     merchantId: clampString(product.merchantId || 'store', 128) || 'store',
-    merchantName: clampString(product.merchantName || 'Safqa Store', 120) || 'Safqa Store',
+    merchantName: clampString(product.merchantName || 'Safqah Store', 120) || 'Safqah Store',
     merchantActive: product.merchantActive !== false,
     approvalStatus: product.approvalStatus || 'approved',
     ...(product.rejectionReason
@@ -383,21 +383,22 @@ export async function seedInitialCatalog(force = false): Promise<void> {
     freeShippingThreshold: existingConfig?.freeShippingThreshold ?? 1500,
     seeded: true,
     demoSeeded: existingConfig?.demoSeeded ?? true,
-    brandNameEn: existingConfig?.brandNameEn ?? 'Safqa',
+    brandNameEn: existingConfig?.brandNameEn ?? 'Safqah',
     brandNameAr: existingConfig?.brandNameAr ?? 'صفقة',
-    browserTitleEn: existingConfig?.browserTitleEn ?? 'Safqa · Multi-Category Store',
-    browserTitleAr: existingConfig?.browserTitleAr ?? 'صفقة · متجر صفقة الشامل',
+    browserTitleEn: existingConfig?.browserTitleEn ?? 'Safqah · Multi-Category Store',
+    browserTitleAr: existingConfig?.browserTitleAr ?? 'صفقة | Safqah - تسوق كل اللي تحتاجه',
     defaultPageTitleEn: existingConfig?.defaultPageTitleEn ?? 'Shop Smart Deals',
     defaultPageTitleAr: existingConfig?.defaultPageTitleAr ?? 'تسوق أفضل العروض',
     siteDescriptionEn:
       existingConfig?.siteDescriptionEn ??
-      'Safqa (صفقة) — Multi-category shopping across Footwear, Fashion, Electronics, Supermarket & Daily Deals.',
+      'Safqah (صفقة) — Multi-category shopping across Footwear, Fashion, Electronics, Supermarket & Daily Deals.',
     siteDescriptionAr:
       existingConfig?.siteDescriptionAr ??
       'صفقة — متجر شامل للأحذية والملابس والإلكترونيات والسوبر ماركت مع توصيل سريع.',
     logoUrl: existingConfig?.logoUrl ?? '',
     faviconUrl: existingConfig?.faviconUrl ?? '',
-    contactEmail: existingConfig?.contactEmail ?? 'support@safqa.store',
+    primaryColor: existingConfig?.primaryColor ?? '#FEB401',
+    contactEmail: existingConfig?.contactEmail ?? 'support@safqah.store',
     contactPhone: existingConfig?.contactPhone ?? '+20 100 000 0000',
     contactAddress: existingConfig?.contactAddress ?? 'Cairo · Riyadh · Dubai',
     socialLinks: existingConfig?.socialLinks ?? {},
@@ -410,13 +411,13 @@ export async function seedInitialCatalog(force = false): Promise<void> {
             buttonLabelEn:
               sec.buttonLabelEn ||
               existingConfig?.categoriesBtnLabelEn ||
-              'Safqa Categories',
+              'Safqah Categories',
             buttonLabelAr:
               sec.buttonLabelAr ||
               existingConfig?.categoriesBtnLabelAr ||
               'أقسام صفقة',
             buttonColor:
-              sec.buttonColor || existingConfig?.categoriesBtnColor || '#DF1B33',
+              sec.buttonColor || existingConfig?.categoriesBtnColor || '#FEB401',
             buttonStyle:
               sec.buttonStyle || existingConfig?.categoriesBtnStyle || 'accent',
             defaultLanguage:
@@ -506,19 +507,20 @@ async function markDemoSeededAdmin(demoSeeded: boolean): Promise<void> {
     freeShippingThreshold: 1500,
     seeded: true,
     demoSeeded,
-    brandNameEn: 'Safqa',
+    brandNameEn: 'Safqah',
     brandNameAr: 'صفقة',
-    browserTitleEn: 'Safqa - Shop Everything You Need',
-    browserTitleAr: 'صفقة | Safqa - تسوق كل اللي تحتاجه',
+    browserTitleEn: 'Safqah - Shop Everything You Need',
+    browserTitleAr: 'صفقة | Safqah - تسوق كل اللي تحتاجه',
     defaultPageTitleEn: 'Shop Smart Deals',
     defaultPageTitleAr: 'تسوق أفضل العروض',
     siteDescriptionEn:
-      'Safqa (صفقة) — Multi-category shopping across Footwear, Fashion, Electronics, Supermarket & Daily Deals.',
+      'Safqah (صفقة) — Multi-category shopping across Footwear, Fashion, Electronics, Supermarket & Daily Deals.',
     siteDescriptionAr:
       'صفقة — متجر شامل للأحذية والملابس والإلكترونيات والسوبر ماركت مع توصيل سريع.',
     logoUrl: '',
     faviconUrl: '',
-    contactEmail: 'support@safqa.store',
+    primaryColor: '#FEB401',
+    contactEmail: 'support@safqah.store',
     contactPhone: '+20 100 000 0000',
     contactAddress: 'Cairo · Riyadh · Dubai',
     socialLinks: {},
@@ -1167,8 +1169,8 @@ function buildCleanCategoryPayload(cat: Omit<Category, 'createdAt' | 'updatedAt'
   const safeProductType = VALID_BASE_PRODUCT_TYPES.has(cat.productType)
     ? cat.productType
     : 'general';
-  const rawAccent = clampString(cat.accentColor || '#DF1B33', 20);
-  const safeAccent = rawAccent.length >= 4 ? rawAccent : '#DF1B33';
+  const rawAccent = clampString(cat.accentColor || '#FEB401', 20);
+  const safeAccent = rawAccent.length >= 4 ? rawAccent : '#FEB401';
   const rawOpacity = Number(cat.backgroundOpacity ?? 85);
   const safeOpacity = Number.isFinite(rawOpacity)
     ? Math.min(100, Math.max(0, rawOpacity))
@@ -2032,14 +2034,28 @@ export async function seedDemoBannersAdmin(
   const demoBanners = buildDemoBannersForCategories(targetCategories);
   if (demoBanners.length === 0) return 0;
 
+  const existingCreatedAtMap = new Map<string, unknown>();
+  try {
+    const existingSnap = await getDocs(query(collection(db, 'banners'), limit(150)));
+    existingSnap.docs.forEach((d) => {
+      const data = d.data();
+      if (data && data.createdAt) {
+        existingCreatedAtMap.set(d.id, data.createdAt);
+      }
+    });
+  } catch {
+    // Proceed assuming documents do not exist yet
+  }
+
   for (let i = 0; i < demoBanners.length; i += 350) {
     const batch = writeBatch(db);
     for (const banner of demoBanners.slice(i, i + 350)) {
       const { safeId, cleanData } = buildCleanBannerPayload(banner);
+      const existingCreatedAt = existingCreatedAtMap.get(safeId);
       batch.set(doc(db, 'banners', safeId), {
         ...cleanData,
         isDemo: true,
-        createdAt: serverTimestamp(),
+        createdAt: existingCreatedAt || serverTimestamp(),
       });
     }
     try {
@@ -2093,10 +2109,10 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
         ? config.homeSections
         : DEFAULT_HOME_SECTIONS;
     const btnLabelEn =
-      clampString(config.categoriesBtnLabelEn ?? 'Safqa Categories', 60) || 'Safqa Categories';
+      clampString(config.categoriesBtnLabelEn ?? 'Safqah Categories', 60) || 'Safqah Categories';
     const btnLabelAr =
       clampString(config.categoriesBtnLabelAr ?? 'أقسام صفقة', 60) || 'أقسام صفقة';
-    const btnColor = clampString(config.categoriesBtnColor ?? '#DF1B33', 20) || '#DF1B33';
+    const btnColor = clampString(config.categoriesBtnColor ?? '#FEB401', 20) || '#FEB401';
     const btnStyle =
       config.categoriesBtnStyle === 'dark' || config.categoriesBtnStyle === 'soft'
         ? config.categoriesBtnStyle
@@ -2198,16 +2214,17 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       freeShippingThreshold: Number(config.freeShippingThreshold),
       seeded: Boolean(config.seeded),
       demoSeeded: Boolean(config.demoSeeded),
-      brandNameEn: clampString(config.brandNameEn ?? 'Safqa', 60) || 'Safqa',
+      brandNameEn: clampString(config.brandNameEn ?? 'Safqah', 60) || 'Safqah',
       brandNameAr: clampString(config.brandNameAr ?? 'صفقة', 60) || 'صفقة',
-      browserTitleEn: clampString(config.browserTitleEn ?? 'Safqa · Multi-Category Store', 120),
-      browserTitleAr: clampString(config.browserTitleAr ?? 'صفقة · متجر صفقة الشامل', 120),
+      browserTitleEn: clampString(config.browserTitleEn ?? 'Safqah · Multi-Category Store', 120),
+      browserTitleAr: clampString(config.browserTitleAr ?? 'صفقة | Safqah - تسوق كل اللي تحتاجه', 120),
       defaultPageTitleEn: clampString(config.defaultPageTitleEn ?? 'Shop Smart Deals', 120),
       defaultPageTitleAr: clampString(config.defaultPageTitleAr ?? 'تسوق أفضل العروض', 120),
       siteDescriptionEn: clampString(config.siteDescriptionEn ?? '', 320),
       siteDescriptionAr: clampString(config.siteDescriptionAr ?? '', 320),
       logoUrl: clampString(config.logoUrl ?? '', 1000),
       faviconUrl: clampString(config.faviconUrl ?? '', 1000),
+      primaryColor: clampString(config.primaryColor || '#FEB401', 24) || '#FEB401',
       contactEmail: clampString(config.contactEmail ?? '', 200),
       contactPhone: clampString(config.contactPhone ?? '', 40),
       contactAddress: clampString(config.contactAddress ?? '', 240),

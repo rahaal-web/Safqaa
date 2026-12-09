@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { CartToastData, useHistoryOverlay, useStore } from '../context/StoreContext';
+import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { LiquidBottomNav } from './LiquidBottomNav';
@@ -47,6 +48,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     cartCount,
     wishlistIds,
     user,
+    guestMode,
     userProfile,
     isAdmin,
     isActiveMerchant,
@@ -76,20 +78,23 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     );
   }
 
-  const isAuthLocked = !user || needsRegionSelection || currentPage === 'auth';
+  const isAuthLocked =
+    (Boolean(user) && needsRegionSelection) ||
+    (!user && !guestMode) ||
+    currentPage === 'auth';
   if (isAuthLocked) {
     return (
-      <div className="min-h-screen flex flex-col bg-white text-[#111114]">
+      <div className="min-h-screen flex flex-col bg-white text-[var(--brand-ink)]">
         <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
             <BrandLogo size="sm" />
             {storeConfig.allowLanguageSwitch !== false && (
-              <div className="inline-flex items-center p-1 rounded-full bg-[#F5F5F7] border border-neutral-200/70">
+              <div className="inline-flex items-center p-1 rounded-full bg-[var(--brand-input-bg)] border border-neutral-200/70">
                 <button
                   type="button"
                   onClick={() => setLang('en')}
                   className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                    lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600'
+                    lang === 'en' ? 'bg-[var(--brand-ink)] text-white' : 'text-neutral-600'
                   }`}
                 >
                   EN
@@ -98,7 +103,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   type="button"
                   onClick={() => setLang('ar')}
                   className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                    lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600'
+                    lang === 'ar'
+                      ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                      : 'text-neutral-600'
                   }`}
                 >
                   AR
@@ -115,8 +122,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
   const categoriesBtnLabel = isRtl
     ? storeConfig.categoriesBtnLabelAr?.trim() || 'أقسام صفقة'
-    : storeConfig.categoriesBtnLabelEn?.trim() || 'Safqa Categories';
-  const categoriesBtnColor = storeConfig.categoriesBtnColor?.trim() || '#DF1B33';
+    : storeConfig.categoriesBtnLabelEn?.trim() || 'Safqah Categories';
+  const rawCategoriesBtnColor = storeConfig.categoriesBtnColor?.trim();
+  const categoriesBtnColor =
+    rawCategoriesBtnColor && rawCategoriesBtnColor.toUpperCase() !== '#DF1B33'
+      ? rawCategoriesBtnColor
+      : storeConfig.primaryColor?.trim() || DEFAULT_PRIMARY_COLOR;
+  const categoriesBtnOnColor = getContrastTextColor(categoriesBtnColor);
 
   const pageTitles: Record<string, string> = {
     collections: categoriesBtnLabel,
@@ -139,10 +151,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const activeBrand = isRtl
     ? storeConfig.brandNameAr || 'صفقة'
-    : storeConfig.brandNameEn || 'Safqa';
+    : storeConfig.brandNameEn || 'Safqah';
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111114] relative">
+    <div className="min-h-screen flex flex-col bg-white text-[var(--brand-ink)] relative">
 
       {/* Desktop Header */}
       <header className="hidden md:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
@@ -152,8 +164,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate('home')}
-              className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#DF1B33] rounded-md"
-              aria-label="Safqa · صفقة Home"
+              className="whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] rounded-md"
+              aria-label="Safqah · صفقة Home"
             >
               <BrandLogo size="sm" />
             </button>
@@ -161,10 +173,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate('location')}
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200/70 text-xs font-semibold text-[#111114] transition-colors cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-input-bg)] hover:bg-neutral-200/70 text-xs font-semibold text-[var(--brand-ink)] transition-colors cursor-pointer"
               title={t.nav.selectLocation}
             >
-              <MapPin className="w-3.5 h-3.5 text-[#DF1B33]" />
+              <MapPin className="w-3.5 h-3.5 text-[var(--brand-ink)]" />
               <span>{selectedCountry.flag}</span>
               <span className="max-w-[180px] truncate">
                 {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
@@ -180,8 +192,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               onClick={() => navigate('home')}
               className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                 currentPage === 'home'
-                  ? 'text-[#111114] border-[#DF1B33] font-semibold'
-                  : 'border-transparent hover:text-[#111114]'
+                  ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
+                  : 'border-transparent hover:text-[var(--brand-ink)]'
               }`}
             >
               {t.nav.home}
@@ -192,8 +204,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               onClick={() => navigate('search')}
               className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                 currentPage === 'search'
-                  ? 'text-[#111114] border-[#DF1B33] font-semibold'
-                  : 'border-transparent hover:text-[#111114]'
+                  ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
+                  : 'border-transparent hover:text-[var(--brand-ink)]'
               }`}
             >
               {t.nav.search}
@@ -203,8 +215,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               onClick={() => navigate('orders')}
               className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                 currentPage === 'orders'
-                  ? 'text-[#111114] border-[#DF1B33] font-semibold'
-                  : 'border-transparent hover:text-[#111114]'
+                  ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
+                  : 'border-transparent hover:text-[var(--brand-ink)]'
               }`}
             >
               {t.nav.orders}
@@ -215,13 +227,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 onClick={() => navigate('merchant')}
                 className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors inline-flex items-center gap-1.5 ${
                   currentPage === 'merchant'
-                    ? 'text-[#DF1B33] border-[#DF1B33] font-semibold'
-                    : 'border-transparent text-neutral-700 hover:text-[#DF1B33]'
+                    ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
+                    : 'border-transparent text-neutral-700 hover:text-[var(--brand-ink)]'
                 }`}
               >
                 <span>{t.profile.merchantDashboard}</span>
                 {unreadNotificationsCount > 0 && (
-                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold inline-flex items-center justify-center tabular-nums">
                     {unreadNotificationsCount}
                   </span>
                 )}
@@ -232,8 +244,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 onClick={() => navigate('sell')}
                 className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                   currentPage === 'sell'
-                    ? 'text-[#DF1B33] border-[#DF1B33] font-semibold'
-                    : 'border-transparent text-neutral-700 hover:text-[#DF1B33]'
+                    ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
+                    : 'border-transparent text-neutral-700 hover:text-[var(--brand-ink)]'
                 }`}
               >
                 {t.profile.sellOnSafqa}
@@ -245,8 +257,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 onClick={() => navigate('admin')}
                 className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                   currentPage === 'admin'
-                    ? 'text-[#DF1B33] border-[#DF1B33] font-semibold'
-                    : 'border-transparent text-neutral-700 hover:text-[#DF1B33]'
+                    ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
+                    : 'border-transparent text-neutral-700 hover:text-[var(--brand-ink)]'
                 }`}
               >
                 {t.nav.admin}
@@ -261,7 +273,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 type="button"
                 onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
                 aria-label="Switch Language"
-                className="px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-full bg-[var(--brand-input-bg)] hover:bg-neutral-200 text-xs font-bold text-[var(--brand-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {lang === 'en' ? 'AR' : 'EN'}
               </button>
@@ -270,23 +282,23 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate('wishlist')}
-              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[#F5F5F7] transition-colors cursor-pointer"
+              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer"
               aria-label={t.nav.wishlist}
             >
               <Heart
                 className={`w-5 h-5 ${
-                  currentPage === 'wishlist' ? 'text-[#DF1B33] fill-[#DF1B33]' : ''
+                  currentPage === 'wishlist' ? 'text-[var(--brand-ink)] fill-[var(--brand-primary)]' : ''
                 }`}
               />
               {wishlistIds.length > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#DF1B33]" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--brand-primary)]" />
               )}
             </button>
 
             <button
               type="button"
               onClick={() => navigate('cart')}
-              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[#F5F5F7] transition-colors cursor-pointer"
+              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer"
               aria-label={t.nav.cart}
             >
               <ShoppingBag className="w-5 h-5" />
@@ -296,7 +308,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   initial={{ scale: 0.55 }}
                   animate={{ scale: 1 }}
                   transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-                  className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                  className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold flex items-center justify-center tabular-nums"
                 >
                   {cartCount}
                 </motion.span>
@@ -306,7 +318,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate(user ? 'profile' : 'auth')}
-              className="px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-semibold hover:bg-neutral-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2"
+              className="px-4 py-2 rounded-full bg-[var(--brand-ink)] text-white text-xs font-bold hover:bg-[var(--brand-ink-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2"
             >
               <User className="w-3.5 h-3.5" />
               <span>
@@ -396,7 +408,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     initial={{ scale: 0.55 }}
                     animate={{ scale: 1 }}
                     transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
+                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold flex items-center justify-center tabular-nums"
                   >
                     {cartCount}
                   </motion.span>
@@ -434,10 +446,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   setDrawerOpen(false);
                   navigate('location');
                 }}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[#F5F5F7] text-xs font-semibold text-[#111114] flex items-center justify-between cursor-pointer"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[var(--brand-input-bg)] text-xs font-semibold text-[var(--brand-ink)] flex items-center justify-between cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[#DF1B33]" />
+                  <MapPin className="w-4 h-4 text-[var(--brand-ink)]" />
                   <span>{t.nav.deliverTo}</span>
                 </span>
                 <span className="truncate max-w-[140px]">
@@ -453,14 +465,18 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   setDrawerOpen(false);
                   setCategoriesSheetOpen(true);
                 }}
-                style={{ backgroundColor: categoriesBtnColor }}
-                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-white shadow-sm cursor-pointer"
+                style={{ backgroundColor: categoriesBtnColor, color: categoriesBtnOnColor }}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-full text-sm font-bold shadow-sm cursor-pointer"
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <LayoutGrid className="w-4 h-4 shrink-0" />
                   <span className="truncate">{categoriesBtnLabel}</span>
                 </span>
-                <span className="text-[11px] bg-white/20 px-2 py-0.5 rounded-full tabular-nums">
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full tabular-nums ${
+                    categoriesBtnOnColor === '#121211' ? 'bg-black/15' : 'bg-white/20'
+                  }`}
+                >
                   {activeCategories.length}
                 </span>
               </button>
@@ -483,10 +499,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                         setDrawerOpen(false);
                         navigate(item.page);
                       }}
-                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-medium transition-colors cursor-pointer ${
+                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition-colors cursor-pointer ${
                         currentPage === item.page
-                          ? 'bg-[#DF1B33] text-white'
-                          : 'text-neutral-700 hover:bg-[#F5F5F7]'
+                          ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                          : 'text-neutral-700 hover:bg-[var(--brand-input-bg)]'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -504,16 +520,16 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     }}
                     className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
                       currentPage === 'merchant'
-                        ? 'bg-[#111114] text-white'
-                        : 'text-[#111114] bg-[#F5F5F7] hover:bg-neutral-200'
+                        ? 'bg-[var(--brand-ink)] text-white'
+                        : 'text-[var(--brand-ink)] bg-[var(--brand-input-bg)] hover:bg-neutral-200'
                     }`}
                   >
                     <span className="flex items-center gap-3">
-                      <Store className="w-4 h-4 text-[#DF1B33]" />
+                      <Store className="w-4 h-4" />
                       <span>{t.profile.merchantDashboard}</span>
                     </span>
                     {unreadNotificationsCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#DF1B33] text-white text-[10px] font-bold tabular-nums">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold tabular-nums">
                         {unreadNotificationsCount}
                       </span>
                     )}
@@ -527,11 +543,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     }}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
                       currentPage === 'sell'
-                        ? 'bg-[#111114] text-white'
-                        : 'text-[#111114] bg-[#F5F5F7] hover:bg-neutral-200'
+                        ? 'bg-[var(--brand-ink)] text-white'
+                        : 'text-[var(--brand-ink)] bg-[var(--brand-input-bg)] hover:bg-neutral-200'
                     }`}
                   >
-                    <Store className="w-4 h-4 text-[#DF1B33]" />
+                    <Store className="w-4 h-4" />
                     <span>{t.profile.sellOnSafqa}</span>
                   </button>
                 )}
@@ -543,10 +559,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                       setDrawerOpen(false);
                       navigate('admin');
                     }}
-                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition-colors cursor-pointer ${
                       currentPage === 'admin'
-                        ? 'bg-[#111114] text-white'
-                        : 'text-[#DF1B33] bg-red-50 hover:bg-red-100'
+                        ? 'bg-[var(--brand-ink)] text-white'
+                        : 'text-[var(--brand-ink)] bg-[var(--brand-primary-soft)] hover:bg-[var(--brand-primary)]/30'
                     }`}
                   >
                     <ShieldCheck className="w-4 h-4" />
@@ -557,12 +573,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
               {/* Mobile Language Switch */}
               {storeConfig.allowLanguageSwitch !== false && (
-                <div className="grid grid-cols-2 p-1 rounded-full bg-[#F5F5F7]">
+                <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--brand-input-bg)]">
                   <button
                     type="button"
                     onClick={() => setLang('en')}
                     className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
-                      lang === 'en' ? 'bg-[#111114] text-white' : 'text-neutral-600'
+                      lang === 'en' ? 'bg-[var(--brand-ink)] text-white' : 'text-neutral-600'
                     }`}
                   >
                     English
@@ -571,7 +587,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     type="button"
                     onClick={() => setLang('ar')}
                     className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
-                      lang === 'ar' ? 'bg-[#DF1B33] text-white' : 'text-neutral-600'
+                      lang === 'ar'
+                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                        : 'text-neutral-600'
                     }`}
                   >
                     العربية
@@ -661,7 +679,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 href={storeConfig.socialLinks.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-[#DF1B33]"
+                className="hover:text-[var(--brand-ink)]"
               >
                 Instagram
               </a>
@@ -680,7 +698,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     href={waHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-[#DF1B33]"
+                    className="hover:text-[var(--brand-ink)]"
                   >
                     WhatsApp
                   </a>
@@ -772,9 +790,9 @@ const CartToastBanner: React.FC<{
                 type="button"
                 whileTap={{ scale: 0.94 }}
                 onClick={onViewCart}
-                className="px-3.5 py-2 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold whitespace-nowrap transition-colors cursor-pointer"
+                className="px-3.5 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
               >
-                {isRtl ? 'عرض السلة' : 'عرض السلة'}
+                {isRtl ? 'عرض السلة' : 'View Cart'}
               </motion.button>
               <button
                 type="button"
@@ -800,8 +818,8 @@ const ToastBanner: React.FC<{
 
   const styles = {
     success: 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-950/25',
-    error: 'bg-[#DF1B33] text-white border-red-700 shadow-red-950/30',
-    info: 'bg-[#111114] text-white border-neutral-800 shadow-black/25',
+    error: 'bg-red-600 text-white border-red-500 shadow-red-950/30',
+    info: 'bg-[var(--brand-ink)] text-white border-neutral-800 shadow-black/25',
   }[toast.type];
 
   const Icon =

@@ -70,25 +70,25 @@ const IDENTITY_PALETTES: Array<{
   textColor: string;
 }> = [
   {
-    id: 'safqa-yellow',
+    id: 'safqah-yellow',
     labelAr: 'أصفر صفقة + أسود',
-    labelEn: 'Safqa Yellow + Black',
-    bgColor: '#FACC15',
-    textColor: '#111114',
+    labelEn: 'Safqah Yellow + Black',
+    bgColor: '#FEB401',
+    textColor: '#121211',
   },
   {
-    id: 'safqa-black',
+    id: 'safqah-black',
     labelAr: 'أسود + أبيض',
     labelEn: 'Black + White',
-    bgColor: '#111114',
+    bgColor: '#121211',
     textColor: '#FFFFFF',
   },
   {
-    id: 'safqa-white',
+    id: 'safqah-white',
     labelAr: 'أبيض + أسود',
     labelEn: 'White + Black',
     bgColor: '#FFFFFF',
-    textColor: '#111114',
+    textColor: '#121211',
   },
 ];
 
@@ -105,8 +105,8 @@ function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
     subtitleEn: '',
     ctaAr: 'تسوق الآن',
     ctaEn: 'Shop Now',
-    bgColor: '#FACC15',
-    textColor: '#111114',
+    bgColor: '#FEB401',
+    textColor: '#121211',
     destinationType: 'category',
     destinationValue: 'all',
     startDate: '',
@@ -226,8 +226,8 @@ export const AdminBannersTab: React.FC = () => {
         draft.subtitleEn || 'Short catchy offer description appears below headline',
       ctaAr: draft.ctaAr || 'تسوق الآن',
       ctaEn: draft.ctaEn || 'Shop Now',
-      bgColor: draft.bgColor || '#FACC15',
-      textColor: draft.textColor || '#111114',
+      bgColor: draft.bgColor || '#FEB401',
+      textColor: draft.textColor || '#121211',
       destinationType: draft.destinationType,
       destinationValue: draft.destinationValue || 'all',
       startDate: draft.startDate,
@@ -332,8 +332,8 @@ export const AdminBannersTab: React.FC = () => {
       subtitleEn: b.subtitleEn || '',
       ctaAr: b.ctaAr || 'تسوق الآن',
       ctaEn: b.ctaEn || 'Shop Now',
-      bgColor: b.bgColor || '#FACC15',
-      textColor: b.textColor || '#111114',
+      bgColor: b.bgColor || '#FEB401',
+      textColor: b.textColor || '#121211',
       destinationType: b.destinationType || 'category',
       destinationValue: b.destinationValue || 'all',
       startDate: b.startDate || '',
@@ -401,8 +401,8 @@ export const AdminBannersTab: React.FC = () => {
           subtitleEn: draft.subtitleEn.trim(),
           ctaAr: draft.ctaAr.trim() || 'تسوق الآن',
           ctaEn: draft.ctaEn.trim() || 'Shop Now',
-          bgColor: draft.bgColor || '#FACC15',
-          textColor: draft.textColor || '#111114',
+          bgColor: draft.bgColor || '#FEB401',
+          textColor: draft.textColor || '#121211',
           destinationType: draft.destinationType,
           destinationValue:
             draft.destinationValue.trim() ||
@@ -607,7 +607,7 @@ export const AdminBannersTab: React.FC = () => {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display font-extrabold text-base sm:text-lg text-[#111114] flex items-center gap-2">
-                <Layers className="w-5 h-5 text-[#EAB308]" />
+                <Layers className="w-5 h-5 text-[var(--brand-primary)]" />
                 <span>{isAr ? 'إعدادات كاروسيل البانرات' : 'Banner Carousel Settings'}</span>
               </h2>
               <p className="text-xs text-neutral-500 mt-0.5">
@@ -654,7 +654,7 @@ export const AdminBannersTab: React.FC = () => {
               disabled={savingSettings}
               className="px-5 py-2.5 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <Check className="w-4 h-4 text-[#FACC15]" />
+              <Check className="w-4 h-4 text-[var(--brand-primary)]" />
               <span>
                 {savingSettings
                   ? isAr
@@ -669,9 +669,9 @@ export const AdminBannersTab: React.FC = () => {
         </form>
 
         {/* Demo Banners Seeding & Cleanup Card */}
-        <div className="lg:col-span-5 bg-[#111114] text-white rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+        <div className="lg:col-span-5 bg-[var(--brand-ink)] text-white rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FACC15] text-[#111114] text-[11px] font-extrabold">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[11px] font-extrabold">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{isAr ? 'بانرات تجريبية جاهزة' : 'Demo Banners Generator'}</span>
             </div>
@@ -683,7 +683,7 @@ export const AdminBannersTab: React.FC = () => {
             <p className="text-xs text-neutral-300 leading-relaxed">
               {isAr
                 ? `يضيف 3 بانرات تجريبية بألوان الهوية لكل قسم (${categories.length} أقسام حالياً). البانرات التجريبية الحالية: ${demoBannersCount}.`
-                : `Seeds 3 Safqa-styled demo banners for every category (${categories.length} categories). Currently active demo banners: ${demoBannersCount}.`}
+                : `Seeds 3 Safqah-styled demo banners for every category (${categories.length} categories). Currently active demo banners: ${demoBannersCount}.`}
             </p>
           </div>
 
@@ -692,7 +692,7 @@ export const AdminBannersTab: React.FC = () => {
               type="button"
               disabled={seedingDemo}
               onClick={handleSeedDemoBanners}
-              className="flex-1 min-w-[160px] px-4 py-2.5 rounded-full bg-[#FACC15] hover:bg-yellow-300 text-[#111114] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+              className="flex-1 min-w-[160px] px-4 py-2.5 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${seedingDemo ? 'animate-spin' : ''}`} />
               <span>
@@ -710,7 +710,7 @@ export const AdminBannersTab: React.FC = () => {
               type="button"
               disabled={deletingDemo || demoBannersCount === 0}
               onClick={() => setConfirmDeleteDemo(true)}
-              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-[#DF1B33] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
+              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-red-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>{isAr ? 'حذف التجريبي' : 'Delete Demo'}</span>
@@ -729,7 +729,7 @@ export const AdminBannersTab: React.FC = () => {
             <div>
               <h2 className="font-display font-extrabold text-base sm:text-lg text-[#111114] flex items-center gap-2">
                 {editingBannerId ? (
-                  <Edit3 className="w-4 h-4 text-[#DF1B33]" />
+                  <Edit3 className="w-4 h-4 text-[#121211]" />
                 ) : (
                   <Plus className="w-4 h-4 text-[#111114]" />
                 )}
@@ -767,8 +767,8 @@ export const AdminBannersTab: React.FC = () => {
                   {isAr ? RECOMMENDED_BANNER_SIZE_LABEL_AR : RECOMMENDED_BANNER_SIZE_LABEL_EN}
                 </p>
               </div>
-              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold cursor-pointer shrink-0">
-                <Upload className="w-3.5 h-3.5 text-[#FACC15]" />
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold cursor-pointer shrink-0">
+                <Upload className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                 <span>
                   {uploadingImage
                     ? `${uploadProgress}%`
@@ -789,7 +789,7 @@ export const AdminBannersTab: React.FC = () => {
             {uploadingImage && (
               <div className="w-full h-1.5 bg-neutral-200 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#FACC15] transition-all"
+                  className="h-full bg-[var(--brand-primary)] transition-all"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
@@ -1214,9 +1214,9 @@ export const AdminBannersTab: React.FC = () => {
             <button
               type="submit"
               disabled={savingBanner}
-              className="px-6 py-3 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
+              className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
             >
-              <Check className="w-4 h-4 text-[#FACC15]" />
+              <Check className="w-4 h-4 text-[var(--brand-primary)]" />
               <span>
                 {savingBanner
                   ? isAr
@@ -1298,7 +1298,7 @@ export const AdminBannersTab: React.FC = () => {
           <div className="text-[11px] text-neutral-500 flex flex-wrap items-center justify-between gap-2 pt-1">
             <span>
               {isAr ? 'الحالة:' : 'Status:'}{' '}
-              <strong className={draft.active ? 'text-emerald-600' : 'text-[#DF1B33]'}>
+              <strong className={draft.active ? 'text-emerald-600' : 'text-red-700'}>
                 {draft.active
                   ? isAr
                     ? 'نشط ويظهر للعملاء'
@@ -1397,7 +1397,7 @@ export const AdminBannersTab: React.FC = () => {
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div
                       className="w-3 h-12 rounded-full shrink-0 border border-neutral-200"
-                      style={{ backgroundColor: b.bgColor || '#FACC15' }}
+                      style={{ backgroundColor: b.bgColor || '#FEB401' }}
                     />
                     <BannerRowThumbnail
                       imageUrl={b.imageUrl}
@@ -1405,10 +1405,10 @@ export const AdminBannersTab: React.FC = () => {
                     />
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full bg-[#111114] text-white text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#121211] text-white text-[10px] font-bold">
                           #{b.sortOrder ?? idx + 1}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#FACC15]/35 text-[#111114] text-[10px] font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--brand-primary)]/25 text-[#121211] text-[10px] font-bold">
                           {catLabel}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-semibold">
@@ -1490,7 +1490,7 @@ export const AdminBannersTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(b)}
-                      className="w-8 h-8 rounded-xl bg-red-50 hover:bg-[#DF1B33] text-[#DF1B33] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-600 text-red-700 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                       aria-label={isAr ? 'حذف البانر' : 'Delete banner'}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1548,7 +1548,7 @@ export const AdminBannersTab: React.FC = () => {
                 type="button"
                 disabled={deletingOne}
                 onClick={handleConfirmDeleteBanner}
-                className="px-5 py-2 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {deletingOne
                   ? isAr
@@ -1608,7 +1608,7 @@ export const AdminBannersTab: React.FC = () => {
                 type="button"
                 disabled={deletingDemo}
                 onClick={handleDeleteDemoBanners}
-                className="px-5 py-2 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 {deletingDemo
                   ? isAr

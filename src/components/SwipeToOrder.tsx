@@ -154,7 +154,7 @@ export const SwipeToOrder: React.FC<SwipeToOrderProps> = ({
         {/* Directional Progress Indicator Fill */}
         {dragDirection !== 'idle' && (
           <div
-            className="absolute inset-y-0 bg-[#DF1B33]/35 transition-none pointer-events-none"
+            className="absolute inset-y-0 bg-[var(--brand-primary)]/30 transition-none pointer-events-none"
             style={
               dragDirection === 'right'
                 ? {
@@ -169,7 +169,7 @@ export const SwipeToOrder: React.FC<SwipeToOrderProps> = ({
           />
         )}
 
-        {/* Confirmed Full Emerald/Red Fill */}
+        {/* Confirmed Full Emerald Fill */}
         {confirmed && (
           <div className="absolute inset-0 bg-emerald-600 transition-colors pointer-events-none" />
         )}
@@ -177,28 +177,28 @@ export const SwipeToOrder: React.FC<SwipeToOrderProps> = ({
         {/* Left Side Chevrons & Label */}
         <div
           className={`absolute left-4 flex items-center gap-1 text-xs font-semibold transition-opacity pointer-events-none ${
-            isDragging || submitting || confirmed ? 'opacity-30' : 'opacity-75'
+            isDragging || submitting || confirmed ? 'opacity-30' : 'opacity-80'
           }`}
         >
-          <ChevronLeft className="w-4 h-4 text-[#DF1B33] animate-pulse" />
+          <ChevronLeft className="w-4 h-4 text-[var(--brand-primary)] animate-pulse" />
           <ChevronLeft className="w-4 h-4 -ml-2.5 text-white/70" />
         </div>
 
         {/* Right Side Chevrons */}
         <div
           className={`absolute right-4 flex items-center gap-1 text-xs font-semibold transition-opacity pointer-events-none ${
-            isDragging || submitting || confirmed ? 'opacity-30' : 'opacity-75'
+            isDragging || submitting || confirmed ? 'opacity-30' : 'opacity-80'
           }`}
         >
           <ChevronRight className="w-4 h-4 text-white/70" />
-          <ChevronRight className="w-4 h-4 -ml-2.5 text-[#DF1B33] animate-pulse" />
+          <ChevronRight className="w-4 h-4 -ml-2.5 text-[var(--brand-primary)] animate-pulse" />
         </div>
 
         {/* Center Background Status Prompt */}
         <div className="pointer-events-none flex items-center justify-center px-14 text-center z-0">
           {submitting ? (
             <span className="text-xs sm:text-sm font-bold flex items-center gap-2 text-white">
-              <Loader2 className="w-4 h-4 animate-spin text-[#DF1B33]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--brand-primary)]" />
               <span>{confirmingLabel}</span>
             </span>
           ) : confirmed ? (
@@ -207,7 +207,7 @@ export const SwipeToOrder: React.FC<SwipeToOrderProps> = ({
               <span>{confirmedLabel}</span>
             </span>
           ) : (
-            <span className="text-xs sm:text-sm font-bold text-white/85 truncate">
+            <span className="text-xs sm:text-sm font-bold text-white/90 truncate">
               {progress > 0.08 ? `${Math.round(progress * 100)}% · ${label}` : label}
             </span>
           )}
@@ -230,7 +230,7 @@ export const SwipeToOrder: React.FC<SwipeToOrderProps> = ({
             className={`relative z-10 w-12 h-12 rounded-full flex items-center justify-center shadow-lg cursor-grab active:cursor-grabbing ${
               progress > 0.6
                 ? 'bg-emerald-500 text-white scale-105'
-                : 'bg-[#DF1B33] text-white hover:bg-[#c5162b]'
+                : 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] hover:bg-[var(--brand-primary-hover)]'
             }`}
             aria-hidden="true"
           >
@@ -247,7 +247,7 @@ export const SwipeToOrder: React.FC<SwipeToOrderProps> = ({
       <div className="space-y-1">
         <div className="h-1 w-full rounded-full bg-neutral-100 overflow-hidden">
           <div
-            className="h-full bg-[#DF1B33] transition-all duration-75"
+            className="h-full bg-[var(--brand-primary)] transition-all duration-75"
             style={{ width: `${confirmed ? 100 : Math.round(progress * 100)}%` }}
           />
         </div>

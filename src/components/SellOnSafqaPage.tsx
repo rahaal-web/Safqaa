@@ -59,19 +59,19 @@ export const SellOnSafqaPage: React.FC = () => {
   if (!user) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <Store className="w-12 h-12 text-[#DF1B33] mx-auto" />
+        <Store className="w-12 h-12 text-[#121211] mx-auto" />
         <h1 className="font-display font-bold text-2xl text-[#111114]">
           {t.profile.sellOnSafqa}
         </h1>
         <p className="text-sm text-neutral-500">
           {isRtl
             ? 'يرجى تسجيل الدخول أولاً للتقديم كتاجر على صفقة.'
-            : 'Please sign in first to apply as a merchant on Safqa.'}
+            : 'Please sign in first to apply as a merchant on Safqah.'}
         </p>
         <button
           type="button"
           onClick={() => navigate('auth')}
-          className="px-6 py-3 rounded-full bg-[#DF1B33] text-white text-sm font-semibold cursor-pointer"
+          className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer transition-colors"
         >
           {t.nav.signInRegister}
         </button>
@@ -160,11 +160,11 @@ export const SellOnSafqaPage: React.FC = () => {
       {/* Hero Header */}
       <div className="rounded-3xl bg-[#111114] text-white p-6 sm:p-8 space-y-2">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-white/90">
-          <Store className="w-3.5 h-3.5 text-[#DF1B33]" />
+          <Store className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
           <span>{t.profile.sellOnSafqa}</span>
         </div>
         <h1 className="font-display font-extrabold text-2xl sm:text-3xl">
-          {isRtl ? 'افتح متجرك وبِع على صفقة' : 'Open Your Store & Sell on Safqa'}
+          {isRtl ? 'افتح متجرك وبِع على صفقة' : 'Open Your Store & Sell on Safqah'}
         </h1>
         <p className="text-xs sm:text-sm text-white/75 leading-relaxed">
           {isRtl
@@ -205,7 +205,7 @@ export const SellOnSafqaPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('merchant')}
-            className="w-full py-3.5 rounded-full bg-[#111114] hover:bg-[#DF1B33] text-white text-sm font-bold transition-colors cursor-pointer"
+            className="w-full py-3.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold transition-colors cursor-pointer"
           >
             {isRtl ? 'الدخول إلى لوحة التاجر' : 'Open Merchant Dashboard'}
           </button>
@@ -217,9 +217,9 @@ export const SellOnSafqaPage: React.FC = () => {
         (merchantAccount.status === 'suspended' || merchantAccount.status === 'revoked') && (
           <div className="bg-red-50 border border-red-200 rounded-3xl p-6 space-y-3">
             <div className="flex items-start gap-3">
-              <ShieldAlert className="w-6 h-6 text-[#DF1B33] shrink-0 mt-0.5" />
+              <ShieldAlert className="w-6 h-6 text-red-700 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <h2 className="font-display font-bold text-lg text-[#DF1B33]">
+                <h2 className="font-display font-bold text-lg text-red-700">
                   {merchantAccount.status === 'suspended'
                     ? isRtl
                       ? 'تم إيقاف حساب التاجر مؤقتاً'
@@ -234,7 +234,7 @@ export const SellOnSafqaPage: React.FC = () => {
                     : 'Your products are currently hidden from customers. Please contact store administration.'}
                 </p>
                 {merchantAccount.suspendedReason && (
-                  <p className="text-xs font-semibold text-[#DF1B33] bg-white rounded-xl p-3 border border-red-100 mt-2">
+                  <p className="text-xs font-semibold text-red-700 bg-white rounded-xl p-3 border border-red-100 mt-2">
                     {isRtl ? 'السبب: ' : 'Reason: '}
                     {merchantAccount.suspendedReason}
                   </p>
@@ -311,7 +311,7 @@ export const SellOnSafqaPage: React.FC = () => {
         <div className="space-y-4">
           {merchantApplication?.status === 'rejected' && (
             <div className="bg-red-50 border border-red-200 rounded-3xl p-5 space-y-2">
-              <div className="flex items-center gap-2 text-[#DF1B33] font-bold text-sm">
+              <div className="flex items-center gap-2 text-red-700 font-bold text-sm">
                 <XCircle className="w-5 h-5 shrink-0" />
                 <span>
                   {isRtl ? 'تم رفض الطلب السابق — يمكنك التعديل وإعادة الإرسال' : 'Previous Application Rejected — Edit & Resubmit'}
@@ -319,7 +319,7 @@ export const SellOnSafqaPage: React.FC = () => {
               </div>
               {merchantApplication.rejectionReason && (
                 <div className="bg-white rounded-2xl p-3 text-xs font-semibold text-neutral-800 border border-red-100 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-[#DF1B33] shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                   <span>
                     {isRtl ? 'سبب الرفض: ' : 'Reason: '}
                     {merchantApplication.rejectionReason}
@@ -425,7 +425,7 @@ export const SellOnSafqaPage: React.FC = () => {
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleCategory(cat.id)}
-                        className="accent-[#DF1B33]"
+                        className="accent-[#121211]"
                       />
                       <span className="truncate">{isRtl ? cat.nameAr : cat.nameEn}</span>
                     </label>
@@ -455,7 +455,7 @@ export const SellOnSafqaPage: React.FC = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3.5 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full py-3.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
             >
               {submitting
                 ? t.auth.pleaseWait

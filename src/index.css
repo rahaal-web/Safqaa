@@ -1,20 +1,36 @@
 @import "tailwindcss";
 
+:root {
+  --brand-primary: #FEB401;
+  --brand-primary-hover: #E5A100;
+  --brand-primary-soft: #FFF7DC;
+  --brand-on-primary: #121211;
+  --brand-ink: #121211;
+  --brand-ink-hover: #262624;
+  --brand-surface: #FFFFFF;
+  --brand-input-bg: #F4F4F6;
+}
+
 @theme {
   --font-display: "Outfit", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-jmda-red: #DF1B33;
-  --color-jmda-red-hover: #C21429;
-  --color-jmda-dark: #111114;
-  --color-jmda-surface: #F5F5F7;
+  --color-brand-yellow: var(--brand-primary);
+  --color-brand-yellow-hover: var(--brand-primary-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-input: var(--brand-input-bg);
+  --color-jmda-red: var(--brand-primary);
+  --color-jmda-red-hover: var(--brand-primary-hover);
+  --color-jmda-dark: var(--brand-ink);
+  --color-jmda-surface: var(--brand-input-bg);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #FFFFFF;
-    color: #111114;
+    background-color: var(--brand-surface);
+    color: var(--brand-ink);
     scroll-behavior: smooth;
   }
 
