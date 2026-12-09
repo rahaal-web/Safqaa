@@ -1802,6 +1802,19 @@ export async function deleteCountryAdmin(countryId: string): Promise<void> {
 export async function updateOrderStatusAdmin(orderId: string, status: OrderStatus): Promise<void> {
   const path = `orders/${orderId}`;
   try {
+    let targetUserId = '';
+    let orderNumber = orderId;
+    try {
+      const orderSnap = await getDoc(doc(db, 'orders', orderId));
+      if (orderSnap.exists()) {
+        const orderData = orderSnap.data() as { userId?: string; orderNumber?: string };
+        targetUserId = typeof orderData.userId === 'string' ? orderData.userId : '';
+        orderNumber = orderData.orderNumber || orderId;
+      }
+    } catch {
+      // Non-fatal if pre-read fails
+    }
+
     const batch = writeBatch(db);
     batch.update(doc(db, 'orders', orderId), {
       status,
@@ -1821,6 +1834,31 @@ export async function updateOrderStatusAdmin(orderId: string, status: OrderStatu
       // Ignore if no merchant sub-orders exist
     }
     await batch.commit();
+
+    if (targetUserId && targetUserId !== 'guest') {
+      const statusLabels: Record<OrderStatus, { ar: string; en: string }> = {
+        AwaitingConfirmation: { ar: 'في انتظار التأكيد', en: 'Awaiting Confirmation' },
+        Pending: { ar: 'قيد المراجعة', en: 'Pending review' },
+        Confirmed: { ar: 'تم التأكيد', en: 'Confirmed' },
+        Shipped: { ar: 'تم الشحن', en: 'Shipped' },
+        Delivered: { ar: 'تم التوصيل', en: 'Delivered' },
+        Cancelled: { ar: 'ملغي', en: 'Cancelled' },
+      };
+      const label = statusLabels[status] || { ar: status, en: status };
+      try {
+        await createUserNotificationAdmin({
+          userId: targetUserId,
+          type: 'order_update',
+          titleAr: `تحديث حالة الطلب ${orderNumber}`,
+          titleEn: `Order ${orderNumber} ${label.en}`,
+          messageAr: `أصبحت حالة طلبك (${orderNumber}) الآن: ${label.ar}.`,
+          messageEn: `Your order (${orderNumber}) status is now ${label.en}.`,
+          relatedId: orderId,
+        });
+      } catch {
+        // Non-fatal if notification write is denied
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }

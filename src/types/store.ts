@@ -472,10 +472,48 @@ export interface UserNotification {
     | 'merchant_rejected'
     | 'merchant_suspended'
     | 'order_update'
+    | 'promotion'
+    | 'price_drop'
     | 'info';
   relatedId?: string;
   read: boolean;
   createdAt?: unknown;
+}
+
+export type NotificationCategoryFilter = 'all' | 'orders' | 'promotions' | 'price_drops';
+
+export interface StoreNotificationItem {
+  id: string;
+  titleAr: string;
+  titleEn: string;
+  messageAr: string;
+  messageEn: string;
+  type: UserNotification['type'];
+  relatedId?: string;
+  read: boolean;
+  createdAtMs: number;
+  source: 'firestore' | 'local' | 'offer';
+  imageUrl?: string;
+  badgeText?: string;
+  promoCode?: string;
+  oldPrice?: number;
+  newPrice?: number;
+  actionPage?: AppPage;
+}
+
+export type AlertToastCategory = 'order_update' | 'promotion' | 'price_drop' | 'info';
+
+export interface AlertToastItem {
+  id: string;
+  category: AlertToastCategory;
+  title: string;
+  message: string;
+  image?: string;
+  badgeText?: string;
+  actionLabel?: string;
+  actionPage?: AppPage;
+  actionProductId?: string;
+  actionOfferId?: string;
 }
 
 export interface SupportTicket {

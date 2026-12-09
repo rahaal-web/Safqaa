@@ -38,9 +38,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
     isActiveMerchant,
     merchantAccount,
     merchantApplication,
-    userNotifications,
+    notificationFeed,
     unreadNotificationsCount,
-    markUserNotificationRead,
+    markNotificationItemRead,
+    setNotificationsDrawerOpen,
     activeCountries,
     selectedCountry,
     selectedZone,
@@ -721,26 +722,42 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
       </div>
 
       {/* Recent Notifications */}
-      {userNotifications.length > 0 && (
+      {notificationFeed.length > 0 && (
         <div className="bg-white rounded-3xl border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] p-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="font-display font-bold text-sm text-[#111114] flex items-center gap-2">
               <Bell className="w-4 h-4 text-[#121211]" />
-              <span>{isRtl ? 'الإشعارات' : 'Notifications'}</span>
+              <span>{t.notifications.title}</span>
             </h2>
-            {unreadNotificationsCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold tabular-nums">
-                {unreadNotificationsCount} {isRtl ? 'جديد' : 'new'}
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {unreadNotificationsCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold tabular-nums">
+                  {unreadNotificationsCount} {isRtl ? 'جديد' : 'new'}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setNotificationsDrawerOpen(true)}
+                className="text-xs font-bold text-[#111114] hover:underline cursor-pointer"
+              >
+                {t.home.viewAll}
+              </button>
+            </div>
           </div>
           <div className="space-y-2 max-h-64 overflow-y-auto">
-            {userNotifications.slice(0, 6).map((n) => (
+            {notificationFeed.slice(0, 6).map((n) => (
               <button
                 key={n.id}
                 type="button"
                 onClick={() => {
-                  if (!n.read) void markUserNotificationRead(n.id);
+                  if (!n.read) void markNotificationItemRead(n);
+                  if (n.type === 'order_update') {
+                    navigate('orders');
+                  } else if (n.type === 'promotion' && n.relatedId) {
+                    navigate('offer', { offerId: n.relatedId });
+                  } else if (n.type === 'price_drop' && n.relatedId) {
+                    navigate('product', { productId: n.relatedId, layoutOrigin: 'profile' });
+                  }
                 }}
                 className={`w-full text-start p-3 rounded-2xl border transition-colors cursor-pointer ${
                   n.read

@@ -19,6 +19,14 @@ import {
   User,
 } from 'firebase/auth';
 import {
+  collection,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  where,
+} from 'firebase/firestore';
+import {
   collectMissingDemoProducts,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
@@ -29,7 +37,7 @@ import {
   LAUNCH_OFFERS,
   LAUNCH_PRODUCTS,
 } from '../data/catalogSeed';
-import { auth, googleProvider, isBootstrappedAdminEmail } from '../lib/firebase';
+import { auth, db, googleProvider, isBootstrappedAdminEmail } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
   cancelPendingOrder,
@@ -78,6 +86,7 @@ import {
 import {
   Address,
   AdminPermissionKey,
+  AlertToastItem,
   AppLanguage,
   AppPage,
   Banner,
@@ -96,6 +105,7 @@ import {
   ProfileSubView,
   SneakerCategory,
   StoreConfig,
+  StoreNotificationItem,
   UserNotification,
   UserProfile,
 } from '../types/store';
@@ -211,9 +221,17 @@ interface StoreContextValue {
   merchantApplication: MerchantApplication | null;
   isActiveMerchant: boolean;
   userNotifications: UserNotification[];
+  notificationFeed: StoreNotificationItem[];
   unreadNotificationsCount: number;
+  notificationsDrawerOpen: boolean;
+  setNotificationsDrawerOpen: (open: boolean) => void;
+  notificationsEnabled: boolean;
+  toggleNotificationsEnabled: () => Promise<void>;
   refreshMerchantState: () => Promise<void>;
   markUserNotificationRead: (notifId: string) => Promise<void>;
+  markNotificationItemRead: (item: StoreNotificationItem) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+  dismissNotificationItem: (item: StoreNotificationItem) => Promise<void>;
   authLoading: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
@@ -318,6 +336,11 @@ interface StoreContextValue {
   dismissToast: () => void;
   cartToast: CartToastData | null;
   dismissCartToast: () => void;
+  alertToasts: AlertToastItem[];
+  pushAlertToast: (item: Omit<AlertToastItem, 'id'> & { id?: string }) => void;
+  dismissAlertToast: (id: string) => void;
+  storefrontEntered: boolean;
+  setStorefrontEntered: (entered: boolean) => void;
 }
 
 const GUEST_CART_KEY = 'jmda_guest_cart_v1';
@@ -328,6 +351,96 @@ const ZONE_STORAGE_KEY = 'safqa_zone_v1';
 const PENDING_PHONE_KEY = 'safqa_pending_phone_v1';
 const DISPLAY_MODE_KEY = 'safqa_display_mode_v1';
 const GUEST_MODE_KEY = 'safqah_guest_mode_v1';
+const LOCAL_ALERTS_KEY = 'safqa_local_alerts_v1';
+const READ_LOCAL_ALERTS_KEY = 'safqa_read_alert_ids_v1';
+const DISMISSED_ALERTS_KEY = 'safqa_dismissed_alert_ids_v1';
+const WISHLIST_PRICE_WATCH_KEY = 'safqa_wishlist_price_watch_v1';
+const ALERTED_PRICE_DROPS_KEY = 'safqa_alerted_price_drops_v1';
+const TOASTED_PROMO_IDS_KEY = 'safqa_toasted_promo_ids_v1';
+const SEEN_ORDER_STATUSES_KEY = 'safqa_seen_order_statuses_v1';
+const OFFER_FIRST_SEEN_KEY = 'safqa_offer_first_seen_v1';
+const GUEST_NOTIFS_ENABLED_KEY = 'safqa_guest_notifs_enabled_v1';
+
+function readStorageJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorageJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function toEpochMs(raw: unknown, fallback = 0): number {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string') {
+    const parsed = Date.parse(raw);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  if (raw && typeof raw === 'object') {
+    const maybeTs = raw as { toMillis?: () => number; seconds?: number };
+    if (typeof maybeTs.toMillis === 'function') {
+      try {
+        return maybeTs.toMillis();
+      } catch {
+        // ignore
+      }
+    }
+    if (typeof maybeTs.seconds === 'number') {
+      return maybeTs.seconds * 1000;
+    }
+  }
+  return fallback;
+}
+
+function computeEffectiveProductPrice(
+  product: Product,
+  activeOffers: Offer[]
+): { price: number; offer?: Offer } {
+  let best = Number(product.price || 0);
+  let matchedOffer: Offer | undefined;
+  for (const offer of activeOffers) {
+    if (!offer.active) continue;
+    const targetsProduct =
+      offer.productId === product.id ||
+      (Array.isArray(offer.productIds) && offer.productIds.includes(product.id));
+    if (!targetsProduct) continue;
+    let candidate = best;
+    if (offer.specialPrice && offer.specialPrice > 0) {
+      candidate = Math.min(candidate, Number(offer.specialPrice));
+    } else if (offer.discountPercent > 0) {
+      candidate = Math.min(
+        candidate,
+        Math.round(Number(product.price || 0) * (1 - offer.discountPercent / 100))
+      );
+    }
+    if (candidate < best) {
+      best = candidate;
+      matchedOffer = offer;
+    }
+  }
+  return { price: Math.max(1, best), offer: matchedOffer };
+}
+
+function getOrderStatusCopy(status: OrderStatus): { ar: string; en: string } {
+  const map: Record<OrderStatus, { ar: string; en: string }> = {
+    AwaitingConfirmation: { ar: 'في انتظار التأكيد', en: 'Awaiting Confirmation' },
+    Pending: { ar: 'قيد المراجعة', en: 'Pending review' },
+    Confirmed: { ar: 'تم التأكيد', en: 'Confirmed' },
+    Shipped: { ar: 'تم الشحن', en: 'Shipped' },
+    Delivered: { ar: 'تم التوصيل', en: 'Delivered' },
+    Cancelled: { ar: 'ملغي', en: 'Cancelled' },
+  };
+  return map[status] || { ar: status, en: status };
+}
 
 const VALID_PAGES: AppPage[] = [
   'splash',
@@ -669,6 +782,45 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [cartToast, setCartToast] = useState<CartToastData | null>(null);
   const [layoutOrigin, setLayoutOrigin] = useState<string>('carousel');
 
+  // Notification drawer, unified feed, and stacked toast alerts
+  const [storefrontEntered, setStorefrontEntered] = useState<boolean>(false);
+  const [notificationsDrawerOpen, setNotificationsDrawerOpen] = useState<boolean>(false);
+  const [guestNotificationsEnabled, setGuestNotificationsEnabled] = useState<boolean>(() =>
+    readStorageJson<boolean>(GUEST_NOTIFS_ENABLED_KEY, true)
+  );
+  const [localAlerts, setLocalAlerts] = useState<StoreNotificationItem[]>(() =>
+    readStorageJson<StoreNotificationItem[]>(LOCAL_ALERTS_KEY, [])
+  );
+  const [readLocalIds, setReadLocalIds] = useState<string[]>(() =>
+    readStorageJson<string[]>(READ_LOCAL_ALERTS_KEY, [])
+  );
+  const [dismissedAlertIds, setDismissedAlertIds] = useState<string[]>(() =>
+    readStorageJson<string[]>(DISMISSED_ALERTS_KEY, [])
+  );
+  const [alertToasts, setAlertToasts] = useState<AlertToastItem[]>([]);
+
+  const notificationsEnabled = userProfile?.notificationsEnabled ?? guestNotificationsEnabled;
+  const notificationsEnabledRef = useRef<boolean>(notificationsEnabled);
+  notificationsEnabledRef.current = notificationsEnabled;
+
+  const wishlistPriceWatchRef = useRef<Record<string, number>>(
+    readStorageJson<Record<string, number>>(WISHLIST_PRICE_WATCH_KEY, {})
+  );
+  const alertedPriceDropsRef = useRef<Record<string, number>>(
+    readStorageJson<Record<string, number>>(ALERTED_PRICE_DROPS_KEY, {})
+  );
+  const toastedPromoIdsRef = useRef<string[]>(
+    readStorageJson<string[]>(TOASTED_PROMO_IDS_KEY, [])
+  );
+  const seenOrderStatusesRef = useRef<Record<string, OrderStatus>>(
+    readStorageJson<Record<string, OrderStatus>>(SEEN_ORDER_STATUSES_KEY, {})
+  );
+  const offerFirstSeenRef = useRef<Record<string, number>>(
+    readStorageJson<Record<string, number>>(OFFER_FIRST_SEEN_KEY, {})
+  );
+  const wishlistJustAddedRef = useRef<Set<string>>(new Set());
+  const knownFirestoreNotifIdsRef = useRef<Set<string>>(new Set());
+
   const showToast = useCallback(
     (text: string, type: 'success' | 'error' | 'info' = 'success') => {
       setToast({ id: Date.now(), type, text });
@@ -678,6 +830,32 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const dismissToast = useCallback(() => setToast(null), []);
   const dismissCartToast = useCallback(() => setCartToast(null), []);
+
+  const pushAlertToast = useCallback(
+    (item: Omit<AlertToastItem, 'id'> & { id?: string }) => {
+      if (!notificationsEnabledRef.current) return;
+      const id =
+        item.id || `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setAlertToasts((prev) => {
+        const deduped = prev.filter((tItem) => tItem.id !== id);
+        return [...deduped, { ...item, id }].slice(-3);
+      });
+    },
+    []
+  );
+
+  const dismissAlertToast = useCallback((id: string) => {
+    setAlertToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const appendLocalAlert = useCallback((alert: StoreNotificationItem) => {
+    setLocalAlerts((prev) => {
+      if (prev.some((existing) => existing.id === alert.id)) return prev;
+      const next = [alert, ...prev].slice(0, 40);
+      writeStorageJson(LOCAL_ALERTS_KEY, next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -1775,6 +1953,91 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     await markNotificationRead(uid, notifId);
   }, []);
 
+  // Real-time Firestore listener for user notifications
+  useEffect(() => {
+    if (!authReady || !user || !isAccountVerified(user)) {
+      knownFirestoreNotifIdsRef.current.clear();
+      return;
+    }
+
+    let initialLoaded = false;
+    const q = query(
+      collection(db, 'users', user.uid, 'notifications'),
+      where('userId', '==', user.uid),
+      orderBy('createdAt', 'desc'),
+      limit(40)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({ ...(d.data() as UserNotification), id: d.id }));
+        setUserNotifications(list);
+
+        if (!initialLoaded) {
+          knownFirestoreNotifIdsRef.current = new Set(list.map((n) => n.id));
+          initialLoaded = true;
+          return;
+        }
+
+        for (const item of list) {
+          if (knownFirestoreNotifIdsRef.current.has(item.id)) continue;
+          knownFirestoreNotifIdsRef.current.add(item.id);
+          if (!item.read) {
+            const category =
+              item.type === 'order_update'
+                ? 'order_update'
+                : item.type === 'promotion'
+                ? 'promotion'
+                : item.type === 'price_drop'
+                ? 'price_drop'
+                : 'info';
+            const actionPage: AppPage =
+              item.type === 'order_update'
+                ? 'orders'
+                : item.type === 'promotion'
+                ? 'offer'
+                : item.type === 'price_drop'
+                ? 'product'
+                : 'profile';
+            const matchedOrder =
+              item.type === 'order_update' && item.relatedId
+                ? orders.find((o) => o.id === item.relatedId)
+                : undefined;
+            if (matchedOrder) {
+              seenOrderStatusesRef.current[matchedOrder.id] = matchedOrder.status;
+              writeStorageJson(SEEN_ORDER_STATUSES_KEY, seenOrderStatusesRef.current);
+            }
+            pushAlertToast({
+              id: `fs-${item.id}`,
+              category,
+              title: isRtl ? item.titleAr : item.titleEn,
+              message: isRtl ? item.messageAr : item.messageEn,
+              image: matchedOrder?.items[0]?.image,
+              badgeText: matchedOrder?.orderNumber,
+              actionLabel:
+                item.type === 'order_update'
+                  ? t.notifications.viewOrder
+                  : item.type === 'promotion'
+                  ? t.notifications.viewOffer
+                  : item.type === 'price_drop'
+                  ? t.notifications.viewItem
+                  : undefined,
+              actionPage,
+              actionProductId: item.type === 'price_drop' ? item.relatedId : undefined,
+              actionOfferId: item.type === 'promotion' ? item.relatedId : undefined,
+            });
+          }
+        }
+      },
+      (err) => {
+        console.warn('Notifications snapshot error:', err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [authReady, isRtl, orders, pushAlertToast, t.notifications.viewItem, t.notifications.viewOffer, t.notifications.viewOrder, user]);
+
   // Auth listener & Firestore user sync
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
@@ -1947,10 +2210,489 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [merchantAccount?.status, user]
   );
 
+  // Unified notification feed: Firestore user notifications + local order/price-drop alerts + active offer promotions
+  const notificationFeed = useMemo<StoreNotificationItem[]>(() => {
+    const dismissedSet = new Set(dismissedAlertIds);
+    const readSet = new Set(readLocalIds);
+    const now = Date.now();
+    let offerSeenDirty = false;
+
+    const firestoreItems: StoreNotificationItem[] = userNotifications
+      .filter((n) => !dismissedSet.has(n.id))
+      .map((n) => {
+        const matchedOrder =
+          n.type === 'order_update' && n.relatedId
+            ? orders.find((o) => o.id === n.relatedId)
+            : undefined;
+        const matchedProduct =
+          n.type === 'price_drop' && n.relatedId
+            ? allProducts.find((p) => p.id === n.relatedId)
+            : undefined;
+        const matchedOffer =
+          n.type === 'promotion' && n.relatedId
+            ? offers.find((o) => o.id === n.relatedId)
+            : undefined;
+        const actionPage: AppPage | undefined =
+          n.type === 'order_update'
+            ? 'orders'
+            : n.type === 'promotion'
+            ? 'offer'
+            : n.type === 'price_drop'
+            ? 'product'
+            : n.type === 'product_approved' ||
+              n.type === 'product_rejected' ||
+              n.type === 'edit_approved' ||
+              n.type === 'edit_rejected' ||
+              n.type === 'merchant_approved' ||
+              n.type === 'merchant_rejected' ||
+              n.type === 'merchant_suspended'
+            ? 'merchant'
+            : 'profile';
+        return {
+          id: n.id,
+          titleAr: n.titleAr,
+          titleEn: n.titleEn,
+          messageAr: n.messageAr,
+          messageEn: n.messageEn,
+          type: n.type,
+          relatedId: n.relatedId,
+          read: Boolean(n.read),
+          createdAtMs: toEpochMs(n.createdAt, now),
+          source: 'firestore' as const,
+          imageUrl:
+            matchedOrder?.items[0]?.image ||
+            matchedProduct?.images[0] ||
+            matchedOffer?.bannerImage,
+          badgeText: matchedOrder?.orderNumber,
+          promoCode: matchedOffer?.code,
+          actionPage,
+        };
+      });
+
+    const localItems: StoreNotificationItem[] = localAlerts
+      .filter((a) => !dismissedSet.has(a.id))
+      .map((a) => ({
+        ...a,
+        read: Boolean(a.read || readSet.has(a.id)),
+      }));
+
+    const activeOffersList = offers.filter((o) => o.active);
+    const promoItems: StoreNotificationItem[] = activeOffersList
+      .filter((o) => !dismissedSet.has(`promo-${o.id}`))
+      .map((offer, idx) => {
+        const promoId = `promo-${offer.id}`;
+        let createdMs = toEpochMs(offer.updatedAt ?? offer.createdAt, 0);
+        if (!createdMs) {
+          if (!offerFirstSeenRef.current[offer.id]) {
+            offerFirstSeenRef.current[offer.id] = now - idx * 15 * 60 * 1000;
+            offerSeenDirty = true;
+          }
+          createdMs = offerFirstSeenRef.current[offer.id];
+        }
+        const linkedProd =
+          allProducts.find((p) => p.id === offer.productId) ||
+          allProducts.find((p) => offer.productIds?.includes(p.id));
+        const badgeText =
+          offer.discountPercent > 0
+            ? `-${offer.discountPercent}%`
+            : offer.specialPrice
+            ? formatPrice(offer.specialPrice)
+            : undefined;
+        return {
+          id: promoId,
+          titleAr: offer.title,
+          titleEn: offer.title,
+          messageAr: offer.subtitle || (offer.code ? `استخدم كود ${offer.code}` : 'عرض نشط الآن في صفقة'),
+          messageEn: offer.subtitle || (offer.code ? `Use code ${offer.code}` : 'Active promotion now on Safqah'),
+          type: 'promotion',
+          relatedId: offer.id,
+          read: readSet.has(promoId),
+          createdAtMs: createdMs,
+          source: 'offer' as const,
+          imageUrl: offer.bannerImage || linkedProd?.images[0],
+          badgeText,
+          promoCode: offer.code,
+          actionPage: 'offer',
+        };
+      });
+
+    if (offerSeenDirty) {
+      writeStorageJson(OFFER_FIRST_SEEN_KEY, offerFirstSeenRef.current);
+    }
+
+    return [...firestoreItems, ...localItems, ...promoItems].sort(
+      (a, b) => b.createdAtMs - a.createdAtMs
+    );
+  }, [allProducts, dismissedAlertIds, formatPrice, localAlerts, offers, orders, readLocalIds, userNotifications]);
+
   const unreadNotificationsCount = useMemo(
-    () => userNotifications.filter((n) => !n.read).length,
-    [userNotifications]
+    () => notificationFeed.filter((n) => !n.read).length,
+    [notificationFeed]
   );
+
+  const markNotificationItemRead = useCallback(
+    async (item: StoreNotificationItem) => {
+      if (item.read) return;
+      if (item.source === 'firestore') {
+        await markUserNotificationRead(item.id);
+        return;
+      }
+      setReadLocalIds((prev) => {
+        if (prev.includes(item.id)) return prev;
+        const next = [...prev, item.id].slice(-120);
+        writeStorageJson(READ_LOCAL_ALERTS_KEY, next);
+        return next;
+      });
+      setLocalAlerts((prev) => {
+        const next = prev.map((a) => (a.id === item.id ? { ...a, read: true } : a));
+        writeStorageJson(LOCAL_ALERTS_KEY, next);
+        return next;
+      });
+    },
+    [markUserNotificationRead]
+  );
+
+  const markAllNotificationsRead = useCallback(async () => {
+    const unreadFirestore = userNotifications.filter((n) => !n.read);
+    const uid = auth.currentUser?.uid;
+    if (uid && unreadFirestore.length > 0) {
+      setUserNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      await Promise.all(unreadFirestore.map((n) => markNotificationRead(uid, n.id)));
+    }
+    const allLocalAndOfferIds = notificationFeed
+      .filter((n) => n.source !== 'firestore')
+      .map((n) => n.id);
+    if (allLocalAndOfferIds.length > 0) {
+      setReadLocalIds((prev) => {
+        const next = Array.from(new Set([...prev, ...allLocalAndOfferIds])).slice(-150);
+        writeStorageJson(READ_LOCAL_ALERTS_KEY, next);
+        return next;
+      });
+      setLocalAlerts((prev) => {
+        const next = prev.map((a) => ({ ...a, read: true }));
+        writeStorageJson(LOCAL_ALERTS_KEY, next);
+        return next;
+      });
+    }
+  }, [notificationFeed, userNotifications]);
+
+  const dismissNotificationItem = useCallback(
+    async (item: StoreNotificationItem) => {
+      setDismissedAlertIds((prev) => {
+        if (prev.includes(item.id)) return prev;
+        const next = [...prev, item.id].slice(-150);
+        writeStorageJson(DISMISSED_ALERTS_KEY, next);
+        return next;
+      });
+      if (item.source === 'firestore' && !item.read) {
+        await markUserNotificationRead(item.id);
+      }
+    },
+    [markUserNotificationRead]
+  );
+
+  // Detect order status updates across refreshes
+  useEffect(() => {
+    if (orders.length === 0) return;
+    let changed = false;
+    const nextSeen = { ...seenOrderStatusesRef.current };
+
+    for (const order of orders) {
+      const prevStatus = nextSeen[order.id];
+      if (!prevStatus) {
+        nextSeen[order.id] = order.status;
+        changed = true;
+        continue;
+      }
+      if (prevStatus !== order.status) {
+        nextSeen[order.id] = order.status;
+        changed = true;
+
+        const hasRecentFirestoreNotif = userNotifications.some(
+          (n) =>
+            n.type === 'order_update' &&
+            n.relatedId === order.id &&
+            !n.read
+        );
+        if (!hasRecentFirestoreNotif) {
+          const statusCopy = getOrderStatusCopy(order.status);
+          const alertId = `ord-${order.id}-${order.status}`;
+          const titleAr = `تحديث حالة الطلب ${order.orderNumber}`;
+          const titleEn = `Order ${order.orderNumber} ${statusCopy.en}`;
+          const messageAr = `أصبحت حالة طلبك (${order.orderNumber}) الآن: ${statusCopy.ar}.`;
+          const messageEn = `Your order (${order.orderNumber}) status is now ${statusCopy.en}.`;
+
+          appendLocalAlert({
+            id: alertId,
+            titleAr,
+            titleEn,
+            messageAr,
+            messageEn,
+            type: 'order_update',
+            relatedId: order.id,
+            read: false,
+            createdAtMs: Date.now(),
+            source: 'local',
+            imageUrl: order.items[0]?.image,
+            badgeText: order.orderNumber,
+            actionPage: 'orders',
+          });
+
+          if (storefrontEntered && currentPage !== 'splash') {
+            pushAlertToast({
+              id: alertId,
+              category: 'order_update',
+              title: isRtl ? titleAr : titleEn,
+              message: isRtl ? messageAr : messageEn,
+              image: order.items[0]?.image,
+              badgeText: order.orderNumber,
+              actionLabel: t.notifications.viewOrder,
+              actionPage: 'orders',
+            });
+          }
+        }
+      }
+    }
+
+    if (changed) {
+      seenOrderStatusesRef.current = nextSeen;
+      writeStorageJson(SEEN_ORDER_STATUSES_KEY, nextSeen);
+    }
+  }, [
+    appendLocalAlert,
+    currentPage,
+    isRtl,
+    orders,
+    pushAlertToast,
+    storefrontEntered,
+    t.notifications.viewOrder,
+    userNotifications,
+  ]);
+
+  // Detect wishlist price drops (on catalog/offer updates or pre-existing wishlisted deals)
+  useEffect(() => {
+    if (catalogLoading || wishlistIds.length === 0 || allProducts.length === 0) return;
+    if (!storefrontEntered || currentPage === 'splash') return;
+
+    const activeOffers = offers.filter((o) => o.active);
+    let watchDirty = false;
+    let alertedDirty = false;
+
+    for (const pid of wishlistIds) {
+      if (wishlistJustAddedRef.current.has(pid)) {
+        wishlistJustAddedRef.current.delete(pid);
+        continue;
+      }
+      const product = allProducts.find((p) => p.id === pid);
+      if (!product || product.active === false) continue;
+
+      const { price: effectivePrice, offer } = computeEffectiveProductPrice(product, activeOffers);
+      const watchedPrice = wishlistPriceWatchRef.current[pid];
+      const compareRef =
+        product.compareAtPrice && product.compareAtPrice > effectivePrice
+          ? product.compareAtPrice
+          : 0;
+
+      if (watchedPrice === undefined) {
+        wishlistPriceWatchRef.current[pid] = effectivePrice;
+        watchDirty = true;
+
+        // If a pre-existing wishlisted item has a lower effective price via active offer or compareAtPrice, surface a drop once
+        const baseline =
+          offer && effectivePrice < product.price
+            ? product.price
+            : compareRef > effectivePrice
+            ? compareRef
+            : 0;
+        if (baseline > effectivePrice && alertedPriceDropsRef.current[pid] !== effectivePrice) {
+          alertedPriceDropsRef.current[pid] = effectivePrice;
+          alertedDirty = true;
+          const pct = Math.max(1, Math.round(((baseline - effectivePrice) / baseline) * 100));
+          const alertId = `drop-${pid}-${effectivePrice}`;
+          const titleAr = `انخفض سعر ${product.name}`;
+          const titleEn = `Price drop on ${product.name}`;
+          const messageAr = `هبط السعر من ${formatPrice(baseline)} إلى ${formatPrice(effectivePrice)} (وفر ${pct}%).`;
+          const messageEn = `Dropped from ${formatPrice(baseline)} to ${formatPrice(effectivePrice)} (${pct}% off).`;
+
+          appendLocalAlert({
+            id: alertId,
+            titleAr,
+            titleEn,
+            messageAr,
+            messageEn,
+            type: 'price_drop',
+            relatedId: pid,
+            read: false,
+            createdAtMs: Date.now(),
+            source: 'local',
+            imageUrl: product.images[0],
+            badgeText: `-${pct}%`,
+            oldPrice: baseline,
+            newPrice: effectivePrice,
+            actionPage: 'product',
+          });
+
+          pushAlertToast({
+            id: alertId,
+            category: 'price_drop',
+            title: isRtl ? titleAr : titleEn,
+            message: isRtl ? messageAr : messageEn,
+            image: product.images[0],
+            badgeText: `-${pct}%`,
+            actionLabel: t.notifications.viewItem,
+            actionPage: 'product',
+            actionProductId: pid,
+          });
+        }
+        continue;
+      }
+
+      if (effectivePrice < watchedPrice) {
+        const oldPrice = watchedPrice;
+        wishlistPriceWatchRef.current[pid] = effectivePrice;
+        watchDirty = true;
+
+        if (alertedPriceDropsRef.current[pid] !== effectivePrice) {
+          alertedPriceDropsRef.current[pid] = effectivePrice;
+          alertedDirty = true;
+          const pct = Math.max(1, Math.round(((oldPrice - effectivePrice) / oldPrice) * 100));
+          const alertId = `drop-${pid}-${effectivePrice}`;
+          const titleAr = `انخفض سعر ${product.name}`;
+          const titleEn = `Price drop on ${product.name}`;
+          const messageAr = `هبط السعر من ${formatPrice(oldPrice)} إلى ${formatPrice(effectivePrice)} (وفر ${pct}%).`;
+          const messageEn = `Dropped from ${formatPrice(oldPrice)} to ${formatPrice(effectivePrice)} (${pct}% off).`;
+
+          appendLocalAlert({
+            id: alertId,
+            titleAr,
+            titleEn,
+            messageAr,
+            messageEn,
+            type: 'price_drop',
+            relatedId: pid,
+            read: false,
+            createdAtMs: Date.now(),
+            source: 'local',
+            imageUrl: product.images[0],
+            badgeText: `-${pct}%`,
+            oldPrice,
+            newPrice: effectivePrice,
+            actionPage: 'product',
+          });
+
+          pushAlertToast({
+            id: alertId,
+            category: 'price_drop',
+            title: isRtl ? titleAr : titleEn,
+            message: isRtl ? messageAr : messageEn,
+            image: product.images[0],
+            badgeText: `-${pct}%`,
+            actionLabel: t.notifications.viewItem,
+            actionPage: 'product',
+            actionProductId: pid,
+          });
+        }
+      } else if (effectivePrice > watchedPrice) {
+        wishlistPriceWatchRef.current[pid] = effectivePrice;
+        watchDirty = true;
+      }
+    }
+
+    if (watchDirty) {
+      writeStorageJson(WISHLIST_PRICE_WATCH_KEY, wishlistPriceWatchRef.current);
+    }
+    if (alertedDirty) {
+      writeStorageJson(ALERTED_PRICE_DROPS_KEY, alertedPriceDropsRef.current);
+    }
+  }, [
+    allProducts,
+    appendLocalAlert,
+    catalogLoading,
+    currentPage,
+    formatPrice,
+    isRtl,
+    offers,
+    pushAlertToast,
+    storefrontEntered,
+    t.notifications.viewItem,
+    wishlistIds,
+  ]);
+
+  // Surface a promotional toast after storefront entry (once per unseen active offer)
+  useEffect(() => {
+    if (!storefrontEntered || catalogLoading || currentPage === 'splash' || currentPage === 'auth') {
+      return;
+    }
+    if (!user && !guestMode) return;
+    if (user && needsRegionSelection) return;
+    if (!notificationsEnabledRef.current) return;
+
+    const readSet = new Set(readLocalIds);
+    const dismissedSet = new Set(dismissedAlertIds);
+    const candidateOffer = offers.find(
+      (o) =>
+        o.active &&
+        !toastedPromoIdsRef.current.includes(o.id) &&
+        !dismissedSet.has(`promo-${o.id}`) &&
+        !readSet.has(`promo-${o.id}`)
+    );
+
+    if (!candidateOffer) return;
+
+    const timer = window.setTimeout(() => {
+      if (!notificationsEnabledRef.current) return;
+      toastedPromoIdsRef.current = [...toastedPromoIdsRef.current, candidateOffer.id].slice(-60);
+      writeStorageJson(TOASTED_PROMO_IDS_KEY, toastedPromoIdsRef.current);
+
+      const linkedProd =
+        allProducts.find((p) => p.id === candidateOffer.productId) ||
+        allProducts.find((p) => candidateOffer.productIds?.includes(p.id));
+      const badgeText =
+        candidateOffer.discountPercent > 0
+          ? `-${candidateOffer.discountPercent}%`
+          : candidateOffer.specialPrice
+          ? formatPrice(candidateOffer.specialPrice)
+          : t.notifications.promoBadge;
+
+      pushAlertToast({
+        id: `promo-toast-${candidateOffer.id}`,
+        category: 'promotion',
+        title: candidateOffer.title,
+        message:
+          candidateOffer.subtitle ||
+          (candidateOffer.code
+            ? isRtl
+              ? `استخدم كود ${candidateOffer.code}`
+              : `Use code ${candidateOffer.code}`
+            : isRtl
+            ? 'عرض جديد متاح الآن'
+            : 'Featured promotion available now'),
+        image: candidateOffer.bannerImage || linkedProd?.images[0],
+        badgeText,
+        actionLabel: t.notifications.viewOffer,
+        actionPage: 'offer',
+        actionOfferId: candidateOffer.id,
+      });
+    }, 850);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    allProducts,
+    catalogLoading,
+    currentPage,
+    dismissedAlertIds,
+    formatPrice,
+    guestMode,
+    isRtl,
+    needsRegionSelection,
+    offers,
+    pushAlertToast,
+    readLocalIds,
+    storefrontEntered,
+    t.notifications.promoBadge,
+    t.notifications.viewOffer,
+    user,
+  ]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthLoading(true);
@@ -2232,6 +2974,33 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [isRtl, showToast, user]
   );
 
+  const toggleNotificationsEnabled = useCallback(async () => {
+    const next = !notificationsEnabled;
+    if (user && isAccountVerified(user)) {
+      try {
+        await updateUserProfile(user.uid, { notificationsEnabled: next });
+        setUserProfile((prev) => (prev ? { ...prev, notificationsEnabled: next } : prev));
+      } catch {
+        // fallback to guest preference if profile update fails
+        setGuestNotificationsEnabled(next);
+        writeStorageJson(GUEST_NOTIFS_ENABLED_KEY, next);
+      }
+    } else {
+      setGuestNotificationsEnabled(next);
+      writeStorageJson(GUEST_NOTIFS_ENABLED_KEY, next);
+    }
+    showToast(
+      next
+        ? isRtl
+          ? 'تم تفعيل التنبيهات المنبثقة.'
+          : 'Toast alerts enabled.'
+        : isRtl
+        ? 'تم إيقاف التنبيهات المنبثقة مؤقتاً.'
+        : 'Toast alerts paused.',
+      'info'
+    );
+  }, [isRtl, notificationsEnabled, showToast, user]);
+
   const addToCart = useCallback(
     async (product: Product, size: string, color: ProductColor, quantity = 1) => {
       if (product.stock <= 0) {
@@ -2369,6 +3138,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const next = exists
         ? wishlistIds.filter((id) => id !== productId)
         : [...wishlistIds, productId];
+
+      if (!exists) {
+        wishlistJustAddedRef.current.add(productId);
+        const prod = allProducts.find((p) => p.id === productId);
+        if (prod) {
+          const { price } = computeEffectiveProductPrice(
+            prod,
+            offers.filter((o) => o.active)
+          );
+          wishlistPriceWatchRef.current[productId] = price;
+          writeStorageJson(WISHLIST_PRICE_WATCH_KEY, wishlistPriceWatchRef.current);
+        }
+      } else {
+        wishlistJustAddedRef.current.delete(productId);
+        delete wishlistPriceWatchRef.current[productId];
+        writeStorageJson(WISHLIST_PRICE_WATCH_KEY, wishlistPriceWatchRef.current);
+      }
+
       setWishlistIds(next);
 
       if (user && isAccountVerified(user)) {
@@ -2388,7 +3175,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         exists ? 'info' : 'success'
       );
     },
-    [isRtl, showToast, user, wishlistIds]
+    [allProducts, isRtl, offers, showToast, user, wishlistIds]
   );
 
   const cartCount = useMemo(
@@ -2528,16 +3315,57 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch {
         // ignore
       }
-      showToast(
-        isRtl
-          ? `تم استلام الطلب رقم ${created.orderNumber}!`
-          : `Order ${created.orderNumber} placed!`,
-        'success'
-      );
+
+      seenOrderStatusesRef.current[created.id] = created.status;
+      writeStorageJson(SEEN_ORDER_STATUSES_KEY, seenOrderStatusesRef.current);
+
+      const statusCopy = getOrderStatusCopy(created.status);
+      const orderAlertId = `ord-${created.id}-${created.status}`;
+      const titleAr = `تم استلام الطلب ${created.orderNumber}`;
+      const titleEn = `Order ${created.orderNumber} placed`;
+      const messageAr = `طلبك (${created.orderNumber}) مسجّل بنجاح. الحالة: ${statusCopy.ar}.`;
+      const messageEn = `Your order (${created.orderNumber}) is confirmed. Status: ${statusCopy.en}.`;
+
+      appendLocalAlert({
+        id: orderAlertId,
+        titleAr,
+        titleEn,
+        messageAr,
+        messageEn,
+        type: 'order_update',
+        relatedId: created.id,
+        read: false,
+        createdAtMs: Date.now(),
+        source: 'local',
+        imageUrl: created.items[0]?.image,
+        badgeText: created.orderNumber,
+        actionPage: 'orders',
+      });
+
+      if (notificationsEnabledRef.current) {
+        pushAlertToast({
+          id: orderAlertId,
+          category: 'order_update',
+          title: isRtl ? titleAr : titleEn,
+          message: isRtl ? messageAr : messageEn,
+          image: created.items[0]?.image,
+          badgeText: created.orderNumber,
+          actionLabel: t.notifications.viewOrder,
+          actionPage: 'orders',
+        });
+      } else {
+        showToast(
+          isRtl
+            ? `تم استلام الطلب رقم ${created.orderNumber}!`
+            : `Order ${created.orderNumber} placed!`,
+          'success'
+        );
+      }
       return created;
     },
     [
       allProducts,
+      appendLocalAlert,
       cart,
       cartSubtotal,
       catalogSeeded,
@@ -2547,10 +3375,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       formatPrice,
       isRtl,
       offers,
+      pushAlertToast,
       refreshCatalog,
       refreshOrders,
       selectedCountry,
       showToast,
+      t.notifications.viewOrder,
       user,
       userProfile?.displayName,
       userProfile?.phone,
@@ -2561,10 +3391,50 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (orderId: string) => {
       const target = orders.find((o) => o.id === orderId);
       await cancelPendingOrder(orderId, target?.merchantIds);
+
+      seenOrderStatusesRef.current[orderId] = 'Cancelled';
+      writeStorageJson(SEEN_ORDER_STATUSES_KEY, seenOrderStatusesRef.current);
+
+      const orderNumber = target?.orderNumber || orderId;
+      const cancelAlertId = `ord-${orderId}-Cancelled`;
+      const titleAr = `تم إلغاء الطلب ${orderNumber}`;
+      const titleEn = `Order ${orderNumber} cancelled`;
+      const messageAr = `تم تحديث حالة الطلب (${orderNumber}) إلى ملغي.`;
+      const messageEn = `Your order (${orderNumber}) status is now Cancelled.`;
+
+      appendLocalAlert({
+        id: cancelAlertId,
+        titleAr,
+        titleEn,
+        messageAr,
+        messageEn,
+        type: 'order_update',
+        relatedId: orderId,
+        read: false,
+        createdAtMs: Date.now(),
+        source: 'local',
+        imageUrl: target?.items[0]?.image,
+        badgeText: orderNumber,
+        actionPage: 'orders',
+      });
+
       await refreshOrders();
-      showToast(isRtl ? 'تم إلغاء الطلب.' : 'Order cancelled.', 'info');
+      if (notificationsEnabledRef.current) {
+        pushAlertToast({
+          id: cancelAlertId,
+          category: 'order_update',
+          title: isRtl ? titleAr : titleEn,
+          message: isRtl ? messageAr : messageEn,
+          image: target?.items[0]?.image,
+          badgeText: orderNumber,
+          actionLabel: t.notifications.viewOrder,
+          actionPage: 'orders',
+        });
+      } else {
+        showToast(isRtl ? 'تم إلغاء الطلب.' : 'Order cancelled.', 'info');
+      }
     },
-    [isRtl, orders, refreshOrders, showToast]
+    [appendLocalAlert, isRtl, orders, pushAlertToast, refreshOrders, showToast, t.notifications.viewOrder]
   );
 
   const bootstrappedAdmin =
@@ -2625,9 +3495,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     merchantApplication,
     isActiveMerchant,
     userNotifications,
+    notificationFeed,
     unreadNotificationsCount,
+    notificationsDrawerOpen,
+    setNotificationsDrawerOpen,
+    notificationsEnabled,
+    toggleNotificationsEnabled,
     refreshMerchantState,
     markUserNotificationRead,
+    markNotificationItemRead,
+    markAllNotificationsRead,
+    dismissNotificationItem,
     authLoading,
     signInWithGoogle,
     signInWithEmail,
@@ -2684,6 +3562,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     dismissToast,
     cartToast,
     dismissCartToast,
+    alertToasts,
+    pushAlertToast,
+    dismissAlertToast,
+    storefrontEntered,
+    setStorefrontEntered,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
