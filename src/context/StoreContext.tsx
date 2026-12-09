@@ -1807,6 +1807,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setMerchantApplication(null);
         setUserNotifications([]);
         setOrders([]);
+        setToast(null);
         setProfileReady(true);
         setAuthReady(true);
         return;

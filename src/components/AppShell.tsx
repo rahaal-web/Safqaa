@@ -73,7 +73,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     return (
       <>
         {children}
-        <ToastBanner toast={toast} onDismiss={dismissToast} />
+        <ToastBanner toast={isAdmin ? toast : null} onDismiss={dismissToast} />
       </>
     );
   }
@@ -115,7 +115,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
           </div>
         </header>
         <main className="flex-1">{children}</main>
-        <ToastBanner toast={toast} onDismiss={dismissToast} />
+        <ToastBanner toast={isAdmin ? toast : null} onDismiss={dismissToast} />
       </div>
     );
   }
@@ -727,7 +727,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
         isRtl={isRtl}
       />
 
-      <ToastBanner toast={toast} onDismiss={dismissToast} />
+      <ToastBanner toast={isAdmin ? toast : null} onDismiss={dismissToast} />
     </div>
   );
 };
