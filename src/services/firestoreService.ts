@@ -18,10 +18,12 @@ import {
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
+  buildDemoBannersForCategories,
   collectMissingDemoProducts,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
+  LAUNCH_BANNERS,
   LAUNCH_CATEGORIES,
   LAUNCH_COUNTRIES,
   LAUNCH_OFFERS,
@@ -30,15 +32,18 @@ import {
 import {
   auth,
   db,
+  extractFirebaseErrorDetails,
   handleFirestoreError,
   isBootstrappedAdminEmail,
   OperationType,
   storage,
 } from '../lib/firebase';
+import { cropAndCompressBannerImage } from '../utils/bannerImage';
 import {
   Address,
   AdminGrant,
   AdminPermissionKey,
+  Banner,
   CartItem,
   Category,
   CategoryHeroFeature,
@@ -272,6 +277,43 @@ export async function fetchOffers(): Promise<Offer[]> {
   }
 }
 
+export function formatFirestoreRealError(error: unknown, isAr: boolean): string {
+  const { code, message, parsedInfo } = extractFirebaseErrorDetails(error);
+  const pathPart = parsedInfo?.path ? ` [${parsedInfo.path}]` : '';
+  const opPart = parsedInfo?.operationType ? ` (${parsedInfo.operationType})` : '';
+  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const cleanMsg = (message || '').replace(/^FirebaseError:\s*/i, '').trim();
+  const normalizedCode = (code || '').toLowerCase();
+  const lowerMsg = cleanMsg.toLowerCase();
+
+  if (normalizedCode.includes('permission-denied') || lowerMsg.includes('missing or insufficient permissions')) {
+    return isAr
+      ? `تم رفض الصلاحية في Firestore (${code}${opPart}${pathPart}). السبب الفعلي: القواعد المنشورة في قاعدة البيانات "${dbId}" لم تُحدّث بعد أو لا تملك صلاحية الأدمن المطلوبة. (${cleanMsg})`
+      : `Firestore permission denied (${code}${opPart}${pathPart}). Actual cause: Rules published on database "${dbId}" may not include the latest rules or your account lacks required admin permissions. (${cleanMsg})`;
+  }
+  if (normalizedCode.includes('unauthenticated') || lowerMsg.includes('unauthenticated')) {
+    return isAr
+      ? `يجب تسجيل الدخول أولاً بحساب مُفعل (${code}${pathPart}). (${cleanMsg})`
+      : `Authentication required before saving (${code}${pathPart}). (${cleanMsg})`;
+  }
+  if (normalizedCode.includes('unavailable') || lowerMsg.includes('offline') || lowerMsg.includes('network')) {
+    return isAr
+      ? `تعذر الاتصال بخادم Firestore (${code}${pathPart}). تحقق من الإنترنت وحاول مجدداً. (${cleanMsg})`
+      : `Cannot reach Firestore server (${code}${pathPart}). Check your connection and retry. (${cleanMsg})`;
+  }
+  if (normalizedCode.includes('invalid-argument') || lowerMsg.includes('invalid-argument')) {
+    return isAr
+      ? `بيانات غير صالحة مرفوضة من Firestore (${code}${pathPart}): ${cleanMsg}`
+      : `Invalid data rejected by Firestore (${code}${pathPart}): ${cleanMsg}`;
+  }
+
+  return cleanMsg
+    ? `${cleanMsg}${code && code !== 'unknown' ? ` [${code}]` : ''}${pathPart}`
+    : isAr
+    ? `حدث خطأ غير معروف (${code}${pathPart}).`
+    : `Unknown error occurred (${code}${pathPart}).`;
+}
+
 export async function fetchStoreConfig(): Promise<StoreConfig | null> {
   try {
     const snap = await getDoc(doc(db, 'storeConfig', 'general'));
@@ -329,6 +371,13 @@ export async function seedInitialCatalog(force = false): Promise<void> {
       updatedAt: serverTimestamp(),
     });
   }
+  for (const banner of LAUNCH_BANNERS) {
+    batch.set(doc(db, 'banners', banner.id), {
+      ...banner,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
   batch.set(doc(db, 'storeConfig', 'general'), {
     shippingFee: existingConfig?.shippingFee ?? 65,
     freeShippingThreshold: existingConfig?.freeShippingThreshold ?? 1500,
@@ -352,46 +401,43 @@ export async function seedInitialCatalog(force = false): Promise<void> {
     contactPhone: existingConfig?.contactPhone ?? '+20 100 000 0000',
     contactAddress: existingConfig?.contactAddress ?? 'Cairo · Riyadh · Dubai',
     socialLinks: existingConfig?.socialLinks ?? {},
-    homeSections: (existingConfig?.homeSections ?? DEFAULT_HOME_SECTIONS).map((sec) => {
-      if (sec.id === 'categories') {
-        return {
-          ...sec,
-          buttonLabelEn:
-            sec.buttonLabelEn ||
-            existingConfig?.categoriesBtnLabelEn ||
-            'Safqa Categories',
-          buttonLabelAr:
-            sec.buttonLabelAr ||
-            existingConfig?.categoriesBtnLabelAr ||
-            'أقسام صفقة',
-          buttonColor:
-            sec.buttonColor || existingConfig?.categoriesBtnColor || '#DF1B33',
-          buttonStyle:
-            sec.buttonStyle || existingConfig?.categoriesBtnStyle || 'accent',
-        };
-      }
-      if (sec.id === 'hero_offers') {
-        return {
-          ...sec,
-          defaultLanguage:
-            sec.defaultLanguage || existingConfig?.defaultLanguage || 'ar',
-          allowLanguageSwitch:
-            typeof sec.allowLanguageSwitch === 'boolean'
-              ? sec.allowLanguageSwitch
-              : existingConfig?.allowLanguageSwitch ?? true,
-        };
-      }
-      if (sec.id === 'latest_products') {
-        return {
-          ...sec,
-          productTypes:
-            Array.isArray(sec.productTypes) && sec.productTypes.length > 0
-              ? sec.productTypes
-              : existingConfig?.productTypes || DEFAULT_PRODUCT_TYPES,
-        };
-      }
-      return sec;
-    }),
+    homeSections: (existingConfig?.homeSections ?? DEFAULT_HOME_SECTIONS)
+      .filter((sec) => (sec.id as string) !== 'hero_offers')
+      .map((sec) => {
+        if (sec.id === 'categories') {
+          return {
+            ...sec,
+            buttonLabelEn:
+              sec.buttonLabelEn ||
+              existingConfig?.categoriesBtnLabelEn ||
+              'Safqa Categories',
+            buttonLabelAr:
+              sec.buttonLabelAr ||
+              existingConfig?.categoriesBtnLabelAr ||
+              'أقسام صفقة',
+            buttonColor:
+              sec.buttonColor || existingConfig?.categoriesBtnColor || '#DF1B33',
+            buttonStyle:
+              sec.buttonStyle || existingConfig?.categoriesBtnStyle || 'accent',
+            defaultLanguage:
+              sec.defaultLanguage || existingConfig?.defaultLanguage || 'ar',
+            allowLanguageSwitch:
+              typeof sec.allowLanguageSwitch === 'boolean'
+                ? sec.allowLanguageSwitch
+                : existingConfig?.allowLanguageSwitch ?? true,
+          };
+        }
+        if (sec.id === 'latest_products') {
+          return {
+            ...sec,
+            productTypes:
+              Array.isArray(sec.productTypes) && sec.productTypes.length > 0
+                ? sec.productTypes
+                : existingConfig?.productTypes || DEFAULT_PRODUCT_TYPES,
+          };
+        }
+        return sec;
+      }),
     defaultCountryCode: existingConfig?.defaultCountryCode ?? 'EG',
     arabicFontName: existingConfig?.arabicFontName ?? 'Cairo',
     arabicFontUrl: existingConfig?.arabicFontUrl ?? '',
@@ -405,6 +451,14 @@ export async function seedInitialCatalog(force = false): Promise<void> {
       typeof existingConfig?.merchantCommissionPercent === 'number'
         ? Math.min(100, Math.max(0, existingConfig.merchantCommissionPercent))
         : 10,
+    bannerCarouselLimit:
+      typeof existingConfig?.bannerCarouselLimit === 'number'
+        ? Math.min(20, Math.max(1, Math.floor(existingConfig.bannerCarouselLimit)))
+        : 5,
+    bannerAutoSlideSeconds:
+      typeof existingConfig?.bannerAutoSlideSeconds === 'number'
+        ? Math.min(30, Math.max(2, Math.floor(existingConfig.bannerAutoSlideSeconds)))
+        : 5,
     updatedAt: serverTimestamp(),
   });
   try {
@@ -479,6 +533,8 @@ async function markDemoSeededAdmin(demoSeeded: boolean): Promise<void> {
     gridColsDesktop: 4,
     paymentMethods: sanitizePaymentMethods(DEFAULT_PAYMENT_METHODS),
     merchantCommissionPercent: 10,
+    bannerCarouselLimit: 5,
+    bannerAutoSlideSeconds: 5,
     updatedAt: serverTimestamp(),
   });
 }
@@ -1824,8 +1880,214 @@ export async function deleteOfferAdmin(offerId: string): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Offer Banners CRUD & Demo Seeding
+// ---------------------------------------------------------------------------
+
+function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>): {
+  safeId: string;
+  cleanData: Record<string, unknown>;
+} {
+  const safeId =
+    clampString(banner.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || `banner-${Date.now()}`;
+  const cleanImageUrl = clampString(banner.imageUrl, 1000);
+  if (!cleanImageUrl) {
+    throw new Error('Banner image is required (upload an image or provide a URL).');
+  }
+  const cleanTitleAr = clampString(banner.titleAr || banner.titleEn, 120);
+  const cleanTitleEn = clampString(banner.titleEn || banner.titleAr, 120);
+  if (!cleanTitleAr || !cleanTitleEn) {
+    throw new Error('Banner title is required.');
+  }
+  const cleanCtaAr = clampString(banner.ctaAr || 'تسوق الآن', 60) || 'تسوق الآن';
+  const cleanCtaEn = clampString(banner.ctaEn || 'Shop Now', 60) || 'Shop Now';
+  const rawBg = clampString(banner.bgColor || '#FACC15', 24);
+  const rawText = clampString(banner.textColor || '#111114', 24);
+  const cleanDestType =
+    banner.destinationType === 'product' ||
+    banner.destinationType === 'offer' ||
+    banner.destinationType === 'url'
+      ? banner.destinationType
+      : 'category';
+  const cleanDestValue = clampString(
+    banner.destinationValue || (cleanDestType === 'category' ? banner.categoryId || 'all' : 'all'),
+    500
+  ) || 'all';
+  const rawSort = Number(banner.sortOrder ?? 1);
+  const cleanSortOrder = Number.isFinite(rawSort)
+    ? Math.min(10000, Math.max(0, Math.floor(rawSort)))
+    : 1;
+
+  const cleanData: Record<string, unknown> = {
+    id: safeId,
+    categoryId: clampString(banner.categoryId || 'all', 80) || 'all',
+    imageUrl: cleanImageUrl,
+    badgeAr: clampString(banner.badgeAr || '', 60),
+    badgeEn: clampString(banner.badgeEn || '', 60),
+    titleAr: cleanTitleAr,
+    titleEn: cleanTitleEn,
+    subtitleAr: clampString(banner.subtitleAr || '', 200),
+    subtitleEn: clampString(banner.subtitleEn || '', 200),
+    ctaAr: cleanCtaAr,
+    ctaEn: cleanCtaEn,
+    bgColor: rawBg.length >= 4 ? rawBg : '#FACC15',
+    textColor: rawText.length >= 4 ? rawText : '#111114',
+    destinationType: cleanDestType,
+    destinationValue: cleanDestValue,
+    startDate: clampString(banner.startDate || '', 40),
+    endDate: clampString(banner.endDate || '', 40),
+    sortOrder: cleanSortOrder,
+    active: Boolean(banner.active),
+    isDemo: Boolean(banner.isDemo),
+    updatedAt: serverTimestamp(),
+  };
+
+  return { safeId, cleanData };
+}
+
+export async function fetchActiveBanners(): Promise<Banner[]> {
+  try {
+    const q = query(collection(db, 'banners'), where('active', '==', true), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as Banner), id: d.id }))
+      .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'banners');
+  }
+}
+
+export async function fetchAllBannersAdmin(): Promise<Banner[]> {
+  try {
+    const q = query(collection(db, 'banners'), limit(150));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as Banner), id: d.id }))
+      .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'banners');
+  }
+}
+
+export async function saveBannerAdmin(
+  banner: Omit<Banner, 'createdAt' | 'updatedAt'>,
+  isNew: boolean
+): Promise<string> {
+  const { safeId, cleanData } = buildCleanBannerPayload(banner);
+  const path = `banners/${safeId}`;
+  try {
+    const bannerRef = doc(db, 'banners', safeId);
+    if (isNew) {
+      await setDoc(bannerRef, {
+        ...cleanData,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      const existingSnap = await getDoc(bannerRef);
+      if (existingSnap.exists()) {
+        await updateDoc(bannerRef, cleanData);
+      } else {
+        await setDoc(bannerRef, {
+          ...cleanData,
+          createdAt: serverTimestamp(),
+        });
+      }
+    }
+    return safeId;
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function reorderBannersAdmin(
+  updates: Array<{ id: string; sortOrder: number }>
+): Promise<void> {
+  if (updates.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    updates.forEach((item) => {
+      batch.update(doc(db, 'banners', item.id), {
+        sortOrder: Math.min(10000, Math.max(0, Math.floor(item.sortOrder))),
+        updatedAt: serverTimestamp(),
+      });
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'banners');
+  }
+}
+
+export async function deleteBannerAdmin(bannerId: string): Promise<void> {
+  const path = `banners/${bannerId}`;
+  try {
+    await deleteDoc(doc(db, 'banners', bannerId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function seedDemoBannersAdmin(
+  targetCategories: Category[] = LAUNCH_CATEGORIES
+): Promise<number> {
+  const demoBanners = buildDemoBannersForCategories(targetCategories);
+  if (demoBanners.length === 0) return 0;
+
+  for (let i = 0; i < demoBanners.length; i += 350) {
+    const batch = writeBatch(db);
+    for (const banner of demoBanners.slice(i, i + 350)) {
+      const { safeId, cleanData } = buildCleanBannerPayload(banner);
+      batch.set(doc(db, 'banners', safeId), {
+        ...cleanData,
+        isDemo: true,
+        createdAt: serverTimestamp(),
+      });
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'banners');
+    }
+  }
+  return demoBanners.length;
+}
+
+export async function deleteDemoBannersAdmin(): Promise<number> {
+  try {
+    const snap = await getDocs(query(collection(db, 'banners'), where('isDemo', '==', true)));
+    const demoDocs = snap.docs;
+    for (let i = 0; i < demoDocs.length; i += 350) {
+      const batch = writeBatch(db);
+      for (const d of demoDocs.slice(i, i + 350)) {
+        batch.delete(doc(db, 'banners', d.id));
+      }
+      await batch.commit();
+    }
+    return demoDocs.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'banners');
+  }
+}
+
 export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedAt'>): Promise<void> {
   try {
+    let existingBannerLimit: number | undefined;
+    let existingBannerSpeed: number | undefined;
+    if (
+      config.bannerCarouselLimit === undefined ||
+      config.bannerAutoSlideSeconds === undefined
+    ) {
+      try {
+        const snap = await getDoc(doc(db, 'storeConfig', 'general'));
+        if (snap.exists()) {
+          const data = snap.data() as StoreConfig;
+          existingBannerLimit = data.bannerCarouselLimit;
+          existingBannerSpeed = data.bannerAutoSlideSeconds;
+        }
+      } catch {
+        // use fallback defaults if read fails
+      }
+    }
+
     const baseSections =
       config.homeSections && config.homeSections.length > 0
         ? config.homeSections
@@ -1885,7 +2147,12 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
         };
       });
 
-    const mergedSections = baseSections.slice(0, 20).map((sec) => {
+    const filteredSections = baseSections
+      .filter((sec) => (sec.id as string) !== 'hero_offers')
+      .slice(0, 20);
+    const effectiveSections =
+      filteredSections.length > 0 ? filteredSections : DEFAULT_HOME_SECTIONS;
+    const mergedSections = effectiveSections.map((sec) => {
       if (sec.id === 'categories') {
         return {
           ...sec,
@@ -1893,11 +2160,6 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
           buttonLabelAr: btnLabelAr,
           buttonColor: btnColor,
           buttonStyle: btnStyle,
-        };
-      }
-      if (sec.id === 'hero_offers') {
-        return {
-          ...sec,
           defaultLanguage: defaultLang,
           allowLanguageSwitch: allowSwitch,
         };
@@ -1920,6 +2182,16 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
     const merchantCommissionPercent = Number.isFinite(rawCommission)
       ? Math.min(100, Math.max(0, Math.round(rawCommission * 100) / 100))
       : 10;
+
+    const rawBannerLimit = Number(config.bannerCarouselLimit ?? existingBannerLimit ?? 5);
+    const bannerCarouselLimit = Number.isFinite(rawBannerLimit)
+      ? Math.min(20, Math.max(1, Math.floor(rawBannerLimit)))
+      : 5;
+
+    const rawBannerSpeed = Number(config.bannerAutoSlideSeconds ?? existingBannerSpeed ?? 5);
+    const bannerAutoSlideSeconds = Number.isFinite(rawBannerSpeed)
+      ? Math.min(30, Math.max(2, Math.floor(rawBannerSpeed)))
+      : 5;
 
     await setDoc(doc(db, 'storeConfig', 'general'), {
       shippingFee: Number(config.shippingFee),
@@ -1958,6 +2230,8 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       gridColsDesktop,
       paymentMethods: sanitizePaymentMethods(config.paymentMethods),
       merchantCommissionPercent,
+      bannerCarouselLimit,
+      bannerAutoSlideSeconds,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -2896,20 +3170,22 @@ async function compressImageFile(
 
 async function saveAssetToFirestore(
   file: File,
-  folder: 'branding' | 'fonts' | 'products' | 'categories' | 'offers' | 'receipts',
+  folder: 'branding' | 'fonts' | 'products' | 'categories' | 'offers' | 'banners' | 'receipts',
   onProgress?: (pct: number) => void
 ): Promise<string> {
   onProgress?.(20);
   const maxDim =
     folder === 'branding'
       ? 600
+      : folder === 'banners'
+      ? 800
       : folder === 'receipts'
       ? 1100
       : folder === 'categories' || folder === 'offers'
       ? 1280
       : 1000;
   const { buffer, mimeType } =
-    folder === 'fonts'
+    folder === 'fonts' || folder === 'banners'
       ? { buffer: await file.arrayBuffer(), mimeType: inferAssetMimeType(file) }
       : await compressImageFile(file, maxDim);
 
@@ -3103,12 +3379,14 @@ function tryUploadToFirebaseStorage(
 
 export async function uploadStoreAsset(
   file: File,
-  folder: 'branding' | 'fonts' | 'categories' | 'offers',
+  folder: 'branding' | 'fonts' | 'categories' | 'offers' | 'banners',
   onProgress?: (pct: number) => void
 ): Promise<string> {
-  const maxDim = folder === 'branding' ? 600 : 1280;
+  const maxDim = folder === 'branding' ? 600 : folder === 'banners' ? 800 : 1280;
   const preparedFile =
-    folder === 'fonts' ? file : (await compressImageFile(file, maxDim, 0.82)).file;
+    folder === 'fonts' || folder === 'banners'
+      ? file
+      : (await compressImageFile(file, maxDim, 0.82)).file;
   const safeName = preparedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   try {
     return await tryUploadToFirebaseStorage(
@@ -3119,6 +3397,31 @@ export async function uploadStoreAsset(
   } catch {
     return await saveAssetToFirestore(preparedFile, folder, onProgress);
   }
+}
+
+export async function uploadBannerImage(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<{ url: string; width: number; height: number; wasCropped: boolean }> {
+  onProgress?.(10);
+  const cropped = await cropAndCompressBannerImage(file);
+  const safeName = cropped.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  let url: string;
+  try {
+    url = await tryUploadToFirebaseStorage(
+      cropped.file,
+      `banners/${Date.now()}_${safeName}`,
+      onProgress
+    );
+  } catch {
+    url = await saveAssetToFirestore(cropped.file, 'banners', onProgress);
+  }
+  return {
+    url,
+    width: cropped.width,
+    height: cropped.height,
+    wasCropped: cropped.wasCropped,
+  };
 }
 
 export async function uploadReceiptImage(

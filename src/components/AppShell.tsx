@@ -799,26 +799,27 @@ const ToastBanner: React.FC<{
   if (!toast) return null;
 
   const styles = {
-    success: 'bg-[#111114] text-white border-neutral-800',
-    error: 'bg-[#DF1B33] text-white border-red-700',
-    info: 'bg-white text-[#111114] border-neutral-200',
+    success: 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-950/25',
+    error: 'bg-[#DF1B33] text-white border-red-700 shadow-red-950/30',
+    info: 'bg-[#111114] text-white border-neutral-800 shadow-black/25',
   }[toast.type];
 
   const Icon =
     toast.type === 'success' ? CheckCircle2 : toast.type === 'error' ? AlertCircle : Info;
 
   return (
-    <div className="fixed bottom-24 md:bottom-6 right-4 sm:right-6 z-[60] max-w-sm w-[calc(100%-2rem)] sm:w-auto">
+    <div className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center p-4">
       <div
         role="status"
-        className={`flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-sm font-medium ${styles}`}
+        aria-live="polite"
+        className={`pointer-events-auto flex items-start gap-3 px-5 py-4 rounded-2xl shadow-2xl border text-sm font-semibold max-w-md w-full backdrop-blur-md transition-all ${styles}`}
       >
-        <Icon className="w-4 h-4 shrink-0" />
-        <span className="flex-1">{toast.text}</span>
+        <Icon className="w-5 h-5 shrink-0 mt-0.5" />
+        <span className="flex-1 leading-relaxed break-words whitespace-pre-line">{toast.text}</span>
         <button
           type="button"
           onClick={onDismiss}
-          className="opacity-70 hover:opacity-100 cursor-pointer"
+          className="opacity-80 hover:opacity-100 cursor-pointer p-0.5 shrink-0"
           aria-label="Dismiss notification"
         >
           <X className="w-4 h-4" />

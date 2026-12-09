@@ -483,6 +483,49 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBanner(data) {
+      let keySet = data.keys().toSet();
+      let allowedKeys = [
+        'id', 'categoryId', 'imageUrl',
+        'badgeAr', 'badgeEn', 'titleAr', 'titleEn',
+        'subtitleAr', 'subtitleEn', 'ctaAr', 'ctaEn',
+        'bgColor', 'textColor',
+        'destinationType', 'destinationValue',
+        'startDate', 'endDate', 'sortOrder',
+        'active', 'isDemo', 'createdAt', 'updatedAt'
+      ].toSet();
+      return keySet.hasAll([
+          'id', 'categoryId', 'imageUrl',
+          'titleAr', 'titleEn', 'ctaAr', 'ctaEn',
+          'bgColor', 'textColor',
+          'destinationType', 'destinationValue',
+          'sortOrder', 'active', 'createdAt', 'updatedAt'
+        ])
+        && keySet.difference(allowedKeys).size() == 0
+        && isValidId(data.id)
+        && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 80
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 1000
+        && (!('badgeAr' in data) || (data.badgeAr is string && data.badgeAr.size() <= 60))
+        && (!('badgeEn' in data) || (data.badgeEn is string && data.badgeEn.size() <= 60))
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 120
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120
+        && (!('subtitleAr' in data) || (data.subtitleAr is string && data.subtitleAr.size() <= 200))
+        && (!('subtitleEn' in data) || (data.subtitleEn is string && data.subtitleEn.size() <= 200))
+        && data.ctaAr is string && data.ctaAr.size() >= 1 && data.ctaAr.size() <= 60
+        && data.ctaEn is string && data.ctaEn.size() >= 1 && data.ctaEn.size() <= 60
+        && data.bgColor is string && data.bgColor.size() >= 4 && data.bgColor.size() <= 24
+        && data.textColor is string && data.textColor.size() >= 4 && data.textColor.size() <= 24
+        && data.destinationType in ['category', 'product', 'offer', 'url']
+        && data.destinationValue is string && data.destinationValue.size() >= 1 && data.destinationValue.size() <= 500
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 40))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 40))
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.active is bool
+        && (!('isDemo' in data) || data.isDemo is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidCartItem(data) {
       return data.keys().hasAll([
           'id', 'userId', 'productId', 'name', 'image', 'price',
@@ -617,7 +660,7 @@ service cloud.firestore {
         'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
         'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
         'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
-        'merchantCommissionPercent', 'updatedAt'
+        'merchantCommissionPercent', 'bannerCarouselLimit', 'bannerAutoSlideSeconds', 'updatedAt'
       ].toSet());
       return keySet.hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
         && keySet.difference(allowedKeys).size() == 0
@@ -657,6 +700,8 @@ service cloud.firestore {
         && (!('gridColsDesktop' in data) || (data.gridColsDesktop is int && data.gridColsDesktop >= 3 && data.gridColsDesktop <= 6))
         && (!('paymentMethods' in data) || (data.paymentMethods is list && data.paymentMethods.size() <= 20))
         && (!('merchantCommissionPercent' in data) || (data.merchantCommissionPercent is number && data.merchantCommissionPercent >= 0 && data.merchantCommissionPercent <= 100))
+        && (!('bannerCarouselLimit' in data) || (data.bannerCarouselLimit is int && data.bannerCarouselLimit >= 1 && data.bannerCarouselLimit <= 20))
+        && (!('bannerAutoSlideSeconds' in data) || (data.bannerAutoSlideSeconds is int && data.bannerAutoSlideSeconds >= 2 && data.bannerAutoSlideSeconds <= 30))
         && data.updatedAt is timestamp;
     }
 
@@ -709,7 +754,7 @@ service cloud.firestore {
           'chunkIndex', 'chunkCount', 'data', 'createdAt'
         ])
         && isValidId(data.id)
-        && data.folder in ['branding', 'fonts', 'products', 'categories', 'offers', 'receipts']
+        && data.folder in ['branding', 'fonts', 'products', 'categories', 'offers', 'banners', 'receipts']
         && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() <= 128))
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
         && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80
@@ -969,6 +1014,28 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if hasPermission('manageOffers') && isValidId(offerId);
+    }
+
+    match /banners/{bannerId} {
+      allow get: if isValidId(bannerId) && (
+        existing().active == true ||
+        hasAnyPermission(['manageOffers', 'manageWebsiteSettings', 'manageProducts'])
+      );
+      allow list: if resource.data.active == true
+        || hasAnyPermission(['manageOffers', 'manageWebsiteSettings', 'manageProducts']);
+      allow create: if hasAnyPermission(['manageOffers', 'manageWebsiteSettings'])
+        && isValidId(bannerId)
+        && isValidBanner(incoming())
+        && incoming().id == bannerId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if hasAnyPermission(['manageOffers', 'manageWebsiteSettings'])
+        && isValidId(bannerId)
+        && isValidBanner(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if hasAnyPermission(['manageOffers', 'manageWebsiteSettings']) && isValidId(bannerId);
     }
 
     match /orders/{orderId} {

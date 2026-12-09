@@ -115,6 +115,7 @@ import { StatusLabel } from './OrdersPage';
 import { ProductDeleteConfirmModal } from './ProductDeleteConfirmModal';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
+import { AdminBannersTab } from './admin/AdminBannersTab';
 import { AdminCategoryDesignTab } from './admin/AdminCategoryDesignTab';
 import { AdminMerchantsTab } from './admin/AdminMerchantsTab';
 import { AdminPaymentsTab } from './admin/AdminPaymentsTab';
@@ -125,6 +126,7 @@ type AdminTab =
   | 'products'
   | 'categories'
   | 'category_design'
+  | 'banners'
   | 'offers'
   | 'orders'
   | 'payments'
@@ -196,7 +198,6 @@ const AdminReceiptBlock: React.FC<{
 };
 
 const SECTION_LABELS: Record<HomeSectionId, { en: string; ar: string }> = {
-  hero_offers: { en: 'Hero Offer Slider', ar: 'سلايدر العروض الرئيسي' },
   categories: { en: 'Shop by Category Grid', ar: 'شبكة الأقسام' },
   todays_deals: { en: "Today's Deals Cards", ar: 'عروض اليوم' },
   latest_products: { en: 'Latest Arrivals', ar: 'أحدث المنتجات' },
@@ -215,6 +216,7 @@ export const AdminDashboard: React.FC = () => {
     categories,
     countries,
     offers,
+    banners,
     storeConfig,
     catalogSeeded,
     publishLaunchCatalog,
@@ -297,7 +299,7 @@ export const AdminDashboard: React.FC = () => {
         },
         {
           id: 'category_design' as const,
-          label: isAr ? 'تصميم البانر والكروت' : 'Category Design',
+          label: isAr ? 'تصميم الأقسام والزر' : 'Category & Button Design',
           icon: Sparkles,
           badge: '',
           alert: false,
@@ -342,6 +344,14 @@ export const AdminDashboard: React.FC = () => {
             hasPermission('manageProducts') ||
             hasPermission('manageCustomers') ||
             hasPermission('manageMerchants'),
+        },
+        {
+          id: 'banners' as const,
+          label: isAr ? 'البانرات' : 'Banners',
+          icon: Layers,
+          badge: `${banners.length}`,
+          alert: false,
+          allowed: hasPermission('manageOffers') || hasPermission('manageWebsiteSettings'),
         },
         {
           id: 'offers' as const,
@@ -390,6 +400,7 @@ export const AdminDashboard: React.FC = () => {
       adminUsers.length,
       allProducts.length,
       awaitingOrdersCount,
+      banners.length,
       categories.length,
       countries.length,
       hasPermission,
@@ -642,11 +653,13 @@ export const AdminDashboard: React.FC = () => {
   );
   const [savingLangSettings, setSavingLangSettings] = useState(false);
   const [savingCatBtn, setSavingCatBtn] = useState(false);
-  const [homeSections, setHomeSections] = useState<HomeSectionConfig[]>(
-    storeConfig.homeSections && storeConfig.homeSections.length > 0
-      ? storeConfig.homeSections
-      : DEFAULT_HOME_SECTIONS
-  );
+  const [homeSections, setHomeSections] = useState<HomeSectionConfig[]>(() => {
+    const raw =
+      storeConfig.homeSections && storeConfig.homeSections.length > 0
+        ? storeConfig.homeSections.filter((s) => (s.id as string) !== 'hero_offers')
+        : DEFAULT_HOME_SECTIONS;
+    return raw.length > 0 ? raw : DEFAULT_HOME_SECTIONS;
+  });
   const [defaultProductView, setDefaultProductView] = useState<ProductDisplayMode>(
     storeConfig.defaultProductView === 'grid' ? 'grid' : 'list'
   );
@@ -775,11 +788,15 @@ export const AdminDashboard: React.FC = () => {
         ? storeConfig.gridColsDesktop
         : 4
     );
-    setHomeSections(
-      storeConfig.homeSections && storeConfig.homeSections.length > 0
-        ? [...storeConfig.homeSections].sort((a, b) => a.sortOrder - b.sortOrder)
-        : DEFAULT_HOME_SECTIONS
-    );
+    setHomeSections(() => {
+      const filtered =
+        storeConfig.homeSections && storeConfig.homeSections.length > 0
+          ? [...storeConfig.homeSections]
+              .filter((s) => (s.id as string) !== 'hero_offers')
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+          : DEFAULT_HOME_SECTIONS;
+      return filtered.length > 0 ? filtered : DEFAULT_HOME_SECTIONS;
+    });
   }, [storeConfig]);
 
   useHistoryOverlay('admin-order-modal', Boolean(selectedOrderId), () => setSelectedOrderId(null));
@@ -1479,15 +1496,6 @@ export const AdminDashboard: React.FC = () => {
           backgroundValue: existingCat?.backgroundValue,
           backgroundOpacity: existingCat?.backgroundOpacity,
           backgroundBlur: existingCat?.backgroundBlur,
-          heroTitleAr: existingCat?.heroTitleAr,
-          heroTitleEn: existingCat?.heroTitleEn,
-          heroSubtitleAr: existingCat?.heroSubtitleAr,
-          heroSubtitleEn: existingCat?.heroSubtitleEn,
-          heroCtaAr: existingCat?.heroCtaAr,
-          heroCtaEn: existingCat?.heroCtaEn,
-          heroBgColor: existingCat?.heroBgColor,
-          heroShowFeatures: existingCat?.heroShowFeatures,
-          heroFeatures: Array.isArray(existingCat?.heroFeatures) ? existingCat.heroFeatures : [],
           subcategories: cSubcategoriesText
             .split(',')
             .map((s) => s.trim())
@@ -3422,7 +3430,7 @@ export const AdminDashboard: React.FC = () => {
                 className="px-4 py-2 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{isAr ? 'تخصيص البانر والكروت التلاتة' : 'Banner & Feature Cards'}</span>
+                <span>{isAr ? 'تصميم الأقسام والزر' : 'Category & Button Design'}</span>
               </button>
               <button
                 type="button"
@@ -4044,7 +4052,7 @@ export const AdminDashboard: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <label className="px-3.5 py-2.5 rounded-xl bg-[#111114] text-white text-xs font-semibold cursor-pointer shrink-0">
                     <Upload className="w-3.5 h-3.5 inline me-1.5" />
-                    <span>{isAr ? 'صورة البانر' : 'Category Banner'}</span>
+                    <span>{isAr ? 'صورة القسم' : 'Category Image'}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -4061,7 +4069,7 @@ export const AdminDashboard: React.FC = () => {
                     type="text"
                     value={cBannerUrl}
                     onChange={(e) => setCBannerUrl(e.target.value)}
-                    placeholder={isAr ? 'رابط صورة القسم...' : 'Banner image URL...'}
+                    placeholder={isAr ? 'رابط صورة القسم...' : 'Category image URL...'}
                     className="flex-1 px-3 py-2.5 rounded-xl bg-white text-xs"
                   />
                 </div>
@@ -4458,6 +4466,9 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* TAB: BANNERS */}
+      {tab === 'banners' && <AdminBannersTab />}
 
       {/* TAB: CATEGORY DESIGN */}
       {tab === 'category_design' && <AdminCategoryDesignTab />}

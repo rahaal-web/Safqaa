@@ -242,6 +242,33 @@ export interface Offer {
   updatedAt?: unknown;
 }
 
+export type BannerDestinationType = 'category' | 'product' | 'offer' | 'url';
+
+export interface Banner {
+  id: string;
+  categoryId: string;
+  imageUrl: string;
+  badgeAr: string;
+  badgeEn: string;
+  titleAr: string;
+  titleEn: string;
+  subtitleAr: string;
+  subtitleEn: string;
+  ctaAr: string;
+  ctaEn: string;
+  bgColor: string;
+  textColor: string;
+  destinationType: BannerDestinationType;
+  destinationValue: string;
+  startDate?: string;
+  endDate?: string;
+  sortOrder: number;
+  active: boolean;
+  isDemo?: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface Address {
   id: string;
   label: string;
@@ -487,7 +514,6 @@ export interface ProductReview {
 export type AppLanguage = 'en' | 'ar';
 
 export type HomeSectionId =
-  | 'hero_offers'
   | 'categories'
   | 'todays_deals'
   | 'latest_products'
@@ -555,6 +581,8 @@ export interface StoreConfig {
   gridColsDesktop?: 3 | 4 | 5 | 6;
   paymentMethods?: PaymentMethodConfig[];
   merchantCommissionPercent?: number;
+  bannerCarouselLimit?: number;
+  bannerAutoSlideSeconds?: number;
   updatedAt?: unknown;
 }
 

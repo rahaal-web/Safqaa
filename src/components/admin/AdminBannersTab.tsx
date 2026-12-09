@@ -1,0 +1,1627 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Calendar,
+  Check,
+  Edit3,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  Layers,
+  Link2,
+  Monitor,
+  Plus,
+  RefreshCw,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useStore } from '../../context/StoreContext';
+import {
+  deleteBannerAdmin,
+  deleteDemoBannersAdmin,
+  formatFirestoreRealError,
+  reorderBannersAdmin,
+  saveBannerAdmin,
+  seedDemoBannersAdmin,
+  updateStoreConfigAdmin,
+  uploadBannerImage,
+} from '../../services/firestoreService';
+import { Banner, BannerDestinationType } from '../../types/store';
+import {
+  RECOMMENDED_BANNER_SIZE_LABEL_AR,
+  RECOMMENDED_BANNER_SIZE_LABEL_EN,
+  useBannerCutoutUrl,
+} from '../../utils/bannerImage';
+import { OfferBannerCarousel } from '../OfferBannerCarousel';
+import { SneakerImage } from '../SneakerImage';
+
+interface BannerDraft {
+  id: string;
+  categoryId: string;
+  imageUrl: string;
+  badgeAr: string;
+  badgeEn: string;
+  titleAr: string;
+  titleEn: string;
+  subtitleAr: string;
+  subtitleEn: string;
+  ctaAr: string;
+  ctaEn: string;
+  bgColor: string;
+  textColor: string;
+  destinationType: BannerDestinationType;
+  destinationValue: string;
+  startDate: string;
+  endDate: string;
+  sortOrder: number;
+  active: boolean;
+  isDemo: boolean;
+}
+
+const IDENTITY_PALETTES: Array<{
+  id: string;
+  labelAr: string;
+  labelEn: string;
+  bgColor: string;
+  textColor: string;
+}> = [
+  {
+    id: 'safqa-yellow',
+    labelAr: 'أصفر صفقة + أسود',
+    labelEn: 'Safqa Yellow + Black',
+    bgColor: '#FACC15',
+    textColor: '#111114',
+  },
+  {
+    id: 'safqa-black',
+    labelAr: 'أسود + أبيض',
+    labelEn: 'Black + White',
+    bgColor: '#111114',
+    textColor: '#FFFFFF',
+  },
+  {
+    id: 'safqa-white',
+    labelAr: 'أبيض + أسود',
+    labelEn: 'White + Black',
+    bgColor: '#FFFFFF',
+    textColor: '#111114',
+  },
+];
+
+function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
+  return {
+    id: '',
+    categoryId: 'all',
+    imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
+    badgeAr: 'عرض محدود',
+    badgeEn: 'Limited Offer',
+    titleAr: '',
+    titleEn: '',
+    subtitleAr: '',
+    subtitleEn: '',
+    ctaAr: 'تسوق الآن',
+    ctaEn: 'Shop Now',
+    bgColor: '#FACC15',
+    textColor: '#111114',
+    destinationType: 'category',
+    destinationValue: 'all',
+    startDate: '',
+    endDate: '',
+    sortOrder: nextSortOrder,
+    active: true,
+    isDemo: false,
+  };
+}
+
+const BannerRowThumbnail: React.FC<{ imageUrl: string; title: string }> = ({
+  imageUrl,
+  title,
+}) => {
+  const resolved = useBannerCutoutUrl(imageUrl);
+  if (!resolved) {
+    return (
+      <div className="w-14 h-14 rounded-2xl bg-[#F5F5F7] flex items-center justify-center text-neutral-400 shrink-0">
+        <ImagePlus className="w-5 h-5" />
+      </div>
+    );
+  }
+  if (resolved.startsWith('safqa-visual://')) {
+    return (
+      <div className="w-14 h-14 rounded-2xl bg-[#F5F5F7] p-1 shrink-0 flex items-center justify-center">
+        <SneakerImage src={resolved} alt={title} className="w-full h-full object-contain" />
+      </div>
+    );
+  }
+  return (
+    <div className="w-14 h-14 rounded-2xl bg-[#F5F5F7] p-1 shrink-0 flex items-center justify-center">
+      <img src={resolved} alt={title} className="w-full h-full object-contain" />
+    </div>
+  );
+};
+
+export const AdminBannersTab: React.FC = () => {
+  const {
+    banners,
+    categories,
+    allProducts,
+    offers,
+    storeConfig,
+    isRtl,
+    refreshBanners,
+    refreshCatalog,
+    showToast,
+  } = useStore();
+
+  const isAr = isRtl;
+
+  // Carousel global settings
+  const [carouselLimit, setCarouselLimit] = useState<number>(
+    storeConfig.bannerCarouselLimit ?? 5
+  );
+  const [autoSlideSeconds, setAutoSlideSeconds] = useState<number>(
+    storeConfig.bannerAutoSlideSeconds ?? 5
+  );
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // Filter & editor state
+  const [filterCategory, setFilterCategory] = useState<string>('ALL_FILTER');
+  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<BannerDraft>(() =>
+    createEmptyBannerDraft(banners.length + 1)
+  );
+  const [previewMode, setPreviewMode] = useState<'mobile' | 'desktop'>('mobile');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [cropNotice, setCropNotice] = useState<string>('');
+  const [savingBanner, setSavingBanner] = useState(false);
+
+  // Demo & Delete confirmation modals
+  const [seedingDemo, setSeedingDemo] = useState(false);
+  const [confirmDeleteDemo, setConfirmDeleteDemo] = useState(false);
+  const [deletingDemo, setDeletingDemo] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Banner | null>(null);
+  const [deletingOne, setDeletingOne] = useState(false);
+  const [reordering, setReordering] = useState(false);
+
+  const sortedBanners = useMemo(
+    () => [...banners].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999)),
+    [banners]
+  );
+
+  const filteredBanners = useMemo(() => {
+    if (filterCategory === 'ALL_FILTER') return sortedBanners;
+    return sortedBanners.filter((b) => b.categoryId === filterCategory);
+  }, [filterCategory, sortedBanners]);
+
+  const demoBannersCount = useMemo(
+    () => banners.filter((b) => Boolean(b.isDemo)).length,
+    [banners]
+  );
+
+  const categoryNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    categories.forEach((c) => map.set(c.id, isAr ? c.nameAr : c.nameEn));
+    return map;
+  }, [categories, isAr]);
+
+  const livePreviewBanner: Banner = useMemo(
+    () => ({
+      id: editingBannerId || 'live-preview-banner',
+      categoryId: draft.categoryId || 'all',
+      imageUrl: draft.imageUrl || '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
+      badgeAr: draft.badgeAr,
+      badgeEn: draft.badgeEn,
+      titleAr: draft.titleAr || (isAr ? 'عنوان العرض يظهر هنا' : 'Offer Title Appears Here'),
+      titleEn: draft.titleEn || 'Offer Title Appears Here',
+      subtitleAr:
+        draft.subtitleAr ||
+        (isAr
+          ? 'وصف مختصر وجذاب يظهر تحت العنوان الرئيسي'
+          : 'Short catchy offer description appears below headline'),
+      subtitleEn:
+        draft.subtitleEn || 'Short catchy offer description appears below headline',
+      ctaAr: draft.ctaAr || 'تسوق الآن',
+      ctaEn: draft.ctaEn || 'Shop Now',
+      bgColor: draft.bgColor || '#FACC15',
+      textColor: draft.textColor || '#111114',
+      destinationType: draft.destinationType,
+      destinationValue: draft.destinationValue || 'all',
+      startDate: draft.startDate,
+      endDate: draft.endDate,
+      sortOrder: draft.sortOrder,
+      active: true,
+      isDemo: draft.isDemo,
+    }),
+    [draft, editingBannerId, isAr]
+  );
+
+  const handleSaveCarouselSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const safeLimit = Math.min(20, Math.max(1, Math.floor(Number(carouselLimit) || 5)));
+    const safeSpeed = Math.min(30, Math.max(2, Math.floor(Number(autoSlideSeconds) || 5)));
+    setSavingSettings(true);
+    try {
+      await updateStoreConfigAdmin({
+        ...storeConfig,
+        bannerCarouselLimit: safeLimit,
+        bannerAutoSlideSeconds: safeSpeed,
+      });
+      await refreshCatalog();
+      setCarouselLimit(safeLimit);
+      setAutoSlideSeconds(safeSpeed);
+      showToast(
+        isAr
+          ? `تم حفظ إعدادات الكاروسيل (${safeLimit} بانرات · كل ${safeSpeed} ثواني).`
+          : `Carousel settings saved (${safeLimit} banners · every ${safeSpeed}s).`,
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل حفظ إعدادات الكاروسيل: ' : 'Failed to save carousel settings: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleUploadImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast(
+        isAr
+          ? 'صيغة الملف غير مدعومة. يرجى اختيار صورة (PNG, WebP, JPG).'
+          : 'Unsupported file format. Please choose an image (PNG, WebP, JPG).',
+        'error'
+      );
+      return;
+    }
+
+    setUploadingImage(true);
+    setUploadProgress(5);
+    setCropNotice('');
+    try {
+      const res = await uploadBannerImage(file, (pct) => setUploadProgress(pct));
+      setDraft((prev) => ({ ...prev, imageUrl: res.url }));
+      setCropNotice(
+        isAr
+          ? `${res.wasCropped ? 'تم القص التلقائي 1:1 وضغط الصورة' : 'تم ضغط الصورة'} (${res.width}×${res.height} بكسل).`
+          : `${res.wasCropped ? 'Auto-cropped 1:1 & compressed' : 'Compressed'} (${res.width}×${res.height} px).`
+      );
+      showToast(
+        isAr
+          ? `تم رفع صورة البانر بنجاح (${res.width}×${res.height}).`
+          : `Banner image uploaded (${res.width}×${res.height}).`,
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل رفع صورة البانر: ' : 'Banner image upload failed: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleStartNewBanner = () => {
+    setEditingBannerId(null);
+    setCropNotice('');
+    setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
+  };
+
+  const handleEditBanner = (b: Banner) => {
+    setEditingBannerId(b.id);
+    setCropNotice('');
+    setDraft({
+      id: b.id,
+      categoryId: b.categoryId || 'all',
+      imageUrl: b.imageUrl,
+      badgeAr: b.badgeAr || '',
+      badgeEn: b.badgeEn || '',
+      titleAr: b.titleAr || '',
+      titleEn: b.titleEn || '',
+      subtitleAr: b.subtitleAr || '',
+      subtitleEn: b.subtitleEn || '',
+      ctaAr: b.ctaAr || 'تسوق الآن',
+      ctaEn: b.ctaEn || 'Shop Now',
+      bgColor: b.bgColor || '#FACC15',
+      textColor: b.textColor || '#111114',
+      destinationType: b.destinationType || 'category',
+      destinationValue: b.destinationValue || 'all',
+      startDate: b.startDate || '',
+      endDate: b.endDate || '',
+      sortOrder: b.sortOrder ?? 1,
+      active: b.active !== false,
+      isDemo: Boolean(b.isDemo),
+    });
+  };
+
+  const handleSaveBanner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft.imageUrl.trim()) {
+      showToast(
+        isAr
+          ? 'يرجى رفع صورة للبانر أو إدخال رابط صورة صالح.'
+          : 'Please upload a banner image or provide an image URL.',
+        'error'
+      );
+      return;
+    }
+    if (!draft.titleAr.trim() && !draft.titleEn.trim()) {
+      showToast(
+        isAr ? 'يرجى كتابة عنوان البانر أولاً.' : 'Please enter the banner title first.',
+        'error'
+      );
+      return;
+    }
+    if (draft.startDate && draft.endDate && draft.endDate < draft.startDate) {
+      showToast(
+        isAr
+          ? 'تاريخ النهاية لا يمكن أن يكون قبل تاريخ البداية.'
+          : 'End date cannot be earlier than start date.',
+        'error'
+      );
+      return;
+    }
+    if (draft.destinationType === 'url') {
+      const val = draft.destinationValue.trim();
+      if (!val || (!val.startsWith('https://') && !val.startsWith('http://') && !val.startsWith('/'))) {
+        showToast(
+          isAr
+            ? 'الرابط الخارجي يجب أن يبدأ بـ https:// أو http:// أو /.'
+            : 'Destination URL must start with https://, http://, or /.',
+          'error'
+        );
+        return;
+      }
+    }
+
+    const isNew = !editingBannerId;
+    const targetId = editingBannerId || `banner-${Date.now()}`;
+    setSavingBanner(true);
+    try {
+      await saveBannerAdmin(
+        {
+          id: targetId,
+          categoryId: draft.categoryId || 'all',
+          imageUrl: draft.imageUrl.trim(),
+          badgeAr: draft.badgeAr.trim(),
+          badgeEn: draft.badgeEn.trim(),
+          titleAr: draft.titleAr.trim() || draft.titleEn.trim(),
+          titleEn: draft.titleEn.trim() || draft.titleAr.trim(),
+          subtitleAr: draft.subtitleAr.trim(),
+          subtitleEn: draft.subtitleEn.trim(),
+          ctaAr: draft.ctaAr.trim() || 'تسوق الآن',
+          ctaEn: draft.ctaEn.trim() || 'Shop Now',
+          bgColor: draft.bgColor || '#FACC15',
+          textColor: draft.textColor || '#111114',
+          destinationType: draft.destinationType,
+          destinationValue:
+            draft.destinationValue.trim() ||
+            (draft.destinationType === 'category' ? draft.categoryId || 'all' : 'all'),
+          startDate: draft.startDate.trim(),
+          endDate: draft.endDate.trim(),
+          sortOrder: Math.min(10000, Math.max(0, Math.floor(Number(draft.sortOrder) || 1))),
+          active: draft.active,
+          isDemo: draft.isDemo,
+        },
+        isNew
+      );
+      try {
+        localStorage.removeItem('safqa_demo_banners_cleared_v1');
+      } catch {
+        // ignore
+      }
+      await refreshBanners();
+      showToast(
+        isAr
+          ? isNew
+            ? 'تم حفظ وإضافة البانر الجديد بنجاح.'
+            : 'تم حفظ تعديلات البانر بنجاح.'
+          : isNew
+          ? 'New banner created successfully.'
+          : 'Banner updated successfully.',
+        'success'
+      );
+      if (isNew) {
+        setDraft(createEmptyBannerDraft(sortedBanners.length + 2));
+      } else {
+        setEditingBannerId(null);
+        setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
+      }
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل حفظ البانر: ' : 'Failed to save banner: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setSavingBanner(false);
+    }
+  };
+
+  const handleToggleActive = async (b: Banner) => {
+    try {
+      await saveBannerAdmin({ ...b, active: !b.active }, false);
+      await refreshBanners();
+      showToast(
+        isAr
+          ? !b.active
+            ? 'تم تفعيل البانر.'
+            : 'تم إيقاف البانر.'
+          : !b.active
+          ? 'Banner activated.'
+          : 'Banner paused.',
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'تعذر تغيير حالة البانر: ' : 'Failed to update banner status: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    }
+  };
+
+  const handleMoveBanner = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= filteredBanners.length) return;
+
+    const current = filteredBanners[index];
+    const swapWith = filteredBanners[targetIdx];
+    const orderA = current.sortOrder ?? index + 1;
+    const orderB = swapWith.sortOrder ?? targetIdx + 1;
+    const finalOrderForCurrent = orderB === orderA ? targetIdx + 1 : orderB;
+    const finalOrderForSwap = orderB === orderA ? index + 1 : orderA;
+
+    setReordering(true);
+    try {
+      await reorderBannersAdmin([
+        { id: current.id, sortOrder: finalOrderForCurrent },
+        { id: swapWith.id, sortOrder: finalOrderForSwap },
+      ]);
+      await refreshBanners();
+      showToast(
+        isAr ? 'تم تحديث ترتيب عرض البانرات.' : 'Banner display order updated.',
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'تعذر إعادة ترتيب البانرات: ' : 'Failed to reorder banners: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setReordering(false);
+    }
+  };
+
+  const handleConfirmDeleteBanner = async () => {
+    if (!deleteTarget) return;
+    setDeletingOne(true);
+    try {
+      await deleteBannerAdmin(deleteTarget.id);
+      if (editingBannerId === deleteTarget.id) {
+        handleStartNewBanner();
+      }
+      setDeleteTarget(null);
+      await refreshBanners();
+      showToast(
+        isAr ? 'تم حذف البانر بنجاح.' : 'Banner deleted successfully.',
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل حذف البانر: ' : 'Failed to delete banner: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setDeletingOne(false);
+    }
+  };
+
+  const handleSeedDemoBanners = async () => {
+    setSeedingDemo(true);
+    try {
+      const count = await seedDemoBannersAdmin(categories);
+      try {
+        localStorage.removeItem('safqa_demo_banners_cleared_v1');
+      } catch {
+        // ignore
+      }
+      await refreshBanners();
+      showToast(
+        isAr
+          ? `تمت إضافة ${count} بانر تجريبي (3 بانرات لكل قسم) بنجاح.`
+          : `Seeded ${count} demo banners (3 per category) successfully.`,
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل إضافة البانرات التجريبية: ' : 'Failed to seed demo banners: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setSeedingDemo(false);
+    }
+  };
+
+  const handleDeleteDemoBanners = async () => {
+    setDeletingDemo(true);
+    try {
+      const deletedCount = await deleteDemoBannersAdmin();
+      try {
+        localStorage.setItem('safqa_demo_banners_cleared_v1', '1');
+      } catch {
+        // ignore
+      }
+      setConfirmDeleteDemo(false);
+      await refreshBanners();
+      showToast(
+        isAr
+          ? `تم حذف ${deletedCount} بانر تجريبي بنجاح مع الإبقاء على بانراتك الخاصة.`
+          : `Deleted ${deletedCount} demo banners while keeping custom banners.`,
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل حذف البانرات التجريبية: ' : 'Failed to delete demo banners: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setDeletingDemo(false);
+    }
+  };
+
+  const handleDestinationTypeChange = (nextType: BannerDestinationType) => {
+    let defaultVal = 'all';
+    if (nextType === 'category') {
+      defaultVal = draft.categoryId || 'all';
+    } else if (nextType === 'product') {
+      defaultVal = allProducts[0]?.id || '';
+    } else if (nextType === 'offer') {
+      defaultVal = offers[0]?.id || '';
+    } else if (nextType === 'url') {
+      defaultVal = 'https://';
+    }
+    setDraft((prev) => ({
+      ...prev,
+      destinationType: nextType,
+      destinationValue: defaultVal,
+    }));
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Row: Global Carousel Controls + Demo Banners Controls */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form
+          onSubmit={handleSaveCarouselSettings}
+          className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-[#111114] flex items-center gap-2">
+                <Layers className="w-5 h-5 text-[#EAB308]" />
+                <span>{isAr ? 'إعدادات كاروسيل البانرات' : 'Banner Carousel Settings'}</span>
+              </h2>
+              <p className="text-xs text-neutral-500 mt-0.5">
+                {isAr
+                  ? 'حدد أقصى عدد للبانرات المعروضة وسرعة التحريك التلقائي بالثواني.'
+                  : 'Configure max visible slides and auto-advance speed in seconds.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'عدد البانرات في الكاروسيل (1 – 20)' : 'Banners in Carousel (1 – 20)'}
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={carouselLimit}
+                onChange={(e) => setCarouselLimit(Number(e.target.value))}
+                className="w-full h-11 px-4 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-sm font-bold text-[#111114] focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'سرعة التحريك التلقائي (بالثواني)' : 'Auto-Slide Interval (Seconds)'}
+              </span>
+              <input
+                type="number"
+                min={2}
+                max={30}
+                value={autoSlideSeconds}
+                onChange={(e) => setAutoSlideSeconds(Number(e.target.value))}
+                className="w-full h-11 px-4 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-sm font-bold text-[#111114] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingSettings}
+              className="px-5 py-2.5 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <Check className="w-4 h-4 text-[#FACC15]" />
+              <span>
+                {savingSettings
+                  ? isAr
+                    ? 'جاري الحفظ...'
+                    : 'Saving...'
+                  : isAr
+                  ? 'حفظ إعدادات الكاروسيل'
+                  : 'Save Carousel Settings'}
+              </span>
+            </button>
+          </div>
+        </form>
+
+        {/* Demo Banners Seeding & Cleanup Card */}
+        <div className="lg:col-span-5 bg-[#111114] text-white rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FACC15] text-[#111114] text-[11px] font-extrabold">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{isAr ? 'بانرات تجريبية جاهزة' : 'Demo Banners Generator'}</span>
+            </div>
+            <h3 className="font-display font-bold text-base">
+              {isAr
+                ? 'إضافة أو حذف البانرات التجريبية لكل قسم'
+                : 'Seed or Remove Demo Banners Per Category'}
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              {isAr
+                ? `يضيف 3 بانرات تجريبية بألوان الهوية لكل قسم (${categories.length} أقسام حالياً). البانرات التجريبية الحالية: ${demoBannersCount}.`
+                : `Seeds 3 Safqa-styled demo banners for every category (${categories.length} categories). Currently active demo banners: ${demoBannersCount}.`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={seedingDemo}
+              onClick={handleSeedDemoBanners}
+              className="flex-1 min-w-[160px] px-4 py-2.5 rounded-full bg-[#FACC15] hover:bg-yellow-300 text-[#111114] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${seedingDemo ? 'animate-spin' : ''}`} />
+              <span>
+                {seedingDemo
+                  ? isAr
+                    ? 'جاري الإضافة...'
+                    : 'Seeding...'
+                  : isAr
+                  ? 'إضافة 3 تجريبي لكل قسم'
+                  : 'Seed 3 Demo / Category'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={deletingDemo || demoBannersCount === 0}
+              onClick={() => setConfirmDeleteDemo(true)}
+              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-[#DF1B33] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{isAr ? 'حذف التجريبي' : 'Delete Demo'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Add / Edit Form + Live Preview Split */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <form
+          onSubmit={handleSaveBanner}
+          className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-5"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-4">
+            <div>
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-[#111114] flex items-center gap-2">
+                {editingBannerId ? (
+                  <Edit3 className="w-4 h-4 text-[#DF1B33]" />
+                ) : (
+                  <Plus className="w-4 h-4 text-[#111114]" />
+                )}
+                <span>
+                  {editingBannerId
+                    ? isAr
+                      ? 'تعديل البانر المحدد'
+                      : 'Edit Selected Banner'
+                    : isAr
+                    ? 'إضافة بانر عرض جديد'
+                    : 'Add New Offer Banner'}
+                </span>
+              </h2>
+            </div>
+
+            {editingBannerId && (
+              <button
+                type="button"
+                onClick={handleStartNewBanner}
+                className="px-3.5 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer"
+              >
+                {isAr ? '+ بانر جديد' : '+ New Banner'}
+              </button>
+            )}
+          </div>
+
+          {/* Image Upload + Recommended Size + Auto Crop */}
+          <div className="rounded-2xl bg-[#F5F5F7] p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-extrabold text-[#111114]">
+                  {isAr ? 'صورة البانر الجانبية (بخلفية شفافة)' : 'Banner Cutout Image'}
+                </p>
+                <p className="text-[11px] text-neutral-600 mt-0.5">
+                  {isAr ? RECOMMENDED_BANNER_SIZE_LABEL_AR : RECOMMENDED_BANNER_SIZE_LABEL_EN}
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold cursor-pointer shrink-0">
+                <Upload className="w-3.5 h-3.5 text-[#FACC15]" />
+                <span>
+                  {uploadingImage
+                    ? `${uploadProgress}%`
+                    : isAr
+                    ? 'رفع من جهازي'
+                    : 'Upload Image'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadingImage}
+                  onChange={handleUploadImageFile}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {uploadingImage && (
+              <div className="w-full h-1.5 bg-neutral-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#FACC15] transition-all"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            )}
+
+            {cropNotice && (
+              <p className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+                {cropNotice}
+              </p>
+            )}
+
+            <div className="flex items-center gap-3">
+              <BannerRowThumbnail
+                imageUrl={draft.imageUrl}
+                title={draft.titleAr || draft.titleEn}
+              />
+              <input
+                type="text"
+                dir="ltr"
+                value={draft.imageUrl}
+                onChange={(e) => setDraft((p) => ({ ...p, imageUrl: e.target.value }))}
+                placeholder="https://... or /src/assets/..."
+                className="flex-1 h-10 px-3.5 rounded-xl bg-white border border-neutral-200 focus:border-[#111114] text-xs text-[#111114] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Category Assignment + Sort Order */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'القسم المرتبط بالبانر' : 'Assigned Category'}
+              </span>
+              <select
+                value={draft.categoryId}
+                onChange={(e) => setDraft((p) => ({ ...p, categoryId: e.target.value }))}
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+              >
+                <option value="all">{isAr ? 'كل الأقسام (عام)' : 'All Categories'}</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {isAr ? c.nameAr : c.nameEn}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'ترتيب العرض' : 'Sort Order'}
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={10000}
+                value={draft.sortOrder}
+                onChange={(e) =>
+                  setDraft((p) => ({ ...p, sortOrder: Number(e.target.value) || 0 }))
+                }
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {/* Bilingual Badge */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'نص الشارة (عربي)' : 'Badge Text (AR)'}
+              </span>
+              <input
+                type="text"
+                maxLength={60}
+                value={draft.badgeAr}
+                onChange={(e) => setDraft((p) => ({ ...p, badgeAr: e.target.value }))}
+                placeholder="عرض محدود"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'نص الشارة (إنجليزي)' : 'Badge Text (EN)'}
+              </span>
+              <input
+                type="text"
+                dir="ltr"
+                maxLength={60}
+                value={draft.badgeEn}
+                onChange={(e) => setDraft((p) => ({ ...p, badgeEn: e.target.value }))}
+                placeholder="Limited Offer"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {/* Bilingual Title */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'العنوان الرئيسي (عربي) *' : 'Headline (AR) *'}
+              </span>
+              <input
+                type="text"
+                maxLength={120}
+                required
+                value={draft.titleAr}
+                onChange={(e) => setDraft((p) => ({ ...p, titleAr: e.target.value }))}
+                placeholder={isAr ? 'خصم 25% على أحدث التشكيلة' : 'Arabic headline'}
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'العنوان الرئيسي (إنجليزي) *' : 'Headline (EN) *'}
+              </span>
+              <input
+                type="text"
+                dir="ltr"
+                maxLength={120}
+                value={draft.titleEn}
+                onChange={(e) => setDraft((p) => ({ ...p, titleEn: e.target.value }))}
+                placeholder="25% Off New Collection"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {/* Bilingual Subtitle */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'سطر الوصف (عربي)' : 'Description Line (AR)'}
+              </span>
+              <input
+                type="text"
+                maxLength={200}
+                value={draft.subtitleAr}
+                onChange={(e) => setDraft((p) => ({ ...p, subtitleAr: e.target.value }))}
+                placeholder={isAr ? 'شحن سريع وعروض حصرية لفترة محدودة' : 'Arabic description'}
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'سطر الوصف (إنجليزي)' : 'Description Line (EN)'}
+              </span>
+              <input
+                type="text"
+                dir="ltr"
+                maxLength={200}
+                value={draft.subtitleEn}
+                onChange={(e) => setDraft((p) => ({ ...p, subtitleEn: e.target.value }))}
+                placeholder="Fast delivery & limited-time savings"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {/* Bilingual CTA Text */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'نص الزر (عربي)' : 'Button Label (AR)'}
+              </span>
+              <input
+                type="text"
+                maxLength={60}
+                value={draft.ctaAr}
+                onChange={(e) => setDraft((p) => ({ ...p, ctaAr: e.target.value }))}
+                placeholder="تسوق الآن"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'نص الزر (إنجليزي)' : 'Button Label (EN)'}
+              </span>
+              <input
+                type="text"
+                dir="ltr"
+                maxLength={60}
+                value={draft.ctaEn}
+                onChange={(e) => setDraft((p) => ({ ...p, ctaEn: e.target.value }))}
+                placeholder="Shop Now"
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          {/* Identity Colors */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'لون الخلفية ولون النص' : 'Background & Text Colors'}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {IDENTITY_PALETTES.map((pal) => (
+                  <button
+                    key={pal.id}
+                    type="button"
+                    onClick={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        bgColor: pal.bgColor,
+                        textColor: pal.textColor,
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-neutral-200 bg-white hover:border-[#111114] text-[11px] font-semibold cursor-pointer"
+                  >
+                    <span
+                      className="w-3 h-3 rounded-full border border-neutral-300"
+                      style={{ backgroundColor: pal.bgColor }}
+                    />
+                    <span>{isAr ? pal.labelAr : pal.labelEn}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="flex items-center gap-2.5 bg-[#F5F5F7] rounded-xl px-3 py-2">
+                <input
+                  type="color"
+                  value={draft.bgColor}
+                  onChange={(e) => setDraft((p) => ({ ...p, bgColor: e.target.value }))}
+                  className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent"
+                  aria-label="Banner background color"
+                />
+                <div className="flex-1 min-w-0">
+                  <span className="text-[11px] font-bold text-neutral-500 block">
+                    {isAr ? 'لون الخلفية' : 'Background'}
+                  </span>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={draft.bgColor}
+                    onChange={(e) => setDraft((p) => ({ ...p, bgColor: e.target.value }))}
+                    className="w-full text-xs font-mono font-bold text-[#111114] bg-transparent focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 bg-[#F5F5F7] rounded-xl px-3 py-2">
+                <input
+                  type="color"
+                  value={draft.textColor}
+                  onChange={(e) => setDraft((p) => ({ ...p, textColor: e.target.value }))}
+                  className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent"
+                  aria-label="Banner text color"
+                />
+                <div className="flex-1 min-w-0">
+                  <span className="text-[11px] font-bold text-neutral-500 block">
+                    {isAr ? 'لون النص' : 'Text Color'}
+                  </span>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={draft.textColor}
+                    onChange={(e) => setDraft((p) => ({ ...p, textColor: e.target.value }))}
+                    className="w-full text-xs font-mono font-bold text-[#111114] bg-transparent focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Destination Type & Value */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114] flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5 text-neutral-500" />
+                <span>{isAr ? 'وجهة الزر' : 'Button Destination'}</span>
+              </span>
+              <select
+                value={draft.destinationType}
+                onChange={(e) =>
+                  handleDestinationTypeChange(e.target.value as BannerDestinationType)
+                }
+                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+              >
+                <option value="category">{isAr ? 'قسم' : 'Category'}</option>
+                <option value="product">{isAr ? 'منتج' : 'Product'}</option>
+                <option value="offer">{isAr ? 'عرض' : 'Offer'}</option>
+                <option value="url">{isAr ? 'رابط خارجي / داخلي' : 'URL Link'}</option>
+              </select>
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114]">
+                {draft.destinationType === 'category'
+                  ? isAr
+                    ? 'اختر القسم'
+                    : 'Choose Category'
+                  : draft.destinationType === 'product'
+                  ? isAr
+                    ? 'اختر المنتج'
+                    : 'Choose Product'
+                  : draft.destinationType === 'offer'
+                  ? isAr
+                    ? 'اختر العرض'
+                    : 'Choose Offer'
+                  : isAr
+                  ? 'أدخل الرابط'
+                  : 'Enter URL'}
+              </span>
+
+              {draft.destinationType === 'category' && (
+                <select
+                  value={draft.destinationValue}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, destinationValue: e.target.value }))
+                  }
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                >
+                  <option value="all">{isAr ? 'جميع الأقسام' : 'All Categories'}</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {isAr ? c.nameAr : c.nameEn}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {draft.destinationType === 'product' && (
+                <select
+                  value={draft.destinationValue}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, destinationValue: e.target.value }))
+                  }
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                >
+                  {allProducts.map((pr) => (
+                    <option key={pr.id} value={pr.id}>
+                      {pr.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {draft.destinationType === 'offer' && (
+                <select
+                  value={draft.destinationValue}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, destinationValue: e.target.value }))
+                  }
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                >
+                  {offers.map((of) => (
+                    <option key={of.id} value={of.id}>
+                      {of.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {draft.destinationType === 'url' && (
+                <input
+                  type="url"
+                  dir="ltr"
+                  value={draft.destinationValue}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, destinationValue: e.target.value }))
+                  }
+                  placeholder="https://example.com"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                />
+              )}
+            </label>
+          </div>
+
+          {/* Schedule Start / End Dates + Active Toggle */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114] flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+                <span>{isAr ? 'تاريخ البداية' : 'Start Date'}</span>
+              </span>
+              <input
+                type="date"
+                value={draft.startDate}
+                onChange={(e) => setDraft((p) => ({ ...p, startDate: e.target.value }))}
+                className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114] focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[#111114] flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+                <span>{isAr ? 'تاريخ النهاية' : 'End Date'}</span>
+              </span>
+              <input
+                type="date"
+                value={draft.endDate}
+                onChange={(e) => setDraft((p) => ({ ...p, endDate: e.target.value }))}
+                className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114] focus:outline-none"
+              />
+            </label>
+
+            <label className="flex items-center gap-2.5 h-10 px-3.5 rounded-xl bg-[#F5F5F7] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={draft.active}
+                onChange={(e) => setDraft((p) => ({ ...p, active: e.target.checked }))}
+                className="w-4 h-4 accent-[#111114]"
+              />
+              <span className="text-xs font-bold text-[#111114]">
+                {isAr ? 'تفعيل البانر' : 'Banner Active'}
+              </span>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+            {editingBannerId && (
+              <button
+                type="button"
+                onClick={handleStartNewBanner}
+                className="px-5 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer"
+              >
+                {isAr ? 'إلغاء التعديل' : 'Cancel'}
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={savingBanner}
+              className="px-6 py-3 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
+            >
+              <Check className="w-4 h-4 text-[#FACC15]" />
+              <span>
+                {savingBanner
+                  ? isAr
+                    ? 'جاري الحفظ...'
+                    : 'Saving...'
+                  : editingBannerId
+                  ? isAr
+                    ? 'حفظ تعديلات البانر'
+                    : 'Save Changes'
+                  : isAr
+                  ? 'حفظ ونشر البانر'
+                  : 'Save & Publish Banner'}
+              </span>
+            </button>
+          </div>
+        </form>
+
+        {/* Live Preview Panel (Mobile / Desktop Toggle) */}
+        <div className="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4 lg:sticky lg:top-24">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display font-extrabold text-sm sm:text-base text-[#111114]">
+                {isAr ? 'معاينة حية قبل الحفظ' : 'Live Preview Before Saving'}
+              </h3>
+              <p className="text-[11px] text-neutral-500">
+                {isAr
+                  ? 'شاهد شكل البانر كما يظهر للعملاء مباشرة.'
+                  : 'See how the banner looks for shoppers.'}
+              </p>
+            </div>
+
+            <div className="inline-flex items-center bg-[#F5F5F7] rounded-full p-1 border border-neutral-200">
+              <button
+                type="button"
+                onClick={() => setPreviewMode('mobile')}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-all ${
+                  previewMode === 'mobile'
+                    ? 'bg-[#111114] text-white'
+                    : 'text-neutral-600 hover:text-[#111114]'
+                }`}
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>{isAr ? 'موبايل' : 'Mobile'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewMode('desktop')}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-all ${
+                  previewMode === 'desktop'
+                    ? 'bg-[#111114] text-white'
+                    : 'text-neutral-600 hover:text-[#111114]'
+                }`}
+              >
+                <Monitor className="w-3.5 h-3.5" />
+                <span>{isAr ? 'كمبيوتر' : 'Desktop'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[#F5F5F7] p-3 sm:p-4 overflow-hidden">
+            {previewMode === 'mobile' ? (
+              <div className="max-w-[360px] mx-auto rounded-[28px] border-[5px] border-[#111114] bg-white p-3 shadow-lg">
+                <div className="w-16 h-1.5 bg-neutral-200 rounded-full mx-auto mb-2" />
+                <OfferBannerCarousel
+                  previewBanners={[livePreviewBanner]}
+                  forceViewport="mobile"
+                />
+              </div>
+            ) : (
+              <div className="w-full rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+                <OfferBannerCarousel
+                  previewBanners={[livePreviewBanner]}
+                  forceViewport="desktop"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="text-[11px] text-neutral-500 flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span>
+              {isAr ? 'الحالة:' : 'Status:'}{' '}
+              <strong className={draft.active ? 'text-emerald-600' : 'text-[#DF1B33]'}>
+                {draft.active
+                  ? isAr
+                    ? 'نشط ويظهر للعملاء'
+                    : 'Active & Visible'
+                  : isAr
+                  ? 'متوقف حالياً'
+                  : 'Inactive'}
+              </strong>
+            </span>
+            <span>
+              {isAr ? 'القسم:' : 'Category:'}{' '}
+              <strong className="text-[#111114]">
+                {draft.categoryId === 'all'
+                  ? isAr
+                    ? 'كل الأقسام'
+                    : 'All Categories'
+                  : categoryNameMap.get(draft.categoryId) || draft.categoryId}
+              </strong>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Saved Banners Management List */}
+      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display font-extrabold text-base sm:text-lg text-[#111114]">
+              {isAr ? `قائمة البانرات (${filteredBanners.length})` : `All Banners (${filteredBanners.length})`}
+            </h3>
+            <p className="text-xs text-neutral-500">
+              {isAr
+                ? 'رتّب البانرات أو فعّلها/أوقفها أو عدّلها أو احذفها.'
+                : 'Reorder, toggle active status, edit, or delete banners.'}
+            </p>
+          </div>
+
+          <select
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+            aria-label={isAr ? 'تصفية حسب القسم' : 'Filter by category'}
+            className="h-10 px-4 rounded-full bg-[#F5F5F7] border border-neutral-200 text-xs font-bold text-[#111114] focus:outline-none cursor-pointer"
+          >
+            <option value="ALL_FILTER">{isAr ? 'عرض كل البانرات' : 'Show All Banners'}</option>
+            <option value="all">{isAr ? 'بانرات كل الأقسام فقط' : 'Global Banners Only'}</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {isAr ? c.nameAr : c.nameEn}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {filteredBanners.length === 0 ? (
+          <div className="rounded-2xl bg-[#F5F5F7] p-8 text-center space-y-2">
+            <p className="font-display font-bold text-sm text-[#111114]">
+              {isAr ? 'لا توجد بانرات في هذا القسم حالياً.' : 'No banners in this category yet.'}
+            </p>
+            <p className="text-xs text-neutral-500">
+              {isAr
+                ? 'أضف بانراً جديداً من النموذج أعلاه أو أضف البانرات التجريبية.'
+                : 'Create a new banner above or generate demo banners.'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filteredBanners.map((b, idx) => {
+              const catLabel =
+                b.categoryId === 'all'
+                  ? isAr
+                    ? 'كل الأقسام'
+                    : 'All Categories'
+                  : categoryNameMap.get(b.categoryId) || b.categoryId;
+              const destLabel =
+                b.destinationType === 'category'
+                  ? isAr
+                    ? 'قسم'
+                    : 'Category'
+                  : b.destinationType === 'product'
+                  ? isAr
+                    ? 'منتج'
+                    : 'Product'
+                  : b.destinationType === 'offer'
+                  ? isAr
+                    ? 'عرض'
+                    : 'Offer'
+                  : isAr
+                  ? 'رابط'
+                  : 'URL';
+
+              return (
+                <div
+                  key={b.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-neutral-100 hover:border-neutral-300 bg-[#FAFAFB] transition-colors"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className="w-3 h-12 rounded-full shrink-0 border border-neutral-200"
+                      style={{ backgroundColor: b.bgColor || '#FACC15' }}
+                    />
+                    <BannerRowThumbnail
+                      imageUrl={b.imageUrl}
+                      title={isAr ? b.titleAr : b.titleEn}
+                    />
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-full bg-[#111114] text-white text-[10px] font-bold">
+                          #{b.sortOrder ?? idx + 1}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#FACC15]/35 text-[#111114] text-[10px] font-bold">
+                          {catLabel}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-semibold">
+                          {destLabel}
+                        </span>
+                        {b.isDemo && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                            {isAr ? 'تجريبي' : 'Demo'}
+                          </span>
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            b.active
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-neutral-200 text-neutral-500'
+                          }`}
+                        >
+                          {b.active
+                            ? isAr
+                              ? 'نشط'
+                              : 'Active'
+                            : isAr
+                            ? 'متوقف'
+                            : 'Paused'}
+                        </span>
+                      </div>
+                      <h4 className="font-display font-bold text-sm text-[#111114] truncate">
+                        {isAr ? b.titleAr : b.titleEn}
+                      </h4>
+                      <p className="text-xs text-neutral-500 truncate">
+                        {isAr ? b.subtitleAr : b.subtitleEn}
+                        {(b.startDate || b.endDate) &&
+                          ` · ${b.startDate || '...'} → ${b.endDate || '...'}`}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Row Actions */}
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={reordering || idx === 0}
+                      onClick={() => handleMoveBanner(idx, -1)}
+                      title={isAr ? 'تحريك لأعلى' : 'Move up'}
+                      className="w-8 h-8 rounded-xl bg-white border border-neutral-200 hover:border-[#111114] flex items-center justify-center text-[#111114] disabled:opacity-35 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reordering || idx === filteredBanners.length - 1}
+                      onClick={() => handleMoveBanner(idx, 1)}
+                      title={isAr ? 'تحريك لأسفل' : 'Move down'}
+                      className="w-8 h-8 rounded-xl bg-white border border-neutral-200 hover:border-[#111114] flex items-center justify-center text-[#111114] disabled:opacity-35 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(b)}
+                      title={b.active ? (isAr ? 'إيقاف' : 'Pause') : isAr ? 'تفعيل' : 'Activate'}
+                      className="px-3 h-8 rounded-xl bg-white border border-neutral-200 hover:border-[#111114] text-xs font-bold text-[#111114] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {b.active ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )}
+                      <span>{b.active ? (isAr ? 'إيقاف' : 'Pause') : isAr ? 'تفعيل' : 'Enable'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleEditBanner(b)}
+                      className="px-3 h-8 rounded-xl bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'تعديل' : 'Edit'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(b)}
+                      className="w-8 h-8 rounded-xl bg-red-50 hover:bg-[#DF1B33] text-[#DF1B33] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                      aria-label={isAr ? 'حذف البانر' : 'Delete banner'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Delete Single Banner Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !deletingOne && setDeleteTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="font-display font-extrabold text-base text-[#111114]">
+                  {isAr ? 'تأكيد حذف البانر' : 'Confirm Banner Deletion'}
+                </h3>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  {isAr
+                    ? `هل أنت متأكد من حذف البانر "${deleteTarget.titleAr || deleteTarget.titleEn}" نهائياً؟`
+                    : `Are you sure you want to permanently delete "${deleteTarget.titleEn || deleteTarget.titleAr}"?`}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deletingOne}
+                onClick={() => setDeleteTarget(null)}
+                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingOne}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer"
+              >
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={deletingOne}
+                onClick={handleConfirmDeleteBanner}
+                className="px-5 py-2 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {deletingOne
+                  ? isAr
+                    ? 'جاري الحذف...'
+                    : 'Deleting...'
+                  : isAr
+                  ? 'نعم، احذف البانر'
+                  : 'Yes, Delete Banner'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Demo Banners Confirmation Modal */}
+      {confirmDeleteDemo && (
+        <div
+          className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !deletingDemo && setConfirmDeleteDemo(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="font-display font-extrabold text-base text-[#111114]">
+                  {isAr ? 'حذف البانرات التجريبية فقط' : 'Delete Demo Banners Only'}
+                </h3>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  {isAr
+                    ? `سيتم حذف ${demoBannersCount} بانر تجريبي فقط، ولن تتأثر أي بانرات أضفتها بنفسك.`
+                    : `This will remove ${demoBannersCount} demo banners only. Your custom banners remain untouched.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deletingDemo}
+                onClick={() => setConfirmDeleteDemo(false)}
+                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deletingDemo}
+                onClick={() => setConfirmDeleteDemo(false)}
+                className="px-4 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer"
+              >
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={deletingDemo}
+                onClick={handleDeleteDemoBanners}
+                className="px-5 py-2 rounded-full bg-[#DF1B33] hover:bg-[#C21429] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {deletingDemo
+                  ? isAr
+                    ? 'جاري الحذف...'
+                    : 'Deleting...'
+                  : isAr
+                  ? 'نعم، احذف التجريبية'
+                  : 'Yes, Delete Demo'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

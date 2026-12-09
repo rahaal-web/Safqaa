@@ -22,6 +22,7 @@ import {
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
+  LAUNCH_BANNERS,
   LAUNCH_CATEGORIES,
   LAUNCH_COUNTRIES,
   LAUNCH_OFFERS,
@@ -33,6 +34,8 @@ import {
   cancelPendingOrder,
   clearUserCart,
   createOrderWithStockUpdate,
+  fetchActiveBanners,
+  fetchAllBannersAdmin,
   fetchCategories,
   fetchCountries,
   fetchMyMerchantAccount,
@@ -66,6 +69,7 @@ import {
   AdminPermissionKey,
   AppLanguage,
   AppPage,
+  Banner,
   CartItem,
   Category,
   CountrySetting,
@@ -253,8 +257,10 @@ interface StoreContextValue {
   allProducts: Product[];
   products: Product[];
   offers: Offer[];
+  banners: Banner[];
   storeConfig: StoreConfig;
   refreshCatalog: () => Promise<void>;
+  refreshBanners: () => Promise<void>;
   publishLaunchCatalog: () => Promise<void>;
 
   // Cart & Wishlist
@@ -364,6 +370,8 @@ const DEFAULT_CONFIG: StoreConfig = {
   gridColsDesktop: 4,
   paymentMethods: DEFAULT_PAYMENT_METHODS,
   merchantCommissionPercent: 10,
+  bannerCarouselLimit: 5,
+  bannerAutoSlideSeconds: 5,
 };
 
 const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
@@ -577,6 +585,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [categories, setCategories] = useState<Category[]>(LAUNCH_CATEGORIES);
   const [countries, setCountries] = useState<CountrySetting[]>(LAUNCH_COUNTRIES);
   const [offers, setOffers] = useState<Offer[]>(LAUNCH_OFFERS);
+  const [banners, setBanners] = useState<Banner[]>(() => {
+    try {
+      if (localStorage.getItem('safqa_demo_banners_cleared_v1') === '1') {
+        return [];
+      }
+    } catch {
+      // ignore
+    }
+    return LAUNCH_BANNERS;
+  });
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(DEFAULT_CONFIG);
 
   const products = useMemo(
@@ -634,7 +652,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 3500);
+    const timer = setTimeout(() => setToast(null), toast.type === 'error' ? 5800 : 3500);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -1188,15 +1206,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setOffers(remoteOffers.length > 0 ? remoteOffers : LAUNCH_OFFERS);
 
       if (remoteConfig) {
-        const remoteSections =
+        const rawRemoteSections =
           remoteConfig.homeSections && remoteConfig.homeSections.length > 0
-            ? remoteConfig.homeSections
+            ? remoteConfig.homeSections.filter((s) => (s.id as string) !== 'hero_offers')
             : DEFAULT_HOME_SECTIONS;
+        const remoteSections =
+          rawRemoteSections.length > 0 ? rawRemoteSections : DEFAULT_HOME_SECTIONS;
         const catSec = remoteSections.find((s) => s.id === 'categories');
         const langSec =
           remoteSections.find(
             (s) => s.defaultLanguage !== undefined || s.allowLanguageSwitch !== undefined
-          ) || remoteSections.find((s) => s.id === 'hero_offers');
+          ) || catSec;
 
         const resolvedDefaultLang: AppLanguage =
           langSec?.defaultLanguage === 'en' || remoteConfig.defaultLanguage === 'en'
@@ -1270,6 +1290,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             Number.isFinite(remoteConfig.merchantCommissionPercent)
               ? Math.min(100, Math.max(0, remoteConfig.merchantCommissionPercent))
               : 10,
+          bannerCarouselLimit:
+            typeof remoteConfig.bannerCarouselLimit === 'number' &&
+            Number.isFinite(remoteConfig.bannerCarouselLimit)
+              ? Math.min(20, Math.max(1, Math.floor(remoteConfig.bannerCarouselLimit)))
+              : 5,
+          bannerAutoSlideSeconds:
+            typeof remoteConfig.bannerAutoSlideSeconds === 'number' &&
+            Number.isFinite(remoteConfig.bannerAutoSlideSeconds)
+              ? Math.min(30, Math.max(2, Math.floor(remoteConfig.bannerAutoSlideSeconds)))
+              : 5,
         });
       }
     } catch (err) {
@@ -1284,9 +1314,56 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
+  const refreshBanners = useCallback(async () => {
+    const canViewAllAdminBanners =
+      (isBootstrappedAdminEmail(user?.email) && Boolean(user?.emailVerified)) ||
+      isSuperAdmin ||
+      (isAdmin &&
+        (adminPermissions.includes('manageOffers') ||
+          adminPermissions.includes('manageWebsiteSettings') ||
+          adminPermissions.includes('manageProducts')));
+
+    try {
+      let remoteBanners: Banner[] = [];
+      if (canViewAllAdminBanners) {
+        try {
+          remoteBanners = await fetchAllBannersAdmin();
+        } catch {
+          remoteBanners = await fetchActiveBanners();
+        }
+      } else {
+        remoteBanners = await fetchActiveBanners();
+      }
+
+      if (remoteBanners.length > 0) {
+        setBanners(remoteBanners);
+      } else {
+        let demoCleared = false;
+        try {
+          demoCleared = localStorage.getItem('safqa_demo_banners_cleared_v1') === '1';
+        } catch {
+          // ignore
+        }
+        setBanners(demoCleared ? [] : LAUNCH_BANNERS);
+      }
+    } catch {
+      let demoCleared = false;
+      try {
+        demoCleared = localStorage.getItem('safqa_demo_banners_cleared_v1') === '1';
+      } catch {
+        // ignore
+      }
+      setBanners(demoCleared ? [] : LAUNCH_BANNERS);
+    }
+  }, [adminPermissions, isAdmin, isSuperAdmin, user?.email, user?.emailVerified]);
+
   useEffect(() => {
     void refreshCatalog();
   }, [refreshCatalog]);
+
+  useEffect(() => {
+    void refreshBanners();
+  }, [refreshBanners]);
 
   const publishLaunchCatalog = useCallback(async () => {
     try {
@@ -2488,8 +2565,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     allProducts,
     products,
     offers,
+    banners,
     storeConfig,
     refreshCatalog,
+    refreshBanners,
     publishLaunchCatalog,
     cart,
     wishlistIds,

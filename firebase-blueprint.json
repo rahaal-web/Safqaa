@@ -869,6 +869,8 @@
         "gridColsDesktop": { "type": "integer" },
         "paymentMethods": { "type": "array" },
         "merchantCommissionPercent": { "type": "number" },
+        "bannerCarouselLimit": { "type": "integer" },
+        "bannerAutoSlideSeconds": { "type": "integer" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shippingFee", "freeShippingThreshold", "seeded", "updatedAt"]
@@ -886,7 +888,7 @@
         },
         "folder": {
           "type": "string",
-          "enum": ["branding", "fonts", "products", "categories", "offers", "receipts"]
+          "enum": ["branding", "fonts", "products", "categories", "offers", "banners", "receipts"]
         },
         "ownerId": {
           "type": "string",
@@ -1007,6 +1009,41 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "productId", "orderId", "userId", "customerName", "rating", "comment", "status", "createdAt", "updatedAt"]
+    },
+    "Banner": {
+      "title": "Banner",
+      "description": "Promotional offer banner carousel slide linked to a category or all categories.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "badgeAr": { "type": "string", "maxLength": 60 },
+        "badgeEn": { "type": "string", "maxLength": 60 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitleAr": { "type": "string", "maxLength": 240 },
+        "subtitleEn": { "type": "string", "maxLength": 240 },
+        "ctaAr": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "ctaEn": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "bgColor": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "textColor": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "destinationType": { "type": "string", "enum": ["category", "product", "offer", "url"] },
+        "destinationValue": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "categoryId", "imageUrl", "titleAr", "titleEn", "ctaAr", "ctaEn", "bgColor", "textColor", "destinationType", "destinationValue", "sortOrder", "active", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1077,6 +1114,10 @@
     "/reviews/{reviewId}": {
       "schema": { "$ref": "#/entities/Review" },
       "description": "Customer product reviews and admin replies/moderation."
+    },
+    "/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/Banner" },
+      "description": "Active promotional offer banners readable by all; admin-managed."
     }
   }
 }

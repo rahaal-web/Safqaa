@@ -9,6 +9,7 @@ import {
   isCategoryHeaderDark,
 } from '../utils/categoryDesign';
 import { renderCategoryIcon } from '../utils/categoryIcons';
+import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
 
@@ -302,6 +303,13 @@ export const CollectionsPage: React.FC = () => {
           );
         })}
       </div>
+
+      {/* Category Offer Banners Carousel */}
+      <OfferBannerCarousel
+        categoryId={
+          currentCatObj?.id || (selectedCategory === 'All' ? 'all' : selectedCategory)
+        }
+      />
 
       {/* Category Design Hero Header when inspecting a specific category */}
       {currentCatObj && (
