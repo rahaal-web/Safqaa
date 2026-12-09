@@ -41,6 +41,7 @@ import {
   AdminPermissionKey,
   CartItem,
   Category,
+  CategoryHeroFeature,
   CountrySetting,
   MerchantAccount,
   MerchantApplication,
@@ -1193,14 +1194,17 @@ function buildCleanCategoryPayload(cat: Omit<Category, 'createdAt' | 'updatedAt'
     updatedAt: serverTimestamp(),
   };
 
-  if (Array.isArray(cat.heroFeatures) && cat.heroFeatures.length > 0) {
-    cleanData.heroFeatures = cat.heroFeatures.slice(0, 3).map((feat) => ({
-      icon: clampString(feat.icon || 'Sparkles', 50) || 'Sparkles',
-      labelAr: clampString(feat.labelAr || feat.labelEn || '', 60),
-      labelEn: clampString(feat.labelEn || feat.labelAr || '', 60),
-      visible: feat.visible !== false,
-    }));
-  }
+  cleanData.heroFeatures = Array.isArray(cat.heroFeatures)
+    ? cat.heroFeatures
+        .slice(0, 3)
+        .filter((feat): feat is CategoryHeroFeature => Boolean(feat && typeof feat === 'object'))
+        .map((feat) => ({
+          icon: clampString(feat.icon || 'Sparkles', 50) || 'Sparkles',
+          labelAr: clampString(feat.labelAr || feat.labelEn || '', 60),
+          labelEn: clampString(feat.labelEn || feat.labelAr || '', 60),
+          visible: feat.visible !== false,
+        }))
+    : [];
 
   if (Array.isArray(cat.fieldSchema)) {
     cleanData.fieldSchema = sanitizeFieldSchemaList(cat.fieldSchema);
