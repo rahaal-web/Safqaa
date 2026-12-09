@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Eye } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LogIn, ShoppingBag, Sparkles, UserPlus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
 import { BrandLogo } from './BrandLogo';
@@ -21,14 +21,20 @@ export const SplashScreen: React.FC = () => {
 
   const [stage, setStage] = useState<'splash' | 'welcome'>('splash');
 
-  const canEnterStore = Boolean(user && !needsRegionSelection);
   const EnterArrow = isRtl ? ArrowLeft : ArrowRight;
+
+  // Never keep a signed-in user on the splash/welcome gate
+  useEffect(() => {
+    if (user) {
+      navigate(needsRegionSelection ? 'auth' : 'home', { replace: true });
+    }
+  }, [navigate, needsRegionSelection, user]);
 
   useEffect(() => {
     if (stage !== 'splash') return;
     const timer = window.setTimeout(() => {
       setStage('welcome');
-    }, 1600);
+    }, 1150);
     return () => window.clearTimeout(timer);
   }, [stage]);
 
@@ -37,6 +43,10 @@ export const SplashScreen: React.FC = () => {
     setAuthInitialMode(mode);
     navigate('auth');
   };
+
+  if (user) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-white flex flex-col justify-between relative overflow-hidden">
@@ -81,7 +91,7 @@ export const SplashScreen: React.FC = () => {
             key="safqah-splash-intro"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.28 } }}
+            exit={{ opacity: 0, transition: { duration: 0.25 } }}
             onClick={() => setStage('welcome')}
             className="flex-1 flex flex-col items-center justify-center px-6 py-12 cursor-pointer select-none"
           >
@@ -113,7 +123,7 @@ export const SplashScreen: React.FC = () => {
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.35, duration: 0.4 }}
+                transition={{ delay: 0.3, duration: 0.35 }}
                 className="mt-6 flex items-center gap-2"
               >
                 <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)] animate-pulse" />
@@ -123,7 +133,7 @@ export const SplashScreen: React.FC = () => {
             </motion.div>
           </motion.div>
         ) : (
-          /* SCREEN 2: Welcome — Top white canvas with centered logo + Bottom curved yellow panel */
+          /* SCREEN 2: Guest-only Welcome — Sign In or Enter Store Directly */
           <motion.div
             key="safqah-welcome-stage"
             initial={{ opacity: 0 }}
@@ -152,9 +162,14 @@ export const SplashScreen: React.FC = () => {
               initial={{ y: 36, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-              className="relative z-20 w-full sm:max-w-lg bg-[var(--brand-primary)] text-[var(--brand-on-primary)] rounded-t-[36px] sm:rounded-[36px] px-6 sm:px-9 pt-9 pb-10 sm:py-10 shadow-[0_-10px_40px_rgba(18,18,17,0.08)] sm:shadow-[0_24px_60px_rgba(18,18,17,0.12)]"
+              className="relative z-20 w-full sm:max-w-lg bg-[var(--brand-primary)] text-[var(--brand-on-primary)] rounded-t-[36px] sm:rounded-[36px] px-6 sm:px-9 pt-8 pb-9 sm:py-9 shadow-[0_-10px_40px_rgba(18,18,17,0.08)] sm:shadow-[0_24px_60px_rgba(18,18,17,0.12)]"
             >
               <div className="space-y-2.5 text-start">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/10 text-[var(--brand-on-primary)] text-[11px] font-bold">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{t.splash.guestBadge}</span>
+                </div>
+
                 <h1 className="font-display font-extrabold text-3xl sm:text-[34px] text-[var(--brand-on-primary)] tracking-tight leading-tight">
                   {t.splash.welcomeTitle}
                 </h1>
@@ -163,55 +178,38 @@ export const SplashScreen: React.FC = () => {
                 </p>
               </div>
 
-              {canEnterStore ? (
-                <div className="mt-7 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => navigate('home')}
-                      className="min-h-[50px] px-6 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer active:scale-[0.99]"
-                    >
-                      <span>{t.splash.enterStore}</span>
-                      <EnterArrow className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('collections')}
-                      className="min-h-[50px] px-6 rounded-full bg-white hover:bg-neutral-50 text-[var(--brand-ink)] font-bold text-sm inline-flex items-center justify-center shadow-xs transition-colors cursor-pointer active:scale-[0.99]"
-                    >
-                      {t.splash.browseCollections}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-7 space-y-3.5">
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => handleGoAuth('login')}
-                      className="min-h-[50px] px-4 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white font-bold text-sm inline-flex items-center justify-center shadow-sm transition-colors cursor-pointer active:scale-[0.99]"
-                    >
-                      {t.splash.signInBtn}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGoAuth('register')}
-                      className="min-h-[50px] px-4 rounded-full bg-white hover:bg-neutral-50 text-[var(--brand-ink)] font-bold text-sm inline-flex items-center justify-center shadow-xs transition-colors cursor-pointer active:scale-[0.99]"
-                    >
-                      {t.splash.signUpBtn}
-                    </button>
-                  </div>
+              <div className="mt-7 space-y-3">
+                {/* Option 1: Sign In */}
+                <button
+                  type="button"
+                  onClick={() => handleGoAuth('login')}
+                  className="w-full min-h-[52px] px-6 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer active:scale-[0.99]"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>{t.splash.signInBtn}</span>
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={enterAsGuest}
-                    className="w-full min-h-[44px] px-4 rounded-full bg-black/10 hover:bg-black/15 text-[var(--brand-on-primary)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <Eye className="w-4 h-4" />
-                    <span>{t.splash.guestBtn}</span>
-                  </button>
-                </div>
-              )}
+                {/* Option 2: Direct Store Entry */}
+                <button
+                  type="button"
+                  onClick={enterAsGuest}
+                  className="w-full min-h-[52px] px-6 rounded-full bg-white hover:bg-neutral-50 text-[var(--brand-ink)] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-xs transition-colors cursor-pointer active:scale-[0.99]"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>{t.splash.directEnterBtn}</span>
+                  <EnterArrow className="w-4 h-4" />
+                </button>
+
+                {/* Secondary: Create New Account */}
+                <button
+                  type="button"
+                  onClick={() => handleGoAuth('register')}
+                  className="w-full min-h-[44px] px-4 rounded-full bg-black/10 hover:bg-black/15 text-[var(--brand-on-primary)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>{t.splash.newAccountPrompt}</span>
+                </button>
+              </div>
             </motion.section>
           </motion.div>
         )}

@@ -63,7 +63,7 @@ const StoreRouter: React.FC = () => {
     }
   };
 
-  if (!authReady && currentPage !== 'splash') {
+  if (!authReady || (currentPage === 'splash' && user)) {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-4">
         <BrandLogo size="lg" />
@@ -76,7 +76,7 @@ const StoreRouter: React.FC = () => {
 
   const renderPage = (page: AppPage) => {
     if (page === 'splash') {
-      return <SplashScreen />;
+      return user ? <HomePage /> : <SplashScreen />;
     }
     if ((user && needsRegionSelection) || (!user && !guestMode)) {
       return <AuthPage quotaExceeded={quotaExceeded} />;

@@ -850,6 +850,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const navigate = useCallback((page: AppPage, opts?: NavigateOptions) => {
     let targetPage = page;
     const gate = authGateRef.current;
+    if (gate.ready && gate.loggedIn && targetPage === 'splash') {
+      targetPage = gate.needsRegion ? 'auth' : 'home';
+    }
     if (gate.ready && ((gate.loggedIn && gate.needsRegion) || (!gate.loggedIn && !gate.guest))) {
       if (targetPage !== 'splash' && targetPage !== 'auth') {
         targetPage = 'auth';
@@ -1009,7 +1012,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     const gate = authGateRef.current;
-    if (gate.ready && ((gate.loggedIn && gate.needsRegion) || (!gate.loggedIn && !gate.guest))) {
+    if (gate.ready && gate.loggedIn && gate.needsRegion) {
+      if (latestSnapRef.current.page !== 'auth') {
+        navigate('auth', { replace: true });
+      }
+      return;
+    }
+    if (gate.ready && !gate.loggedIn && !gate.guest) {
       if (latestSnapRef.current.page !== 'splash') {
         navigate('splash', { replace: true });
       }
@@ -1592,7 +1601,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     if (!authReady || !profileReady) return;
-    if (user && needsRegionSelection && currentPage !== 'splash' && currentPage !== 'auth') {
+    if (user && currentPage === 'splash') {
+      navigate(needsRegionSelection ? 'auth' : 'home', { replace: true });
+      return;
+    }
+    if (user && needsRegionSelection && currentPage !== 'auth') {
       navigate('auth', { replace: true });
       return;
     }
