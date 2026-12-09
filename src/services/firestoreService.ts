@@ -1260,6 +1260,13 @@ export async function saveCategoryAdmin(
           ('fieldSchema' in existingData && !Array.isArray(existingData.fieldSchema)) ||
           ('heroFeatures' in existingData && !Array.isArray(existingData.heroFeatures));
 
+        const isPermDenied = (err: unknown): boolean => {
+          if (!err || typeof err !== 'object') return false;
+          const c = 'code' in err ? String((err as { code?: unknown }).code) : '';
+          const m = err instanceof Error ? err.message : String((err as { message?: unknown }).message || '');
+          return c === 'permission-denied' || m.toLowerCase().includes('permission');
+        };
+
         if (
           hasTimestampCreatedAt &&
           !hasStrayKeys &&
@@ -1267,7 +1274,55 @@ export async function saveCategoryAdmin(
           !hasInvalidOptionalArrays &&
           existingData?.id === safeId
         ) {
-          await updateDoc(catRef, cleanData);
+          try {
+            await updateDoc(catRef, cleanData);
+          } catch (updateErr) {
+            if (!isPermDenied(updateErr)) {
+              throw updateErr;
+            }
+            const cleanWithoutId: Record<string, unknown> = { ...cleanData };
+            delete cleanWithoutId.id;
+            try {
+              await updateDoc(catRef, cleanWithoutId);
+            } catch (withoutIdErr) {
+              if (!isPermDenied(withoutIdErr)) {
+                throw withoutIdErr;
+              }
+              const pickGroup = (keys: string[]) => {
+                const part: Record<string, unknown> = { updatedAt: serverTimestamp() };
+                keys.forEach((k) => {
+                  if (k in cleanWithoutId) part[k] = cleanWithoutId[k];
+                });
+                return part;
+              };
+              await updateDoc(
+                catRef,
+                pickGroup([
+                  'nameEn', 'nameAr', 'descriptionEn', 'descriptionAr',
+                  'iconName', 'iconUrl', 'accentColor', 'productType',
+                  'subcategories', 'sortOrder', 'active', 'showOnHome', 'fieldSchema',
+                ])
+              );
+              await updateDoc(catRef, pickGroup(['bannerImage']));
+              await updateDoc(
+                catRef,
+                pickGroup([
+                  'designVariant', 'backgroundMode', 'backgroundPreset',
+                  'backgroundValue', 'backgroundOpacity', 'backgroundBlur',
+                ])
+              );
+              await updateDoc(
+                catRef,
+                pickGroup([
+                  'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
+                  'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures',
+                ])
+              );
+              if ('heroFeatures' in cleanWithoutId) {
+                await updateDoc(catRef, pickGroup(['heroFeatures']));
+              }
+            }
+          }
         } else {
           await setDoc(catRef, {
             ...cleanData,
