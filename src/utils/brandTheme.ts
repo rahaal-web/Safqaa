@@ -166,6 +166,10 @@ export function applyBrandThemeToDocument(
     root.style.setProperty('--brand-primary-hover', tokens.primaryHover);
     root.style.setProperty('--brand-primary-soft', tokens.primarySoft);
     root.style.setProperty('--brand-on-primary', tokens.onPrimary);
+    const themeMeta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
+    if (themeMeta) {
+      themeMeta.content = theme === 'dark' ? '#121217' : tokens.primary;
+    }
   }
   return tokens;
 }

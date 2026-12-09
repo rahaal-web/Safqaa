@@ -110,12 +110,40 @@
     background-color: var(--bg-primary);
     color: var(--text-primary);
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
 
   body {
     background-color: var(--bg-primary);
     color: var(--text-primary);
     transition: background-color 0.3s ease, color 0.3s ease;
+    padding-top: env(safe-area-inset-top);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+  }
+
+  /* منع التحديد العرضي والتكبير بالضغطتين على الأزرار وعناصر التنقل مع إبقاء النصوص قابلة للنسخ */
+  button,
+  a,
+  [role="button"],
+  nav,
+  header,
+  select,
+  summary {
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  input,
+  textarea,
+  [contenteditable="true"],
+  [data-selectable="true"],
+  .select-text {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   /* انتقال سلس للألوان والخلفيات والحدود لمدة 0.3 ثانية عند التبديل */

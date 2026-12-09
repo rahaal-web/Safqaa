@@ -170,7 +170,7 @@ export const LiquidBottomNav: React.FC = () => {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="md:hidden fixed bottom-2.5 inset-x-3 z-40 select-none pointer-events-none"
+      className="md:hidden fixed bottom-[calc(0.625rem+env(safe-area-inset-bottom))] inset-x-3 z-40 select-none pointer-events-none"
     >
       <div
         ref={barRef}

@@ -27,6 +27,8 @@ import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { LiquidBottomNav } from './LiquidBottomNav';
+import { OfflineIndicator } from './OfflineIndicator';
+import { PWAInstallButton } from './PWAInstallButton';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SafqaCategoriesSheet } from './SafqaCategoriesSheet';
 import { SneakerImage } from './SneakerImage';
@@ -73,6 +75,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   if (currentPage === 'splash') {
     return (
       <>
+        <OfflineIndicator />
         {children}
         <ToastBanner toast={isAdmin ? toast : null} onDismiss={dismissToast} />
       </>
@@ -86,10 +89,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   if (isAuthLocked) {
     return (
       <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+        <OfflineIndicator />
         <header className="sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
             <BrandLogo size="md" />
             <div className="flex items-center gap-2">
+              <PWAInstallButton variant="header" />
               <ThemeToggle variant="icon" />
               {storeConfig.allowLanguageSwitch !== false && (
                 <div className="inline-flex items-center p-1 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)]">
@@ -161,6 +166,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] relative">
+      <OfflineIndicator />
 
       {/* Desktop Header */}
       <header className="hidden md:block sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
@@ -274,6 +280,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
           {/* Zone 3: Action Cluster */}
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="header" />
             <ThemeToggle variant="icon" />
 
             {storeConfig.allowLanguageSwitch !== false && (
@@ -580,6 +587,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 )}
               </div>
 
+              {/* زر تثبيت التطبيق */}
+              <PWAInstallButton variant="row" onAfterAction={() => setDrawerOpen(false)} />
+
               {/* تبديل الوضع الداكن / الفاتح */}
               <ThemeToggle variant="row" />
 
@@ -641,7 +651,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       )}
 
       {/* Main Content */}
-      <main className="flex-1 pb-28 md:pb-12 relative z-10">{children}</main>
+      <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12 relative z-10">{children}</main>
 
       {/* Clean Desktop Footer */}
       <footer className="hidden md:block relative z-10 border-t border-[var(--border-color)] bg-[var(--bg-secondary)]/95 backdrop-blur-xs mt-auto">
@@ -761,7 +771,7 @@ const CartToastBanner: React.FC<{
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 28, scale: 0.94 }}
           transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-          className="fixed bottom-24 md:bottom-6 inset-x-4 md:inset-x-auto md:end-6 z-[60] md:w-[410px] pointer-events-none flex justify-center md:justify-end"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-6 inset-x-4 md:inset-x-auto md:end-6 z-[60] md:w-[410px] pointer-events-none flex justify-center md:justify-end"
         >
           <div
             role="status"

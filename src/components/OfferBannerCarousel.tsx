@@ -201,14 +201,20 @@ const BannerSlideCard: React.FC<{
 
             <div className={isForcedMobile ? 'pt-0.5' : 'pt-1 sm:pt-1.5'}>
               {banner.destinationType === 'url' && !isInteractiveDisabled ? (
-                <a
-                  href={sanitizeExternalUrl(banner.destinationValue)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={ctaClassName}
-                >
-                  {ctaContent}
-                </a>
+                (() => {
+                  const bannerHref = sanitizeExternalUrl(banner.destinationValue);
+                  const isInternalRelative = bannerHref.startsWith('/');
+                  return (
+                    <a
+                      href={bannerHref}
+                      target={isInternalRelative ? '_self' : '_blank'}
+                      rel={isInternalRelative ? undefined : 'noopener noreferrer'}
+                      className={ctaClassName}
+                    >
+                      {ctaContent}
+                    </a>
+                  );
+                })()
               ) : (
                 <button
                   type="button"

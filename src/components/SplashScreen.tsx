@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, LogIn, ShoppingBag, Sparkles, UserPlus } from 'l
 import { motion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
 import { BrandLogo } from './BrandLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeToggle } from './ThemeToggle';
 
 export const SplashScreen: React.FC = () => {
@@ -57,6 +58,7 @@ export const SplashScreen: React.FC = () => {
         })()}
 
         <div className="flex items-center gap-2">
+          <PWAInstallButton variant="pill" />
           <ThemeToggle />
 
           {storeConfig.allowLanguageSwitch !== false && (
@@ -116,7 +118,7 @@ export const SplashScreen: React.FC = () => {
           initial={{ y: 36, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-20 w-full sm:max-w-lg bg-[var(--brand-primary)] text-[var(--brand-on-primary)] rounded-t-[36px] sm:rounded-[36px] px-6 sm:px-9 pt-8 pb-9 sm:py-9 shadow-[0_-10px_40px_rgba(18,18,17,0.08)] dark:shadow-[0_-12px_40px_rgba(0,0,0,0.45)] sm:shadow-[0_24px_60px_rgba(18,18,17,0.12)]"
+          className="relative z-20 w-full sm:max-w-lg bg-[var(--brand-primary)] text-[var(--brand-on-primary)] rounded-t-[36px] sm:rounded-[36px] px-6 sm:px-9 pt-8 pb-[calc(2.25rem+env(safe-area-inset-bottom))] sm:py-9 shadow-[0_-10px_40px_rgba(18,18,17,0.08)] dark:shadow-[0_-12px_40px_rgba(0,0,0,0.45)] sm:shadow-[0_24px_60px_rgba(18,18,17,0.12)]"
         >
           <div className="space-y-2.5 text-start">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/10 text-[var(--brand-on-primary)] text-[11px] font-bold">
