@@ -18,143 +18,129 @@ interface SafqahIntroSplashProps {
  */
 const SafqahHandshakeTagIcon: React.FC<{ className?: string }> = ({ className = '' }) => (
   <svg
-    viewBox="0 0 160 124"
+    viewBox="0 0 152 108"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
     className={className}
   >
-    {/* اليد اليمنى على شكل بطاقة السعر الصفراء (#FFB800) */}
+    {/* الطبقة الخلفية: اليد اليسرى البيضاء مع المعصم والأصابع الأربعة */}
     <path
-      d="M72 44.5L96.5 23.5C99.5 20.9 103.5 19.6 107.4 19.9L122.2 21.1C126.1 21.4 129.2 24.5 129.5 28.4L130.7 43.2C131 47.1 129.7 51.1 127.1 54.1L97.5 88.2C94.3 91.9 88.7 92.2 85.1 88.9L66.5 71.8"
-      fill="#FFB800"
-      stroke="#1C1C1B"
-      strokeWidth="4.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-
-    {/* اليد اليسرى البيضاء المتصلة بالمصافحة */}
-    <path
-      d="M47.5 28.5L31.5 44.5C28.8 47.2 28.7 51.6 31.2 54.5L47.5 73.2L73.5 96.2C76.7 99 81.6 98.7 84.4 95.5C86.6 93 86.8 89.4 85 86.7L90.2 91.1C93.3 93.7 98 93.3 100.6 90.2C102.9 87.5 102.8 83.5 100.4 80.9L105.4 85.2C108.4 87.8 112.9 87.4 115.5 84.4C118.1 81.4 117.7 76.9 114.7 74.3L86.8 50.2L61.5 34.5C57.1 31.8 52.3 29.8 47.5 28.5Z"
+      d="M50 20L25 46C23.2 47.9 23.4 50.9 25.4 52.6L36.5 62.5L65 90.5L71.5 96C74.2 98.4 78.4 98.1 80.7 95.3C82.7 93 82.6 89.6 80.7 87.3L84.8 90.8C87.6 93.2 91.8 92.9 94.1 90.1C96.2 87.6 96 84 93.8 81.7L97.5 84.8C100.2 87.1 104.3 86.7 106.5 83.9C108.5 81.3 108.2 77.6 105.8 75.3L108.2 77.3C110.9 79.5 114.9 79 117 76.2C119 73.5 118.5 69.7 116 67.5L105 57.5L78 24C74.5 22.8 68.5 23.8 63.5 25.5C58.8 27 55 24.5 50 20Z"
       fill="#FFFFFF"
-      stroke="#1C1C1B"
+      stroke="#181817"
       strokeWidth="4.6"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
 
-    {/* إصبع الإبهام المتداخل من البطاقة الصفراء فوق اليد البيضاء */}
+    {/* خطوط الفصل بين أصابع اليد البيضاء */}
     <path
-      d="M97 23.2L71.2 44.8C67.4 48 63.4 47.6 60.8 44.7C58.3 41.9 58.9 37.5 62.1 34.8L79.5 20.5"
-      fill="#FFB800"
+      d="M72 78.5L81.5 87.5"
+      stroke="#181817"
+      strokeWidth="4.2"
+      strokeLinecap="round"
     />
     <path
-      d="M101 22.8L72.8 46.2C69.1 49.3 63.7 48.9 60.5 45.3C57.6 42 58 36.9 61.5 34L81 18.2"
-      stroke="#1C1C1B"
+      d="M79 69.5L94 82.5"
+      stroke="#181817"
+      strokeWidth="4.2"
+      strokeLinecap="round"
+    />
+    <path
+      d="M87 60.5L105.5 76"
+      stroke="#181817"
+      strokeWidth="4.2"
+      strokeLinecap="round"
+    />
+
+    {/* الطبقة الوسطى (كاملة وواضحة): اليد اليمنى الصفراء على شكل بطاقة السعر */}
+    <path
+      d="M88 12H106C114.5 12 121 18.5 121 27V42.5C121 46.5 119.4 50.3 116.5 53.1L105.5 63.5L79.5 37.5C73.5 47 61 51.5 53.5 45.2C49.5 41.8 50.4 36.2 55 32.3L79.5 15.2C82 13.1 84.9 12 88 12Z"
+      fill="#FFB800"
+      stroke="#181817"
       strokeWidth="4.6"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
 
-    {/* خط التداخل في المنتصف لتوضيح قبضة المصافحة */}
+    {/* لمسة ظل وإضاءة ناعمة داخل البطاقة الصفراء لإبراز الشكل */}
     <path
-      d="M72.5 46.4L97.5 26.2"
-      stroke="#FFB800"
-      strokeWidth="6"
+      d="M87 16.5H105.5C110.5 16.5 114.5 19.5 116 24"
+      stroke="#FFD54F"
+      strokeWidth="2.8"
       strokeLinecap="round"
     />
     <path
-      d="M99 24.5L72.8 46.2C69.1 49.3 63.7 48.9 60.5 45.3"
-      stroke="#1C1C1B"
-      strokeWidth="4.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-
-    {/* خطوط أصابع اليد البيضاء */}
-    <path
-      d="M76.5 72.5L91.5 85.8"
-      stroke="#1C1C1B"
-      strokeWidth="4.2"
-      strokeLinecap="round"
-    />
-    <path
-      d="M84.5 65.5L100.5 79.8"
-      stroke="#1C1C1B"
-      strokeWidth="4.2"
-      strokeLinecap="round"
-    />
-    <path
-      d="M92.5 58.8L109.5 73.8"
-      stroke="#1C1C1B"
-      strokeWidth="4.2"
+      d="M116.5 42C116.5 45.2 115.2 48.2 112.9 50.4L105 58"
+      stroke="#F59E0B"
+      strokeWidth="3"
       strokeLinecap="round"
     />
 
-    {/* رؤوس الأصابع الأربعة الصفراء في أسفل اليسار */}
-    <rect
-      x="43"
-      y="70"
-      width="9.5"
-      height="15.5"
-      rx="4.75"
-      transform="rotate(38 43 70)"
-      fill="#FFB800"
-      stroke="#1C1C1B"
-      strokeWidth="4"
-    />
-    <rect
-      x="50"
-      y="76.5"
-      width="9.5"
-      height="15.5"
-      rx="4.75"
-      transform="rotate(38 50 76.5)"
-      fill="#FFB800"
-      stroke="#1C1C1B"
-      strokeWidth="4"
-    />
-    <rect
-      x="57.5"
-      y="83"
-      width="9.5"
-      height="15.5"
-      rx="4.75"
-      transform="rotate(38 57.5 83)"
-      fill="#FFB800"
-      stroke="#1C1C1B"
-      strokeWidth="4"
-    />
-    <rect
-      x="65"
-      y="89"
-      width="9"
-      height="14.5"
-      rx="4.5"
-      transform="rotate(38 65 89)"
-      fill="#FFB800"
-      stroke="#1C1C1B"
-      strokeWidth="4"
-    />
-
-    {/* ثقب بطاقة السعر وحلقة التعليق في الركن العلوي الأيمن للأيقونة */}
+    {/* ثقب البطاقة وحلقة التعليق في الركن العلوي الأيمن */}
     <circle
-      cx="114.5"
-      cy="35.5"
-      r="4.5"
+      cx="107.5"
+      cy="25"
+      r="4.8"
       fill="#FFFFFF"
-      stroke="#1C1C1B"
+      stroke="#181817"
       strokeWidth="3.8"
     />
     <ellipse
-      cx="124.5"
-      cy="25.5"
-      rx="9.5"
-      ry="5.2"
-      transform="rotate(-42 124.5 25.5)"
-      stroke="#1C1C1B"
+      cx="119"
+      cy="14.5"
+      rx="10"
+      ry="4.6"
+      transform="rotate(-42 119 14.5)"
+      stroke="#181817"
       strokeWidth="3.8"
+    />
+
+    {/* الطبقة الأمامية: رؤوس الأصابع الأربعة الصفراء في أسفل اليسار */}
+    <rect
+      x="39"
+      y="56.5"
+      width="9.5"
+      height="15.5"
+      rx="4.75"
+      transform="rotate(42 39 56.5)"
+      fill="#FFB800"
+      stroke="#181817"
+      strokeWidth="4"
+    />
+    <rect
+      x="46"
+      y="63.5"
+      width="9.5"
+      height="15.5"
+      rx="4.75"
+      transform="rotate(42 46 63.5)"
+      fill="#FFB800"
+      stroke="#181817"
+      strokeWidth="4"
+    />
+    <rect
+      x="53"
+      y="70.5"
+      width="9.5"
+      height="15.5"
+      rx="4.75"
+      transform="rotate(42 53 70.5)"
+      fill="#FFB800"
+      stroke="#181817"
+      strokeWidth="4"
+    />
+    <rect
+      x="60"
+      y="77"
+      width="9"
+      height="14.5"
+      rx="4.5"
+      transform="rotate(42 60 77)"
+      fill="#FFB800"
+      stroke="#181817"
+      strokeWidth="4"
     />
   </svg>
 );
@@ -279,7 +265,7 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({ onComplete
                 ease: 'easeInOut',
               }}
             >
-              <SafqahHandshakeTagIcon className="w-32 h-24 sm:w-36 sm:h-28 drop-shadow-[0_6px_14px_rgba(0,0,0,0.06)]" />
+              <SafqahHandshakeTagIcon className="w-36 sm:w-40 h-auto drop-shadow-[0_6px_14px_rgba(0,0,0,0.06)]" />
             </motion.div>
           </motion.div>
 
