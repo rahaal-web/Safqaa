@@ -39,6 +39,7 @@ import {
   storage,
 } from '../lib/firebase';
 import { cropAndCompressBannerImage } from '../utils/bannerImage';
+import { writeCachedStoreConfig } from '../utils/brandTheme';
 import {
   Address,
   AdminGrant,
@@ -2251,6 +2252,7 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       bannerAutoSlideSeconds,
       updatedAt: serverTimestamp(),
     });
+    writeCachedStoreConfig(config as unknown as Record<string, unknown>);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');
   }

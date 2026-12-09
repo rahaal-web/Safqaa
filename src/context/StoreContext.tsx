@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -61,8 +62,13 @@ import {
 import { getTranslations, TranslationBundle } from '../i18n/translations';
 import {
   applyBrandThemeToDocument,
+  applyDynamicFontStylesToDocument,
   DEFAULT_BRAND_LOGO_URL,
   DEFAULT_PRIMARY_COLOR,
+  readCachedResolvedFontUrls,
+  readCachedStoreConfig,
+  writeCachedResolvedFontUrls,
+  writeCachedStoreConfig,
 } from '../utils/brandTheme';
 import { NO_COLOR_SENTINEL, NO_SIZE_SENTINEL } from '../utils/categoryFields';
 import {
@@ -615,7 +621,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     return LAUNCH_BANNERS;
   });
-  const [storeConfig, setStoreConfig] = useState<StoreConfig>(DEFAULT_CONFIG);
+  const [storeConfig, setStoreConfig] = useState<StoreConfig>(() => {
+    const cached = readCachedStoreConfig<StoreConfig>();
+    return cached ? { ...DEFAULT_CONFIG, ...cached } : DEFAULT_CONFIG;
+  });
 
   const products = useMemo(
     () =>
@@ -1058,8 +1067,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     navigate(parentMap[page] || 'home', { replace: true });
   }, [navigate]);
 
-  // Inject dynamic Safqah theme tokens whenever primaryColor changes
-  useEffect(() => {
+  // Inject dynamic Safqah theme tokens synchronously before paint whenever primaryColor changes
+  useLayoutEffect(() => {
     applyBrandThemeToDocument(storeConfig.primaryColor);
   }, [storeConfig.primaryColor]);
 
@@ -1132,6 +1141,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const arFontName = storeConfig.arabicFontName?.trim() || 'Cairo';
     const enFontName = storeConfig.englishFontName?.trim() || 'Outfit';
+    const cachedFonts = readCachedResolvedFontUrls();
+    const cachedArUrl =
+      cachedFonts.arSource === (storeConfig.arabicFontUrl || '') && cachedFonts.arResolved
+        ? cachedFonts.arResolved
+        : storeConfig.arabicFontUrl && !storeConfig.arabicFontUrl.startsWith('firestore-asset://')
+        ? storeConfig.arabicFontUrl
+        : '';
+    const cachedEnUrl =
+      cachedFonts.enSource === (storeConfig.englishFontUrl || '') && cachedFonts.enResolved
+        ? cachedFonts.enResolved
+        : storeConfig.englishFontUrl && !storeConfig.englishFontUrl.startsWith('firestore-asset://')
+        ? storeConfig.englishFontUrl
+        : '';
+
+    // Apply cached/Google font CSS synchronously so the old font never flashes before Firestore responds
+    applyDynamicFontStylesToDocument({
+      isRtl,
+      arFontName,
+      enFontName,
+      resolvedArUrl: cachedArUrl,
+      resolvedEnUrl: cachedEnUrl,
+    });
 
     const applyHeadAssets = async () => {
       const [resolvedArUrl, resolvedEnUrl, resolvedFavicon] = await Promise.all([
@@ -1140,6 +1171,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         resolveStoreAssetUrl(storeConfig.faviconUrl || DEFAULT_BRAND_LOGO_URL),
       ]);
       if (cancelled) return;
+
+      writeCachedResolvedFontUrls({
+        arSource: storeConfig.arabicFontUrl || '',
+        arResolved: resolvedArUrl || '',
+        enSource: storeConfig.englishFontUrl || '',
+        enResolved: resolvedEnUrl || '',
+        faviconSource: storeConfig.faviconUrl || DEFAULT_BRAND_LOGO_URL,
+        faviconResolved: resolvedFavicon || '',
+      });
 
       if (resolvedFavicon) {
         let iconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
@@ -1151,53 +1191,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         iconLink.href = resolvedFavicon;
       }
 
-      const rules: string[] = [];
-      if (resolvedArUrl) {
-        rules.push(`
-          @font-face {
-            font-family: 'SafqaCustomArabic';
-            src: url('${resolvedArUrl}');
-            font-display: swap;
-          }
-        `);
-      }
-      if (resolvedEnUrl) {
-        rules.push(`
-          @font-face {
-            font-family: 'SafqaCustomEnglish';
-            src: url('${resolvedEnUrl}');
-            font-display: swap;
-          }
-        `);
-      }
-
-      const activeArFamily = resolvedArUrl
-        ? `'SafqaCustomArabic', '${arFontName}', 'Cairo', system-ui, sans-serif`
-        : `'${arFontName}', 'Cairo', system-ui, sans-serif`;
-
-      const activeEnFamily = resolvedEnUrl
-        ? `'SafqaCustomEnglish', '${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`
-        : `'${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`;
-
-      const chosenFamily = isRtl ? activeArFamily : activeEnFamily;
-
-      rules.push(`
-        :root {
-          --font-display: ${chosenFamily};
-          --font-sans: ${chosenFamily};
-        }
-        body {
-          font-family: ${chosenFamily};
-        }
-      `);
-
-      let styleEl = document.getElementById('safqa-dynamic-fonts') as HTMLStyleElement | null;
-      if (!styleEl) {
-        styleEl = document.createElement('style');
-        styleEl.id = 'safqa-dynamic-fonts';
-        document.head.appendChild(styleEl);
-      }
-      styleEl.textContent = rules.join('\n');
+      applyDynamicFontStylesToDocument({
+        isRtl,
+        arFontName,
+        enFontName,
+        resolvedArUrl,
+        resolvedEnUrl,
+      });
     };
 
     void applyHeadAssets();
@@ -1292,7 +1292,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setProductDisplayModeState(resolvedDefaultView);
         }
 
-        setStoreConfig({
+        const nextMergedConfig: StoreConfig = {
           ...DEFAULT_CONFIG,
           ...remoteConfig,
           homeSections: remoteSections,
@@ -1340,7 +1340,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             Number.isFinite(remoteConfig.bannerAutoSlideSeconds)
               ? Math.min(30, Math.max(2, Math.floor(remoteConfig.bannerAutoSlideSeconds)))
               : 5,
-        });
+        };
+        writeCachedStoreConfig(nextMergedConfig as unknown as Record<string, unknown>);
+        setStoreConfig(nextMergedConfig);
       }
     } catch (err) {
       console.error('Failed to load catalog:', err);

@@ -9,6 +9,9 @@ export const BRAND_INK_HOVER = '#262624';
 export const BRAND_SURFACE = '#FFFFFF';
 export const BRAND_INPUT_BG = '#F4F4F6';
 
+export const STORE_CONFIG_CACHE_KEY = 'safqa_store_config_cache_v1';
+export const RESOLVED_FONT_CACHE_KEY = 'safqa_resolved_fonts_cache_v1';
+
 export interface BrandThemeTokens {
   primary: string;
   primaryHover: string;
@@ -18,6 +21,15 @@ export interface BrandThemeTokens {
   inkHover: string;
   surface: string;
   inputBg: string;
+}
+
+export interface CachedResolvedFontAssets {
+  arSource?: string;
+  arResolved?: string;
+  enSource?: string;
+  enResolved?: string;
+  faviconSource?: string;
+  faviconResolved?: string;
 }
 
 export function normalizeHexColor(
@@ -113,4 +125,174 @@ export function applyBrandThemeToDocument(rawPrimary?: string): BrandThemeTokens
     root.style.setProperty('--brand-input-bg', tokens.inputBg);
   }
   return tokens;
+}
+
+const BUILTIN_FONTS = new Set([
+  'cairo',
+  'outfit',
+  'plus jakarta sans',
+  'jetbrains mono',
+  'system-ui',
+  'sans-serif',
+  'serif',
+  'monospace',
+  'arial',
+  'helvetica',
+]);
+
+export function ensureGoogleFontStylesheet(linkId: string, rawFontName?: string): void {
+  if (typeof document === 'undefined') return;
+  const fontName = (rawFontName ?? '').trim().replace(/['"]/g, '');
+  const existing = document.getElementById(linkId) as HTMLLinkElement | null;
+  if (!fontName || BUILTIN_FONTS.has(fontName.toLowerCase())) {
+    if (existing) existing.remove();
+    return;
+  }
+  // Allow clean Google Font family names (letters, digits, spaces, hyphens)
+  if (!/^[a-zA-Z0-9\s-]+$/.test(fontName)) return;
+
+  const encoded = encodeURIComponent(fontName).replace(/%20/g, '+');
+  const href = `https://fonts.googleapis.com/css2?family=${encoded}:wght@400;500;600;700;800;900&display=swap`;
+  if (existing && existing.href === href) return;
+
+  const link = existing || document.createElement('link');
+  link.id = linkId;
+  link.rel = 'stylesheet';
+  link.href = href;
+  if (!existing) {
+    document.head.appendChild(link);
+  }
+}
+
+export function applyDynamicFontStylesToDocument(params: {
+  isRtl: boolean;
+  arFontName?: string;
+  enFontName?: string;
+  resolvedArUrl?: string;
+  resolvedEnUrl?: string;
+}): void {
+  if (typeof document === 'undefined') return;
+  const arFontName = params.arFontName?.trim() || 'Cairo';
+  const enFontName = params.enFontName?.trim() || 'Outfit';
+
+  ensureGoogleFontStylesheet('safqa-google-font-ar', arFontName);
+  ensureGoogleFontStylesheet('safqa-google-font-en', enFontName);
+
+  const rules: string[] = [];
+  if (params.resolvedArUrl) {
+    rules.push(`
+      @font-face {
+        font-family: 'SafqaCustomArabic';
+        src: url('${params.resolvedArUrl}');
+        font-display: swap;
+      }
+    `);
+  }
+  if (params.resolvedEnUrl) {
+    rules.push(`
+      @font-face {
+        font-family: 'SafqaCustomEnglish';
+        src: url('${params.resolvedEnUrl}');
+        font-display: swap;
+      }
+    `);
+  }
+
+  const activeArFamily = params.resolvedArUrl
+    ? `'SafqaCustomArabic', '${arFontName}', 'Cairo', system-ui, sans-serif`
+    : `'${arFontName}', 'Cairo', system-ui, sans-serif`;
+
+  const activeEnFamily = params.resolvedEnUrl
+    ? `'SafqaCustomEnglish', '${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`
+    : `'${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`;
+
+  const chosenFamily = params.isRtl ? activeArFamily : activeEnFamily;
+
+  rules.push(`
+    :root {
+      --font-display: ${chosenFamily};
+      --font-sans: ${chosenFamily};
+    }
+    body {
+      font-family: ${chosenFamily};
+    }
+  `);
+
+  let styleEl = document.getElementById('safqa-dynamic-fonts') as HTMLStyleElement | null;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'safqa-dynamic-fonts';
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = rules.join('\n');
+}
+
+export function readCachedStoreConfig<T = Record<string, unknown>>(): Partial<T> | null {
+  try {
+    const raw = localStorage.getItem(STORE_CONFIG_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<T>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedStoreConfig(config: Record<string, unknown>): void {
+  try {
+    const compact: Record<string, unknown> = {
+      primaryColor: config.primaryColor,
+      brandNameEn: config.brandNameEn,
+      brandNameAr: config.brandNameAr,
+      browserTitleEn: config.browserTitleEn,
+      browserTitleAr: config.browserTitleAr,
+      arabicFontName: config.arabicFontName,
+      arabicFontUrl: config.arabicFontUrl,
+      englishFontName: config.englishFontName,
+      englishFontUrl: config.englishFontUrl,
+      faviconUrl: config.faviconUrl,
+      logoUrl: config.logoUrl,
+      defaultLanguage: config.defaultLanguage,
+      allowLanguageSwitch: config.allowLanguageSwitch,
+      categoriesBtnLabelEn: config.categoriesBtnLabelEn,
+      categoriesBtnLabelAr: config.categoriesBtnLabelAr,
+      categoriesBtnColor: config.categoriesBtnColor,
+      categoriesBtnStyle: config.categoriesBtnStyle,
+      defaultProductView: config.defaultProductView,
+      gridColsMobile: config.gridColsMobile,
+      gridColsDesktop: config.gridColsDesktop,
+      defaultCountryCode: config.defaultCountryCode,
+    };
+    localStorage.setItem(STORE_CONFIG_CACHE_KEY, JSON.stringify(compact));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function readCachedResolvedFontUrls(): CachedResolvedFontAssets {
+  try {
+    const raw = localStorage.getItem(RESOLVED_FONT_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as CachedResolvedFontAssets) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function writeCachedResolvedFontUrls(assets: CachedResolvedFontAssets): void {
+  try {
+    const safeVal = (val?: string) => (val && val.length <= 1_200_000 ? val : '');
+    const payload: CachedResolvedFontAssets = {
+      arSource: assets.arSource || '',
+      arResolved: safeVal(assets.arResolved),
+      enSource: assets.enSource || '',
+      enResolved: safeVal(assets.enResolved),
+      faviconSource: assets.faviconSource || '',
+      faviconResolved: safeVal(assets.faviconResolved),
+    };
+    localStorage.setItem(RESOLVED_FONT_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
 }
