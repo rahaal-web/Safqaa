@@ -463,17 +463,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   })();
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] lg:py-8 lg:px-6 bg-white lg:bg-[var(--brand-input-bg)]/70">
+    <div className="min-h-[calc(100vh-4rem)] lg:py-8 lg:px-6 bg-[var(--bg-primary)] lg:bg-[var(--bg-secondary)]">
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-0 lg:gap-8 items-stretch">
         {/* Desktop Editorial Brand Panel */}
-        <aside className="hidden lg:flex lg:col-span-5 bg-white rounded-3xl p-8 flex-col justify-between border border-neutral-200/80 shadow-xs">
+        <aside className="hidden lg:flex lg:col-span-5 bg-[var(--bg-card)] rounded-3xl p-8 flex-col justify-between border border-[var(--border-color)] shadow-xs dark:shadow-none">
           <div className="space-y-6">
             <BrandLogo size="lg" />
             <div className="space-y-2 pt-2">
-              <h2 className="font-display font-extrabold text-2xl text-[var(--brand-ink)] leading-snug text-balance">
+              <h2 className="font-display font-extrabold text-2xl text-[var(--text-primary)] leading-snug text-balance">
                 {isSingleStepLogin ? t.auth.welcomeBack : t.auth.createAccount}
               </h2>
-              <p className="text-sm text-neutral-600 leading-relaxed">
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 {isSingleStepLogin ? t.auth.singleLoginDesc : t.auth.subtitle}
               </p>
             </div>
@@ -489,10 +489,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <span
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${
                         isCompleted
-                          ? 'bg-[var(--brand-ink)] text-white'
+                          ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
                           : isCurrent
                           ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                          : 'bg-[var(--brand-input-bg)] text-neutral-400 border border-neutral-200'
+                          : 'bg-[var(--bg-input)] text-[var(--text-muted)] border border-[var(--border-color)]'
                       }`}
                     >
                       {isCompleted ? <Check className="w-4 h-4" /> : m.num}
@@ -500,10 +500,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <span
                       className={`text-sm font-semibold ${
                         isCurrent
-                          ? 'text-[var(--brand-ink)]'
+                          ? 'text-[var(--text-primary)]'
                           : isCompleted
-                          ? 'text-neutral-700'
-                          : 'text-neutral-400'
+                          ? 'text-[var(--text-secondary)]'
+                          : 'text-[var(--text-muted)]'
                       }`}
                     >
                       {m.title}
@@ -514,14 +514,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
             </ol>
           )}
 
-          <div className="pt-4 border-t border-neutral-100 text-xs text-neutral-500">
+          <div className="pt-4 border-t border-[var(--border-color)] text-xs text-[var(--text-muted)]">
             {t.nav.footerTagline}
           </div>
         </aside>
 
-        {/* Main Screen 3: Yellow Curved Top Header + Overlapping White Card */}
+        {/* Main Screen 3: Yellow Curved Top Header + Overlapping Card */}
         <div className="lg:col-span-7 flex flex-col justify-center">
-          <div className="bg-white lg:rounded-[32px] overflow-hidden lg:border lg:border-neutral-200/80 lg:shadow-[0_20px_50px_rgba(18,18,17,0.08)] flex flex-col min-h-[calc(100vh-4rem)] lg:min-h-0">
+          <div className="bg-[var(--bg-card)] lg:rounded-[32px] overflow-hidden lg:border lg:border-[var(--border-color)] lg:shadow-[0_20px_50px_rgba(18,18,17,0.08)] dark:lg:shadow-none flex flex-col min-h-[calc(100vh-4rem)] lg:min-h-0">
             {/* Yellow Curved Header */}
             <div className="bg-[var(--brand-primary)] text-[var(--brand-on-primary)] px-5 sm:px-8 pt-5 pb-12 sm:pt-7 sm:pb-14">
               <div className="flex items-center justify-between gap-3 mb-5">
@@ -543,7 +543,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         setErrorMsg(null);
                         setMode((m) => (m === 'login' ? 'register' : 'login'));
                       }}
-                      className="min-h-[38px] px-4 rounded-full bg-white/90 hover:bg-white text-[var(--brand-ink)] text-xs font-extrabold transition-colors cursor-pointer shadow-xs"
+                      className="min-h-[38px] px-4 rounded-full bg-white/95 hover:bg-white text-[#121211] text-xs font-extrabold transition-colors cursor-pointer shadow-xs"
                     >
                       {mode === 'login' ? t.auth.register : t.auth.signIn}
                     </button>
@@ -557,7 +557,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <button
                       type="button"
                       onClick={() => void signOutUser()}
-                      className="min-h-[38px] px-3 rounded-full bg-[var(--brand-ink)] text-white inline-flex items-center gap-1.5 text-xs font-bold hover:opacity-90 cursor-pointer"
+                      className="min-h-[38px] px-3 rounded-full bg-[#121211] text-white inline-flex items-center gap-1.5 text-xs font-bold hover:opacity-90 cursor-pointer"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>{t.profile.logOut}</span>
@@ -584,15 +584,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                   aria-valuemax={100}
                 >
                   <div
-                    className="h-full bg-[var(--brand-ink)] rounded-full transition-all duration-300 ease-out"
+                    className="h-full bg-[#121211] rounded-full transition-all duration-300 ease-out"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
               )}
             </div>
 
-            {/* Overlapping White Rounded Card */}
-            <div className="-mt-7 relative z-10 flex-1 bg-white rounded-t-[32px] px-5 sm:px-8 pt-6 pb-8">
+            {/* Overlapping Rounded Card */}
+            <div className="-mt-7 relative z-10 flex-1 bg-[var(--bg-card)] rounded-t-[32px] px-5 sm:px-8 pt-6 pb-8">
               <AnimatePresence mode="wait">
                 {/* STAGE 1: Single-step Login OR Multi-step Registration Method Selector */}
                 {stage === 'method' && (
@@ -605,7 +605,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     className="space-y-5"
                   >
                     {/* Clean Mode Switch Pills */}
-                    <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--brand-input-bg)]">
+                    <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)]">
                       <button
                         type="button"
                         onClick={() => {
@@ -614,8 +614,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         }}
                         className={`min-h-[42px] rounded-full text-sm font-bold transition-all cursor-pointer ${
                           mode === 'login'
-                            ? 'bg-white text-[var(--brand-ink)] shadow-xs'
-                            : 'text-neutral-500 hover:text-[var(--brand-ink)]'
+                            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs border border-[var(--border-color)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {t.auth.signIn}
@@ -628,8 +628,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         }}
                         className={`min-h-[42px] rounded-full text-sm font-bold transition-all cursor-pointer ${
                           mode === 'register'
-                            ? 'bg-white text-[var(--brand-ink)] shadow-xs'
-                            : 'text-neutral-500 hover:text-[var(--brand-ink)]'
+                            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs border border-[var(--border-color)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {t.auth.register}
@@ -649,7 +649,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             className={`min-h-[42px] px-3 rounded-full border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                               loginChannel === 'phone'
                                 ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                                : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                                : 'border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                             }`}
                           >
                             <Phone className="w-3.5 h-3.5" />
@@ -664,7 +664,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             className={`min-h-[42px] px-3 rounded-full border text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                               loginChannel === 'email'
                                 ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                                : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300'
+                                : 'border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
                             }`}
                           >
                             <Mail className="w-3.5 h-3.5" />
@@ -673,7 +673,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         </div>
 
                         {errorMsg && (
-                          <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                          <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed">
                             {errorMsg}
                           </div>
                         )}
@@ -684,7 +684,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               value={dialCountry.code}
                               onChange={(e) => setDialCountryCode(e.target.value)}
                               aria-label="Country code"
-                              className="h-12 px-3.5 rounded-full bg-[var(--brand-input-bg)] text-xs font-bold text-[var(--brand-ink)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                              className="h-12 px-3.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                             >
                               {dialCountryOptions.map((c) => (
                                 <option key={c.id} value={c.code}>
@@ -700,12 +700,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               value={phoneInput}
                               onChange={(e) => setPhoneInput(e.target.value)}
                               placeholder={t.auth.phonePlaceholder}
-                              className="flex-1 min-w-0 h-12 px-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                              className="flex-1 min-w-0 h-12 px-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                             />
                           </div>
                         ) : (
                           <div className="relative">
-                            <Mail className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                            <Mail className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                             <input
                               type="email"
                               required
@@ -713,13 +713,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               value={email}
                               onChange={(e) => setEmail(e.target.value)}
                               placeholder={t.auth.emailPlaceholder}
-                              className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                              className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                             />
                           </div>
                         )}
 
                         <div className="relative">
-                          <Lock className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                          <Lock className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                           <input
                             type={showPassword ? 'text' : 'password'}
                             required
@@ -727,13 +727,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder={t.auth.passwordPlaceholder}
-                            className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                            className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword((v) => !v)}
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[var(--brand-ink)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
                           >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
@@ -742,24 +742,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         <button
                           type="submit"
                           disabled={authLoading || Boolean(user && !profileReady)}
-                          className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-sm"
+                          className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-sm dark:shadow-none"
                         >
                           {authLoading || Boolean(user && !profileReady)
                             ? t.auth.pleaseWait
                             : t.auth.signIn}
                         </button>
 
-                        <div className="flex items-center gap-3 py-1 text-xs text-neutral-400">
-                          <div className="flex-1 h-px bg-neutral-100" />
+                        <div className="flex items-center gap-3 py-1 text-xs text-[var(--text-muted)]">
+                          <div className="flex-1 h-px bg-[var(--border-color)]" />
                           <span>{t.auth.orEmail}</span>
-                          <div className="flex-1 h-px bg-neutral-100" />
+                          <div className="flex-1 h-px bg-[var(--border-color)]" />
                         </div>
 
                         <button
                           type="button"
                           disabled={authLoading || Boolean(user && !profileReady)}
                           onClick={() => void signInWithGoogle()}
-                          className="w-full min-h-[52px] px-5 rounded-full bg-white border border-neutral-200 hover:border-[var(--brand-ink)] text-[var(--brand-ink)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs"
+                          className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
                         >
                           <span className="flex items-center gap-3">
                             <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
@@ -782,7 +782,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             </svg>
                             <span>{t.auth.googleBtn}</span>
                           </span>
-                          <ForwardIcon className="w-4 h-4 text-neutral-500 shrink-0" />
+                          <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                         </button>
                       </form>
                     ) : (
@@ -791,56 +791,56 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         <button
                           type="button"
                           onClick={() => goStage('phone_number', 1)}
-                          className="w-full min-h-[64px] p-4 rounded-2xl border border-neutral-200 hover:border-[var(--brand-ink)] bg-white text-start flex items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
+                          className="w-full min-h-[64px] p-4 rounded-2xl border border-[var(--border-color)] hover:border-[var(--border-strong)] bg-[var(--bg-card)] text-start flex items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
                         >
                           <div className="flex items-center gap-3.5 min-w-0">
                             <span className="w-11 h-11 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0">
                               <Phone className="w-5 h-5" />
                             </span>
                             <div className="min-w-0">
-                              <p className="font-bold text-sm text-[var(--brand-ink)] truncate">
+                              <p className="font-bold text-sm text-[var(--text-primary)] truncate">
                                 {t.auth.continueWithPhone}
                               </p>
-                              <p className="text-xs text-neutral-500 truncate">
+                              <p className="text-xs text-[var(--text-secondary)] truncate">
                                 {t.auth.continueWithPhoneSub}
                               </p>
                             </div>
                           </div>
-                          <ChevronForward className="w-5 h-5 text-neutral-400 shrink-0" />
+                          <ChevronForward className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
                         </button>
 
                         <button
                           type="button"
                           onClick={() => goStage('email_address', 1)}
-                          className="w-full min-h-[64px] p-4 rounded-2xl border border-neutral-200 hover:border-[var(--brand-ink)] bg-white text-start flex items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
+                          className="w-full min-h-[64px] p-4 rounded-2xl border border-[var(--border-color)] hover:border-[var(--border-strong)] bg-[var(--bg-card)] text-start flex items-center justify-between gap-3 transition-colors cursor-pointer active:scale-[0.99]"
                         >
                           <div className="flex items-center gap-3.5 min-w-0">
-                            <span className="w-11 h-11 rounded-full bg-[var(--brand-input-bg)] text-[var(--brand-ink)] flex items-center justify-center shrink-0">
+                            <span className="w-11 h-11 rounded-full bg-[var(--bg-secondary)] text-[var(--text-primary)] flex items-center justify-center shrink-0">
                               <Mail className="w-5 h-5" />
                             </span>
                             <div className="min-w-0">
-                              <p className="font-bold text-sm text-[var(--brand-ink)] truncate">
+                              <p className="font-bold text-sm text-[var(--text-primary)] truncate">
                                 {t.auth.continueWithEmail}
                               </p>
-                              <p className="text-xs text-neutral-500 truncate">
+                              <p className="text-xs text-[var(--text-secondary)] truncate">
                                 {t.auth.continueWithEmailSub}
                               </p>
                             </div>
                           </div>
-                          <ChevronForward className="w-5 h-5 text-neutral-400 shrink-0" />
+                          <ChevronForward className="w-5 h-5 text-[var(--text-muted)] shrink-0" />
                         </button>
 
-                        <div className="flex items-center gap-3 py-1 text-xs text-neutral-400">
-                          <div className="flex-1 h-px bg-neutral-100" />
+                        <div className="flex items-center gap-3 py-1 text-xs text-[var(--text-muted)]">
+                          <div className="flex-1 h-px bg-[var(--border-color)]" />
                           <span>{t.auth.orEmail}</span>
-                          <div className="flex-1 h-px bg-neutral-100" />
+                          <div className="flex-1 h-px bg-[var(--border-color)]" />
                         </div>
 
                         <button
                           type="button"
                           disabled={authLoading}
                           onClick={() => void signInWithGoogle()}
-                          className="w-full min-h-[52px] px-5 rounded-full bg-white border border-neutral-200 hover:border-[var(--brand-ink)] text-[var(--brand-ink)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs"
+                          className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
                         >
                           <span className="flex items-center gap-3">
                             <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
@@ -863,7 +863,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             </svg>
                             <span>{t.auth.googleBtn}</span>
                           </span>
-                          <ForwardIcon className="w-4 h-4 text-neutral-500 shrink-0" />
+                          <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                         </button>
                       </div>
                     )}
@@ -873,7 +873,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       <button
                         type="button"
                         onClick={enterAsGuest}
-                        className="min-h-[42px] px-5 rounded-full text-xs font-bold text-neutral-600 hover:text-[var(--brand-ink)] hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                        className="min-h-[42px] px-5 rounded-full text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>{t.splash.guestBtn}</span>
@@ -893,13 +893,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold">
                       <Phone className="w-3.5 h-3.5" />
                       <span>{mode === 'login' ? t.auth.signIn : t.auth.register}</span>
                     </div>
 
                     {errorMsg && (
-                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                      <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed">
                         {errorMsg}
                       </div>
                     )}
@@ -909,7 +909,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         value={dialCountry.code}
                         onChange={(e) => setDialCountryCode(e.target.value)}
                         aria-label="Country code"
-                        className="h-12 px-3.5 rounded-full bg-[var(--brand-input-bg)] text-xs font-bold text-[var(--brand-ink)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="h-12 px-3.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       >
                         {dialCountryOptions.map((c) => (
                           <option key={c.id} value={c.code}>
@@ -926,13 +926,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         value={phoneInput}
                         onChange={(e) => setPhoneInput(e.target.value)}
                         placeholder={t.auth.phonePlaceholder}
-                        className="flex-1 min-w-0 h-12 px-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="flex-1 min-w-0 h-12 px-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       />
                     </div>
 
                     <button
                       type="submit"
-                      className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
+                      className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
                     >
                       <span>{t.auth.nextStep}</span>
                       <ForwardIcon className="w-4 h-4" />
@@ -947,7 +947,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                           setMode('login');
                           goStage('method', -1);
                         }}
-                        className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer"
+                        className="min-h-[44px] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         {t.auth.switchToLogin}
                       </button>
@@ -966,21 +966,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
-                      <span dir="ltr" className="font-bold text-[var(--brand-ink)]">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                      <span dir="ltr" className="font-bold text-[var(--text-primary)]">
                         {dialCountry.flag} {dialCountry.dialCode} {phoneInput}
                       </span>
                       <button
                         type="button"
                         onClick={() => goStage('phone_number', -1)}
-                        className="font-bold text-[var(--brand-ink)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1"
+                        className="font-bold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1"
                       >
                         {t.auth.changeValue}
                       </button>
                     </div>
 
                     {errorMsg && (
-                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                      <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed">
                         {errorMsg}
                       </div>
                     )}
@@ -988,7 +988,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <div className="space-y-3.5">
                       {mode === 'register' && (
                         <div className="relative">
-                          <User className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                          <User className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                           <input
                             type="text"
                             required
@@ -996,13 +996,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder={t.checkout.fullName}
-                            className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                            className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                           />
                         </div>
                       )}
 
                       <div className="relative">
-                        <Lock className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                        <Lock className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                         <input
                           type={showPassword ? 'text' : 'password'}
                           required
@@ -1011,13 +1011,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={t.auth.passwordPlaceholder}
-                          className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                          className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((v) => !v)}
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[var(--brand-ink)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -1027,7 +1027,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <button
                       type="submit"
                       disabled={authLoading}
-                      className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+                      className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
                     >
                       {authLoading
                         ? t.auth.pleaseWait
@@ -1045,7 +1045,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                           setMode('login');
                           goStage('method', -1);
                         }}
-                        className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer"
+                        className="min-h-[44px] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         {t.auth.switchToLogin}
                       </button>
@@ -1064,13 +1064,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold">
                       <Mail className="w-3.5 h-3.5" />
                       <span>{mode === 'login' ? t.auth.signIn : t.auth.register}</span>
                     </div>
 
                     {errorMsg && (
-                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                      <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed">
                         {errorMsg}
                       </div>
                     )}
@@ -1083,12 +1083,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={t.auth.emailPlaceholder}
-                      className="w-full h-12 px-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                      className="w-full h-12 px-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                     />
 
                     <button
                       type="submit"
-                      className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
+                      className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
                     >
                       <span>{t.auth.nextStep}</span>
                       <ForwardIcon className="w-4 h-4" />
@@ -1103,7 +1103,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                           setMode('login');
                           goStage('method', -1);
                         }}
-                        className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer"
+                        className="min-h-[44px] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         {t.auth.switchToLogin}
                       </button>
@@ -1122,21 +1122,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
-                      <span dir="ltr" className="font-bold text-[var(--brand-ink)] truncate">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                      <span dir="ltr" className="font-bold text-[var(--text-primary)] truncate">
                         {email}
                       </span>
                       <button
                         type="button"
                         onClick={() => goStage('email_address', -1)}
-                        className="font-bold text-[var(--brand-ink)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1 shrink-0"
+                        className="font-bold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1 shrink-0"
                       >
                         {t.auth.changeValue}
                       </button>
                     </div>
 
                     {errorMsg && (
-                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 leading-relaxed">
+                      <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed">
                         {errorMsg}
                       </div>
                     )}
@@ -1144,7 +1144,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <div className="space-y-3.5">
                       {mode === 'register' && (
                         <div className="relative">
-                          <User className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                          <User className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                           <input
                             type="text"
                             required
@@ -1152,13 +1152,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             placeholder={t.checkout.fullName}
-                            className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                            className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                           />
                         </div>
                       )}
 
                       <div className="relative">
-                        <Lock className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                        <Lock className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                         <input
                           type={showPassword ? 'text' : 'password'}
                           required
@@ -1167,13 +1167,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={t.auth.passwordPlaceholder}
-                          className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--brand-input-bg)] text-base text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                          className="w-full h-12 ps-11 pe-12 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((v) => !v)}
                           aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-neutral-500 hover:text-[var(--brand-ink)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] absolute top-1/2 -translate-y-1/2 end-1.5 cursor-pointer"
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -1183,7 +1183,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <button
                       type="submit"
                       disabled={authLoading}
-                      className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+                      className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
                     >
                       {authLoading
                         ? t.auth.pleaseWait
@@ -1201,7 +1201,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                           setMode('login');
                           goStage('method', -1);
                         }}
-                        className="min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer"
+                        className="min-h-[44px] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                       >
                         {t.auth.switchToLogin}
                       </button>
@@ -1219,7 +1219,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold">
                       <Globe className="w-3.5 h-3.5" />
                       <span>{t.auth.stepCountry}</span>
                     </div>
@@ -1235,21 +1235,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             className={`min-h-[64px] p-4 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99] ${
                               active
                                 ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
-                                : 'border-neutral-200 bg-[var(--brand-input-bg)]/60 hover:bg-[var(--brand-input-bg)]'
+                                : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)]'
                             }`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <span className="text-3xl leading-none shrink-0">{c.flag}</span>
                               <div className="min-w-0">
-                                <p className="font-bold text-sm text-[var(--brand-ink)] truncate">
+                                <p className="font-bold text-sm text-[var(--text-primary)] truncate">
                                   {isRtl ? c.nameAr : c.nameEn}
                                 </p>
-                                <p className="text-xs text-neutral-500 truncate">
+                                <p className="text-xs text-[var(--text-secondary)] truncate">
                                   {c.dialCode} · {c.currencyCode} ({c.currencySymbol})
                                 </p>
                               </div>
                             </div>
-                            <ChevronForward className="w-4 h-4 text-neutral-500 shrink-0" />
+                            <ChevronForward className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                           </button>
                         );
                       })}
@@ -1259,7 +1259,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       <button
                         type="button"
                         onClick={() => goStage('region', 1)}
-                        className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
                         <span>{t.auth.nextStep}</span>
                         <ForwardIcon className="w-4 h-4" />
@@ -1269,7 +1269,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         type="button"
                         disabled={savingRegion}
                         onClick={() => void handleConfirmRegion(false)}
-                        className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <span>{savingRegion ? t.auth.pleaseWait : t.auth.enterWithRegion}</span>
                         <ForwardIcon className="w-4 h-4" />
@@ -1288,15 +1288,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
-                      <span className="font-bold text-[var(--brand-ink)]">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                      <span className="font-bold text-[var(--text-primary)]">
                         {draftCountry.flag}{' '}
                         {isRtl ? draftCountry.nameAr : draftCountry.nameEn}
                       </span>
                       <button
                         type="button"
                         onClick={() => goStage('country', -1)}
-                        className="font-bold text-[var(--brand-ink)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1"
+                        className="font-bold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer min-h-[36px] px-1"
                       >
                         {t.auth.changeCountry}
                       </button>
@@ -1304,19 +1304,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
                     {availableZones.length > 6 && (
                       <div className="relative">
-                        <Search className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
+                        <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                         <input
                           type="text"
                           value={zoneQuery}
                           onChange={(e) => setZoneQuery(e.target.value)}
                           placeholder={t.auth.searchZonePlaceholder}
-                          className="w-full h-11 ps-11 pe-5 rounded-full bg-[var(--brand-input-bg)] text-sm text-[var(--brand-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                          className="w-full h-11 ps-11 pe-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                         />
                       </div>
                     )}
 
                     {filteredZones.length === 0 ? (
-                      <p className="py-6 text-center text-sm text-neutral-500">
+                      <p className="py-6 text-center text-sm text-[var(--text-muted)]">
                         {t.auth.noZonesMatch}
                       </p>
                     ) : (
@@ -1330,13 +1330,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               onClick={() => setDraftZone(zone)}
                               className={`min-h-[48px] px-4 py-3 rounded-2xl border text-sm font-bold text-start transition-all cursor-pointer flex items-center justify-between gap-2 active:scale-[0.99] ${
                                 active
-                                  ? 'bg-[var(--brand-ink)] text-white border-[var(--brand-ink)] shadow-xs'
-                                  : 'bg-[var(--brand-input-bg)] text-[var(--brand-ink)] border-transparent hover:border-neutral-300'
+                                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--btn-ink-bg)] shadow-xs'
+                                  : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                               }`}
                             >
                               <span className="truncate">{zone}</span>
                               {active && (
-                                <CheckCircle2 className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+                                <CheckCircle2 className="w-4 h-4 text-[var(--brand-primary)] dark:text-[#121211] shrink-0" />
                               )}
                             </button>
                           );
@@ -1349,7 +1349,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         type="button"
                         disabled={!canConfirmRegion || savingRegion}
                         onClick={() => void handleConfirmRegion(false)}
-                        className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
+                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
                       >
                         <span>{savingRegion ? t.auth.pleaseWait : t.auth.enterWithRegion}</span>
                         <ForwardIcon className="w-4 h-4" />
@@ -1359,7 +1359,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         type="button"
                         disabled={!canConfirmRegion || savingRegion}
                         onClick={() => void handleConfirmRegion(true)}
-                        className="w-full min-h-[44px] rounded-full border border-neutral-200 hover:border-[var(--brand-ink)] text-[var(--brand-ink)] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
+                        className="w-full min-h-[44px] rounded-full border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
                       >
                         <MapPin className="w-4 h-4 text-[var(--brand-primary)]" />
                         <span>{t.auth.continueToMap}</span>
@@ -1379,7 +1379,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     className="space-y-5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold">
                         <MapPin className="w-3.5 h-3.5" />
                         <span>
                           {draftCountry.flag}{' '}
@@ -1396,8 +1396,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             onClick={() => setAddrLabel(preset)}
                             className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
                               addrLabel === preset
-                                ? 'bg-[var(--brand-ink)] text-white'
-                                : 'bg-[var(--brand-input-bg)] text-neutral-700'
+                                ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                             }`}
                           >
                             {preset}
@@ -1418,7 +1418,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         type="button"
                         disabled={savingLocation || (pickedLocation ? !pickedLocation.withinZone : false)}
                         onClick={() => void handleFinishLocation()}
-                        className="w-full h-12 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold cursor-pointer disabled:opacity-50"
                       >
                         {savingLocation ? t.auth.pleaseWait : t.auth.saveLocationFinish}
                       </button>
@@ -1426,7 +1426,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       <button
                         type="button"
                         onClick={() => navigate('home', { replace: true })}
-                        className="w-full min-h-[44px] text-xs font-semibold text-neutral-500 hover:text-[var(--brand-ink)] cursor-pointer flex items-center justify-center gap-1.5"
+                        className="w-full min-h-[44px] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer flex items-center justify-center gap-1.5"
                       >
                         <ShieldCheck className="w-4 h-4" />
                         <span>{t.auth.skipLocation}</span>

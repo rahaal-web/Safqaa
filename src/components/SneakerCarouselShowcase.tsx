@@ -137,7 +137,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
             onClick={() => scrollToIndex(activeIdx - 1)}
             disabled={activeIdx === 0}
             aria-label="Previous product"
-            className="w-9 h-9 rounded-full border border-neutral-200 bg-white text-[#111114] flex items-center justify-center hover:border-[#111114] disabled:opacity-35 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] flex items-center justify-center hover:border-[var(--text-primary)] disabled:opacity-35 transition-colors cursor-pointer"
           >
             {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
@@ -146,7 +146,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
             onClick={() => scrollToIndex(activeIdx + 1)}
             disabled={activeIdx >= products.length - 1}
             aria-label="Next product"
-            className="w-9 h-9 rounded-full border border-neutral-200 bg-white text-[#111114] flex items-center justify-center hover:border-[#111114] disabled:opacity-35 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] flex items-center justify-center hover:border-[var(--text-primary)] disabled:opacity-35 transition-colors cursor-pointer"
           >
             {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>
@@ -287,7 +287,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                     damping: 26,
                     mass: 0.85,
                   }}
-                  className="relative w-[106%] -ms-[3%] aspect-[4/3] rounded-[22px] bg-[#ECEEEF] overflow-hidden shadow-[0_16px_32px_rgba(0,0,0,0.22)] ring-2 ring-white/40"
+                  className="relative w-[106%] -ms-[3%] aspect-[4/3] rounded-[22px] bg-[#ECEEEF] dark:bg-[var(--bg-elevated)] overflow-hidden shadow-[0_16px_32px_rgba(0,0,0,0.22)] ring-2 ring-white/40 dark:ring-white/20"
                 >
                   <SneakerImage
                     src={product.images[0] || ''}
@@ -320,7 +320,9 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
               onClick={() => scrollToIndex(idx)}
               aria-label={`Focus ${p.name}`}
               className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                idx === activeIdx ? 'w-6 bg-[#121211]' : 'w-1.5 bg-neutral-300 hover:bg-neutral-400'
+                idx === activeIdx
+                  ? 'w-6 bg-[var(--text-primary)]'
+                  : 'w-1.5 bg-neutral-300 dark:bg-white/25 hover:bg-neutral-400 dark:hover:bg-white/40'
               }`}
             />
           ))}

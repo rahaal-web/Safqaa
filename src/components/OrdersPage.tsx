@@ -35,10 +35,10 @@ const ReceiptThumbnail: React.FC<{
     <button
       type="button"
       onClick={() => onPreview(resolved)}
-      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-semibold text-[#111114] cursor-pointer"
+      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
     >
-      <img src={resolved} alt={label} className="w-6 h-6 rounded-md object-cover border border-neutral-200" />
-      <Eye className="w-3.5 h-3.5 text-[#121211]" />
+      <img src={resolved} alt={label} className="w-6 h-6 rounded-md object-cover border border-[var(--border-color)]" />
+      <Eye className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
       <span>{label}</span>
     </button>
   );
@@ -164,15 +164,15 @@ export const OrdersPage: React.FC = () => {
   if (!user) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <Package className="w-10 h-10 text-neutral-400 mx-auto" />
-        <h1 className="font-display font-bold text-2xl text-[#111114]">
+        <Package className="w-10 h-10 text-[var(--text-muted)] mx-auto" />
+        <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
           {t.orders.signInTitle}
         </h1>
-        <p className="text-sm text-neutral-500">{t.orders.signInDesc}</p>
+        <p className="text-sm text-[var(--text-muted)]">{t.orders.signInDesc}</p>
         <button
           type="button"
           onClick={() => navigate('auth')}
-          className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer transition-colors"
+          className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer transition-colors"
         >
           {t.nav.signIn}
         </button>
@@ -186,7 +186,7 @@ export const OrdersPage: React.FC = () => {
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <BackIcon className="w-3.5 h-3.5" />
           <span>{t.product.back}</span>
@@ -194,10 +194,10 @@ export const OrdersPage: React.FC = () => {
       </div>
 
       <div>
-        <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
+        <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)]">
           {t.orders.title}
         </h1>
-        <p className="text-sm text-neutral-500 mt-0.5 tabular-nums">
+        <p className="text-sm text-[var(--text-muted)] mt-0.5 tabular-nums">
           {orders.length} {t.orders.totalOrders}
         </p>
       </div>
@@ -205,20 +205,20 @@ export const OrdersPage: React.FC = () => {
       {ordersLoading ? (
         <div className="space-y-4">
           {[1, 2].map((n) => (
-            <div key={n} className="h-44 rounded-3xl bg-[#F5F5F7] animate-pulse" />
+            <div key={n} className="h-44 rounded-3xl bg-[var(--bg-elevated)] animate-pulse" />
           ))}
         </div>
       ) : orders.length === 0 ? (
-        <div className="bg-[#F5F5F7] rounded-3xl p-12 text-center space-y-4">
-          <Package className="w-10 h-10 text-neutral-400 mx-auto" />
-          <h2 className="font-display font-bold text-xl text-[#111114]">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-12 text-center space-y-4">
+          <Package className="w-10 h-10 text-[var(--text-muted)] mx-auto" />
+          <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
             {t.orders.emptyTitle}
           </h2>
-          <p className="text-sm text-neutral-500">{t.orders.emptyDesc}</p>
+          <p className="text-sm text-[var(--text-muted)]">{t.orders.emptyDesc}</p>
           <button
             type="button"
             onClick={() => navigate('collections')}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#111114] text-white text-sm font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
           >
             <span>{t.orders.browse}</span>
             <ArrowIcon className="w-4 h-4" />
@@ -236,18 +236,18 @@ export const OrdersPage: React.FC = () => {
             return (
               <article
                 key={order.id}
-                className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] space-y-5"
+                className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-[var(--shadow-card)] space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="font-mono font-bold text-sm text-[#111114]">
+                      <span className="font-mono font-bold text-sm text-[var(--text-primary)]">
                         {order.orderNumber}
                       </span>
-                      <span className="text-xs text-neutral-400">·</span>
-                      <span className="text-xs text-neutral-500">{order.paymentSummary}</span>
+                      <span className="text-xs text-[var(--text-muted)]">·</span>
+                      <span className="text-xs text-[var(--text-secondary)]">{order.paymentSummary}</span>
                     </div>
-                    <p className="text-xs text-neutral-500 mt-0.5">
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
                       {t.orders.shipTo} {order.shippingAddress.street}
                       {order.shippingAddress.building ? `, ${order.shippingAddress.building}` : ''}
                       , {order.shippingAddress.city}
@@ -258,8 +258,8 @@ export const OrdersPage: React.FC = () => {
                 </div>
 
                 {isAwaitingConfirm && (
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-800 flex items-center gap-2">
-                    <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 dark:bg-amber-500/15 dark:border-amber-500/25 px-3.5 py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span>
                       {isRtl
                         ? 'في انتظار مراجعة وتأكيد إيصال الدفع من الإدارة.'
@@ -280,12 +280,12 @@ export const OrdersPage: React.FC = () => {
                         <div key={step} className="space-y-1.5">
                           <div
                             className={`h-1.5 rounded-full transition-colors ${
-                              active ? 'bg-[var(--brand-primary)]' : 'bg-neutral-200'
+                              active ? 'bg-[var(--brand-primary)]' : 'bg-neutral-200 dark:bg-white/15'
                             }`}
                           />
                           <span
                             className={`text-[11px] font-semibold block truncate ${
-                              active ? 'text-[#111114]' : 'text-neutral-400'
+                              active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                             }`}
                           >
                             {label}
@@ -297,7 +297,7 @@ export const OrdersPage: React.FC = () => {
                 )}
 
                 {/* Items */}
-                <div className="divide-y divide-neutral-100">
+                <div className="divide-y divide-[var(--border-color)]">
                   {order.items.map((item, idx) => {
                     const variant = formatCartItemVariantParts(item, isRtl);
                     const meta = [
@@ -322,7 +322,7 @@ export const OrdersPage: React.FC = () => {
                                 layoutOrigin: 'orders',
                               })
                             }
-                            className="w-16 h-14 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0 cursor-pointer"
+                            className="w-16 h-14 rounded-xl bg-[var(--bg-elevated)] overflow-hidden shrink-0 cursor-pointer"
                           >
                             <SneakerImage
                               src={item.image}
@@ -339,14 +339,14 @@ export const OrdersPage: React.FC = () => {
                                   layoutOrigin: 'orders',
                                 })
                               }
-                              className="font-semibold text-sm text-[#121211] hover:underline truncate block text-start cursor-pointer"
+                              className="font-semibold text-sm text-[var(--text-primary)] hover:underline truncate block text-start cursor-pointer"
                             >
                               {item.name}
                             </button>
-                            <p className="text-xs text-neutral-500">{meta}</p>
+                            <p className="text-xs text-[var(--text-muted)]">{meta}</p>
                           </div>
                           <div className="flex flex-col items-end gap-1.5 shrink-0">
-                            <span className="font-bold text-sm text-[#111114] tabular-nums">
+                            <span className="font-bold text-sm text-[var(--text-primary)] tabular-nums">
                               {formatOrderAmt(item.price * item.quantity)}
                             </span>
                             {isDelivered && !existingReview && (
@@ -361,7 +361,7 @@ export const OrdersPage: React.FC = () => {
                                     productImage: item.image,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-bold text-amber-800 cursor-pointer transition-colors"
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 dark:border-amber-500/25 text-[11px] font-bold text-amber-800 dark:text-amber-300 cursor-pointer transition-colors"
                               >
                                 <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
                                 <span>{isRtl ? 'تقييم المنتج' : 'Rate Product'}</span>
@@ -371,7 +371,7 @@ export const OrdersPage: React.FC = () => {
                         </div>
 
                         {isDelivered && existingReview && (
-                          <div className="rounded-2xl bg-[#F5F5F7] p-3 space-y-1.5 border border-neutral-200/60">
+                          <div className="rounded-2xl bg-[var(--bg-elevated)] p-3 space-y-1.5 border border-[var(--border-color)]">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1">
                                 {[1, 2, 3, 4, 5].map((n) => (
@@ -380,21 +380,21 @@ export const OrdersPage: React.FC = () => {
                                     className={`w-3.5 h-3.5 ${
                                       n <= existingReview.rating
                                         ? 'fill-amber-400 text-amber-400'
-                                        : 'text-neutral-300'
+                                        : 'text-neutral-300 dark:text-neutral-600'
                                     }`}
                                   />
                                 ))}
-                                <span className="text-[11px] font-bold text-[#111114] ms-1 tabular-nums">
+                                <span className="text-[11px] font-bold text-[var(--text-primary)] ms-1 tabular-nums">
                                   ({existingReview.rating}/5)
                                 </span>
                               </div>
                               <span
                                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
                                   existingReview.status === 'approved'
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/25'
                                     : existingReview.status === 'hidden'
-                                    ? 'bg-neutral-200 text-neutral-600'
-                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                    ? 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-color)]'
+                                    : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/25'
                                 }`}
                               >
                                 {existingReview.status === 'approved'
@@ -410,12 +410,12 @@ export const OrdersPage: React.FC = () => {
                                   : 'Pending Approval'}
                               </span>
                             </div>
-                            <p className="text-xs text-neutral-700">{existingReview.comment}</p>
+                            <p className="text-xs text-[var(--text-secondary)]">{existingReview.comment}</p>
                             {existingReview.adminReply && (
-                              <div className="mt-1.5 ps-2.5 border-s-2 border-[var(--brand-primary)] text-[11px] text-neutral-600 flex items-start gap-1.5">
-                                <MessageSquareReply className="w-3.5 h-3.5 text-[#121211] shrink-0 mt-0.5" />
+                              <div className="mt-1.5 ps-2.5 border-s-2 border-[var(--brand-primary)] text-[11px] text-[var(--text-secondary)] flex items-start gap-1.5">
+                                <MessageSquareReply className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0 mt-0.5" />
                                 <div>
-                                  <span className="font-bold text-[#111114]">
+                                  <span className="font-bold text-[var(--text-primary)]">
                                     {isRtl ? 'رد الإدارة: ' : 'Store Reply: '}
                                   </span>
                                   <span>{existingReview.adminReply}</span>
@@ -429,11 +429,11 @@ export const OrdersPage: React.FC = () => {
                   })}
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-100">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-color)]">
                   <div className="flex items-center gap-3 flex-wrap">
                     <div>
-                      <span className="text-xs text-neutral-500">{t.orders.orderTotal} </span>
-                      <span className="font-display font-extrabold text-base text-[#121211] tabular-nums">
+                      <span className="text-xs text-[var(--text-muted)]">{t.orders.orderTotal} </span>
+                      <span className="font-display font-extrabold text-base text-[var(--text-primary)] tabular-nums">
                         {formatOrderAmt(order.total)}
                       </span>
                     </div>
@@ -451,7 +451,7 @@ export const OrdersPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void cancelOrder(order.id)}
-                      className="text-xs font-semibold text-neutral-500 hover:text-red-600 cursor-pointer"
+                      className="text-xs font-semibold text-[var(--text-muted)] hover:text-red-500 cursor-pointer"
                     >
                       {t.orders.cancelOrder}
                     </button>
@@ -466,29 +466,29 @@ export const OrdersPage: React.FC = () => {
       {/* Fullscreen Receipt Modal */}
       {previewReceiptUrl && (
         <div
-          className="fixed inset-0 z-[80] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setPreviewReceiptUrl(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-lg w-full bg-white rounded-3xl p-4 shadow-2xl space-y-3"
+            className="relative max-w-lg w-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-4 shadow-2xl space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display font-bold text-sm text-[#111114]">
+              <h2 className="font-display font-bold text-sm text-[var(--text-primary)]">
                 {isRtl ? 'صورة إيصال التحويل' : 'Transfer Receipt'}
               </h2>
               <button
                 type="button"
                 onClick={() => setPreviewReceiptUrl(null)}
-                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
                 aria-label={isRtl ? 'إغلاق' : 'Close'}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="max-h-[75vh] overflow-auto rounded-2xl bg-[#F5F5F7] flex items-center justify-center">
+            <div className="max-h-[75vh] overflow-auto rounded-2xl bg-[var(--bg-elevated)] flex items-center justify-center">
               <img
                 src={previewReceiptUrl}
                 alt="Payment receipt"
@@ -501,7 +501,7 @@ export const OrdersPage: React.FC = () => {
       {/* Rate Delivered Product Modal */}
       {reviewTarget && (
         <div
-          className="fixed inset-0 z-[85] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[85] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !submittingReview && setReviewTarget(null)}
         >
           <form
@@ -509,25 +509,25 @@ export const OrdersPage: React.FC = () => {
             aria-modal="true"
             onSubmit={handleSubmitReview}
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-4"
+            className="max-w-md w-full bg-[var(--bg-card)] rounded-3xl p-6 shadow-2xl border border-[var(--border-color)] space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display font-bold text-lg text-[#111114]">
+              <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
                 {isRtl ? 'تقييم المنتج' : 'Rate Product'}
               </h2>
               <button
                 type="button"
                 disabled={submittingReview}
                 onClick={() => setReviewTarget(null)}
-                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--bg-elevated)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
                 aria-label={isRtl ? 'إغلاق' : 'Close'}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-2xl bg-[#F5F5F7] p-3 flex items-center gap-3">
-              <div className="w-14 h-14 rounded-xl bg-white overflow-hidden shrink-0 border border-neutral-200">
+            <div className="rounded-2xl bg-[var(--bg-elevated)] p-3 flex items-center gap-3">
+              <div className="w-14 h-14 rounded-xl bg-[var(--bg-card)] overflow-hidden shrink-0 border border-[var(--border-color)]">
                 <SneakerImage
                   src={reviewTarget.productImage}
                   alt={reviewTarget.productName}
@@ -535,17 +535,17 @@ export const OrdersPage: React.FC = () => {
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-sm text-[#111114] truncate">
+                <p className="font-bold text-sm text-[var(--text-primary)] truncate">
                   {reviewTarget.productName}
                 </p>
-                <p className="text-[11px] font-mono text-neutral-500">
+                <p className="text-[11px] font-mono text-[var(--text-muted)]">
                   {reviewTarget.orderNumber}
                 </p>
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-neutral-600 block">
+              <label className="text-xs font-bold text-[var(--text-secondary)] block">
                 {isRtl ? 'اختر تقييمك (من 1 إلى 5 نجوم)' : 'Select Rating (1 to 5 Stars)'}
               </label>
               <div className="flex items-center gap-2">
@@ -554,26 +554,26 @@ export const OrdersPage: React.FC = () => {
                     key={star}
                     type="button"
                     onClick={() => setRatingInput(star)}
-                    className="p-1.5 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-xl hover:bg-amber-50 dark:hover:bg-amber-500/15 transition-colors cursor-pointer"
                     aria-label={`${star} stars`}
                   >
                     <Star
                       className={`w-7 h-7 transition-transform ${
                         star <= ratingInput
                           ? 'fill-amber-400 text-amber-400 scale-105'
-                          : 'text-neutral-300'
+                          : 'text-neutral-300 dark:text-neutral-600'
                       }`}
                     />
                   </button>
                 ))}
-                <span className="text-sm font-extrabold text-[#111114] ms-2 tabular-nums">
+                <span className="text-sm font-extrabold text-[var(--text-primary)] ms-2 tabular-nums">
                   {ratingInput}/5
                 </span>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-neutral-600 block">
+              <label className="text-xs font-bold text-[var(--text-secondary)] block">
                 {isRtl ? 'تعليقك حول المنتج' : 'Your Comment'}
               </label>
               <textarea
@@ -587,7 +587,7 @@ export const OrdersPage: React.FC = () => {
                     ? 'شاركنا رأيك في جودة المنتج وتجربة الشراء...'
                     : 'Share your thoughts about quality and delivery...'
                 }
-                className="w-full px-4 py-3 rounded-2xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                className="w-full px-4 py-3 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
               />
             </div>
 
@@ -596,14 +596,14 @@ export const OrdersPage: React.FC = () => {
                 type="button"
                 disabled={submittingReview}
                 onClick={() => setReviewTarget(null)}
-                className="px-4 py-2.5 rounded-full bg-[#F5F5F7] text-xs font-bold text-[#111114] cursor-pointer"
+                className="px-4 py-2.5 rounded-full bg-[var(--bg-elevated)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
               >
                 {isRtl ? 'إلغاء' : 'Cancel'}
               </button>
               <button
                 type="submit"
                 disabled={submittingReview}
-                className="px-6 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
+                className="px-6 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
               >
                 {submittingReview
                   ? isRtl
@@ -625,27 +625,27 @@ export const StatusLabel: React.FC<{ status: OrderStatus }> = ({ status }) => {
   const { t } = useStore();
   const map: Record<OrderStatus, { cls: string; icon: React.ReactNode }> = {
     AwaitingConfirmation: {
-      cls: 'text-orange-700 bg-orange-50 border-orange-200',
+      cls: 'text-orange-700 bg-orange-50 border-orange-200 dark:text-orange-300 dark:bg-orange-500/15 dark:border-orange-500/25',
       icon: <Clock className="w-3.5 h-3.5" />,
     },
     Pending: {
-      cls: 'text-amber-700 bg-amber-50 border-amber-200',
+      cls: 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-500/15 dark:border-amber-500/25',
       icon: <Clock className="w-3.5 h-3.5" />,
     },
     Confirmed: {
-      cls: 'text-blue-700 bg-blue-50 border-blue-200',
+      cls: 'text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-500/15 dark:border-blue-500/25',
       icon: <Package className="w-3.5 h-3.5" />,
     },
     Shipped: {
-      cls: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+      cls: 'text-indigo-700 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-500/15 dark:border-indigo-500/25',
       icon: <Truck className="w-3.5 h-3.5" />,
     },
     Delivered: {
-      cls: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      cls: 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-500/15 dark:border-emerald-500/25',
       icon: <CheckCircle2 className="w-3.5 h-3.5" />,
     },
     Cancelled: {
-      cls: 'text-red-700 bg-red-50 border-red-200',
+      cls: 'text-red-700 bg-red-50 border-red-200 dark:text-red-300 dark:bg-red-500/15 dark:border-red-500/25',
       icon: <XCircle className="w-3.5 h-3.5" />,
     },
   };

@@ -47,20 +47,20 @@ export const ProductDeleteConfirmModal: React.FC<ProductDeleteConfirmModalProps>
         aria-modal="true"
         aria-labelledby={`${overlayId}-title`}
         onClick={(e) => e.stopPropagation()}
-        className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-5"
+        className="max-w-md w-full bg-[var(--bg-card)] rounded-3xl p-6 shadow-2xl border border-[var(--border-color)] space-y-5"
       >
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400 flex items-center justify-center shrink-0">
             <Trash2 className="w-5 h-5" />
           </div>
           <div>
             <h3
               id={`${overlayId}-title`}
-              className="font-display font-bold text-lg text-[#111114]"
+              className="font-display font-bold text-lg text-[var(--text-primary)]"
             >
               {isAr ? 'تأكيد حذف المنتج' : 'Confirm Product Deletion'}
             </h3>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-[var(--text-muted)]">
               {isAr
                 ? 'لن يتم الحذف إلا بعد الضغط على زر حذف.'
                 : 'Product will only be removed when you confirm.'}
@@ -68,8 +68,8 @@ export const ProductDeleteConfirmModal: React.FC<ProductDeleteConfirmModalProps>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[#F5F5F7] p-3.5 flex items-center gap-3.5 border border-neutral-200/70">
-          <div className="w-16 h-16 rounded-xl bg-white overflow-hidden shrink-0 border border-neutral-200">
+        <div className="rounded-2xl bg-[var(--bg-elevated)] p-3.5 flex items-center gap-3.5 border border-[var(--border-color)]">
+          <div className="w-16 h-16 rounded-xl bg-[var(--bg-card)] overflow-hidden shrink-0 border border-[var(--border-color)]">
             <SneakerImage
               src={product.images?.[0] || ''}
               alt={product.name}
@@ -77,16 +77,16 @@ export const ProductDeleteConfirmModal: React.FC<ProductDeleteConfirmModalProps>
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="font-display font-bold text-sm sm:text-base text-[#111114] line-clamp-2">
+            <p className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)] line-clamp-2">
               {product.name}
             </p>
-            <p className="text-xs text-neutral-500 truncate tabular-nums">
+            <p className="text-xs text-[var(--text-muted)] truncate tabular-nums">
               {categoryText} · {formatPrice(product.price)}
             </p>
           </div>
         </div>
 
-        <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+        <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
           {isAr
             ? 'هل أنت متأكد من حذف هذا المنتج نهائياً؟ لا يمكن التراجع عن هذا الإجراء.'
             : 'Are you sure you want to permanently delete this product? This action cannot be undone.'}
@@ -97,7 +97,7 @@ export const ProductDeleteConfirmModal: React.FC<ProductDeleteConfirmModalProps>
             type="button"
             disabled={deleting}
             onClick={onCancel}
-            className="px-5 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs sm:text-sm font-bold text-[#111114] transition-colors cursor-pointer disabled:opacity-50"
+            className="px-5 py-2.5 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-xs sm:text-sm font-bold text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50"
           >
             {isAr ? 'إلغاء' : 'Cancel'}
           </button>

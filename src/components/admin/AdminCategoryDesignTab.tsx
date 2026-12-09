@@ -226,16 +226,16 @@ export const AdminCategoryDesignTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Department Page Header Styling */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-6">
+      <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display font-bold text-lg text-[#111114] flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[#121211]" />
+            <h2 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-[var(--brand-primary)]" />
               <span>
                 {isAr ? 'تصميم بطاقة وخلفية صفحة كل قسم' : 'Department Card & Header Styling'}
               </span>
             </h2>
-            <p className="text-xs text-neutral-500 mt-0.5">
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               {isAr
                 ? 'خصص نمط بطاقة القسم وخلفيته الظاهرة في الشبكة وصفحة القسم.'
                 : 'Customize the layout style and background shown on category tiles and department pages.'}
@@ -246,7 +246,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
             <select
               value={selectedCat?.id || ''}
               onChange={(e) => setSelectedCatId(e.target.value)}
-              className="px-4 py-2.5 rounded-2xl bg-[#F5F5F7] text-sm font-bold text-[#111114]"
+              className="px-4 py-2.5 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm font-bold text-[var(--text-primary)]"
             >
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
@@ -260,7 +260,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
         {selectedCat && (
           <div className="space-y-5">
             <div className="space-y-2">
-              <span className="text-xs font-bold text-neutral-600 block">
+              <span className="text-xs font-bold text-[var(--text-secondary)] block">
                 {isAr ? 'نمط تصميم الهيدر والبطاقة' : 'Design Layout Variant'}
               </span>
               <div className="grid grid-cols-3 gap-2">
@@ -277,8 +277,8 @@ export const AdminCategoryDesignTab: React.FC = () => {
                     onClick={() => setDesignVariant(v.id)}
                     className={`py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                       designVariant === v.id
-                        ? 'bg-[#111114] text-white border-[#111114]'
-                        : 'bg-[#F5F5F7] text-neutral-700 border-transparent'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-transparent'
+                        : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--border-color)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
                     {isAr ? v.ar : v.en}
@@ -288,10 +288,10 @@ export const AdminCategoryDesignTab: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs font-bold text-neutral-600 block">
+              <span className="text-xs font-bold text-[var(--text-secondary)] block">
                 {isAr ? 'نوع خلفية القسم' : 'Background Mode'}
               </span>
-              <div className="grid grid-cols-3 gap-2 bg-[#F5F5F7] p-1 rounded-2xl">
+              <div className="grid grid-cols-3 gap-2 bg-[var(--bg-secondary)] border border-[var(--border-color)] p-1 rounded-2xl">
                 {(
                   [
                     { id: 'preset', ar: 'تدرج جاهز', en: 'Preset' },
@@ -303,10 +303,10 @@ export const AdminCategoryDesignTab: React.FC = () => {
                     key={m.id}
                     type="button"
                     onClick={() => setBackgroundMode(m.id)}
-                    className={`py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                    className={`py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
                       backgroundMode === m.id
-                        ? 'bg-white text-[#111114] shadow-xs'
-                        : 'text-neutral-500'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs dark:shadow-none'
+                        : 'text-[var(--text-secondary)]'
                     }`}
                   >
                     {isAr ? m.ar : m.en}
@@ -322,15 +322,17 @@ export const AdminCategoryDesignTab: React.FC = () => {
                     key={p.id}
                     type="button"
                     onClick={() => setBackgroundPreset(p.id)}
-                    className={`p-2 rounded-2xl border-2 text-start cursor-pointer transition-all ${
-                      backgroundPreset === p.id ? 'border-[var(--brand-primary)]' : 'border-neutral-100'
+                    className={`p-2 rounded-2xl border-2 text-start cursor-pointer transition-all bg-[var(--bg-secondary)] ${
+                      backgroundPreset === p.id
+                        ? 'border-[var(--brand-primary)]'
+                        : 'border-[var(--border-color)]'
                     }`}
                   >
                     <div
                       className="h-7 rounded-xl mb-1"
                       style={{ background: p.cssGradient }}
                     />
-                    <span className="text-[11px] font-bold text-[#111114] block truncate">
+                    <span className="text-[11px] font-bold text-[var(--text-primary)] block truncate">
                       {isAr ? p.labelAr : p.labelEn}
                     </span>
                   </button>
@@ -339,18 +341,18 @@ export const AdminCategoryDesignTab: React.FC = () => {
             )}
 
             {backgroundMode === 'color' && (
-              <div className="flex items-center gap-3 p-3 rounded-2xl bg-[#F5F5F7]">
+              <div className="flex items-center gap-3 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
                 <input
                   type="color"
                   value={backgroundValue.startsWith('#') ? backgroundValue : '#111114'}
                   onChange={(e) => setBackgroundValue(e.target.value)}
-                  className="w-9 h-9 rounded-xl border-0 cursor-pointer"
+                  className="w-9 h-9 rounded-xl border-0 cursor-pointer bg-transparent"
                 />
                 <input
                   type="text"
                   value={backgroundValue}
                   onChange={(e) => setBackgroundValue(e.target.value)}
-                  className="flex-1 px-3 py-2 rounded-xl bg-white text-xs font-mono"
+                  className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-mono"
                   placeholder="#111114"
                 />
               </div>
@@ -358,7 +360,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
 
             {backgroundMode === 'image' && (
               <div className="flex flex-wrap items-center gap-2">
-                <label className="px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                <label className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors">
                   <Upload className="w-3.5 h-3.5" />
                   <span>
                     {uploadingBg
@@ -393,14 +395,14 @@ export const AdminCategoryDesignTab: React.FC = () => {
                   placeholder={
                     isAr ? 'أو رابط صورة الخلفية...' : 'Or background image URL...'
                   }
-                  className="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                  className="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <div className="flex justify-between text-xs font-semibold text-neutral-600">
+                <div className="flex justify-between text-xs font-semibold text-[var(--text-secondary)]">
                   <span>{isAr ? 'الشفافية' : 'Opacity'}</span>
                   <span className="tabular-nums">
                     {Math.round(backgroundOpacity * 100)}%
@@ -413,12 +415,12 @@ export const AdminCategoryDesignTab: React.FC = () => {
                   step={0.05}
                   value={backgroundOpacity}
                   onChange={(e) => setBackgroundOpacity(Number(e.target.value))}
-                  className="w-full accent-[#121211]"
+                  className="w-full accent-[var(--brand-primary)]"
                 />
               </div>
 
               <div className="space-y-1">
-                <div className="flex justify-between text-xs font-semibold text-neutral-600">
+                <div className="flex justify-between text-xs font-semibold text-[var(--text-secondary)]">
                   <span>{isAr ? 'الضبابية (Blur)' : 'Blur'}</span>
                   <span className="tabular-nums">{backgroundBlur}px</span>
                 </div>
@@ -429,14 +431,14 @@ export const AdminCategoryDesignTab: React.FC = () => {
                   step={1}
                   value={backgroundBlur}
                   onChange={(e) => setBackgroundBlur(Number(e.target.value))}
-                  className="w-full accent-[#121211]"
+                  className="w-full accent-[var(--brand-primary)]"
                 />
               </div>
             </div>
 
             {/* Compact Department Preview */}
             <div
-              className={`relative overflow-hidden rounded-2xl p-4 min-h-[90px] flex items-center gap-3 border border-neutral-200/70 ${
+              className={`relative overflow-hidden rounded-2xl p-4 min-h-[90px] flex items-center gap-3 border border-[var(--border-color)] ${
                 isDarkPreview ? 'text-white' : 'text-[#111114]'
               }`}
             >
@@ -476,7 +478,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
                 type="button"
                 disabled={savingDesign}
                 onClick={() => void handleSaveCategoryDesign()}
-                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {savingDesign
                   ? isAr
@@ -490,21 +492,21 @@ export const AdminCategoryDesignTab: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('home')}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200/80 text-xs font-bold text-[#111114] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] transition-colors cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>{isAr ? 'عرض المتجر' : 'View Storefront'}</span>
               </button>
 
               {hasUnsavedChanges && (
-                <span className="text-xs font-semibold text-amber-700">
+                <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">
                   {isAr ? 'تعديلات غير محفوظة' : 'Unsaved changes'}
                 </span>
               )}
             </div>
 
             {saveErrorDiag && (
-              <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-900 space-y-2">
+              <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/25 text-red-900 dark:text-red-200 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-xs font-bold">{saveErrorDiag.message}</p>
                   <button
@@ -514,7 +516,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
                       setCopiedDiag(true);
                       window.setTimeout(() => setCopiedDiag(false), 2000);
                     }}
-                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-200 hover:bg-red-100/60 text-[11px] font-bold text-red-800 transition-colors cursor-pointer"
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-red-200 dark:border-red-500/30 hover:bg-red-100/60 dark:hover:bg-red-500/20 text-[11px] font-bold text-red-800 dark:text-red-200 transition-colors cursor-pointer"
                   >
                     {copiedDiag ? (
                       <>
@@ -529,7 +531,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
                     )}
                   </button>
                 </div>
-                <p className="text-[11px] font-mono text-red-700/90 break-all" dir="ltr">
+                <p className="text-[11px] font-mono text-red-700/90 dark:text-red-300 break-all" dir="ltr">
                   {saveErrorDiag.details}
                 </p>
               </div>
@@ -540,23 +542,23 @@ export const AdminCategoryDesignTab: React.FC = () => {
 
       {/* Safqa Categories Floating/Header Button Style */}
       {hasPermission('manageWebsiteSettings') && (
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-5">
+        <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h3 className="font-display font-bold text-base sm:text-lg text-[#111114] flex items-center gap-2">
-                <Palette className="w-4 h-4 text-[#121211]" />
+              <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] flex items-center gap-2">
+                <Palette className="w-4 h-4 text-[var(--brand-primary)]" />
                 <span>
                   {isAr ? 'تصميم زر «أقسام صفقة» الرئيسي' : 'Safqah Categories Button Design'}
                 </span>
               </h3>
-              <p className="text-xs text-neutral-500 mt-0.5">
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {isAr
                   ? 'تحكم في اسم الزر ولونه وشكله الظاهر للعملاء.'
                   : 'Customize label, accent color, and surface style shown in storefront navigation.'}
               </p>
             </div>
-            <div className="flex items-center gap-3 bg-[#F5F5F7] px-4 py-2.5 rounded-2xl">
-              <span className="text-[11px] font-semibold text-neutral-500">
+            <div className="flex items-center gap-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] px-4 py-2.5 rounded-2xl">
+              <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
                 {isAr ? 'معاينة:' : 'Preview:'}
               </span>
               <SafqaCategoriesButton
@@ -578,23 +580,25 @@ export const AdminCategoryDesignTab: React.FC = () => {
               value={btnLabelAr}
               onChange={(e) => setBtnLabelAr(e.target.value)}
               placeholder="اسم الزر (عربي)"
-              className="px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+              className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm font-semibold"
             />
             <input
               type="text"
               value={btnLabelEn}
               onChange={(e) => setBtnLabelEn(e.target.value)}
               placeholder="Button Name (EN)"
-              className="px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+              className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm font-semibold"
             />
-            <div className="grid grid-cols-3 gap-1 bg-[#F5F5F7] p-1 rounded-xl">
+            <div className="grid grid-cols-3 gap-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] p-1 rounded-xl">
               {(['accent', 'dark', 'soft'] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setBtnStyle(st)}
-                  className={`py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                    btnStyle === st ? 'bg-white text-[#111114] shadow-xs' : 'text-neutral-500'
+                  className={`py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    btnStyle === st
+                      ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs dark:shadow-none'
+                      : 'text-[var(--text-secondary)]'
                   }`}
                 >
                   {st === 'accent'
@@ -611,18 +615,18 @@ export const AdminCategoryDesignTab: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 bg-[#F5F5F7] px-3 py-2 rounded-xl">
+            <div className="flex items-center gap-2 bg-[var(--bg-input)] border border-[var(--border-color)] px-3 py-2 rounded-xl">
               <input
                 type="color"
                 value={btnColor}
                 onChange={(e) => setBtnColor(e.target.value)}
-                className="w-7 h-7 rounded border-0 cursor-pointer"
+                className="w-7 h-7 rounded border-0 cursor-pointer bg-transparent"
               />
               <input
                 type="text"
                 value={btnColor}
                 onChange={(e) => setBtnColor(e.target.value)}
-                className="flex-1 bg-transparent text-xs font-mono"
+                className="flex-1 bg-transparent text-[var(--text-primary)] text-xs font-mono focus:outline-none"
               />
             </div>
           </div>
@@ -632,7 +636,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
               type="button"
               disabled={savingBtn}
               onClick={() => void handleSaveCategoriesButton()}
-              className="px-6 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+              className="px-6 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
             >
               {savingBtn
                 ? isAr

@@ -14,10 +14,20 @@
     <meta name="twitter:description" content="صفقة، متجرك للأحذية والملابس والسوبر ماركت والموبايلات في مكان واحد." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=Tajawal:wght@500;700;800;900&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script>
       (function () {
         try {
+          /* تطبيق الثيم المحفوظ أو إعدادات الجهاز قبل رسم الصفحة لتفادي الوميض */
+          var savedTheme = localStorage.getItem('safqa_theme_v1');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var activeTheme = (savedTheme === 'dark' || savedTheme === 'light')
+            ? savedTheme
+            : (prefersDark ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', activeTheme);
+          document.documentElement.classList.toggle('dark', activeTheme === 'dark');
+          document.documentElement.style.colorScheme = activeTheme;
+
           var rawCfg = localStorage.getItem('safqa_store_config_cache_v1');
           var cfg = rawCfg ? JSON.parse(rawCfg) : null;
           var savedLang = localStorage.getItem('safqa_lang_v1');
@@ -59,7 +69,7 @@
             var rootStyle = document.documentElement.style;
             rootStyle.setProperty('--brand-primary', hex);
             rootStyle.setProperty('--brand-primary-hover', onPrimary === '#121211' ? mix([r, g, b], '#000000', 0.12) : mix([r, g, b], '#FFFFFF', 0.14));
-            rootStyle.setProperty('--brand-primary-soft', mix([r, g, b], '#FFFFFF', 0.88));
+            rootStyle.setProperty('--brand-primary-soft', activeTheme === 'dark' ? 'rgba(' + r + ',' + g + ',' + b + ',0.16)' : mix([r, g, b], '#FFFFFF', 0.88));
             rootStyle.setProperty('--brand-on-primary', onPrimary);
           }
 
@@ -75,7 +85,7 @@
               ? fCache.enResolved
               : ((cfg.englishFontUrl && cfg.englishFontUrl.indexOf('firestore-asset://') !== 0) ? cfg.englishFontUrl : '');
 
-            var builtin = { cairo: 1, outfit: 1, 'plus jakarta sans': 1, 'jetbrains mono': 1, 'system-ui': 1, 'sans-serif': 1 };
+            var builtin = { cairo: 1, tajawal: 1, outfit: 1, 'plus jakarta sans': 1, 'jetbrains mono': 1, 'system-ui': 1, 'sans-serif': 1 };
             var loadGFont = function (id, name) {
               var clean = (name || '').replace(/['"]/g, '').trim();
               if (!clean || builtin[clean.toLowerCase()] || !/^[a-zA-Z0-9\s-]+$/.test(clean)) return;
@@ -96,8 +106,8 @@
               rules.push("@font-face { font-family: 'SafqaCustomEnglish'; src: url('" + enUrl + "'); font-display: swap; }");
             }
             var activeAr = arUrl
-              ? "'SafqaCustomArabic', '" + arName + "', 'Cairo', system-ui, sans-serif"
-              : "'" + arName + "', 'Cairo', system-ui, sans-serif";
+              ? "'SafqaCustomArabic', '" + arName + "', 'Cairo', 'Tajawal', system-ui, sans-serif"
+              : "'" + arName + "', 'Cairo', 'Tajawal', system-ui, sans-serif";
             var activeEn = enUrl
               ? "'SafqaCustomEnglish', '" + enName + "', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif"
               : "'" + enName + "', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif";
@@ -112,7 +122,7 @@
       })();
     </script>
   </head>
-  <body class="bg-white text-[#121211] antialiased selection:bg-[#FEB401] selection:text-[#121211]">
+  <body class="bg-[var(--bg-primary)] text-[var(--text-primary)] antialiased selection:bg-[#FEB401] selection:text-[#121211]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

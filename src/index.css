@@ -1,14 +1,92 @@
 @import "tailwindcss";
 
+/* تفعيل dark: عبر السمة data-theme="dark" على عنصر html */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ==========================================================================
+   نظام الألوان والمتغيرات - الوضع الفاتح (:root)
+   يمكنك تعديل أي لون بسهولة من هنا
+   ========================================================================== */
 :root {
+  /* دعم عناصر المتصفح الافتراضية (Scrollbar, Inputs, Select) */
+  color-scheme: light dark;
+
+  /* ألوان الهوية الأساسية (تبقى ثابتة وتنبض بالحيوية في الوضعين) */
   --brand-primary: #FEB401;
   --brand-primary-hover: #E5A100;
   --brand-primary-soft: #FFF7DC;
   --brand-on-primary: #121211;
+
+  /* الخلفيات والأسطح */
+  --bg-primary: #FFFFFF;        /* الخلفية الرئيسية للصفحة */
+  --bg-secondary: #FAFAFB;      /* خلفية الأقسام الثانوية والفوتر */
+  --bg-card: #FFFFFF;           /* خلفية الكروت والمودالز */
+  --bg-elevated: #F5F5F7;       /* عناصر مرتفعة وبطاقات داخلية */
+  --bg-input: #F4F4F6;          /* خلفية حقول الإدخال */
+  --bg-hover: #EAEAEF;          /* خلفية عند التمرير بالماوس */
+
+  /* ألوان النصوص */
+  --text-primary: #121211;      /* النص الأساسي */
+  --text-secondary: #52525B;    /* النص الثانوي */
+  --text-muted: #71717A;        /* النص الهادئ والتفاصيل */
+
+  /* الحدود والظلال */
+  --border-color: rgba(18, 18, 17, 0.08);
+  --border-strong: rgba(18, 18, 17, 0.16);
+  --shadow-card: 0 4px 20px rgba(18, 18, 17, 0.05);
+  --shadow-elevated: 0 18px 48px rgba(18, 18, 17, 0.14);
+
+  /* أزرار الإجراءات الأساسية */
+  --btn-ink-bg: #121211;
+  --btn-ink-hover: #262624;
+  --btn-ink-text: #FFFFFF;
+
+  /* متغيرات التوافق مع الأنماط الحالية */
   --brand-ink: #121211;
   --brand-ink-hover: #262624;
   --brand-surface: #FFFFFF;
   --brand-input-bg: #F4F4F6;
+}
+
+/* ==========================================================================
+   نظام الألوان والمتغيرات - الوضع الداكن ([data-theme="dark"])
+   رمادي غامق مائل للأزرق (#121217 / #1D1D26) مع تباين مريح للعين
+   ========================================================================== */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* تلطيف الخلفية الصفراء الناعمة في الوضع الداكن */
+  --brand-primary-soft: rgba(254, 180, 1, 0.16);
+
+  /* خلفيات متدرجة لإبراز العمق بين الخلفية والكروت */
+  --bg-primary: #121217;        /* خلفية رمادي غامق مائل للأزرق (بدلاً من الأسود الصريح) */
+  --bg-secondary: #18181F;      /* خلفية الأقسام الثانوية */
+  --bg-card: #1D1D26;           /* كروت أفتح قليلاً من الخلفية لإظهار العمق */
+  --bg-elevated: #252531;       /* بطاقات داخلية وأزرار ثانوية */
+  --bg-input: #252531;          /* حقول الإدخال */
+  --bg-hover: #2F2F3D;          /* حالة التمرير */
+
+  /* نصوص مريحة للعين وغير فاقعة */
+  --text-primary: #EDEDED;      /* أبيض مائل للرمادي */
+  --text-secondary: #A1A1AA;    /* رمادي أهدى */
+  --text-muted: #848494;        /* رمادي للتفاصيل الدقيقة */
+
+  /* حدود رفيعة واضحة بدلاً من الظلال الثقيلة */
+  --border-color: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.25);
+  --shadow-elevated: 0 20px 54px rgba(0, 0, 0, 0.52);
+
+  /* أزرار الإجراءات الأساسية في الوضع الداكن بلون الهوية وتباين ممتاز */
+  --btn-ink-bg: #FEB401;
+  --btn-ink-hover: #FFC533;
+  --btn-ink-text: #121211;
+
+  /* متغيرات التوافق */
+  --brand-ink: #EDEDED;
+  --brand-ink-hover: #FFFFFF;
+  --brand-surface: #121217;
+  --brand-input-bg: #252531;
 }
 
 @theme {
@@ -29,9 +107,22 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: var(--brand-surface);
-    color: var(--brand-ink);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
     scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  /* انتقال سلس للألوان والخلفيات والحدود لمدة 0.3 ثانية عند التبديل */
+  body :is(header, footer, nav, aside, main, section, article, button, input, select, textarea) {
+    transition-property: background-color, color, border-color, box-shadow;
+    transition-duration: 0.3s;
+    transition-timing-function: ease;
   }
 
   h1, h2, h3, .font-display {
@@ -43,7 +134,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom subtle scrollbars */
+/* تعتيم خفيف للصور العادية في الوضع الداكن (باستثناء الشعارات أو العناصر المميزة) */
+[data-theme="dark"] img:not([data-no-dim="true"]) {
+  filter: brightness(0.9);
+  transition: filter 0.3s ease;
+}
+
+/* شريط التمرير المخصص للوضعين */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -57,6 +154,13 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(17, 17, 20, 0.28);
+}
+
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
 }
 
 @media (prefers-reduced-motion: reduce) {

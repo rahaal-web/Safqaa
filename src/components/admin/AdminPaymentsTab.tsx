@@ -188,10 +188,10 @@ export const AdminPaymentsTab: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display font-bold text-xl text-[#111114]">
+          <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
             {isAr ? 'إدارة طرق الدفع والتحويل' : 'Payment & Transfer Methods'}
           </h2>
-          <p className="text-xs text-neutral-500 mt-0.5">
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
             {isAr
               ? 'فعّل أو أوقف الطرق، رتب ظهورها للعميل، وحدد رقم التحويل والتعليمات وإلزامية رفع الإيصال.'
               : 'Enable, reorder, and customize payment methods, transfer accounts, instructions, and receipt requirements.'}
@@ -201,7 +201,7 @@ export const AdminPaymentsTab: React.FC = () => {
         <button
           type="button"
           onClick={openAddForm}
-          className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+          className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
         >
           <Plus className="w-4 h-4" />
           <span>{isAr ? 'إضافة طريقة دفع' : 'Add Method'}</span>
@@ -211,10 +211,10 @@ export const AdminPaymentsTab: React.FC = () => {
       {showForm && (
         <form
           onSubmit={(e) => void handleSaveMethod(e)}
-          className="bg-[#F5F5F7] rounded-3xl p-5 sm:p-6 border border-neutral-200 space-y-4"
+          className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h3 className="font-display font-bold text-base text-[#111114]">
+            <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
               {editingId
                 ? isAr
                   ? 'تعديل طريقة الدفع'
@@ -226,7 +226,7 @@ export const AdminPaymentsTab: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="text-xs font-semibold text-neutral-500 cursor-pointer"
+              className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {isAr ? 'إلغاء' : 'Cancel'}
             </button>
@@ -240,7 +240,7 @@ export const AdminPaymentsTab: React.FC = () => {
               value={nameAr}
               onChange={(e) => setNameAr(e.target.value)}
               placeholder={isAr ? 'الاسم بالعربي (مثال: فودافون كاش)' : 'Name (AR)'}
-              className="px-4 py-2.5 rounded-xl bg-white text-sm"
+              className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
             />
             <input
               type="text"
@@ -248,7 +248,7 @@ export const AdminPaymentsTab: React.FC = () => {
               value={nameEn}
               onChange={(e) => setNameEn(e.target.value)}
               placeholder={isAr ? 'الاسم بالإنجليزي (مثال: Vodafone Cash)' : 'Name (EN)'}
-              className="px-4 py-2.5 rounded-xl bg-white text-sm"
+              className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
             />
             <select
               value={type}
@@ -258,7 +258,7 @@ export const AdminPaymentsTab: React.FC = () => {
                 if (nextType === 'cod') setRequiresReceipt(false);
                 if (nextType === 'manual_transfer') setRequiresReceipt(true);
               }}
-              className="px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
+              className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm font-semibold"
             >
               <option value="cod">{isAr ? 'دفع عند الاستلام' : 'Cash on Delivery'}</option>
               <option value="manual_transfer">{isAr ? 'تحويل يدوي (مع إيصال)' : 'Manual Transfer (Receipt)'}</option>
@@ -267,7 +267,7 @@ export const AdminPaymentsTab: React.FC = () => {
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold text-neutral-500 block">
+            <span className="text-xs font-semibold text-[var(--text-secondary)] block">
               {isAr ? 'الأيقونة' : 'Icon'}
             </span>
             <div className="flex flex-wrap gap-2">
@@ -276,10 +276,10 @@ export const AdminPaymentsTab: React.FC = () => {
                   key={id}
                   type="button"
                   onClick={() => setIconName(id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer transition-colors ${
                     iconName === id
-                      ? 'bg-[#111114] text-white border-[#111114]'
-                      : 'bg-white text-neutral-700 border-neutral-200'
+                      ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-transparent'
+                      : 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-color)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -298,7 +298,7 @@ export const AdminPaymentsTab: React.FC = () => {
                 ? 'رقم المحفظة / عنوان إنستاباي / رقم الحساب للتحويل (اختياري)'
                 : 'Transfer phone / InstaPay address / account number'
             }
-            className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-mono"
+            className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-mono"
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -308,25 +308,25 @@ export const AdminPaymentsTab: React.FC = () => {
               value={instructionsAr}
               onChange={(e) => setInstructionsAr(e.target.value)}
               placeholder={isAr ? 'تعليمات التحويل للعميل (عربي)' : 'Instructions (AR)'}
-              className="px-4 py-2.5 rounded-xl bg-white text-xs"
+              className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
             />
             <textarea
               rows={2}
               value={instructionsEn}
               onChange={(e) => setInstructionsEn(e.target.value)}
               placeholder={isAr ? 'تعليمات التحويل للعميل (إنجليزي)' : 'Instructions (EN)'}
-              className="px-4 py-2.5 rounded-xl bg-white text-xs"
+              className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
             />
           </div>
 
-          <div className="flex flex-wrap gap-5 text-xs font-semibold">
+          <div className="flex flex-wrap gap-5 text-xs font-semibold text-[var(--text-primary)]">
             {type !== 'cod' && (
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={requiresReceipt}
                   onChange={(e) => setRequiresReceipt(e.target.checked)}
-                  className="accent-[#121211]"
+                  className="accent-[var(--brand-primary)]"
                 />
                 <span>
                   {isAr
@@ -340,7 +340,7 @@ export const AdminPaymentsTab: React.FC = () => {
                 type="checkbox"
                 checked={enabled}
                 onChange={(e) => setEnabled(e.target.checked)}
-                className="accent-[#121211]"
+                className="accent-[var(--brand-primary)]"
               />
               <span>{isAr ? 'تفعيل في صفحة الدفع' : 'Enabled at Checkout'}</span>
             </label>
@@ -349,7 +349,7 @@ export const AdminPaymentsTab: React.FC = () => {
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60"
+            className="px-6 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-60 transition-colors"
           >
             {saving
               ? isAr
@@ -374,41 +374,41 @@ export const AdminPaymentsTab: React.FC = () => {
           return (
             <div
               key={m.id}
-              className={`bg-white rounded-3xl p-4 sm:p-5 border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                m.enabled ? 'border-neutral-200' : 'border-neutral-100 opacity-65'
+              className={`bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                m.enabled ? 'border-[var(--border-strong)]' : 'border-[var(--border-color)] opacity-65'
               }`}
             >
               <div className="flex items-start gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-[#F5F5F7] text-[#111114] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-[var(--bg-secondary)] text-[var(--text-primary)] flex items-center justify-center shrink-0">
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-display font-bold text-sm sm:text-base text-[#111114]">
+                    <h3 className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)]">
                       {isAr ? m.nameAr : m.nameEn}
                     </h3>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         m.enabled
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-neutral-200 text-neutral-600'
+                          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                       }`}
                     >
                       {m.enabled ? (isAr ? 'مفعّل' : 'Enabled') : isAr ? 'معطّل' : 'Disabled'}
                     </span>
                     {m.requiresReceipt && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
                         {isAr ? 'يتطلب إيصال' : 'Receipt Required'}
                       </span>
                     )}
                   </div>
                   {m.accountNumber && (
-                    <p dir="ltr" className="text-xs font-mono font-semibold text-[#121211]">
+                    <p dir="ltr" className="text-xs font-mono font-semibold text-[var(--text-primary)]">
                       {m.accountNumber}
                     </p>
                   )}
                   {(isAr ? m.instructionsAr : m.instructionsEn) && (
-                    <p className="text-xs text-neutral-500 line-clamp-2">
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
                       {isAr ? m.instructionsAr : m.instructionsEn}
                     </p>
                   )}
@@ -420,7 +420,7 @@ export const AdminPaymentsTab: React.FC = () => {
                   type="button"
                   disabled={idx === 0 || saving}
                   onClick={() => moveMethod(idx, -1)}
-                  className="p-2 rounded-xl bg-[#F5F5F7] hover:bg-neutral-200 disabled:opacity-30 cursor-pointer"
+                  className="p-2 rounded-xl bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-30 cursor-pointer transition-colors"
                   aria-label="Move up"
                 >
                   <ArrowUp className="w-3.5 h-3.5" />
@@ -429,7 +429,7 @@ export const AdminPaymentsTab: React.FC = () => {
                   type="button"
                   disabled={idx === methods.length - 1 || saving}
                   onClick={() => moveMethod(idx, 1)}
-                  className="p-2 rounded-xl bg-[#F5F5F7] hover:bg-neutral-200 disabled:opacity-30 cursor-pointer"
+                  className="p-2 rounded-xl bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-30 cursor-pointer transition-colors"
                   aria-label="Move down"
                 >
                   <ArrowDown className="w-3.5 h-3.5" />
@@ -438,10 +438,10 @@ export const AdminPaymentsTab: React.FC = () => {
                   type="button"
                   disabled={saving}
                   onClick={() => toggleEnabled(m.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
                     m.enabled
-                      ? 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                      : 'bg-[#111114] text-white'
+                      ? 'bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                      : 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
                   }`}
                 >
                   {m.enabled ? (isAr ? 'إيقاف' : 'Disable') : isAr ? 'تفعيل' : 'Enable'}
@@ -449,7 +449,7 @@ export const AdminPaymentsTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openEditForm(m)}
-                  className="p-2 rounded-full hover:bg-[#F5F5F7] text-neutral-700 cursor-pointer"
+                  className="p-2 rounded-full hover:bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                   aria-label="Edit payment method"
                 >
                   <Edit3 className="w-4 h-4" />
@@ -465,7 +465,7 @@ export const AdminPaymentsTab: React.FC = () => {
                         'Payment method removed.'
                       )
                     }
-                    className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    className="p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-500 cursor-pointer transition-colors"
                     aria-label="Delete payment method"
                   >
                     <Trash2 className="w-4 h-4" />

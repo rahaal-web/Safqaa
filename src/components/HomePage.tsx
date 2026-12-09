@@ -69,20 +69,26 @@ const HomeCategoryTile: React.FC<{
   );
   const preset = getPresetConfig(cat.backgroundPreset);
   const dark = isCategoryHeaderDark(cat);
+  const rawColor = (cat.backgroundValue || '').trim().toUpperCase();
+  const isCustomColor =
+    cat.backgroundMode === 'color' && rawColor && rawColor !== '#FFFFFF' && rawColor !== '#FFF';
 
-  const bgStyle: React.CSSProperties =
-    cat.backgroundMode === 'color'
-      ? { backgroundColor: cat.backgroundValue || '#FFFFFF' }
-      : cat.backgroundMode === 'preset'
-      ? { backgroundImage: preset.cssGradient }
-      : {};
+  const bgStyle: React.CSSProperties = isCustomColor
+    ? { backgroundColor: cat.backgroundValue }
+    : cat.backgroundMode === 'preset'
+    ? { backgroundImage: preset.cssGradient }
+    : {};
+
+  const usesLightCardSurface = !dark && !isCustomColor && cat.backgroundMode !== 'preset';
 
   return (
     <button
       type="button"
       onClick={onSelect}
       style={bgStyle}
-      className="relative overflow-hidden border border-neutral-200/80 hover:border-[var(--brand-primary)] rounded-2xl p-4 text-start transition-all hover:shadow-sm cursor-pointer flex items-center justify-between gap-3"
+      className={`relative overflow-hidden border border-[var(--border-color)] hover:border-[var(--brand-primary)] rounded-2xl p-4 text-start transition-all hover:shadow-sm cursor-pointer flex items-center justify-between gap-3 ${
+        usesLightCardSurface ? 'bg-[var(--bg-card)]' : ''
+      }`}
     >
       {cat.backgroundMode === 'image' && resolvedBgImg && (
         <>
@@ -115,14 +121,22 @@ const HomeCategoryTile: React.FC<{
         <div className="min-w-0">
           <span
             className={`font-display font-bold text-sm block truncate ${
-              dark ? 'text-white' : 'text-[#111114]'
+              dark
+                ? 'text-white'
+                : usesLightCardSurface
+                ? 'text-[var(--text-primary)]'
+                : 'text-[#111114]'
             }`}
           >
             {isRtl ? cat.nameAr : cat.nameEn}
           </span>
           <span
             className={`text-xs tabular-nums ${
-              dark ? 'text-white/80' : 'text-neutral-500'
+              dark
+                ? 'text-white/80'
+                : usesLightCardSurface
+                ? 'text-[var(--text-muted)]'
+                : 'text-neutral-600'
             }`}
           >
             {count} {itemsLabel}
@@ -131,7 +145,11 @@ const HomeCategoryTile: React.FC<{
       </div>
       <ArrowIcon
         className={`relative z-10 w-4 h-4 shrink-0 ${
-          dark ? 'text-white/80' : 'text-neutral-400'
+          dark
+            ? 'text-white/80'
+            : usesLightCardSurface
+            ? 'text-[var(--text-muted)]'
+            : 'text-neutral-500'
         }`}
       />
     </button>
@@ -246,13 +264,13 @@ export const HomePage: React.FC = () => {
         return (
           <section key="categories" aria-label={t.home.shopByCategory} className="space-y-4">
             <div className="flex items-end justify-between">
-              <h2 className="font-display font-bold text-xl sm:text-2xl text-[#111114]">
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
                 {t.home.shopByCategory}
               </h2>
               <button
                 type="button"
                 onClick={() => navigate('collections', { category: 'All' })}
-                className="inline-flex items-center gap-1 text-sm font-semibold text-[#121211] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
               >
                 <span>{t.home.seeAll}</span>
                 <ArrowIcon className="w-4 h-4" />
@@ -285,10 +303,10 @@ export const HomePage: React.FC = () => {
           <section key="todays_deals" aria-label={t.home.todaysDeals} className="space-y-4">
             <div className="flex items-end justify-between">
               <div>
-                <h2 className="font-display font-bold text-xl sm:text-2xl text-[#111114]">
+                <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
                   {t.home.todaysDeals}
                 </h2>
-                <p className="text-xs text-neutral-500 mt-0.5">{t.home.todaysDealsSub}</p>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">{t.home.todaysDealsSub}</p>
               </div>
             </div>
 
@@ -298,9 +316,9 @@ export const HomePage: React.FC = () => {
                   key={offer.id}
                   type="button"
                   onClick={() => navigate('offer', { offerId: offer.id })}
-                  className="group bg-white rounded-3xl p-4 border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_30px_rgba(0,0,0,0.08)] transition-all text-start flex items-center gap-4 cursor-pointer"
+                  className="group bg-[var(--bg-card)] rounded-3xl p-4 border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all text-start flex items-center gap-4 cursor-pointer"
                 >
-                  <div className="w-24 h-20 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                  <div className="w-24 h-20 rounded-2xl bg-[var(--bg-elevated)] overflow-hidden shrink-0">
                     <SneakerImage
                       src={offer.bannerImage || ''}
                       alt={offer.title}
@@ -316,17 +334,17 @@ export const HomePage: React.FC = () => {
                         </span>
                       )}
                       {offer.code && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F4F4F6] text-[#121211] text-[10px] font-mono font-bold">
-                          <Tag className="w-2.5 h-2.5 text-[#121211]" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--text-primary)] text-[10px] font-mono font-bold">
+                          <Tag className="w-2.5 h-2.5 text-[var(--text-primary)]" />
                           {offer.code}
                         </span>
                       )}
                     </div>
-                    <h3 className="font-display font-bold text-sm text-[#121214] truncate">
+                    <h3 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                       {offer.title}
                     </h3>
-                    <p className="text-xs text-neutral-500 line-clamp-1">{offer.subtitle}</p>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#121211] bg-[var(--brand-primary-soft)] px-2 py-0.5 rounded-full">
+                    <p className="text-xs text-[var(--text-muted)] line-clamp-1">{offer.subtitle}</p>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--text-primary)] bg-[var(--brand-primary-soft)] px-2 py-0.5 rounded-full">
                       <span>{t.home.viewOffer}</span>
                       <ChevronRight className={`w-3 h-3 ${isRtl ? 'rotate-180' : ''}`} />
                     </span>
@@ -342,15 +360,15 @@ export const HomePage: React.FC = () => {
           <section key="latest_products" aria-label={t.home.latestProducts}>
             <div className="flex items-end justify-between mb-5">
               <div>
-                <h2 className="font-display font-bold text-xl sm:text-2xl text-[#121211]">
+                <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
                   {t.home.latestProducts}
                 </h2>
-                <p className="text-xs text-neutral-500 mt-0.5">{t.home.latestProductsSub}</p>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">{t.home.latestProductsSub}</p>
               </div>
               <button
                 type="button"
                 onClick={() => navigate('collections', { category: 'All' })}
-                className="inline-flex items-center gap-1 text-sm font-semibold text-[#121211] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
               >
                 <span>{t.home.seeAll}</span>
                 <ArrowIcon className="w-4 h-4" />
@@ -360,7 +378,7 @@ export const HomePage: React.FC = () => {
             {catalogLoading ? (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
                 {[1, 2, 3, 4].map((n) => (
-                  <div key={n} className="h-72 rounded-3xl bg-[#F5F5F7] animate-pulse" />
+                  <div key={n} className="h-72 rounded-3xl bg-[var(--bg-elevated)] animate-pulse" />
                 ))}
               </div>
             ) : (
@@ -384,15 +402,15 @@ export const HomePage: React.FC = () => {
           <section key="best_sellers" aria-label={t.home.bestSellers}>
             <div className="flex items-end justify-between mb-5">
               <div>
-                <h2 className="font-display font-bold text-xl sm:text-2xl text-[#111114]">
+                <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
                   {t.home.bestSellers}
                 </h2>
-                <p className="text-xs text-neutral-500 mt-0.5">{t.home.bestSellersSub}</p>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">{t.home.bestSellersSub}</p>
               </div>
               <button
                 type="button"
                 onClick={() => navigate('collections', { category: 'All' })}
-                className="inline-flex items-center gap-1 text-sm font-semibold text-[#121211] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
               >
                 <span>{t.home.seeAll}</span>
                 <ArrowIcon className="w-4 h-4" />
@@ -419,15 +437,15 @@ export const HomePage: React.FC = () => {
           <section key="featured_products" aria-label={t.home.featuredProducts}>
             <div className="flex items-end justify-between mb-5">
               <div>
-                <h2 className="font-display font-bold text-xl sm:text-2xl text-[#121211]">
+                <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
                   {t.home.featuredProducts}
                 </h2>
-                <p className="text-xs text-neutral-500 mt-0.5">{t.home.featuredProductsSub}</p>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">{t.home.featuredProductsSub}</p>
               </div>
               <button
                 type="button"
                 onClick={() => navigate('collections', { category: 'All' })}
-                className="inline-flex items-center gap-1 text-sm font-semibold text-[#121211] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer"
               >
                 <span>{t.home.seeAll}</span>
                 <ArrowIcon className="w-4 h-4" />
@@ -470,10 +488,10 @@ export const HomePage: React.FC = () => {
                         <CategoryCardVisual cat={cat} />
                       </div>
                       <div>
-                        <h2 className="font-display font-bold text-xl sm:text-2xl text-[#121211]">
+                        <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
                           {isRtl ? cat.nameAr : cat.nameEn}
                         </h2>
-                        <p className="text-xs text-neutral-500 mt-0.5">
+                        <p className="text-xs text-[var(--text-muted)] mt-0.5">
                           {isRtl ? cat.descriptionAr : cat.descriptionEn}
                         </p>
                       </div>
@@ -481,7 +499,7 @@ export const HomePage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
-                      className="inline-flex items-center gap-1 text-sm font-semibold text-[#121211] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-primary-soft)] px-2.5 py-1 rounded-full transition-colors cursor-pointer shrink-0"
                     >
                       <span>{t.home.seeAll}</span>
                       <ArrowIcon className="w-4 h-4" />
@@ -517,13 +535,13 @@ export const HomePage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('location')}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-between sm:justify-start gap-2 px-4 py-2.5 h-11 rounded-full bg-[#F4F4F6] hover:bg-neutral-200/80 transition-colors text-xs font-semibold text-[#121211] shrink-0 cursor-pointer"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-between sm:justify-start gap-2 px-4 py-2.5 h-11 rounded-full bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] transition-colors text-xs font-semibold text-[var(--text-primary)] shrink-0 cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 min-w-0">
               <span className="w-6 h-6 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0">
                 <MapPin className="w-3.5 h-3.5" />
               </span>
-              <span className="text-neutral-500 hidden lg:inline">{t.nav.deliverTo}:</span>
+              <span className="text-[var(--text-muted)] hidden lg:inline">{t.nav.deliverTo}:</span>
               <span className="truncate max-w-[140px]">
                 {selectedCountry.flag}{' '}
                 {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
@@ -536,13 +554,13 @@ export const HomePage: React.FC = () => {
         </div>
 
         <form onSubmit={handleSearchSubmit} className="relative flex-1">
-          <Search className="w-4 h-4 text-neutral-400 absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={homeQuery}
             onChange={(e) => setHomeQuery(e.target.value)}
             placeholder={t.home.searchPlaceholder}
-            className="w-full h-11 ps-11 pe-4 rounded-full bg-[#F4F4F6] border border-transparent focus:border-[var(--brand-primary)] focus:bg-white text-xs sm:text-sm text-[#121211] placeholder:text-neutral-400 focus:outline-none transition-all"
+            className="w-full h-11 ps-11 pe-4 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
           />
         </form>
       </div>
@@ -552,7 +570,7 @@ export const HomePage: React.FC = () => {
 
       {/* Admin One-Time Catalog Publish Prompt */}
       {hasPermission('manageProducts') && !catalogSeeded && (
-        <div className="bg-[var(--brand-ink)] text-white rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[#18181F] text-white border border-[var(--border-color)] rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="font-display font-bold text-base flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[var(--brand-primary)]" />

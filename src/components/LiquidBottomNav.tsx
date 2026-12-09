@@ -135,7 +135,9 @@ export const LiquidBottomNav: React.FC = () => {
           animate={{ y: isActive ? -2 : 0, scale: isActive ? 1.08 : 1 }}
           transition={{ type: 'spring', stiffness: 420, damping: 22 }}
           className={`relative flex items-center justify-center transition-colors duration-200 ${
-            isActive ? 'text-[var(--brand-ink)]' : 'text-neutral-400 hover:text-neutral-700'
+            isActive
+              ? 'text-[var(--text-primary)]'
+              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
           }`}
         >
           <Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.4 : 1.85} />
@@ -175,18 +177,18 @@ export const LiquidBottomNav: React.FC = () => {
         dir="ltr"
         className="pointer-events-auto relative mx-auto w-full max-w-md h-[76px]"
       >
-        {/* Crisp White Pill Bar with Smooth Concave Center Notch */}
+        {/* Crisp Pill Bar with Smooth Concave Center Notch */}
         <svg
           width={barWidth}
           height={76}
           viewBox={`0 0 ${barWidth} 76`}
-          className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_12px_28px_rgba(18,18,17,0.14)]"
+          className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_12px_28px_rgba(18,18,17,0.14)] dark:drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)]"
           aria-hidden="true"
         >
           <path
             d={buildNotchedBarPath(barWidth)}
-            fill="#FFFFFF"
-            stroke="#E5E7EB"
+            fill="var(--bg-card)"
+            stroke="var(--border-strong)"
             strokeWidth="1"
           />
         </svg>
@@ -204,7 +206,7 @@ export const LiquidBottomNav: React.FC = () => {
             className={`w-[52px] h-[52px] rounded-full border-2 flex items-center justify-center cursor-pointer focus:outline-none transition-all ${
               categoriesSheetOpen
                 ? 'bg-[var(--brand-primary)] border-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-[0_12px_26px_-6px_rgba(254,180,1,0.55)]'
-                : 'bg-white border-neutral-100 text-[var(--brand-ink)] shadow-[0_10px_24px_rgba(18,18,17,0.16)]'
+                : 'bg-[var(--bg-card)] border-[var(--border-strong)] text-[var(--text-primary)] shadow-[0_10px_24px_rgba(18,18,17,0.16)] dark:shadow-[0_10px_24px_rgba(0,0,0,0.45)]'
             }`}
           >
             <motion.div

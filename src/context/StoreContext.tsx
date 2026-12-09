@@ -63,10 +63,15 @@ import { getTranslations, TranslationBundle } from '../i18n/translations';
 import {
   applyBrandThemeToDocument,
   applyDynamicFontStylesToDocument,
+  applyThemeToDocument,
+  AppTheme,
   DEFAULT_BRAND_LOGO_URL,
   DEFAULT_PRIMARY_COLOR,
+  getInitialTheme,
+  getSavedThemePreference,
   readCachedResolvedFontUrls,
   readCachedStoreConfig,
+  THEME_STORAGE_KEY,
   writeCachedResolvedFontUrls,
   writeCachedStoreConfig,
 } from '../utils/brandTheme';
@@ -147,11 +152,14 @@ interface NavigateOptions {
 }
 
 interface StoreContextValue {
-  // Language & i18n
+  // Language, Theme & i18n
   lang: AppLanguage;
   setLang: (lang: AppLanguage) => void;
   isRtl: boolean;
   t: TranslationBundle;
+  theme: AppTheme;
+  setTheme: (theme: AppTheme) => void;
+  toggleTheme: () => void;
 
   // Navigation, History Overlay Stack & Filter Persistence
   currentPage: AppPage;
@@ -519,6 +527,43 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {
       // ignore storage errors
     }
+  }, []);
+
+  // إدارة الوضع الفاتح والداكن مع حفظ التفضيل ومتابعة إعدادات النظام في الزيارة الأولى
+  const [theme, setThemeState] = useState<AppTheme>(() => getInitialTheme());
+
+  const setTheme = useCallback((nextTheme: AppTheme) => {
+    setThemeState(nextTheme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const next: AppTheme = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleSystemChange = (e: MediaQueryListEvent) => {
+      // إذا لم يختر المستخدم ثيماً يدوياً، يتبع إعدادات جهازه تلقائياً
+      if (!getSavedThemePreference()) {
+        setThemeState(e.matches ? 'dark' : 'light');
+      }
+    };
+    media.addEventListener('change', handleSystemChange);
+    return () => media.removeEventListener('change', handleSystemChange);
   }, []);
 
   const [productDisplayMode, setProductDisplayModeState] = useState<ProductDisplayMode>(() => {
@@ -1067,10 +1112,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     navigate(parentMap[page] || 'home', { replace: true });
   }, [navigate]);
 
-  // Inject dynamic Safqah theme tokens synchronously before paint whenever primaryColor changes
+  // حقن ألوان الثيم (الفاتح/الداكن) ولون الهوية قبل رسم الواجهة لتفادي الوميض
   useLayoutEffect(() => {
-    applyBrandThemeToDocument(storeConfig.primaryColor);
-  }, [storeConfig.primaryColor]);
+    applyThemeToDocument(theme);
+    applyBrandThemeToDocument(storeConfig.primaryColor, theme);
+  }, [storeConfig.primaryColor, theme]);
 
   // Apply RTL/LTR direction, dynamic <head> title/meta/favicon, and custom uploaded EN/AR fonts
   useEffect(() => {
@@ -2595,6 +2641,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setLang,
     isRtl,
     t,
+    theme,
+    setTheme,
+    toggleTheme,
     currentPage,
     selectedProductId,
     selectedOfferId,

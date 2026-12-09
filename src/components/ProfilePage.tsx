@@ -25,6 +25,7 @@ import { createSupportTicket } from '../services/firestoreService';
 import { Address, PaymentMethod } from '../types/store';
 import { isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
+import { ThemeToggle } from './ThemeToggle';
 
 interface ProfilePageProps {
   quotaExceeded?: boolean;
@@ -100,14 +101,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
   if (!user) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <h1 className="font-display font-extrabold text-2xl text-[#111114]">
+        <h1 className="font-display font-extrabold text-2xl text-[var(--text-primary)]">
           {t.profile.accountTitle} · {activeBrand}
         </h1>
-        <p className="text-sm text-neutral-500">{t.profile.accountDesc}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{t.profile.accountDesc}</p>
         <button
           type="button"
           onClick={() => navigate('auth')}
-          className="px-8 py-3.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer transition-colors"
+          className="px-8 py-3.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer transition-colors"
         >
           {t.nav.signInRegister}
         </button>
@@ -208,7 +209,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
         <button
           type="button"
           onClick={() => setProfileSubView('menu')}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <BackArrow className="w-4 h-4" />
           <span>{t.profile.backProfile}</span>
@@ -216,7 +217,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
 
         {profileSubView === 'addresses' && (
           <div className="space-y-6">
-            <h1 className="font-display font-bold text-2xl text-[#111114]">
+            <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
               {t.profile.savedAddresses}
             </h1>
 
@@ -224,13 +225,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
               {(userProfile?.addresses || []).map((addr) => (
                 <div
                   key={addr.id}
-                  className={`bg-white rounded-2xl p-4 border flex items-start justify-between gap-4 ${
-                    addr.isDefault ? 'border-[var(--brand-primary)]' : 'border-neutral-200'
+                  className={`bg-[var(--bg-card)] rounded-2xl p-4 border flex items-start justify-between gap-4 ${
+                    addr.isDefault ? 'border-[var(--brand-primary)]' : 'border-[var(--border-color)]'
                   }`}
                 >
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2">
-                      <p className="font-semibold text-sm text-[#111114]">
+                      <p className="font-semibold text-sm text-[var(--text-primary)]">
                         {addr.label} · {addr.fullName}
                       </p>
                       {addr.isDefault && (
@@ -239,18 +240,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-neutral-500">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       {addr.street}
                       {addr.building ? `, ${addr.building}` : ''}
                       {addr.apartment ? `, ${addr.apartment}` : ''}
                       , {addr.city}, {addr.country}
                     </p>
                     {addr.landmark && (
-                      <p className="text-[11px] text-neutral-400">{addr.landmark}</p>
+                      <p className="text-[11px] text-[var(--text-muted)]">{addr.landmark}</p>
                     )}
-                    <p className="text-xs text-neutral-400">{addr.phone}</p>
+                    <p className="text-xs text-[var(--text-muted)]">{addr.phone}</p>
                     {typeof addr.lat === 'number' && typeof addr.lng === 'number' && (
-                      <p className="text-[11px] font-mono text-neutral-400">
+                      <p className="text-[11px] font-mono text-[var(--text-muted)]">
                         {addr.lat.toFixed(4)}, {addr.lng.toFixed(4)}
                       </p>
                     )}
@@ -261,7 +262,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                       <button
                         type="button"
                         onClick={() => void handleSetDefaultAddress(addr.id)}
-                        className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold text-[#111114] cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-primary)] cursor-pointer"
                       >
                         {t.checkout.useAddr}
                       </button>
@@ -270,7 +271,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                       type="button"
                       onClick={() => void handleDeleteAddress(addr.id)}
                       aria-label="Delete address"
-                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
+                      className="p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-500/10 text-[var(--text-muted)] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -281,10 +282,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
 
             <form
               onSubmit={handleAddAddress}
-              className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-200 space-y-4"
+              className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] space-y-4"
             >
-              <h2 className="font-display font-bold text-base text-[#111114] flex items-center gap-2">
-                <Plus className="w-4 h-4 text-[#121211]" />
+              <h2 className="font-display font-bold text-base text-[var(--text-primary)] flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[var(--brand-primary)]" />
                 <span>{t.profile.addNewAddress}</span>
               </h2>
 
@@ -295,10 +296,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                       key={preset}
                       type="button"
                       onClick={() => setAddrLabel(preset)}
-                      className={`px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
                         addrLabel === preset
-                          ? 'bg-[#111114] text-white'
-                          : 'bg-[#F5F5F7] text-neutral-700'
+                          ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                          : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                       }`}
                     >
                       {preset}
@@ -311,7 +312,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                   value={addrName}
                   onChange={(e) => setAddrName(e.target.value)}
                   placeholder={t.checkout.fullName}
-                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
                 <input
                   type="tel"
@@ -319,7 +320,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                   value={addrPhone}
                   onChange={(e) => setAddrPhone(e.target.value)}
                   placeholder={t.checkout.phone}
-                  className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                 />
               </div>
 
@@ -331,7 +332,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
 
               <button
                 type="submit"
-                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer transition-colors"
+                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer transition-colors"
               >
                 {t.profile.saveAddress}
               </button>
@@ -340,29 +341,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
         )}
 
         {profileSubView === 'payments' && (
-          <div className="bg-white rounded-3xl p-6 border border-neutral-200 space-y-4">
-            <h1 className="font-display font-bold text-2xl text-[#111114]">
+          <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] space-y-4">
+            <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
               {t.profile.defaultPayment}
             </h1>
             <div className="space-y-2.5">
               {enabledPaymentMethods.map((method) => (
                 <label
                   key={method.id}
-                  className="flex items-center gap-3 p-3.5 rounded-2xl border border-neutral-200 cursor-pointer"
+                  className="flex items-center gap-3 p-3.5 rounded-2xl border border-[var(--border-color)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
                 >
                   <input
                     type="radio"
                     name="defaultPay"
                     checked={prefPayment === method.id}
                     onChange={() => setPrefPayment(method.id)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <div className="min-w-0">
-                    <span className="text-sm font-semibold block text-[#111114]">
+                    <span className="text-sm font-semibold block text-[var(--text-primary)]">
                       {isRtl ? method.nameAr : method.nameEn}
                     </span>
                     {method.accountNumber && (
-                      <span className="text-[11px] font-mono text-neutral-500">
+                      <span className="text-[11px] font-mono text-[var(--text-secondary)]">
                         {method.accountNumber}
                       </span>
                     )}
@@ -378,7 +379,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                   savedCardHint: cardHint,
                 })
               }
-              className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer transition-colors"
+              className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer transition-colors"
             >
               {t.profile.savePayment}
             </button>
@@ -386,24 +387,29 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
         )}
 
         {profileSubView === 'settings' && (
-          <div className="bg-white rounded-3xl p-6 border border-neutral-200 space-y-5">
-            <h1 className="font-display font-bold text-2xl text-[#111114]">
+          <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] space-y-5">
+            <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
               {t.profile.profileSettings}
             </h1>
+
+            {/* المظهر: الوضع الفاتح والوضع الداكن */}
+            <ThemeToggle variant="row" />
 
             {/* Store Language Switcher */}
             {storeConfig.allowLanguageSwitch !== false && (
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                <label className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
                   <Languages className="w-3.5 h-3.5" />
                   <span>{t.profile.language}</span>
                 </label>
-                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F5F5F7]">
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
                   <button
                     type="button"
                     onClick={() => setLang('en')}
                     className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                      lang === 'en' ? 'bg-white text-[#111114] shadow-xs' : 'text-neutral-500'
+                      lang === 'en'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs border border-[var(--border-color)]'
+                        : 'text-[var(--text-muted)]'
                     }`}
                   >
                     English (LTR)
@@ -412,7 +418,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                     type="button"
                     onClick={() => setLang('ar')}
                     className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                      lang === 'ar' ? 'bg-white text-[#111114] shadow-xs' : 'text-neutral-500'
+                      lang === 'ar'
+                        ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs border border-[var(--border-color)]'
+                        : 'text-[var(--text-muted)]'
                     }`}
                   >
                     العربية (RTL)
@@ -424,14 +432,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
             {/* Active Country & Delivery Region Switcher */}
             <div className="space-y-3">
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                <label className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5" />
                   <span>{t.profile.country}</span>
                 </label>
                 <select
                   value={selectedCountry.code}
                   onChange={(e) => void selectCountry(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                  className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)]"
                 >
                   {activeCountries.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -443,14 +451,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
 
               {selectedCountry.deliveryZones && selectedCountry.deliveryZones.length > 0 && (
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5" />
                     <span>{t.profile.region}</span>
                   </label>
                   <select
                     value={selectedZone || selectedCountry.deliveryZones[0]}
                     onChange={(e) => void selectRegion(selectedCountry.code, e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                    className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)]"
                   >
                     {selectedCountry.deliveryZones.map((zone) => (
                       <option key={zone} value={zone}>
@@ -463,26 +471,26 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-neutral-500 block">
+              <label className="text-xs font-semibold text-[var(--text-secondary)] block">
                 {t.profile.displayName}
               </label>
               <input
                 type="text"
                 value={displayNameInput}
                 onChange={(e) => setDisplayNameInput(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)]"
               />
             </div>
 
-            <label className="flex items-center justify-between p-4 rounded-2xl bg-[#F5F5F7] cursor-pointer">
-              <span className="text-sm font-medium text-[#111114]">
+            <label className="flex items-center justify-between p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] cursor-pointer">
+              <span className="text-sm font-medium text-[var(--text-primary)]">
                 {t.profile.notifications}
               </span>
               <input
                 type="checkbox"
                 checked={notifEnabled}
                 onChange={(e) => setNotifEnabled(e.target.checked)}
-                className="accent-[#121211] w-4 h-4"
+                className="accent-[var(--brand-primary)] w-4 h-4"
               />
             </label>
 
@@ -494,7 +502,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                   notificationsEnabled: notifEnabled,
                 })
               }
-              className="px-6 py-3 rounded-full bg-[#111114] text-white text-sm font-semibold cursor-pointer"
+              className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer transition-colors"
             >
               {t.profile.saveSettings}
             </button>
@@ -504,12 +512,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
         {profileSubView === 'support' && (
           <form
             onSubmit={handleSendTicket}
-            className="bg-white rounded-3xl p-6 border border-neutral-200 space-y-4"
+            className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] space-y-4"
           >
-            <h1 className="font-display font-bold text-2xl text-[#111114]">
+            <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
               {t.profile.helpSupport}
             </h1>
-            <p className="text-sm text-neutral-500">{t.profile.supportDesc}</p>
+            <p className="text-sm text-[var(--text-secondary)]">{t.profile.supportDesc}</p>
             <input
               type="text"
               required
@@ -517,7 +525,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
               value={ticketSubject}
               onChange={(e) => setTicketSubject(e.target.value)}
               placeholder={t.profile.subjectPlaceholder}
-              className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+              className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
             <textarea
               required
@@ -526,12 +534,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
               value={ticketMessage}
               onChange={(e) => setTicketMessage(e.target.value)}
               placeholder={t.profile.messagePlaceholder}
-              className="w-full px-4 py-3 rounded-xl bg-[#F5F5F7] text-sm"
+              className="w-full px-4 py-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
             <button
               type="submit"
               disabled={sendingTicket}
-              className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+              className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer disabled:opacity-60 transition-colors"
             >
               {sendingTicket ? t.profile.sending : t.profile.submitTicket}
             </button>
@@ -551,7 +559,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <BackArrow className="w-3.5 h-3.5" />
           <span>{t.product.back}</span>
@@ -565,23 +573,23 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
             src={user.photoURL}
             alt={userProfile?.displayName || 'Profile avatar'}
             referrerPolicy="no-referrer"
-            className="w-24 h-24 rounded-full object-cover border-4 border-[#F5F5F7] shadow-sm"
+            className="w-24 h-24 rounded-full object-cover border-4 border-[var(--bg-secondary)] shadow-sm"
           />
         ) : (
-          <div className="w-24 h-24 rounded-full bg-[#111114] text-white font-display font-bold text-2xl flex items-center justify-center border-4 border-[#F5F5F7]">
+          <div className="w-24 h-24 rounded-full bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] font-display font-bold text-2xl flex items-center justify-center border-4 border-[var(--bg-secondary)]">
             {initials}
           </div>
         )}
         <div>
-          <h1 className="font-display font-bold text-xl text-[#111114]">
+          <h1 className="font-display font-bold text-xl text-[var(--text-primary)]">
             {userProfile?.displayName || user.displayName || activeBrand}
           </h1>
-          <p className="text-xs text-neutral-500 mt-0.5">
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
             {(!isSyntheticPhoneEmail(user.email) ? user.email : '') ||
               userProfile?.phone ||
               user.phoneNumber}
           </p>
-          <span className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-[#111114]">
+          <span className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-primary)]">
             <span>{selectedCountry.flag}</span>
             <span>
               {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
@@ -592,7 +600,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
       </div>
 
       {/* Menu List */}
-      <div className="bg-white rounded-3xl border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] divide-y divide-neutral-100 overflow-hidden">
+      <div className="bg-[var(--bg-card)] rounded-3xl border border-[var(--border-color)] shadow-[0_6px_24px_rgba(0,0,0,0.04)] dark:shadow-none divide-y divide-[var(--border-color)] overflow-hidden">
         {[
           {
             label: t.profile.myOrders,
@@ -631,13 +639,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
               key={row.label}
               type="button"
               onClick={row.action}
-              className="w-full px-5 py-4 flex items-center justify-between text-start hover:bg-[#FAFAFB] transition-colors cursor-pointer"
+              className="w-full px-5 py-4 flex items-center justify-between text-start hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-3.5 text-sm font-medium text-[#111114]">
-                <Icon className="w-5 h-5 text-neutral-700" />
+              <span className="flex items-center gap-3.5 text-sm font-medium text-[var(--text-primary)]">
+                <Icon className="w-5 h-5 text-[var(--text-secondary)]" />
                 <span>{row.label}</span>
               </span>
-              <RowChevron className="w-4 h-4 text-neutral-400" />
+              <RowChevron className="w-4 h-4 text-[var(--text-muted)]" />
             </button>
           );
         })}
@@ -646,10 +654,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
           <button
             type="button"
             onClick={() => navigate('merchant')}
-            className="w-full px-5 py-4 flex items-center justify-between text-start bg-emerald-50/70 hover:bg-emerald-50 transition-colors cursor-pointer"
+            className="w-full px-5 py-4 flex items-center justify-between text-start bg-emerald-50/70 dark:bg-emerald-500/10 hover:bg-emerald-50 dark:hover:bg-emerald-500/20 transition-colors cursor-pointer"
           >
-            <span className="flex items-center gap-3.5 text-sm font-bold text-[#111114]">
-              <Store className="w-5 h-5 text-emerald-600" />
+            <span className="flex items-center gap-3.5 text-sm font-bold text-[var(--text-primary)]">
+              <Store className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
               <span>{t.profile.merchantDashboard}</span>
               {unreadNotificationsCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold tabular-nums">
@@ -657,25 +665,25 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                 </span>
               )}
             </span>
-            <RowChevron className="w-4 h-4 text-emerald-700" />
+            <RowChevron className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
           </button>
         ) : (
           <button
             type="button"
             onClick={() => navigate('sell')}
-            className="w-full px-5 py-4 flex items-center justify-between text-start hover:bg-[#FAFAFB] transition-colors cursor-pointer"
+            className="w-full px-5 py-4 flex items-center justify-between text-start hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
-            <span className="flex items-center gap-3.5 text-sm font-semibold text-[#111114]">
-              <Store className="w-5 h-5 text-[#121211]" />
+            <span className="flex items-center gap-3.5 text-sm font-semibold text-[var(--text-primary)]">
+              <Store className="w-5 h-5 text-[var(--text-secondary)]" />
               <span>{t.profile.sellOnSafqa}</span>
               {merchantApplication && (
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                     merchantApplication.status === 'pending'
-                      ? 'bg-amber-50 text-amber-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
                       : merchantApplication.status === 'rejected'
-                      ? 'bg-red-50 text-red-700'
-                      : 'bg-emerald-50 text-emerald-700'
+                      ? 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
+                      : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                   }`}
                 >
                   {merchantApplication.status === 'pending'
@@ -692,7 +700,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                 </span>
               )}
             </span>
-            <RowChevron className="w-4 h-4 text-neutral-400" />
+            <RowChevron className="w-4 h-4 text-[var(--text-muted)]" />
           </button>
         )}
 
@@ -700,20 +708,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
           <button
             type="button"
             onClick={() => navigate('admin')}
-            className="w-full px-5 py-4 flex items-center justify-between text-start bg-neutral-50 hover:bg-neutral-100 transition-colors cursor-pointer"
+            className="w-full px-5 py-4 flex items-center justify-between text-start bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
-            <span className="flex items-center gap-3.5 text-sm font-bold text-[#111114]">
-              <ShieldCheck className="w-5 h-5 text-[#121211]" />
+            <span className="flex items-center gap-3.5 text-sm font-bold text-[var(--text-primary)]">
+              <ShieldCheck className="w-5 h-5 text-[var(--brand-primary)]" />
               <span>{t.profile.adminStudio}</span>
             </span>
-            <RowChevron className="w-4 h-4 text-[#121211]" />
+            <RowChevron className="w-4 h-4 text-[var(--text-muted)]" />
           </button>
         )}
 
         <button
           type="button"
           onClick={() => void signOutUser()}
-          className="w-full px-5 py-4 flex items-center gap-3.5 text-start hover:bg-red-50/50 transition-colors cursor-pointer text-red-600 font-semibold text-sm"
+          className="w-full px-5 py-4 flex items-center gap-3.5 text-start hover:bg-red-50/50 dark:hover:bg-red-500/10 transition-colors cursor-pointer text-red-600 dark:text-red-400 font-semibold text-sm"
         >
           <LogOut className="w-5 h-5" />
           <span>{t.profile.logOut}</span>
@@ -722,10 +730,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
 
       {/* Recent Notifications */}
       {userNotifications.length > 0 && (
-        <div className="bg-white rounded-3xl border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] p-5 space-y-3">
+        <div className="bg-[var(--bg-card)] rounded-3xl border border-[var(--border-color)] shadow-[0_6px_24px_rgba(0,0,0,0.04)] dark:shadow-none p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="font-display font-bold text-sm text-[#111114] flex items-center gap-2">
-              <Bell className="w-4 h-4 text-[#121211]" />
+            <h2 className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[var(--brand-primary)]" />
               <span>{isRtl ? 'الإشعارات' : 'Notifications'}</span>
             </h2>
             {unreadNotificationsCount > 0 && (
@@ -744,15 +752,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
                 }}
                 className={`w-full text-start p-3 rounded-2xl border transition-colors cursor-pointer ${
                   n.read
-                    ? 'bg-[#FAFAFB] border-neutral-100 text-neutral-600'
-                    : 'bg-[var(--brand-primary-soft)] border-[var(--brand-primary)]/40 text-[#111114]'
+                    ? 'bg-[var(--bg-secondary)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                    : 'bg-[var(--brand-primary-soft)] border-[var(--brand-primary)]/40 text-[var(--text-primary)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-bold">{isRtl ? n.titleAr : n.titleEn}</p>
                   {!n.read && <span className="w-2 h-2 rounded-full bg-[var(--brand-primary)] shrink-0" />}
                 </div>
-                <p className="text-[11px] text-neutral-500 mt-0.5 leading-relaxed">
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                   {isRtl ? n.messageAr : n.messageEn}
                 </p>
               </button>

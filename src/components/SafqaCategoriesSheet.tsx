@@ -20,7 +20,7 @@ const CategoryTileVisual: React.FC<{ cat: Category; defaultPrimary: string }> = 
 
   if (cat.bannerImage) {
     return (
-      <div className="w-11 h-11 rounded-2xl overflow-hidden shrink-0 ring-1 ring-black/5 bg-white">
+      <div className="w-11 h-11 rounded-2xl overflow-hidden shrink-0 ring-1 ring-black/5 dark:ring-white/10 bg-[var(--bg-elevated)]">
         <SneakerImage
           src={cat.bannerImage}
           alt={cat.nameEn}
@@ -115,21 +115,21 @@ export const SafqaCategoriesSheet: React.FC = () => {
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', stiffness: 360, damping: 32, mass: 0.9 }}
-            className="relative z-10 w-full max-w-lg bg-white rounded-t-[32px] shadow-[0_-20px_60px_rgba(18,18,17,0.22)] flex flex-col max-h-[82dvh] overflow-hidden"
+            className="relative z-10 w-full max-w-lg bg-[var(--bg-card)] border-t border-[var(--border-color)] rounded-t-[32px] shadow-[0_-20px_60px_rgba(18,18,17,0.22)] dark:shadow-[0_-20px_60px_rgba(0,0,0,0.65)] flex flex-col max-h-[82dvh] overflow-hidden"
           >
             {/* Drag Handle & Sticky Sheet Header */}
-            <div className="px-5 pt-3 pb-3.5 border-b border-neutral-100 shrink-0 bg-white">
-              <div className="w-10 h-1.5 rounded-full bg-neutral-200 mx-auto mb-3" />
+            <div className="px-5 pt-3 pb-3.5 border-b border-[var(--border-color)] shrink-0 bg-[var(--bg-card)]">
+              <div className="w-10 h-1.5 rounded-full bg-neutral-200 dark:bg-white/20 mx-auto mb-3" />
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-2xl bg-[var(--brand-primary-soft)] text-[var(--brand-ink)] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-2xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                     <LayoutGrid className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--brand-ink)] truncate">
+                    <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)] truncate">
                       {titleLabel}
                     </h2>
-                    <p className="text-[11px] text-neutral-500">
+                    <p className="text-[11px] text-[var(--text-muted)]">
                       {isRtl
                         ? `${activeCategories.length} أقسام متاحة للتصفح`
                         : `${activeCategories.length} active departments`}
@@ -141,7 +141,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                   type="button"
                   onClick={() => setCategoriesSheetOpen(false)}
                   aria-label={isRtl ? 'إغلاق' : 'Close'}
-                  className="w-9 h-9 rounded-full bg-[var(--brand-input-bg)] hover:bg-neutral-200 text-neutral-700 flex items-center justify-center shrink-0 cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -156,16 +156,16 @@ export const SafqaCategoriesSheet: React.FC = () => {
                 onClick={() => selectDepartment('All', { navigateTo: 'collections' })}
                 className={`w-full rounded-2xl p-3.5 border-2 transition-all flex items-center justify-between gap-3 cursor-pointer ${
                   currentSelectionId === 'All' && currentPage === 'collections'
-                    ? 'border-[var(--brand-ink)] bg-[var(--brand-ink)] text-white shadow-md'
-                    : 'border-neutral-100 bg-[var(--brand-input-bg)] hover:bg-neutral-200/70 text-[var(--brand-ink)]'
+                    ? 'border-[var(--btn-ink-bg)] bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-md'
+                    : 'border-[var(--border-color)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                       currentSelectionId === 'All' && currentPage === 'collections'
-                        ? 'bg-white/15 text-[var(--brand-primary)]'
-                        : 'bg-white text-[var(--brand-ink)]'
+                        ? 'bg-black/15 dark:bg-black/20 text-[var(--btn-ink-text)]'
+                        : 'bg-[var(--bg-card)] text-[var(--text-primary)]'
                     }`}
                   >
                     <Sparkles className="w-4 h-4" />
@@ -177,8 +177,8 @@ export const SafqaCategoriesSheet: React.FC = () => {
                     <span
                       className={`text-[11px] block ${
                         currentSelectionId === 'All' && currentPage === 'collections'
-                          ? 'text-white/75'
-                          : 'text-neutral-500'
+                          ? 'opacity-80'
+                          : 'text-[var(--text-muted)]'
                       }`}
                     >
                       {isRtl
@@ -192,21 +192,21 @@ export const SafqaCategoriesSheet: React.FC = () => {
                   <span
                     className={`px-2.5 py-1 rounded-full text-xs font-extrabold tabular-nums ${
                       currentSelectionId === 'All' && currentPage === 'collections'
-                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                        : 'bg-white text-[var(--brand-ink)]'
+                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] dark:bg-[#121211] dark:text-[#FEB401]'
+                        : 'bg-[var(--bg-card)] text-[var(--text-primary)]'
                     }`}
                   >
                     {activeProducts.length}
                   </span>
                   {currentSelectionId === 'All' && currentPage === 'collections' && (
-                    <Check className="w-4 h-4 text-[var(--brand-primary)]" />
+                    <Check className="w-4 h-4" />
                   )}
                 </div>
               </button>
 
               {/* 2-Column Category Grid */}
               {activeCategories.length === 0 ? (
-                <div className="py-10 text-center text-xs text-neutral-500">
+                <div className="py-10 text-center text-xs text-[var(--text-muted)]">
                   {isRtl ? 'لا توجد أقسام متاحة حالياً.' : 'No active departments yet.'}
                 </div>
               ) : (
@@ -235,7 +235,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                         className={`rounded-3xl border-2 p-3 transition-all flex flex-col justify-between gap-2.5 ${
                           isSelected
                             ? 'shadow-sm'
-                            : 'border-neutral-100 bg-[#FAFAFB] hover:bg-white hover:border-neutral-200'
+                            : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] hover:border-[var(--border-strong)]'
                         }`}
                       >
                         <button
@@ -250,7 +250,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                               <span
                                 style={{
                                   backgroundColor: isSelected ? accent : `${accent}20`,
-                                  color: isSelected ? accentOnText : '#121211',
+                                  color: isSelected ? accentOnText : 'var(--text-primary)',
                                 }}
                                 className="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums inline-flex items-center gap-1"
                               >
@@ -260,7 +260,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                                 </span>
                               </span>
                               {isSelected && (
-                                <span className="text-[10px] font-extrabold text-[var(--brand-ink)]">
+                                <span className="text-[10px] font-extrabold text-[var(--text-primary)]">
                                   {isRtl ? 'المختار' : 'Active'}
                                 </span>
                               )}
@@ -268,10 +268,10 @@ export const SafqaCategoriesSheet: React.FC = () => {
                           </div>
 
                           <div>
-                            <h3 className="font-display font-extrabold text-xs sm:text-sm text-[var(--brand-ink)] leading-snug line-clamp-1">
+                            <h3 className="font-display font-extrabold text-xs sm:text-sm text-[var(--text-primary)] leading-snug line-clamp-1">
                               {isRtl ? cat.nameAr : cat.nameEn}
                             </h3>
-                            <p className="text-[10px] text-neutral-500 mt-0.5 line-clamp-1">
+                            <p className="text-[10px] text-[var(--text-muted)] mt-0.5 line-clamp-1">
                               {isRtl ? cat.descriptionAr : cat.descriptionEn}
                             </p>
                           </div>
@@ -279,7 +279,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
 
                         {/* Dynamic Subcategories from Firestore/Seed */}
                         {cat.subcategories && cat.subcategories.length > 0 && (
-                          <div className="pt-2 border-t border-neutral-200/60 flex flex-wrap gap-1">
+                          <div className="pt-2 border-t border-[var(--border-color)] flex flex-wrap gap-1">
                             {cat.subcategories.slice(0, 3).map((sub) => (
                               <button
                                 key={sub}
@@ -290,7 +290,7 @@ export const SafqaCategoriesSheet: React.FC = () => {
                                     subcategory: sub,
                                   })
                                 }
-                                className="px-2 py-0.5 rounded-lg bg-white border border-neutral-200/80 hover:border-[#111114] text-[10px] font-semibold text-neutral-700 transition-colors cursor-pointer"
+                                className="px-2 py-0.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--text-primary)] text-[10px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                               >
                                 {t.categories[sub] || sub}
                               </button>

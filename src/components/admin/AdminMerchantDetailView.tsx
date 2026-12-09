@@ -310,7 +310,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs sm:text-sm font-bold text-[#111114] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs sm:text-sm font-bold text-[var(--text-primary)] transition-colors cursor-pointer"
         >
           <BackIcon className="w-4 h-4" />
           <span>{isAr ? 'العودة إلى قائمة التجار' : 'Back to Merchants'}</span>
@@ -320,7 +320,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
           <button
             type="button"
             onClick={() => onEditCategories(merchant)}
-            className="px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>{isAr ? 'الأقسام المسموحة' : 'Categories'}</span>
@@ -331,14 +331,14 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
               <button
                 type="button"
                 onClick={() => onSuspendOrRevoke(merchant, 'suspended')}
-                className="px-3.5 py-2 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-2 rounded-full bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs font-semibold cursor-pointer"
               >
                 {isAr ? 'إيقاف مؤقت' : 'Suspend'}
               </button>
               <button
                 type="button"
                 onClick={() => onSuspendOrRevoke(merchant, 'revoked')}
-                className="px-3.5 py-2 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer"
+                className="px-3.5 py-2 rounded-full bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 text-red-700 dark:text-red-300 text-xs font-semibold cursor-pointer"
               >
                 {isAr ? 'إلغاء الصلاحية' : 'Revoke'}
               </button>
@@ -357,24 +357,24 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
       </div>
 
       {/* Merchant Identity Hero Card */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+      <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#111114] text-white flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] flex items-center justify-center shrink-0">
               <Store className="w-6 h-6" />
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#111114]">
+                <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[var(--text-primary)]">
                   {merchant.storeName}
                 </h2>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                     merchant.status === 'active'
-                      ? 'bg-emerald-50 text-emerald-700'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                       : merchant.status === 'suspended'
-                      ? 'bg-amber-50 text-amber-700'
-                      : 'bg-red-50 text-red-700'
+                      ? 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
                   }`}
                 >
                   {merchant.status === 'active'
@@ -390,7 +390,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                     : 'Revoked'}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-neutral-500">
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
                 {merchant.ownerName}
                 {merchant.phone ? (
                   <>
@@ -401,16 +401,16 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                 {merchant.address ? ` · ${merchant.address}` : ''}
               </p>
               {merchant.bio && (
-                <p className="text-xs text-neutral-600 pt-1 max-w-2xl">{merchant.bio}</p>
+                <p className="text-xs text-[var(--text-secondary)] pt-1 max-w-2xl">{merchant.bio}</p>
               )}
             </div>
           </div>
 
           {/* Commission Quick Config */}
-          <div className="bg-[#F5F5F7] rounded-2xl p-3 sm:p-3.5 min-w-[210px]">
+          <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-3 sm:p-3.5 min-w-[210px]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-neutral-600 flex items-center gap-1">
-                <Percent className="w-3.5 h-3.5 text-[#121211]" />
+              <span className="text-[11px] font-bold text-[var(--text-secondary)] flex items-center gap-1">
+                <Percent className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                 <span>{isAr ? 'نسبة عمولة الموقع' : 'Platform Commission'}</span>
               </span>
               {!editingCommission && (
@@ -420,7 +420,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                     setCommissionInput(String(commissionPercent ?? 10));
                     setEditingCommission(true);
                   }}
-                  className="text-[11px] font-bold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
+                  className="text-[11px] font-bold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                 >
                   {isAr ? 'تعديل' : 'Edit'}
                 </button>
@@ -438,19 +438,19 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                   step={0.5}
                   value={commissionInput}
                   onChange={(e) => setCommissionInput(e.target.value)}
-                  className="w-20 px-2.5 py-1.5 rounded-xl bg-white text-xs font-bold tabular-nums border border-neutral-200"
+                  className="w-20 px-2.5 py-1.5 rounded-xl bg-[var(--bg-input)] text-[var(--text-primary)] text-xs font-bold tabular-nums border border-[var(--border-color)]"
                 />
-                <span className="text-xs font-bold">%</span>
+                <span className="text-xs font-bold text-[var(--text-primary)]">%</span>
                 <button
                   type="submit"
                   disabled={savingCommission}
-                  className="px-3 py-1.5 rounded-full bg-[#111114] text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-[11px] font-bold cursor-pointer disabled:opacity-50"
                 >
                   {savingCommission ? '...' : isAr ? 'حفظ' : 'Save'}
                 </button>
               </form>
             ) : (
-              <p className="font-display font-extrabold text-xl text-[#111114] tabular-nums mt-1">
+              <p className="font-display font-extrabold text-xl text-[var(--text-primary)] tabular-nums mt-1">
                 {stats.commissionRate}%
               </p>
             )}
@@ -461,7 +461,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
           {merchant.allowedCategoryIds.map((cid) => (
             <span
               key={cid}
-              className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold text-[#111114]"
+              className="px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] text-[11px] font-semibold text-[var(--text-primary)]"
             >
               {getCategoryLabel(cid)}
             </span>
@@ -470,10 +470,10 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
       </div>
 
       {/* Date Range Filter for Merchant Stats */}
-      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-xs space-y-3">
+      <div className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#111114]">
-            <Calendar className="w-4 h-4 text-[#121211]" />
+          <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
+            <Calendar className="w-4 h-4 text-[var(--brand-primary)]" />
             <span>
               {isAr
                 ? 'فلترة الإحصائيات والمبيعات بالتاريخ (الطلبات المسلمة فقط للمبيعات)'
@@ -496,8 +496,8 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                 onClick={() => applyDatePreset(p.id)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   datePreset === p.id
-                    ? 'bg-[#111114] text-white'
-                    : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                    ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                    : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
                 {isAr ? p.ar : p.en}
@@ -507,7 +507,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
-          <label className="flex items-center gap-2 text-xs font-semibold text-neutral-600">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
             <span>{isAr ? 'من:' : 'From:'}</span>
             <input
               type="date"
@@ -516,10 +516,10 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                 setDatePreset('custom');
                 setDateFrom(e.target.value);
               }}
-              className="px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114]"
+              className="px-3 py-1.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)]"
             />
           </label>
-          <label className="flex items-center gap-2 text-xs font-semibold text-neutral-600">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
             <span>{isAr ? 'إلى:' : 'To:'}</span>
             <input
               type="date"
@@ -528,14 +528,14 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                 setDatePreset('custom');
                 setDateTo(e.target.value);
               }}
-              className="px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114]"
+              className="px-3 py-1.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)]"
             />
           </label>
           {(dateFrom || dateTo) && (
             <button
               type="button"
               onClick={() => applyDatePreset('all')}
-              className="text-xs font-bold text-red-700 hover:underline cursor-pointer"
+              className="text-xs font-bold text-red-700 dark:text-red-400 hover:underline cursor-pointer"
             >
               {isAr ? 'مسح التاريخ' : 'Clear Dates'}
             </button>
@@ -545,64 +545,64 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
 
       {/* Merchant KPI Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-neutral-400">
+        <div className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-1">
+          <div className="flex items-center justify-between text-[var(--text-muted)]">
             <span className="text-xs font-semibold">
               {isAr ? 'عدد المنتجات' : 'Products'}
             </span>
-            <Package className="w-4 h-4 text-[#111114]" />
+            <Package className="w-4 h-4 text-[var(--text-primary)]" />
           </div>
-          <p className="font-display font-extrabold text-2xl text-[#111114] tabular-nums">
+          <p className="font-display font-extrabold text-2xl text-[var(--text-primary)] tabular-nums">
             {productCounts.total}
           </p>
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-[var(--text-secondary)]">
             {isAr
               ? `${productCounts.approved} مقبول · ${productCounts.pending} منتظر · ${productCounts.rejected} مرفوض`
               : `${productCounts.approved} approved · ${productCounts.pending} pending`}
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-neutral-400">
+        <div className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-1">
+          <div className="flex items-center justify-between text-[var(--text-muted)]">
             <span className="text-xs font-semibold">
               {isAr ? 'الطلبات المتوصلة' : 'Delivered Orders'}
             </span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <p className="font-display font-extrabold text-2xl text-emerald-700 tabular-nums">
+          <p className="font-display font-extrabold text-2xl text-emerald-700 dark:text-emerald-400 tabular-nums">
             {stats.deliveredOrdersCount}
           </p>
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-[var(--text-secondary)]">
             {isAr ? 'حالة: تم التوصيل' : 'Status: Delivered'}
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-neutral-400">
+        <div className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-1">
+          <div className="flex items-center justify-between text-[var(--text-muted)]">
             <span className="text-xs font-semibold">
               {isAr ? 'الطلبات الملغية' : 'Cancelled Orders'}
             </span>
-            <XCircle className="w-4 h-4 text-red-600" />
+            <XCircle className="w-4 h-4 text-red-600 dark:text-red-400" />
           </div>
-          <p className="font-display font-extrabold text-2xl text-red-700 tabular-nums">
+          <p className="font-display font-extrabold text-2xl text-red-700 dark:text-red-400 tabular-nums">
             {stats.cancelledOrdersCount}
           </p>
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-[var(--text-secondary)]">
             {isAr ? 'تتضمن منتجات التاجر' : 'Containing merchant items'}
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-neutral-400">
+        <div className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-1">
+          <div className="flex items-center justify-between text-[var(--text-muted)]">
             <span className="text-xs font-semibold">
               {isAr ? 'متوسط التقييم' : 'Avg Rating'}
             </span>
             <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
           </div>
-          <p className="font-display font-extrabold text-2xl text-[#111114] tabular-nums">
+          <p className="font-display font-extrabold text-2xl text-[var(--text-primary)] tabular-nums">
             {stats.avgRating !== null ? stats.avgRating.toFixed(1) : '—'}
           </p>
-          <p className="text-[11px] text-neutral-500 tabular-nums">
+          <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
             {stats.reviewsCount > 0
               ? isAr
                 ? `من ${stats.reviewsCount} تقييم معتمد`
@@ -613,39 +613,39 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-neutral-400">
+        <div className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-1">
+          <div className="flex items-center justify-between text-[var(--text-muted)]">
             <span className="text-xs font-semibold">
               {isAr ? 'إجمالي المبيعات' : 'Total Delivered Sales'}
             </span>
-            <TrendingUp className="w-4 h-4 text-[#111114]" />
+            <TrendingUp className="w-4 h-4 text-[var(--text-primary)]" />
           </div>
-          <p className="font-display font-extrabold text-xl sm:text-2xl text-[#111114] tabular-nums">
+          <p className="font-display font-extrabold text-xl sm:text-2xl text-[var(--text-primary)] tabular-nums">
             {formatPrice(stats.totalDeliveredSales)}
           </p>
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-[var(--text-secondary)]">
             {isAr ? 'من منتجات التاجر المسلمة فقط' : 'Merchant delivered items only'}
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 shadow-xs space-y-1">
-          <div className="flex items-center justify-between text-neutral-400">
+        <div className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-1">
+          <div className="flex items-center justify-between text-[var(--text-muted)]">
             <span className="text-xs font-semibold">
               {isAr
                 ? `عمولتي (${stats.commissionRate}%)`
                 : `Admin Commission (${stats.commissionRate}%)`}
             </span>
-            <Percent className="w-4 h-4 text-[#121211]" />
+            <Percent className="w-4 h-4 text-[var(--brand-primary)]" />
           </div>
-          <p className="font-display font-extrabold text-xl sm:text-2xl text-[#121211] tabular-nums">
+          <p className="font-display font-extrabold text-xl sm:text-2xl text-[var(--text-primary)] tabular-nums">
             {formatPrice(stats.adminCommission)}
           </p>
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-[var(--text-secondary)]">
             {isAr ? 'حصة المنصة من المبيعات' : 'Platform share'}
           </p>
         </div>
 
-        <div className="col-span-2 bg-[#111114] text-white rounded-3xl p-4 sm:p-5 shadow-xs space-y-1">
+        <div className="col-span-2 bg-[#111114] dark:bg-[var(--bg-elevated)] border border-transparent dark:border-[var(--border-color)] text-white rounded-3xl p-4 sm:p-5 shadow-xs dark:shadow-none space-y-1">
           <div className="flex items-center justify-between text-white/70">
             <span className="text-xs font-semibold">
               {isAr ? 'صافي مستحقات التاجر' : 'Merchant Net Payout'}
@@ -664,16 +664,16 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
       </div>
 
       {/* Top Ordered Products */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+      <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-display font-bold text-base sm:text-lg text-[#111114] flex items-center gap-2">
+          <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] flex items-center gap-2">
             <Award className="w-5 h-5 text-[var(--brand-primary)]" />
             <span>{isAr ? 'أكثر منتجاته طلباً (تم التوصيل)' : 'Top Ordered Products (Delivered)'}</span>
           </h3>
         </div>
 
         {stats.topProducts.length === 0 ? (
-          <div className="rounded-2xl bg-[#F5F5F7] p-6 text-center text-xs sm:text-sm text-neutral-500">
+          <div className="rounded-2xl bg-[var(--bg-secondary)] p-6 text-center text-xs sm:text-sm text-[var(--text-secondary)]">
             {isAr
               ? 'لا توجد طلبات مسلمة لمنتجات هذا التاجر في الفترة المحددة.'
               : 'No delivered orders for this merchant in the selected period.'}
@@ -683,9 +683,9 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
             {stats.topProducts.map((tp, idx) => (
               <div
                 key={tp.productId}
-                className="rounded-2xl bg-[#F5F5F7] p-3 flex items-center gap-3"
+                className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3 flex items-center gap-3"
               >
-                <div className="relative w-14 h-14 rounded-xl bg-white overflow-hidden shrink-0 border border-neutral-200">
+                <div className="relative w-14 h-14 rounded-xl bg-[var(--bg-card)] overflow-hidden shrink-0 border border-[var(--border-color)]">
                   <SneakerImage
                     src={tp.image}
                     alt={tp.name}
@@ -696,18 +696,18 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                   </span>
                 </div>
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="font-bold text-xs sm:text-sm text-[#111114] truncate">
+                  <p className="font-bold text-xs sm:text-sm text-[var(--text-primary)] truncate">
                     {tp.name}
                   </p>
-                  <p className="text-[11px] text-neutral-600 tabular-nums flex items-center gap-1.5">
-                    <ShoppingBag className="w-3 h-3 text-[#121211]" />
+                  <p className="text-[11px] text-[var(--text-secondary)] tabular-nums flex items-center gap-1.5">
+                    <ShoppingBag className="w-3 h-3 text-[var(--brand-primary)]" />
                     <span>
                       {isAr
                         ? `${tp.qty} قطعة (${tp.ordersCount} طلب)`
                         : `${tp.qty} units (${tp.ordersCount} orders)`}
                     </span>
                   </p>
-                  <p className="text-xs font-extrabold text-[#111114] tabular-nums">
+                  <p className="text-xs font-extrabold text-[var(--text-primary)] tabular-nums">
                     {formatPrice(tp.revenue)}
                   </p>
                 </div>
@@ -718,15 +718,15 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
       </div>
 
       {/* Merchant Products Section: Filters + Search */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+      <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="font-display font-bold text-base sm:text-lg text-[#111114]">
+            <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)]">
               {isAr
                 ? `منتجات ${merchant.storeName} (${merchantProducts.length})`
                 : `${merchant.storeName} Products (${merchantProducts.length})`}
             </h3>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-[var(--text-secondary)]">
               {isAr
                 ? 'تصفية حسب حالة الموافقة أو البحث بالاسم والباركود والقسم.'
                 : 'Filter by approval status or search by name, SKU, or category.'}
@@ -734,7 +734,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
           </div>
 
           <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
             <input
               type="text"
               value={productSearch}
@@ -742,7 +742,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
               placeholder={
                 isAr ? 'ابحث في منتجات التاجر...' : 'Search merchant products...'
               }
-              className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+              className="w-full h-10 ps-10 pe-4 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
             />
           </div>
         </div>
@@ -783,7 +783,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 productStatusFilter === f.id
                   ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                  : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                  : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               {f.label}
@@ -792,7 +792,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
         </div>
 
         {filteredProducts.length === 0 ? (
-          <div className="rounded-2xl bg-[#F5F5F7] p-8 text-center text-xs sm:text-sm text-neutral-500">
+          <div className="rounded-2xl bg-[var(--bg-secondary)] p-8 text-center text-xs sm:text-sm text-[var(--text-secondary)]">
             {isAr
               ? 'لا توجد منتجات مطابقة للفلتر الحالي.'
               : 'No matching products for the selected filter.'}
@@ -805,9 +805,9 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
               return (
                 <div
                   key={prod.id}
-                  className="rounded-2xl border border-neutral-100 bg-[#FAFAFB] p-3.5 flex items-center gap-3.5"
+                  className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-3.5 flex items-center gap-3.5"
                 >
-                  <div className="w-20 h-16 rounded-xl bg-white overflow-hidden shrink-0 border border-neutral-100">
+                  <div className="w-20 h-16 rounded-xl bg-[var(--bg-card)] overflow-hidden shrink-0 border border-[var(--border-color)]">
                     <SneakerImage
                       src={prod.images?.[0] || ''}
                       alt={prod.name}
@@ -817,15 +817,15 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
 
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <p className="font-display font-bold text-sm text-[#111114] truncate">
+                      <p className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                         {prod.name}
                       </p>
                       {isRejected ? (
-                        <span className="px-2 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 text-[10px] font-bold">
                           {isAr ? 'مرفوض' : 'Rejected'}
                         </span>
                       ) : isPending ? (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold inline-flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold inline-flex items-center gap-1">
                           <Clock className="w-2.5 h-2.5" />
                           <span>
                             {prod.hasPendingEdit
@@ -838,20 +838,20 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                           </span>
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
                           {isAr ? 'مقبول' : 'Approved'}
                         </span>
                       )}
                     </div>
 
-                    <p className="text-xs text-neutral-500 truncate tabular-nums">
+                    <p className="text-xs text-[var(--text-secondary)] truncate tabular-nums">
                       {getCategoryLabel(prod.categoryId || prod.category)} ·{' '}
                       {formatPrice(prod.price)} ·{' '}
                       {isAr ? 'المخزون:' : 'Stock:'} {prod.stock}
                     </p>
 
                     {prod.rejectionReason && isRejected && (
-                      <p className="text-[11px] text-red-700 truncate">
+                      <p className="text-[11px] text-red-700 dark:text-red-400 truncate">
                         {isAr ? 'السبب:' : 'Reason:'} {prod.rejectionReason}
                       </p>
                     )}
@@ -862,7 +862,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                           <button
                             type="button"
                             onClick={() => void onApproveProduct(prod)}
-                            className="text-[11px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             <span>{isAr ? 'موافقة' : 'Approve'}</span>
@@ -870,7 +870,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                           <button
                             type="button"
                             onClick={() => onRejectProduct(prod)}
-                            className="text-[11px] font-bold text-red-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            className="text-[11px] font-bold text-red-700 dark:text-red-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
                             <XCircle className="w-3.5 h-3.5" />
                             <span>{isAr ? 'رفض' : 'Reject'}</span>
@@ -880,7 +880,7 @@ export const AdminMerchantDetailView: React.FC<AdminMerchantDetailViewProps> = (
                       <button
                         type="button"
                         onClick={() => onDeleteProduct(prod)}
-                        className="text-[11px] font-semibold text-neutral-400 hover:text-red-600 inline-flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-semibold text-[var(--text-muted)] hover:text-red-500 inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>{isAr ? 'حذف' : 'Delete'}</span>

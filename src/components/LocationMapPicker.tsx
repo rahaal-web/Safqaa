@@ -279,7 +279,7 @@ const MapContent: React.FC<{
       {/* Places Autocomplete Search Input */}
       <div className="relative">
         <Search
-          className={`w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 pointer-events-none ${
+          className={`w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 pointer-events-none ${
             isRtl ? 'right-3.5' : 'left-3.5'
           }`}
         />
@@ -294,29 +294,29 @@ const MapContent: React.FC<{
             if (suggestions.length > 0) setShowDropdown(true);
           }}
           placeholder={t.map.searchPlaceholder}
-          className={`w-full py-2.5 rounded-xl bg-white border border-neutral-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] ${
+          className={`w-full py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] ${
             isRtl ? 'pr-10 pl-8' : 'pl-10 pr-8'
           }`}
         />
         {searching && (
           <Loader2
-            className={`w-4 h-4 animate-spin text-[#121211] absolute top-1/2 -translate-y-1/2 ${
+            className={`w-4 h-4 animate-spin text-[var(--brand-primary)] absolute top-1/2 -translate-y-1/2 ${
               isRtl ? 'left-3' : 'right-3'
             }`}
           />
         )}
 
         {showDropdown && suggestions.length > 0 && (
-          <div className="absolute z-30 inset-x-0 mt-1.5 bg-white rounded-2xl border border-neutral-200 shadow-xl max-h-56 overflow-y-auto divide-y divide-neutral-100">
+          <div className="absolute z-30 inset-x-0 mt-1.5 bg-[var(--bg-card)] rounded-2xl border border-[var(--border-strong)] shadow-xl max-h-56 overflow-y-auto divide-y divide-[var(--border-color)]">
             {suggestions.map((s, idx) => (
               <button
                 key={s.placePrediction?.placeId || idx}
                 type="button"
                 onClick={() => void handleSelectSuggestion(s)}
-                className="w-full px-4 py-2.5 text-start text-xs sm:text-sm hover:bg-[#F5F5F7] flex items-start gap-2.5 cursor-pointer"
+                className="w-full px-4 py-2.5 text-start text-xs sm:text-sm hover:bg-[var(--bg-hover)] flex items-start gap-2.5 cursor-pointer"
               >
-                <MapPin className="w-4 h-4 text-[#121211] shrink-0 mt-0.5" />
-                <span className="text-[#111114]">
+                <MapPin className="w-4 h-4 text-[var(--brand-primary)] shrink-0 mt-0.5" />
+                <span className="text-[var(--text-primary)]">
                   {s.placePrediction?.text?.text || 'Suggested location'}
                 </span>
               </button>
@@ -326,13 +326,13 @@ const MapContent: React.FC<{
       </div>
 
       {searchError && (
-        <p className="text-[11px] text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl">
+        <p className="text-[11px] text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-500/15 px-3 py-1.5 rounded-xl">
           {searchError}
         </p>
       )}
 
       {/* Interactive 2D Google Map with Draggable AdvancedMarker */}
-      <div className="w-full h-[280px] sm:h-[330px] rounded-2xl overflow-hidden border border-neutral-200 relative bg-neutral-100">
+      <div className="w-full h-[280px] sm:h-[330px] rounded-2xl overflow-hidden border border-[var(--border-color)] relative bg-[var(--bg-elevated)]">
         <GoogleMap
           mapId="DEMO_MAP_ID"
           internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
@@ -504,7 +504,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
           type="button"
           onClick={() => setGpsConsentOpen((v) => !v)}
           disabled={locatingGps}
-          className="px-4 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+          className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
         >
           {locatingGps ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -517,8 +517,8 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
         <span
           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold border ${
             withinZone
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-red-50 text-red-700 border-red-200'
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/25'
+              : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/25'
           }`}
         >
           {withinZone ? (
@@ -532,9 +532,9 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
 
       {/* Explicit GPS Permission Consent Banner */}
       {gpsConsentOpen && (
-        <div className="p-3.5 rounded-2xl bg-[#F5F5F7] border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 text-xs text-neutral-700">
-            <ShieldCheck className="w-4 h-4 text-[#121211] shrink-0 mt-0.5" />
+        <div className="p-3.5 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+            <ShieldCheck className="w-4 h-4 text-[var(--brand-primary)] shrink-0 mt-0.5" />
             <span>{t.map.gpsConsent}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -548,7 +548,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
             <button
               type="button"
               onClick={() => setGpsConsentOpen(false)}
-              className="px-3 py-1.5 rounded-full bg-white text-neutral-600 text-xs font-semibold cursor-pointer"
+              className="px-3 py-1.5 rounded-full bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-color)] text-xs font-semibold cursor-pointer"
             >
               {isRtl ? 'إلغاء' : 'Cancel'}
             </button>
@@ -557,7 +557,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
       )}
 
       {gpsError && (
-        <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2">
+        <p className="text-xs text-red-700 bg-red-50 border border-red-200 dark:text-red-300 dark:bg-red-500/15 dark:border-red-500/25 rounded-xl px-3.5 py-2">
           {gpsError}
         </p>
       )}
@@ -573,12 +573,12 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
           />
         </APIProvider>
       ) : (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 dark:bg-amber-500/15 dark:border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 space-y-1">
           <p className="font-semibold">{t.map.fallbackNotice}</p>
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between text-[11px] text-neutral-500">
+      <div className="flex flex-wrap items-center justify-between text-[11px] text-[var(--text-muted)]">
         <span>{t.map.dragHint}</span>
         <span className="font-mono tabular-nums">
           {t.map.coordinates}: {lat.toFixed(4)}, {lng.toFixed(4)}
@@ -595,8 +595,8 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
               onClick={() => setCity(zone)}
               className={`px-3 py-1 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 city.toLowerCase() === zone.toLowerCase()
-                  ? 'bg-[#111114] text-white'
-                  : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               {zone}
@@ -612,48 +612,48 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
           value={street}
           onChange={(e) => setStreet(e.target.value)}
           placeholder={t.checkout.street}
-          className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
         />
         <input
           type="text"
           value={building}
           onChange={(e) => setBuilding(e.target.value)}
           placeholder={t.checkout.building}
-          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
         />
         <input
           type="text"
           value={apartment}
           onChange={(e) => setApartment(e.target.value)}
           placeholder={t.checkout.apartment}
-          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
         />
         <input
           type="text"
           value={city}
           onChange={(e) => setCity(e.target.value)}
           placeholder={t.checkout.city}
-          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
         />
         <input
           type="text"
           value={landmark}
           onChange={(e) => setLandmark(e.target.value)}
           placeholder={t.checkout.landmark}
-          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
         />
         <input
           type="text"
           value={postalCode}
           onChange={(e) => setPostalCode(e.target.value)}
           placeholder={t.checkout.postalCode}
-          className="px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
         />
         <input
           type="text"
           readOnly
           value={`${country.flag} ${isRtl ? country.nameAr : country.nameEn}`}
-          className="px-4 py-2.5 rounded-xl bg-neutral-100 text-neutral-600 text-sm font-medium"
+          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-secondary)] opacity-80 text-sm font-medium"
         />
       </div>
     </div>

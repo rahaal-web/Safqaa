@@ -68,12 +68,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           })
         }
         whileTap={{ scale: 0.992 }}
-        className="group bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-neutral-100 shadow-[0_4px_20px_rgba(0,0,0,0.035)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.07)] transition-shadow duration-200 cursor-pointer flex items-center gap-3.5 sm:gap-5"
+        className="group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-shadow duration-200 cursor-pointer flex items-center gap-3.5 sm:gap-5"
       >
         {/* Thumbnail */}
         <motion.div
           layoutId={`${originId}-bg-${product.id}`}
-          className="w-24 h-24 sm:w-32 sm:h-28 bg-[#F5F5F7] rounded-2xl overflow-hidden shrink-0 relative flex items-center justify-center"
+          className="w-24 h-24 sm:w-32 sm:h-28 bg-[var(--bg-elevated)] rounded-2xl overflow-hidden shrink-0 relative flex items-center justify-center"
         >
           {discountPct > 0 && (
             <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
@@ -81,7 +81,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </span>
           )}
           {product.isDemo && (
-            <span className="absolute bottom-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-amber-100/95 text-amber-800 text-[10px] font-bold border border-amber-200">
+            <span className="absolute bottom-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-amber-100/95 text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 text-[10px] font-bold">
               {isRtl ? 'تجريبي' : 'Demo'}
             </span>
           )}
@@ -100,7 +100,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="flex items-start justify-between gap-2">
             <motion.h3
               layoutId={`${originId}-title-${product.id}`}
-              className="font-display font-bold text-sm sm:text-base text-[#121211] line-clamp-2 group-hover:underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 transition-colors"
+              className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)] line-clamp-2 group-hover:underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 transition-colors"
             >
               {product.name}
             </motion.h3>
@@ -112,17 +112,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   ? `Remove ${product.name} from wishlist`
                   : `Save ${product.name} to wishlist`
               }
-              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-neutral-100 transition-colors shrink-0 cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--bg-hover)] transition-colors shrink-0 cursor-pointer"
             >
               <Heart
                 className={`w-4 h-4 transition-colors ${
-                  isWishlisted ? 'text-[#121211] fill-[var(--brand-primary)]' : 'text-neutral-600'
+                  isWishlisted
+                    ? 'text-[var(--text-primary)] fill-[var(--brand-primary)]'
+                    : 'text-[var(--text-secondary)]'
                 }`}
               />
             </button>
           </div>
 
-          <p className="text-[11px] sm:text-xs text-neutral-500 truncate">
+          <p className="text-[11px] sm:text-xs text-[var(--text-muted)] truncate">
             {product.brand ? `${product.brand} · ` : ''}
             {getCategoryLabel(product.categoryId || product.category)}
             <span aria-hidden="true"> · </span>
@@ -130,7 +132,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </p>
 
           {specSummary && (
-            <p className="text-[11px] font-medium text-neutral-600 truncate">{specSummary}</p>
+            <p className="text-[11px] font-medium text-[var(--text-secondary)] truncate">{specSummary}</p>
           )}
 
           <div className="flex items-center justify-between gap-3 pt-1">
@@ -138,12 +140,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <div className="flex items-baseline gap-2">
                 <motion.span
                   layoutId={`${originId}-price-${product.id}`}
-                  className="font-display font-extrabold text-sm sm:text-lg text-[#111114] tabular-nums"
+                  className="font-display font-extrabold text-sm sm:text-lg text-[var(--text-primary)] tabular-nums"
                 >
                   {formatPrice(product.price)}
                 </motion.span>
                 {product.compareAtPrice && product.compareAtPrice > product.price && (
-                  <span className="text-[11px] sm:text-xs text-neutral-400 line-through tabular-nums">
+                  <span className="text-[11px] sm:text-xs text-[var(--text-muted)] line-through tabular-nums">
                     {formatPrice(product.compareAtPrice)}
                   </span>
                 )}
@@ -163,7 +165,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                       title={col.name}
                       className={`w-2.5 h-2.5 rounded-full transition-transform cursor-pointer ${
                         idx === selectedColorIdx
-                          ? 'ring-2 ring-offset-1 ring-[#111114] scale-110'
+                          ? 'ring-2 ring-offset-1 ring-[var(--text-primary)] dark:ring-offset-[#1D1D26] scale-110'
                           : 'opacity-80 hover:opacity-100'
                       }`}
                       style={{ backgroundColor: col.hex }}
@@ -196,7 +198,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       whileHover={{ y: -3 }}
       whileTap={{ scale: 0.985 }}
       transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-      className={`group bg-white rounded-2xl sm:rounded-3xl border border-neutral-100 shadow-[0_6px_24px_rgba(0,0,0,0.04)] hover:shadow-[0_14px_34px_rgba(0,0,0,0.08)] transition-shadow duration-200 cursor-pointer flex flex-col justify-between ${
+      className={`group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-shadow duration-200 cursor-pointer flex flex-col justify-between ${
         dense ? 'p-2.5 sm:p-3.5' : 'p-3.5 sm:p-5'
       }`}
     >
@@ -206,13 +208,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="min-w-0">
             <motion.h3
               layoutId={`${originId}-title-${product.id}`}
-              className={`font-display font-bold text-[#111114] truncate ${
+              className={`font-display font-bold text-[var(--text-primary)] truncate ${
                 dense ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
               }`}
             >
               {product.name}
             </motion.h3>
-            <p className="text-[10px] sm:text-[11px] text-neutral-500 mt-0.5 truncate">
+            <p className="text-[10px] sm:text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
               {product.brand ? `${product.brand} · ` : ''}
               {getCategoryLabel(product.categoryId || product.category)}
               {!dense && (
@@ -223,7 +225,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               )}
             </p>
             {specSummary && !dense && (
-              <p className="text-[11px] font-medium text-neutral-600 mt-0.5 truncate">
+              <p className="text-[11px] font-medium text-[var(--text-secondary)] mt-0.5 truncate">
                 {specSummary}
               </p>
             )}
@@ -238,11 +240,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }
             className={`${
               dense ? 'w-7 h-7' : 'w-8 h-8'
-            } rounded-full flex items-center justify-center hover:bg-neutral-100 transition-colors shrink-0 cursor-pointer`}
+            } rounded-full flex items-center justify-center hover:bg-[var(--bg-hover)] transition-colors shrink-0 cursor-pointer`}
           >
             <Heart
               className={`${dense ? 'w-3.5 h-3.5' : 'w-4 h-4'} transition-colors ${
-                isWishlisted ? 'text-[#121211] fill-[var(--brand-primary)]' : 'text-neutral-700'
+                isWishlisted
+                  ? 'text-[var(--text-primary)] fill-[var(--brand-primary)]'
+                  : 'text-[var(--text-secondary)]'
               }`}
             />
           </button>
@@ -263,7 +267,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 title={col.name}
                 className={`w-2.5 h-2.5 rounded-full transition-transform cursor-pointer ${
                   idx === selectedColorIdx
-                    ? 'ring-2 ring-offset-1 ring-[#111114] scale-110'
+                    ? 'ring-2 ring-offset-1 ring-[var(--text-primary)] dark:ring-offset-[#1D1D26] scale-110'
                     : 'opacity-85 hover:opacity-100'
                 }`}
                 style={{ backgroundColor: col.hex }}
@@ -278,7 +282,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         layoutId={`${originId}-bg-${product.id}`}
         className={`${
           dense ? 'my-2' : 'my-3'
-        } bg-[#F5F5F7] rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center relative`}
+        } bg-[var(--bg-elevated)] rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center relative`}
       >
         {discountPct > 0 && (
           <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
@@ -286,7 +290,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </span>
         )}
         {product.isDemo && (
-          <span className="absolute top-1.5 end-1.5 z-10 px-1.5 py-0.5 rounded-md bg-amber-100/95 text-amber-800 text-[10px] font-bold border border-amber-200">
+          <span className="absolute top-1.5 end-1.5 z-10 px-1.5 py-0.5 rounded-md bg-amber-100/95 text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 text-[10px] font-bold">
             {isRtl ? 'تجريبي' : 'Demo'}
           </span>
         )}
@@ -306,20 +310,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="flex items-baseline gap-1.5 flex-wrap">
             <motion.span
               layoutId={`${originId}-price-${product.id}`}
-              className={`font-display font-extrabold text-[#111114] tabular-nums ${
+              className={`font-display font-extrabold text-[var(--text-primary)] tabular-nums ${
                 dense ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
               }`}
             >
               {formatPrice(product.price)}
             </motion.span>
             {product.compareAtPrice && product.compareAtPrice > product.price && !dense && (
-              <span className="text-[11px] text-neutral-400 line-through tabular-nums">
+              <span className="text-[11px] text-[var(--text-muted)] line-through tabular-nums">
                 {formatPrice(product.compareAtPrice)}
               </span>
             )}
           </div>
           {!dense && (
-            <span className="text-[10px] sm:text-[11px] text-neutral-400 block leading-none mt-0.5">
+            <span className="text-[10px] sm:text-[11px] text-[var(--text-muted)] block leading-none mt-0.5">
               {t.card.price}
             </span>
           )}

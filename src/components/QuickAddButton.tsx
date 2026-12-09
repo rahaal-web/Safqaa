@@ -45,10 +45,10 @@ export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
 
   const baseStyles =
     variant === 'dark'
-      ? 'bg-[var(--brand-ink)] text-white border-[var(--brand-ink)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)] hover:border-[var(--brand-primary)]'
+      ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--btn-ink-bg)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)] hover:border-[var(--brand-primary)]'
       : variant === 'card'
-      ? 'bg-white/95 text-[var(--brand-ink)] border-white/60 shadow-md hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)]'
-      : 'bg-white text-[var(--brand-ink)] border-neutral-200 hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)] hover:border-[var(--brand-primary)]';
+      ? 'bg-white/95 text-[#121211] border-white/60 shadow-md hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)]'
+      : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[var(--border-strong)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)] hover:border-[var(--brand-primary)]';
 
   return (
     <motion.button
@@ -60,7 +60,7 @@ export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
       aria-label={`Add ${product.name} to cart`}
       className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
         disabled
-          ? 'border-neutral-200 bg-neutral-100 text-neutral-300 cursor-not-allowed'
+          ? 'border-[var(--border-color)] bg-[var(--bg-input)] text-[var(--text-muted)] opacity-50 cursor-not-allowed'
           : added
           ? 'bg-emerald-500 border-emerald-500 text-white shadow-md shadow-emerald-500/30'
           : baseStyles

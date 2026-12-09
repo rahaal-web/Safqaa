@@ -110,7 +110,7 @@ const BannerSlideCard: React.FC<{
     >
       <div
         className={`relative overflow-visible rounded-[26px] sm:rounded-[30px] shadow-[0_12px_34px_-12px_rgba(17,17,20,0.16)] ${
-          isLightWhite ? 'border border-neutral-200/90' : ''
+          isLightWhite ? 'border border-neutral-200/90 dark:border-white/15' : ''
         }`}
         style={{ backgroundColor: bgColor, color: textColor }}
       >
@@ -435,8 +435,8 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
                 aria-current={isCurrent ? 'true' : undefined}
                 className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
                   isCurrent
-                    ? 'w-7 bg-[#121211]'
-                    : 'w-2 bg-neutral-300 hover:bg-neutral-400'
+                    ? 'w-7 bg-[var(--text-primary)]'
+                    : 'w-2 bg-neutral-300 dark:bg-white/25 hover:bg-neutral-400 dark:hover:bg-white/40'
                 }`}
               />
             );

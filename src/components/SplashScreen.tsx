@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, LogIn, ShoppingBag, Sparkles, UserPlus } from 'l
 import { motion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
 import { BrandLogo } from './BrandLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 export const SplashScreen: React.FC = () => {
   const {
@@ -39,15 +40,15 @@ export const SplashScreen: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between relative overflow-hidden">
-      {/* Top Bar: Language Toggle */}
+    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex flex-col justify-between relative overflow-hidden">
+      {/* Top Bar: Theme & Language Toggle */}
       <div className="relative z-30 w-full max-w-5xl mx-auto px-5 sm:px-8 pt-5 sm:pt-7 flex items-center justify-between">
         {(() => {
           const ar = (storeConfig.brandNameAr ?? 'صفقة').trim();
           const en = (storeConfig.brandNameEn ?? 'Safqah').trim();
           const label = ar && en ? `${ar} | ${en}` : ar || en;
           return label ? (
-            <span className="text-xs font-extrabold tracking-wide text-[var(--brand-ink)]">
+            <span className="text-xs font-extrabold tracking-wide text-[var(--text-primary)]">
               {label}
             </span>
           ) : (
@@ -55,32 +56,36 @@ export const SplashScreen: React.FC = () => {
           );
         })()}
 
-        {storeConfig.allowLanguageSwitch !== false && (
-          <div className="inline-flex items-center p-1 rounded-full bg-[var(--brand-input-bg)] border border-neutral-200/80">
-            <button
-              type="button"
-              onClick={() => setLang('ar')}
-              className={`px-3.5 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                lang === 'ar'
-                  ? 'bg-[var(--brand-ink)] text-white shadow-xs'
-                  : 'text-neutral-600 hover:text-[var(--brand-ink)]'
-              }`}
-            >
-              AR
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang('en')}
-              className={`px-3.5 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                lang === 'en'
-                  ? 'bg-[var(--brand-ink)] text-white shadow-xs'
-                  : 'text-neutral-600 hover:text-[var(--brand-ink)]'
-              }`}
-            >
-              EN
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+
+          {storeConfig.allowLanguageSwitch !== false && (
+            <div className="inline-flex items-center p-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)]">
+              <button
+                type="button"
+                onClick={() => setLang('ar')}
+                className={`px-3.5 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  lang === 'ar'
+                    ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                AR
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-3.5 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  lang === 'en'
+                    ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Guest-only Welcome — Sign In or Enter Store Directly */}
@@ -96,7 +101,7 @@ export const SplashScreen: React.FC = () => {
           className="pointer-events-none absolute top-16 start-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-[var(--brand-primary-soft)] blur-3xl opacity-70"
         />
 
-        {/* Top White Section: Centered Logo */}
+        {/* Top Section: Centered Logo */}
         <motion.div
           initial={{ y: -14, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -111,7 +116,7 @@ export const SplashScreen: React.FC = () => {
           initial={{ y: 36, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-20 w-full sm:max-w-lg bg-[var(--brand-primary)] text-[var(--brand-on-primary)] rounded-t-[36px] sm:rounded-[36px] px-6 sm:px-9 pt-8 pb-9 sm:py-9 shadow-[0_-10px_40px_rgba(18,18,17,0.08)] sm:shadow-[0_24px_60px_rgba(18,18,17,0.12)]"
+          className="relative z-20 w-full sm:max-w-lg bg-[var(--brand-primary)] text-[var(--brand-on-primary)] rounded-t-[36px] sm:rounded-[36px] px-6 sm:px-9 pt-8 pb-9 sm:py-9 shadow-[0_-10px_40px_rgba(18,18,17,0.08)] dark:shadow-[0_-12px_40px_rgba(0,0,0,0.45)] sm:shadow-[0_24px_60px_rgba(18,18,17,0.12)]"
         >
           <div className="space-y-2.5 text-start">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/10 text-[var(--brand-on-primary)] text-[11px] font-bold">
@@ -132,7 +137,7 @@ export const SplashScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => handleGoAuth('login')}
-              className="w-full min-h-[52px] px-6 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer active:scale-[0.99]"
+              className="w-full min-h-[52px] px-6 rounded-full bg-[#121211] hover:bg-[#262624] text-white font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer active:scale-[0.99]"
             >
               <LogIn className="w-4 h-4" />
               <span>{t.splash.signInBtn}</span>
@@ -142,7 +147,7 @@ export const SplashScreen: React.FC = () => {
             <button
               type="button"
               onClick={enterAsGuest}
-              className="w-full min-h-[52px] px-6 rounded-full bg-white hover:bg-neutral-50 text-[var(--brand-ink)] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-xs transition-colors cursor-pointer active:scale-[0.99]"
+              className="w-full min-h-[52px] px-6 rounded-full bg-white hover:bg-neutral-50 text-[#121211] font-bold text-sm sm:text-base inline-flex items-center justify-center gap-2.5 shadow-xs transition-colors cursor-pointer active:scale-[0.99]"
             >
               <ShoppingBag className="w-4 h-4" />
               <span>{t.splash.directEnterBtn}</span>

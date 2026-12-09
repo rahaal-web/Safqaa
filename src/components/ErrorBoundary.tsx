@@ -36,22 +36,22 @@ export class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-sm border border-neutral-200 text-center space-y-5">
+        <div className="min-h-screen bg-[var(--bg-primary)] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-[var(--bg-card)] rounded-3xl p-8 shadow-sm border border-[var(--border-color)] text-center space-y-5">
             <div className="flex justify-center">
               <BrandLogo size="md" />
             </div>
-            <h1 className="text-xl font-bold text-neutral-900">
+            <h1 className="text-xl font-bold text-[var(--text-primary)]">
               Something went wrong
             </h1>
-            <p className="text-sm text-neutral-600 leading-relaxed">
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               {parsedError?.error
                 ? `Database operation (${parsedError.operationType || 'request'} on ${parsedError.path || 'resource'}) failed: ${parsedError.error}`
                 : this.state.errorMessage}
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="w-full py-3 px-6 rounded-full bg-[var(--brand-ink)] text-white font-bold text-sm hover:bg-[var(--brand-ink-hover)] transition-colors cursor-pointer"
+              className="w-full py-3 px-6 rounded-full bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] font-bold text-sm hover:bg-[var(--btn-ink-hover)] transition-colors cursor-pointer"
             >
               Reload Storefront
             </button>

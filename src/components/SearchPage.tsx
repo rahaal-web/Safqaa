@@ -169,7 +169,7 @@ export const SearchPage: React.FC = () => {
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <BackIcon className="w-3.5 h-3.5" />
           <span>{t.product.back}</span>
@@ -178,21 +178,21 @@ export const SearchPage: React.FC = () => {
 
       <div className="flex items-center gap-3">
         <div className="relative flex-1">
-          <SearchIcon className="w-5 h-5 text-neutral-400 absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <SearchIcon className="w-5 h-5 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.search.placeholder}
             aria-label={t.nav.search}
-            className="w-full h-12 ps-12 pe-10 rounded-full bg-[#F4F4F6] border border-transparent focus:border-[var(--brand-primary)] focus:bg-white text-sm text-[#121211] placeholder:text-neutral-400 focus:outline-none transition-all"
+            className="w-full h-12 ps-12 pe-10 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
-              className="absolute end-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full hover:bg-neutral-200 text-neutral-500 cursor-pointer"
+              className="absolute end-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -204,8 +204,8 @@ export const SearchPage: React.FC = () => {
           onClick={() => setFiltersOpen((v) => !v)}
           className={`h-12 px-5 rounded-full border text-sm font-semibold inline-flex items-center gap-2 transition-colors shrink-0 cursor-pointer ${
             filtersOpen
-              ? 'bg-[#111114] text-white border-[#111114]'
-              : 'bg-white text-[#111114] border-neutral-200 hover:border-neutral-400'
+              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-transparent'
+              : 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--text-muted)]'
           }`}
         >
           <SlidersHorizontal className="w-4 h-4" />
@@ -221,7 +221,7 @@ export const SearchPage: React.FC = () => {
             className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
               searchCategory === 'All'
                 ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                : 'bg-[#F4F4F6] text-neutral-700 hover:bg-neutral-200'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
             }`}
           >
             {t.categories.All}
@@ -237,7 +237,7 @@ export const SearchPage: React.FC = () => {
                 className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors ${
                   active
                     ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                    : 'bg-[#F4F4F6] text-neutral-700 hover:bg-neutral-200'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
                 {isRtl ? cat.nameAr : cat.nameEn}
@@ -247,15 +247,15 @@ export const SearchPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex items-center bg-[#F5F5F7] rounded-full p-1 border border-neutral-200">
+          <div className="inline-flex items-center bg-[var(--bg-elevated)] rounded-full p-1 border border-[var(--border-color)]">
             <button
               type="button"
               onClick={() => setProductDisplayMode('list')}
               aria-label={t.collections.listView}
               className={`p-1.5 rounded-full transition-all cursor-pointer ${
                 productDisplayMode === 'list'
-                  ? 'bg-[#111114] text-white'
-                  : 'text-neutral-600 hover:text-[#111114]'
+                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <LayoutList className="w-3.5 h-3.5" />
@@ -266,8 +266,8 @@ export const SearchPage: React.FC = () => {
               aria-label={t.collections.gridView}
               className={`p-1.5 rounded-full transition-all cursor-pointer ${
                 productDisplayMode === 'grid'
-                  ? 'bg-[#111114] text-white'
-                  : 'text-neutral-600 hover:text-[#111114]'
+                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -280,7 +280,7 @@ export const SearchPage: React.FC = () => {
               setSearchSortBy(e.target.value as 'relevance' | 'price-asc' | 'price-desc')
             }
             aria-label="Sort results"
-            className="text-xs sm:text-sm font-medium bg-[#F5F5F7] rounded-full px-4 py-2 text-[#111114] focus:outline-none cursor-pointer"
+            className="text-xs sm:text-sm font-medium bg-[var(--bg-elevated)] border border-[var(--border-color)] rounded-full px-4 py-2 text-[var(--text-primary)] focus:outline-none cursor-pointer"
           >
             <option value="relevance">{t.search.sortPopular}</option>
             <option value="price-asc">{t.collections.priceAsc}</option>
@@ -291,14 +291,14 @@ export const SearchPage: React.FC = () => {
 
       {filtersOpen && (
         <div
-          className={`bg-[#F5F5F7] rounded-3xl p-5 grid grid-cols-1 ${
+          className={`bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-5 grid grid-cols-1 ${
             showSizeFilter ? 'md:grid-cols-2' : ''
           } gap-6`}
         >
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-semibold text-neutral-600">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
               <span>{t.search.maxPrice}</span>
-              <span className="tabular-nums text-[#111114]">
+              <span className="tabular-nums text-[var(--text-primary)]">
                 {formatPrice(effectiveMaxLimit)}
               </span>
             </div>
@@ -309,13 +309,13 @@ export const SearchPage: React.FC = () => {
               step={50}
               value={effectiveMaxLimit}
               onChange={(e) => setSearchMaxPrice(Number(e.target.value))}
-              className="w-full accent-[#121211] cursor-pointer"
+              className="w-full accent-[var(--brand-primary)] cursor-pointer"
             />
           </div>
 
           {showSizeFilter && (
             <div className="space-y-2.5">
-              <span className="text-xs font-semibold text-neutral-600 block">
+              <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                 {t.search.usSize}
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -326,8 +326,8 @@ export const SearchPage: React.FC = () => {
                     onClick={() => setSearchSizeFilter(sz)}
                     className={`px-3 py-1 rounded-xl text-xs font-semibold tabular-nums cursor-pointer ${
                       effectiveSizeFilter === sz
-                        ? 'bg-[#111114] text-white'
-                        : 'bg-white text-neutral-700 border border-neutral-200'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border border-[var(--border-color)]'
                     }`}
                   >
                     {sz === 'All' ? t.categories.All : sz}
@@ -339,7 +339,7 @@ export const SearchPage: React.FC = () => {
         </div>
       )}
 
-      <div className="flex items-center justify-between text-xs text-neutral-500">
+      <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
         <span className="tabular-nums">
           {results.length} {t.search.matching}
         </span>
@@ -350,7 +350,7 @@ export const SearchPage: React.FC = () => {
           <button
             type="button"
             onClick={resetFilters}
-            className="font-bold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 hover:opacity-80 cursor-pointer"
+            className="font-bold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 hover:opacity-80 cursor-pointer"
           >
             {t.search.reset}
           </button>
@@ -358,15 +358,15 @@ export const SearchPage: React.FC = () => {
       </div>
 
       {results.length === 0 ? (
-        <div className="bg-[#F5F5F7] rounded-3xl p-12 text-center space-y-3">
-          <p className="font-display font-bold text-lg text-[#111114]">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-12 text-center space-y-3">
+          <p className="font-display font-bold text-lg text-[var(--text-primary)]">
             {t.search.emptyTitle}
           </p>
-          <p className="text-sm text-neutral-500">{t.search.emptyDesc}</p>
+          <p className="text-sm text-[var(--text-muted)]">{t.search.emptyDesc}</p>
           <button
             type="button"
             onClick={resetFilters}
-            className="px-6 py-2.5 rounded-full bg-[#111114] text-white text-sm font-semibold cursor-pointer"
+            className="px-6 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
           >
             {t.search.clearFilters}
           </button>

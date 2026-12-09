@@ -113,22 +113,22 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-neutral-600 hover:text-[#111114] cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <BackIcon className="w-4 h-4" />
           <span>{t.product.back}</span>
         </button>
-        <span className="text-xs font-semibold text-neutral-500 flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-[#121211]" />
+        <span className="text-xs font-semibold text-[var(--text-muted)] flex items-center gap-1.5">
+          <MapPin className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
           <span>{t.nav.deliverTo}</span>
         </span>
       </div>
 
       {/* Country Selector */}
-      <section className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+      <section className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs space-y-4">
         <div className="flex items-center gap-2">
-          <Globe className="w-5 h-5 text-[#121211]" />
-          <h1 className="font-display font-bold text-lg text-[#111114]">
+          <Globe className="w-5 h-5 text-[var(--brand-primary)]" />
+          <h1 className="font-display font-bold text-lg text-[var(--text-primary)]">
             {t.auth.chooseCountryTitle}
           </h1>
         </div>
@@ -147,30 +147,30 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
                 className={`p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-2 ${
                   active
                     ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
-                    : 'border-neutral-200 bg-[#F5F5F7]/60 hover:bg-[#F5F5F7]'
+                    : 'border-[var(--border-color)] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="text-2xl leading-none">{c.flag}</span>
                   <div className="min-w-0">
-                    <p className="font-bold text-sm text-[#111114] truncate">
+                    <p className="font-bold text-sm text-[var(--text-primary)] truncate">
                       {isRtl ? c.nameAr : c.nameEn}
                     </p>
-                    <p className="text-[11px] text-neutral-500">
+                    <p className="text-[11px] text-[var(--text-muted)]">
                       {c.currencySymbol} ·{' '}
                       {isRtl ? `شحن ${c.shippingFee}` : `Ship ${c.shippingFee}`}
                     </p>
                   </div>
                 </div>
-                {active && <CheckCircle2 className="w-4 h-4 text-[#121211] shrink-0" />}
+                {active && <CheckCircle2 className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />}
               </button>
             );
           })}
         </div>
 
         {zonesForCountry.length > 0 && (
-          <div className="space-y-2.5 pt-2 border-t border-neutral-100">
-            <span className="text-xs font-bold text-[#111114] block">
+          <div className="space-y-2.5 pt-2 border-t border-[var(--border-color)]">
+            <span className="text-xs font-bold text-[var(--text-primary)] block">
               {t.auth.selectZoneLabel}
             </span>
             <div className="flex flex-wrap gap-2">
@@ -183,12 +183,12 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
                     onClick={() => void selectRegion(selectedCountry.code, zone)}
                     className={`px-4 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                       active
-                        ? 'bg-[#111114] text-white border-[#111114]'
-                        : 'bg-[#F5F5F7] text-[#111114] border-transparent hover:border-neutral-300'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-transparent'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                     }`}
                   >
                     <span>{zone}</span>
-                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--brand-primary)]" />}
+                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--brand-primary)] dark:text-[#121211]" />}
                   </button>
                 );
               })}
@@ -196,23 +196,23 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap gap-3 text-xs text-neutral-600 bg-[#F5F5F7] rounded-2xl p-3">
+        <div className="flex flex-wrap gap-3 text-xs text-[var(--text-secondary)] bg-[var(--bg-elevated)] rounded-2xl p-3">
           <span>
-            {t.cart.shipping}: <strong>{formatPrice(selectedCountry.shippingFee)}</strong>
+            {t.cart.shipping}: <strong className="text-[var(--text-primary)]">{formatPrice(selectedCountry.shippingFee)}</strong>
           </span>
           <span>·</span>
           <span>
-            {t.cart.freeShippingHint} <strong>{formatPrice(selectedCountry.freeShippingThreshold)}</strong>
+            {t.cart.freeShippingHint} <strong className="text-[var(--text-primary)]">{formatPrice(selectedCountry.freeShippingThreshold)}</strong>
           </span>
           <span>·</span>
           <span>
-            {t.checkout.minOrderWarning} <strong>{formatPrice(selectedCountry.minOrderAmount)}</strong>
+            {t.checkout.minOrderWarning} <strong className="text-[var(--text-primary)]">{formatPrice(selectedCountry.minOrderAmount)}</strong>
           </span>
         </div>
       </section>
 
       {/* Interactive Delivery Map */}
-      <section className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+      <section className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="flex items-center gap-2">
             {['Home', 'Work', 'Other'].map((preset) => (
@@ -221,7 +221,9 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
                 type="button"
                 onClick={() => setLabel(preset)}
                 className={`px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
-                  label === preset ? 'bg-[#111114] text-white' : 'bg-[#F5F5F7] text-neutral-700'
+                  label === preset
+                    ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]'
                 }`}
               >
                 {preset}
@@ -233,14 +235,14 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder={t.checkout.fullName}
-            className="px-4 py-2 rounded-xl bg-[#F5F5F7] text-sm"
+            className="px-4 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
           <input
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder={`${selectedCountry.dialCode} ...`}
-            className="px-4 py-2 rounded-xl bg-[#F5F5F7] text-sm"
+            className="px-4 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>
 
@@ -263,7 +265,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
             type="button"
             disabled={saving || (picked ? !picked.withinZone : false)}
             onClick={() => void handleSave()}
-            className="px-7 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+            className="px-7 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
           >
             {saving ? t.auth.pleaseWait : t.profile.saveAddress}
           </button>

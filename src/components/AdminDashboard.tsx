@@ -175,24 +175,24 @@ const AdminReceiptBlock: React.FC<{
   if (!resolved) return null;
   return (
     <div className="pt-2 space-y-2">
-      <span className="text-xs font-bold text-[#111114] block">
+      <span className="text-xs font-bold text-[var(--text-primary)] block">
         {isAr ? 'صورة إيصال التحويل المرفقة' : 'Uploaded Transfer Receipt'}
       </span>
       <button
         type="button"
         onClick={() => onPreview(resolved)}
-        className="group relative inline-flex items-center gap-3 p-2.5 rounded-2xl bg-white border border-neutral-200 hover:border-[var(--brand-primary)] transition-colors cursor-pointer"
+        className="group relative inline-flex items-center gap-3 p-2.5 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--brand-primary)] transition-colors cursor-pointer"
       >
         <img
           src={resolved}
           alt={isAr ? 'إيصال الدفع' : 'Payment receipt'}
-          className="w-20 h-20 rounded-xl object-cover bg-[#F5F5F7]"
+          className="w-20 h-20 rounded-xl object-cover bg-[var(--bg-secondary)]"
         />
         <div className="text-start space-y-1 pe-2">
-          <span className="text-xs font-bold text-[#121211] block">
+          <span className="text-xs font-bold text-[var(--text-primary)] block">
             {isAr ? 'عرض الإيصال بالحجم الكامل' : 'View Full Receipt'}
           </span>
-          <span className="text-[11px] text-[#121211] font-semibold inline-flex items-center gap-1 underline decoration-[var(--brand-primary)] decoration-2">
+          <span className="text-[11px] text-[var(--text-primary)] font-semibold inline-flex items-center gap-1 underline decoration-[var(--brand-primary)] decoration-2">
             <Eye className="w-3.5 h-3.5" />
             {isAr ? 'تكبير الصورة' : 'Zoom Image'}
           </span>
@@ -866,13 +866,13 @@ export const AdminDashboard: React.FC = () => {
   if (!isAdmin || availableTabs.length === 0) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 mx-auto flex items-center justify-center">
+        <div className="w-14 h-14 rounded-full bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 mx-auto flex items-center justify-center">
           <ShieldAlert className="w-7 h-7" />
         </div>
-        <h1 className="font-display font-bold text-2xl text-[#121211]">
+        <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
           {isAr ? 'صلاحية الإدارة مطلوبة' : 'Admin Access Required'}
         </h1>
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-[var(--text-secondary)]">
           {isAr
             ? 'هذه اللوحة مخصصة لمديري متجر صفقة (Safqah) الموثقين فقط.'
             : 'This studio is restricted to verified صفقة | Safqah administrators.'}
@@ -880,7 +880,7 @@ export const AdminDashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('home')}
-          className="px-6 py-3 rounded-full bg-[var(--brand-ink)] text-white text-sm font-semibold cursor-pointer"
+          className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
         >
           {isAr ? 'العودة إلى المتجر' : 'Return to Store'}
         </button>
@@ -1972,24 +1972,24 @@ export const AdminDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => goBack()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] transition-colors cursor-pointer shrink-0"
             >
               <BackIcon className="w-4 h-4" />
               <span>{isAr ? 'رجوع' : 'Back'}</span>
             </button>
           )}
           <div>
-            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)]">
               {tab
                 ? availableTabs.find((x) => x.id === tab)?.label || t.admin.title
                 : t.admin.title}
             </h1>
-            <p className="text-sm text-neutral-500 mt-0.5">
+            <p className="text-sm text-[var(--text-secondary)] mt-0.5">
               {tab ? (
                 <button
                   type="button"
                   onClick={() => setTab(null)}
-                  className="text-[#121211] font-semibold underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
+                  className="text-[var(--text-primary)] font-semibold underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                 >
                   {isAr ? 'العودة لكل مربعات لوحة التحكم' : 'All Dashboard Sections'}
                 </button>
@@ -2004,7 +2004,7 @@ export const AdminDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => void Promise.all([refreshCatalog(), loadAdminRecords()])}
-            className="px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-[#121211] inline-flex items-center gap-1.5 hover:bg-[#F5F5F7] cursor-pointer"
+            className="px-4 py-2 rounded-full border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 hover:bg-[var(--bg-hover)] cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingAdminData ? 'animate-spin' : ''}`} />
             <span>{t.admin.sync}</span>
@@ -2014,7 +2014,7 @@ export const AdminDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => void publishLaunchCatalog()}
-              className="px-4 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer"
             >
               {t.admin.publishCatalog}
             </button>
@@ -2039,23 +2039,23 @@ export const AdminDashboard: React.FC = () => {
                   key={tile.id}
                   type="button"
                   onClick={() => setTab(tile.id)}
-                  className="relative min-h-[144px] sm:min-h-[168px] p-5 sm:p-6 rounded-3xl bg-white border border-neutral-100 hover:border-[var(--brand-primary)] shadow-xs hover:shadow-md transition-all flex flex-col items-center justify-center text-center gap-3.5 group cursor-pointer"
+                  className="relative min-h-[144px] sm:min-h-[168px] p-5 sm:p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--brand-primary)] shadow-xs dark:shadow-none hover:shadow-md transition-all flex flex-col items-center justify-center text-center gap-3.5 group cursor-pointer"
                 >
                   {tile.badge && (
                     <span
                       className={`absolute top-3.5 end-3.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
                         tile.alert
                           ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                          : 'bg-[#F5F5F7] text-neutral-700'
+                          : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                       }`}
                     >
                       {tile.badge}
                     </span>
                   )}
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#F5F5F7] text-[#121211] group-hover:bg-[var(--brand-primary)] group-hover:text-[var(--brand-on-primary)] transition-colors flex items-center justify-center">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[var(--bg-secondary)] text-[var(--text-primary)] group-hover:bg-[var(--brand-primary)] group-hover:text-[var(--brand-on-primary)] transition-colors flex items-center justify-center">
                     <Icon className="w-7 h-7 sm:w-8 sm:h-8" />
                   </div>
-                  <span className="font-display font-bold text-sm sm:text-base text-[#121211]">
+                  <span className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)]">
                     {tile.label}
                   </span>
                 </button>
@@ -2075,58 +2075,58 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'analytics' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs">
-              <span className="text-xs text-neutral-500">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+              <span className="text-xs text-[var(--text-secondary)]">
                 {isAr ? 'إجمالي المبيعات' : 'Total Revenue'}
               </span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114] mt-1 tabular-nums">
+              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)] mt-1 tabular-nums">
                 {formatPrice(analytics.totalRevenue)}
               </p>
-              <span className="text-[11px] text-neutral-400">
+              <span className="text-[11px] text-[var(--text-muted)]">
                 {isAr ? 'باستثناء الطلبات الملغاة' : 'Excludes cancelled'}
               </span>
             </div>
 
-            <div className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs">
-              <span className="text-xs text-neutral-500">{isAr ? 'الطلبات' : 'Orders'}</span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114] mt-1 tabular-nums">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+              <span className="text-xs text-[var(--text-secondary)]">{isAr ? 'الطلبات' : 'Orders'}</span>
+              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)] mt-1 tabular-nums">
                 {analytics.totalOrders}
               </p>
-              <span className="text-[11px] text-[#121211] font-semibold tabular-nums inline-flex items-center gap-1">
+              <span className="text-[11px] text-[var(--text-primary)] font-semibold tabular-nums inline-flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] inline-block" />
                 {analytics.pendingOrders}{' '}
                 {isAr ? 'بانتظار التجهيز' : 'awaiting fulfillment'}
               </span>
             </div>
 
-            <div className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs">
-              <span className="text-xs text-neutral-500">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+              <span className="text-xs text-[var(--text-secondary)]">
                 {isAr ? 'متوسط قيمة الطلب' : 'Avg. Order Value'}
               </span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114] mt-1 tabular-nums">
+              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)] mt-1 tabular-nums">
                 {formatPrice(analytics.avgOrder)}
               </p>
-              <span className="text-[11px] text-neutral-400">
+              <span className="text-[11px] text-[var(--text-muted)]">
                 {isAr ? 'لكل طلب مكتمل' : 'Per completed order'}
               </span>
             </div>
 
-            <div className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs">
-              <span className="text-xs text-neutral-500">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+              <span className="text-xs text-[var(--text-secondary)]">
                 {isAr ? 'تنبيهات انخفاض المخزون' : 'Low Stock Alerts'}
               </span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-red-600 mt-1 tabular-nums">
+              <p className="font-display font-extrabold text-2xl sm:text-3xl text-red-600 dark:text-red-400 mt-1 tabular-nums">
                 {analytics.lowStock.length}
               </p>
-              <span className="text-[11px] text-neutral-400">
+              <span className="text-[11px] text-[var(--text-muted)]">
                 {isAr ? 'منتجات بمخزون ≤ 5 قطع' : 'Products with ≤ 5 units'}
               </span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
-              <h2 className="font-display font-bold text-lg text-[#111114]">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
+              <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
                 {isAr ? 'المبيعات حسب القسم' : 'Revenue by Category'}
               </h2>
               <div className="space-y-4">
@@ -2138,12 +2138,12 @@ export const AdminDashboard: React.FC = () => {
                   return (
                     <div key={row.id} className="space-y-1.5">
                       <div className="flex justify-between text-sm">
-                        <span className="font-semibold text-[#111114]">{row.label}</span>
-                        <span className="font-mono font-bold tabular-nums text-[#111114]">
+                        <span className="font-semibold text-[var(--text-primary)]">{row.label}</span>
+                        <span className="font-mono font-bold tabular-nums text-[var(--text-primary)]">
                           {formatPrice(row.amount)}
                         </span>
                       </div>
-                      <div className="h-2.5 rounded-full bg-[#F5F5F7] overflow-hidden">
+                      <div className="h-2.5 rounded-full bg-[var(--bg-secondary)] overflow-hidden">
                         <div
                           className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-300"
                           style={{ width: `${widthPct}%` }}
@@ -2155,25 +2155,25 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
-            <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
-              <h2 className="font-display font-bold text-lg text-[#111114]">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
+              <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
                 {isAr ? 'أداء الكتالوج والمخزون' : 'Catalog Performance'}
               </h2>
-              <div className="divide-y divide-neutral-100">
+              <div className="divide-y divide-[var(--border-color)]">
                 {products.slice(0, 6).map((p) => (
                   <div key={p.id} className="py-2.5 flex items-center justify-between text-sm">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#111114] truncate">{p.name}</p>
-                      <p className="text-xs text-neutral-500">
+                      <p className="font-semibold text-[var(--text-primary)] truncate">{p.name}</p>
+                      <p className="text-xs text-[var(--text-secondary)]">
                         {getCategoryLabel(p.categoryId || p.category)} ·{' '}
                         {isAr ? 'المخزون:' : 'Stock:'} {p.stock}
                       </p>
                     </div>
                     <div className="text-end shrink-0">
-                      <p className="font-bold tabular-nums text-[#111114]">
+                      <p className="font-bold tabular-nums text-[var(--text-primary)]">
                         {p.soldCount} {isAr ? 'مباع' : 'sold'}
                       </p>
-                      <p className="text-xs text-neutral-500 tabular-nums">
+                      <p className="text-xs text-[var(--text-secondary)] tabular-nums">
                         {formatPrice(p.price)}
                       </p>
                     </div>
@@ -2190,10 +2190,10 @@ export const AdminDashboard: React.FC = () => {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display font-bold text-xl text-[#111114]">
+              <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
                 {isAr ? `كتالوج المنتجات (${allProducts.length})` : `Products Catalog (${allProducts.length})`}
               </h2>
-              <p className="text-xs text-neutral-500 mt-0.5">
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {demoCount > 0
                   ? isAr
                     ? `يحتوي الكتالوج على ${demoCount} منتج تجريبي (10 لكل قسم) يمكنك حذفها بنقرة واحدة دون المساس بمنتجاتك.`
@@ -2239,7 +2239,7 @@ export const AdminDashboard: React.FC = () => {
                       setSeedingDemo(false);
                     }
                   }}
-                  className="px-4 py-2.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-amber-200 transition-colors cursor-pointer disabled:opacity-60"
+                  className="px-4 py-2.5 rounded-full bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 dark:hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-amber-200 dark:border-amber-500/30 transition-colors cursor-pointer disabled:opacity-60"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>
@@ -2257,7 +2257,7 @@ export const AdminDashboard: React.FC = () => {
                 type="button"
                 disabled={demoCount === 0}
                 onClick={() => setConfirmDeleteDemo(true)}
-                className="px-4 py-2.5 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-red-200 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-red-50"
+                className="px-4 py-2.5 rounded-full bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 text-red-700 dark:text-red-300 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-red-200 dark:border-red-500/30 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>
@@ -2271,8 +2271,8 @@ export const AdminDashboard: React.FC = () => {
                 onClick={() => setShowTypesManager((prev) => !prev)}
                 className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border transition-colors cursor-pointer ${
                   showTypesManager
-                    ? 'bg-[var(--brand-ink)] text-white border-[var(--brand-ink)]'
-                    : 'bg-white text-[#121211] border-neutral-200 hover:bg-[#F5F5F7]'
+                    ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-transparent'
+                    : 'bg-[var(--bg-card)] text-[var(--text-primary)] border-[var(--border-color)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
                 <Layers className="w-4 h-4" />
@@ -2285,7 +2285,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={openNewProductForm}
-                className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isAr ? 'إضافة منتج جديد' : 'Add Product'}</span>
@@ -2321,7 +2321,7 @@ export const AdminDashboard: React.FC = () => {
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   productFilter === chip.id
                     ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] font-bold'
-                    : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
+                    : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
                 {isAr ? chip.ar : chip.en}
@@ -2330,16 +2330,16 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           {showTypesManager && (
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-200 shadow-xs space-y-5">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-[#121211]" />
+                  <h3 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[var(--text-primary)]" />
                     <span>
                       {isAr ? 'إدارة أنواع المنتجات وإضافة نوع جديد' : 'Manage & Add Product Types'}
                     </span>
                   </h3>
-                  <p className="text-xs text-neutral-500 mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     {isAr
                       ? 'تحكم في أنواع المنتجات المتاحة، فعّلها أو عطّلها، وأضف أنواعاً مخصصة بالمقاسات والحقول المناسبة.'
                       : 'Add custom product types, configure preset options and spec fields, or enable/disable existing types.'}
@@ -2350,7 +2350,7 @@ export const AdminDashboard: React.FC = () => {
                     type="button"
                     disabled={savingProductTypes}
                     onClick={handleResetProductTypes}
-                    className="px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-semibold text-neutral-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>{isAr ? 'استعادة الافتراضي' : 'Reset Defaults'}</span>
@@ -2358,7 +2358,7 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={openNewProductTypeForm}
-                    className="px-4 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{isAr ? 'إضافة نوع منتج' : 'Add Type'}</span>
@@ -2366,7 +2366,7 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowTypesManager(false)}
-                    className="p-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-neutral-600 cursor-pointer"
+                    className="p-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer"
                     aria-label={isAr ? 'إغلاق' : 'Close'}
                   >
                     <X className="w-4 h-4" />
@@ -2377,10 +2377,10 @@ export const AdminDashboard: React.FC = () => {
               {showTypeForm && (
                 <form
                   onSubmit={handleSaveProductType}
-                  className="bg-[#F5F5F7] rounded-2xl p-4 sm:p-5 space-y-4 border border-neutral-200"
+                  className="bg-[var(--bg-secondary)] rounded-2xl p-4 sm:p-5 space-y-4 border border-[var(--border-color)]"
                 >
                   <div className="flex items-center justify-between">
-                    <h4 className="font-display font-bold text-sm sm:text-base text-[#111114]">
+                    <h4 className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)]">
                       {editingTypeId
                         ? isAr
                           ? 'تعديل نوع المنتج'
@@ -2395,7 +2395,7 @@ export const AdminDashboard: React.FC = () => {
                         setShowTypeForm(false);
                         setEditingTypeId(null);
                       }}
-                      className="text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+                      className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       {isAr ? 'إلغاء' : 'Cancel'}
                     </button>
@@ -2403,7 +2403,7 @@ export const AdminDashboard: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                         {isAr ? 'اسم النوع (بالعربي)' : 'Type Name (AR)'}
                       </label>
                       <input
@@ -2414,11 +2414,11 @@ export const AdminDashboard: React.FC = () => {
                         value={ptNameAr}
                         onChange={(e) => setPtNameAr(e.target.value)}
                         placeholder="مثال: عطور، كتب، قطع غيار"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                         {isAr ? 'اسم النوع (بالإنجليزية)' : 'Type Name (EN)'}
                       </label>
                       <input
@@ -2428,11 +2428,11 @@ export const AdminDashboard: React.FC = () => {
                         value={ptNameEn}
                         onChange={(e) => setPtNameEn(e.target.value)}
                         placeholder="e.g. Perfumes, Books, Auto Parts"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                         {isAr ? 'القالب الأساسي (للمتجر)' : 'Base Template'}
                       </label>
                       <select
@@ -2442,7 +2442,7 @@ export const AdminDashboard: React.FC = () => {
                             productTypesList.find((x) => x.id === editingTypeId)?.isBuiltIn
                         )}
                         onChange={(e) => setPtBaseType(e.target.value as ProductType)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm font-semibold disabled:opacity-60"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm font-semibold disabled:opacity-60"
                       >
                         {(Object.keys(BASE_PRODUCT_TYPE_LABELS) as ProductType[]).map((bt) => (
                           <option key={bt} value={bt}>
@@ -2455,7 +2455,7 @@ export const AdminDashboard: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                         {isAr ? 'عنوان الخيار للعميل (عربي)' : 'Option Label (AR)'}
                       </label>
                       <input
@@ -2465,11 +2465,11 @@ export const AdminDashboard: React.FC = () => {
                         value={ptOptionLabelAr}
                         onChange={(e) => setPtOptionLabelAr(e.target.value)}
                         placeholder="مثال: السعة / المقاس / الوزن"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                         {isAr ? 'عنوان الخيار للعميل (إنجليزي)' : 'Option Label (EN)'}
                       </label>
                       <input
@@ -2478,11 +2478,11 @@ export const AdminDashboard: React.FC = () => {
                         value={ptOptionLabelEn}
                         onChange={(e) => setPtOptionLabelEn(e.target.value)}
                         placeholder="e.g. Bottle Size, Edition"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                      <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                         {isAr
                           ? 'الخيارات الافتراضية (مفصولة بفاصلة)'
                           : 'Preset Options (comma separated)'}
@@ -2492,18 +2492,18 @@ export const AdminDashboard: React.FC = () => {
                         value={ptOptionPresetsText}
                         onChange={(e) => setPtOptionPresetsText(e.target.value)}
                         placeholder="50ml, 100ml, 200ml"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white text-xs"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <span className="text-[11px] font-semibold text-neutral-500 block">
+                    <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
                       {isAr
                         ? 'الحقول الإضافية الظاهرة عند إضافة منتج من هذا النوع:'
                         : 'Specification Fields Enabled for This Type:'}
                     </span>
-                    <div className="flex flex-wrap gap-4 text-xs font-semibold text-[#111114]">
+                    <div className="flex flex-wrap gap-4 text-xs font-semibold text-[var(--text-primary)]">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
                           type="checkbox"
@@ -2511,7 +2511,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setPtFields((prev) => ({ ...prev, material: e.target.checked }))
                           }
-                          className="accent-[#121211]"
+                          className="accent-[var(--brand-primary)]"
                         />
                         <span>{isAr ? 'الخامة / المادة' : 'Material'}</span>
                       </label>
@@ -2522,7 +2522,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setPtFields((prev) => ({ ...prev, weightVolume: e.target.checked }))
                           }
-                          className="accent-[#121211]"
+                          className="accent-[var(--brand-primary)]"
                         />
                         <span>{isAr ? 'الوزن والحجم' : 'Weight & Volume'}</span>
                       </label>
@@ -2533,7 +2533,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setPtFields((prev) => ({ ...prev, expiryDate: e.target.checked }))
                           }
-                          className="accent-[#121211]"
+                          className="accent-[var(--brand-primary)]"
                         />
                         <span>{isAr ? 'تاريخ الصلاحية' : 'Expiry Date'}</span>
                       </label>
@@ -2544,7 +2544,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setPtFields((prev) => ({ ...prev, modelWarranty: e.target.checked }))
                           }
-                          className="accent-[#121211]"
+                          className="accent-[var(--brand-primary)]"
                         />
                         <span>{isAr ? 'الموديل والضمان' : 'Model & Warranty'}</span>
                       </label>
@@ -2564,7 +2564,7 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="submit"
                       disabled={savingProductTypes}
-                      className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer disabled:opacity-60"
                     >
                       {savingProductTypes
                         ? isAr
@@ -2590,17 +2590,17 @@ export const AdminDashboard: React.FC = () => {
                       key={pt.id}
                       className={`rounded-2xl p-4 border transition-colors flex flex-col justify-between gap-3 ${
                         isActive
-                          ? 'bg-[#F5F5F7] border-neutral-200'
-                          : 'bg-neutral-50 border-neutral-100 opacity-65'
+                          ? 'bg-[var(--bg-secondary)] border-[var(--border-color)]'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-color)] opacity-65'
                       }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <h4 className="font-display font-bold text-sm text-[#111114]">
+                            <h4 className="font-display font-bold text-sm text-[var(--text-primary)]">
                               {isAr ? pt.nameAr : pt.nameEn}
                             </h4>
-                            <p className="text-[11px] text-neutral-500">
+                            <p className="text-[11px] text-[var(--text-secondary)]">
                               {isAr ? pt.nameEn : pt.nameAr}
                             </p>
                           </div>
@@ -2608,8 +2608,8 @@ export const AdminDashboard: React.FC = () => {
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 isActive
-                                  ? 'bg-emerald-50 text-emerald-700'
-                                  : 'bg-neutral-200 text-neutral-600'
+                                  ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
                               }`}
                             >
                               {isActive
@@ -2620,7 +2620,7 @@ export const AdminDashboard: React.FC = () => {
                                 ? 'معطّل'
                                 : 'Disabled'}
                             </span>
-                            <span className="px-2 py-0.5 rounded-full bg-white text-[10px] font-semibold text-neutral-600">
+                            <span className="px-2 py-0.5 rounded-full bg-[var(--bg-card)] text-[10px] font-semibold text-[var(--text-secondary)] border border-[var(--border-color)]">
                               {pt.isBuiltIn
                                 ? isAr
                                   ? 'أساسي'
@@ -2636,19 +2636,19 @@ export const AdminDashboard: React.FC = () => {
                           {(pt.optionPresets || []).slice(0, 6).map((opt) => (
                             <span
                               key={opt}
-                              className="px-2 py-0.5 rounded-lg bg-white text-[10px] font-semibold text-neutral-700"
+                              className="px-2 py-0.5 rounded-lg bg-[var(--bg-card)] text-[10px] font-semibold text-[var(--text-secondary)] border border-[var(--border-color)]"
                             >
                               {opt}
                             </span>
                           ))}
                           {(pt.optionPresets || []).length > 6 && (
-                            <span className="px-1.5 py-0.5 text-[10px] font-semibold text-neutral-400">
+                            <span className="px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
                               +{(pt.optionPresets || []).length - 6}
                             </span>
                           )}
                         </div>
 
-                        <div className="flex flex-wrap gap-1.5 text-[10px] text-neutral-500">
+                        <div className="flex flex-wrap gap-1.5 text-[10px] text-[var(--text-secondary)]">
                           {pt.fields?.material && (
                             <span>• {isAr ? 'الخامة' : 'Material'}</span>
                           )}
@@ -2664,12 +2664,12 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-neutral-200/70">
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--border-color)]">
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => openEditProductTypeForm(pt)}
-                            className="text-xs font-semibold text-[#121211] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            className="text-xs font-semibold text-[var(--text-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                             <span>{isAr ? 'تعديل' : 'Edit'}</span>
@@ -2679,7 +2679,7 @@ export const AdminDashboard: React.FC = () => {
                               type="button"
                               disabled={savingProductTypes}
                               onClick={() => handleDeleteProductType(pt.id)}
-                              className="text-xs font-semibold text-neutral-400 hover:text-red-600 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              className="text-xs font-semibold text-[var(--text-muted)] hover:text-red-600 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               <span>{isAr ? 'حذف' : 'Delete'}</span>
@@ -2692,8 +2692,8 @@ export const AdminDashboard: React.FC = () => {
                           onClick={() => handleToggleProductTypeActive(pt.id)}
                           className={`px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer disabled:opacity-50 ${
                             isActive
-                              ? 'bg-white hover:bg-neutral-200 text-neutral-700'
-                              : 'bg-[#111114] text-white'
+                              ? 'bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] border border-[var(--border-color)]'
+                              : 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
                           }`}
                         >
                           {isActive
@@ -2715,10 +2715,10 @@ export const AdminDashboard: React.FC = () => {
           {showProductForm && (
             <form
               onSubmit={handleSaveProduct}
-              className="bg-[#F5F5F7] rounded-3xl p-6 space-y-5 border border-neutral-200"
+              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-5 border border-[var(--border-color)]"
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-lg text-[#111114]">
+                <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
                   {editingProductId
                     ? isAr
                       ? 'تعديل بيانات المنتج'
@@ -2730,22 +2730,22 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowProductForm(false)}
-                  className="text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
 
               {/* Step 1: Select Department / Category First */}
-              <div className="p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-3">
+              <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#111114]">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
                     {isAr
                       ? '1. اختر القسم أولاً (تتغير الحقول تلقائياً حسب القسم)'
                       : '1. Select Category First (Fields adapt automatically)'}
                   </span>
                   {selectedCatObjForProduct && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#F5F5F7] text-[11px] font-semibold text-neutral-600">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-secondary)] text-[11px] font-semibold text-[var(--text-secondary)]">
                       {isAr
                         ? `${activeProductCategoryFields.length} حقول خاصة بالقسم`
                         : `${activeProductCategoryFields.length} category fields`}
@@ -2755,7 +2755,7 @@ export const AdminDashboard: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                       {isAr ? 'القسم الرئيسي *' : 'Category *'}
                     </label>
                     <select
@@ -2774,7 +2774,7 @@ export const AdminDashboard: React.FC = () => {
                           setPSubcategory(cat.subcategories?.[0] || '');
                         }
                       }}
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-bold text-[#111114] border border-neutral-200"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] text-sm font-bold text-[var(--text-primary)] border border-[var(--border-color)]"
                     >
                       {categories.map((cat) => (
                         <option key={cat.id} value={cat.id}>
@@ -2785,7 +2785,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                       {isAr ? 'القسم الفرعي (اختياري)' : 'Subcategory (Optional)'}
                     </label>
                     <input
@@ -2794,7 +2794,7 @@ export const AdminDashboard: React.FC = () => {
                       value={pSubcategory}
                       onChange={(e) => setPSubcategory(e.target.value)}
                       placeholder={isAr ? 'اختر أو اكتب قسماً فرعياً' : 'Select or type subcategory'}
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                     />
                     <datalist id="safqa-subcat-list">
                       {(selectedCatObjForProduct?.subcategories || []).map((s) => (
@@ -2804,7 +2804,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                       {isAr ? 'رمز المنتج SKU (اختياري)' : 'Product SKU (Optional)'}
                     </label>
                     <input
@@ -2812,7 +2812,7 @@ export const AdminDashboard: React.FC = () => {
                       value={pSku}
                       onChange={(e) => setPSku(e.target.value)}
                       placeholder="SAF-001"
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-mono"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-mono"
                     />
                   </div>
                 </div>
@@ -2820,7 +2820,7 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Step 2: Common Product Fields */}
               <div className="space-y-3">
-                <span className="text-xs font-bold text-[#111114] block">
+                <span className="text-xs font-bold text-[var(--text-primary)] block">
                   {isAr ? '2. البيانات الأساسية للمنتج' : '2. Common Product Details'}
                 </span>
 
@@ -2831,20 +2831,20 @@ export const AdminDashboard: React.FC = () => {
                     value={pName}
                     onChange={(e) => setPName(e.target.value)}
                     placeholder={isAr ? 'اسم المنتج *' : 'Product Name *'}
-                    className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                    className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                   />
                   <input
                     type="text"
                     value={pSubtitle}
                     onChange={(e) => setPSubtitle(e.target.value)}
                     placeholder={isAr ? 'وصف مختصر / سطر تعريفي (اختياري)' : 'Short Subtitle (Optional)'}
-                    className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                    className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                       {isAr ? 'السعر الحالي *' : 'Price *'}
                     </label>
                     <input
@@ -2853,11 +2853,11 @@ export const AdminDashboard: React.FC = () => {
                       min={1}
                       value={pPrice}
                       onChange={(e) => setPPrice(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                       {isAr ? 'السعر قبل الخصم' : 'Compare-At / Discount'}
                     </label>
                     <input
@@ -2866,11 +2866,11 @@ export const AdminDashboard: React.FC = () => {
                       value={pComparePrice}
                       onChange={(e) => setPComparePrice(e.target.value)}
                       placeholder="0"
-                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                       {isAr ? 'الكمية المتاحة *' : 'Available Stock *'}
                     </label>
                     <input
@@ -2879,24 +2879,24 @@ export const AdminDashboard: React.FC = () => {
                       min={0}
                       value={pStock}
                       onChange={(e) => setPStock(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                       {isAr ? 'حالة النشر' : 'Status'}
                     </label>
                     <select
                       value={pStatus}
                       onChange={(e) => setPStatus(e.target.value as 'published' | 'draft')}
-                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm font-semibold"
                     >
                       <option value="published">{isAr ? 'منشور' : 'Published'}</option>
                       <option value="draft">{isAr ? 'مسودة' : 'Draft'}</option>
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                       {isAr ? 'حالة التوفر' : 'Availability'}
                     </label>
                     <select
@@ -2906,7 +2906,7 @@ export const AdminDashboard: React.FC = () => {
                           e.target.value as 'in_stock' | 'out_of_stock' | 'preorder'
                         )
                       }
-                      className="w-full px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm font-semibold"
                     >
                       <option value="in_stock">{isAr ? 'متوفر' : 'In Stock'}</option>
                       <option value="preorder">{isAr ? 'حجز مسبق' : 'Pre-order'}</option>
@@ -2923,15 +2923,15 @@ export const AdminDashboard: React.FC = () => {
                   placeholder={
                     isAr ? 'الوصف الكامل للمنتج *' : 'Detailed product description *'
                   }
-                  className="w-full px-4 py-3 rounded-xl bg-white text-sm"
+                  className="w-full px-4 py-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
               </div>
 
               {/* Step 3: Category-Specific Fields ONLY */}
               {activeProductCategoryFields.length > 0 && (
-                <div className="p-4 rounded-2xl bg-white border border-neutral-200/80 space-y-4">
+                <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#111114]">
+                    <span className="text-xs font-bold text-[var(--text-primary)]">
                       {isAr
                         ? `3. حقول قسم «${selectedCatObjForProduct?.nameAr || ''}»`
                         : `3. Fields for "${selectedCatObjForProduct?.nameEn || 'Category'}"`}
@@ -2945,7 +2945,7 @@ export const AdminDashboard: React.FC = () => {
                           openEditCategoryForm(selectedCatObjForProduct);
                         }
                       }}
-                      className="text-[11px] font-semibold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
+                      className="text-[11px] font-semibold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                     >
                       {isAr ? 'تعديل حقول هذا القسم' : 'Edit category fields'}
                     </button>
@@ -2960,7 +2960,7 @@ export const AdminDashboard: React.FC = () => {
                         if (field.type === 'brand' || field.id === 'brand') {
                           return (
                             <div key={field.id}>
-                              <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                              <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                                 {fieldLabel}
                                 {field.required ? ' *' : ''}
                               </label>
@@ -2974,7 +2974,7 @@ export const AdminDashboard: React.FC = () => {
                                     ? field.placeholderAr || fieldLabel
                                     : field.placeholderEn || fieldLabel
                                 }
-                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs sm:text-sm"
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm"
                               />
                             </div>
                           );
@@ -2985,7 +2985,7 @@ export const AdminDashboard: React.FC = () => {
                           const currentVal = pDynamicAttrs[field.id] || '';
                           return (
                             <div key={field.id}>
-                              <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                              <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                                 {fieldLabel}
                                 {field.required ? ' *' : ''}
                               </label>
@@ -2997,7 +2997,7 @@ export const AdminDashboard: React.FC = () => {
                                     setPDynamicAttrs((prev) => ({ ...prev, [field.id]: v }));
                                   }
                                 }}
-                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs sm:text-sm font-semibold"
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-semibold"
                               >
                                 <option value="">
                                   {isAr ? `اختر ${fieldLabel}...` : `Select ${fieldLabel}...`}
@@ -3017,7 +3017,7 @@ export const AdminDashboard: React.FC = () => {
 
                         return (
                           <div key={field.id}>
-                            <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                            <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                               {fieldLabel}
                               {field.required ? ' *' : ''}
                             </label>
@@ -3036,7 +3036,7 @@ export const AdminDashboard: React.FC = () => {
                                   ? field.placeholderAr || fieldLabel
                                   : field.placeholderEn || fieldLabel
                               }
-                              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs sm:text-sm"
+                              className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm"
                             />
                           </div>
                         );
@@ -3049,8 +3049,8 @@ export const AdminDashboard: React.FC = () => {
                     .map((sizesField) => {
                       const presets = sizesField.options || [];
                       return (
-                        <div key={sizesField.id} className="space-y-2 pt-1 border-t border-neutral-100">
-                          <span className="text-xs font-semibold text-neutral-600 block">
+                        <div key={sizesField.id} className="space-y-2 pt-1 border-t border-[var(--border-color)]">
+                          <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                             {isAr ? sizesField.labelAr : sizesField.labelEn}
                             {sizesField.required ? ' *' : ''}
                           </span>
@@ -3068,21 +3068,21 @@ export const AdminDashboard: React.FC = () => {
                                   }
                                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
                                     selected
-                                      ? 'bg-[#111114] text-white'
-                                      : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                                      ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                                      : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                                   }`}
                                 >
                                   {sz}
                                 </button>
                               );
                             })}
-                            <div className="inline-flex items-center gap-1.5 bg-[#F5F5F7] px-2.5 py-1 rounded-xl">
+                            <div className="inline-flex items-center gap-1.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] px-2.5 py-1 rounded-xl">
                               <input
                                 type="text"
                                 value={customOptionInput}
                                 onChange={(e) => setCustomOptionInput(e.target.value)}
                                 placeholder={isAr ? 'مقاس مخصص' : 'Custom size'}
-                                className="text-xs w-24 bg-transparent focus:outline-none"
+                                className="text-xs w-24 bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                               />
                               <button
                                 type="button"
@@ -3093,7 +3093,7 @@ export const AdminDashboard: React.FC = () => {
                                   );
                                   setCustomOptionInput('');
                                 }}
-                                className="text-xs font-extrabold text-[#121211] cursor-pointer"
+                                className="text-xs font-extrabold text-[var(--text-primary)] cursor-pointer"
                               >
                                 +
                               </button>
@@ -3107,8 +3107,8 @@ export const AdminDashboard: React.FC = () => {
                   {activeProductCategoryFields
                     .filter((f) => f.type === 'colors' || f.id === 'colors')
                     .map((colorsField) => (
-                      <div key={colorsField.id} className="space-y-2 pt-1 border-t border-neutral-100">
-                        <span className="text-xs font-semibold text-neutral-600 block">
+                      <div key={colorsField.id} className="space-y-2 pt-1 border-t border-[var(--border-color)]">
+                        <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                           {isAr ? colorsField.labelAr : colorsField.labelEn}
                           {colorsField.required ? ' *' : ''}
                         </span>
@@ -3116,36 +3116,36 @@ export const AdminDashboard: React.FC = () => {
                           {pColors.map((col, idx) => (
                             <span
                               key={`${col.name}-${idx}`}
-                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-secondary)] text-[var(--text-primary)] text-xs font-semibold"
                             >
                               <span
-                                className="w-3 h-3 rounded-full border border-black/10"
+                                className="w-3 h-3 rounded-full border border-black/10 dark:border-white/20"
                                 style={{ backgroundColor: col.hex }}
                               />
                               <span>{col.name}</span>
                               <button
                                 type="button"
                                 onClick={() => setPColors((prev) => prev.filter((_, i) => i !== idx))}
-                                className="text-neutral-400 hover:text-red-600 cursor-pointer"
+                                className="text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
                               >
                                 ×
                               </button>
                             </span>
                           ))}
 
-                          <div className="inline-flex items-center gap-2 bg-[#F5F5F7] px-2.5 py-1 rounded-xl">
+                          <div className="inline-flex items-center gap-2 bg-[var(--bg-secondary)] border border-[var(--border-color)] px-2.5 py-1 rounded-xl">
                             <input
                               type="color"
                               value={newColorHex}
                               onChange={(e) => setNewColorHex(e.target.value)}
-                              className="w-6 h-6 rounded cursor-pointer border-0"
+                              className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent"
                             />
                             <input
                               type="text"
                               value={newColorName}
                               onChange={(e) => setNewColorName(e.target.value)}
                               placeholder={isAr ? 'اسم اللون' : 'Color name'}
-                              className="text-xs w-24 bg-transparent focus:outline-none"
+                              className="text-xs w-24 bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                             />
                             <button
                               type="button"
@@ -3157,7 +3157,7 @@ export const AdminDashboard: React.FC = () => {
                                 ]);
                                 setNewColorName('');
                               }}
-                              className="text-xs font-extrabold text-[#121211] cursor-pointer"
+                              className="text-xs font-extrabold text-[var(--text-primary)] cursor-pointer"
                             >
                               {isAr ? '+ إضافة' : '+ Add'}
                             </button>
@@ -3171,12 +3171,12 @@ export const AdminDashboard: React.FC = () => {
               {/* Images */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-neutral-500">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
                     {isAr
                       ? `صور المنتج (${pImages.length}/8)`
                       : `Product Images (${pImages.length}/8)`}
                   </span>
-                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-semibold cursor-pointer hover:bg-neutral-800">
+                  <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
                     <span>
                       {uploadPct !== null
@@ -3198,7 +3198,7 @@ export const AdminDashboard: React.FC = () => {
                   {pImages.map((img, idx) => (
                     <div
                       key={`${img}-${idx}`}
-                      className="relative w-20 h-16 rounded-xl bg-white overflow-hidden border border-neutral-200"
+                      className="relative w-20 h-16 rounded-xl bg-[var(--bg-card)] overflow-hidden border border-[var(--border-color)]"
                     >
                       <SneakerImage src={img} alt="Preview" className="w-full h-full object-cover" />
                       <button
@@ -3221,7 +3221,7 @@ export const AdminDashboard: React.FC = () => {
                       e.target.value = '';
                     }}
                     defaultValue=""
-                    className="px-3 py-2 rounded-xl bg-white text-xs font-medium"
+                    className="px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-medium"
                   >
                     <option value="">
                       {isAr ? '+ اختر من مكتبة استوديو صفقة' : '+ Add from Safqah Studio Library'}
@@ -3239,7 +3239,7 @@ export const AdminDashboard: React.FC = () => {
                       value={imageUrlInput}
                       onChange={(e) => setImageUrlInput(e.target.value)}
                       placeholder={isAr ? 'أو الصق رابط الصورة...' : 'Or paste image URL...'}
-                      className="flex-1 px-3 py-2 rounded-xl bg-white text-xs"
+                      className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                     />
                     <button
                       type="button"
@@ -3249,7 +3249,7 @@ export const AdminDashboard: React.FC = () => {
                           setImageUrlInput('');
                         }
                       }}
-                      className="px-3 py-2 rounded-xl bg-white text-xs font-semibold cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                     >
                       <ImagePlus className="w-4 h-4" />
                     </button>
@@ -3264,14 +3264,14 @@ export const AdminDashboard: React.FC = () => {
                   value={pSeoTitle}
                   onChange={(e) => setPSeoTitle(e.target.value)}
                   placeholder={isAr ? 'عنوان SEO (اختياري)' : 'SEO Title (Optional)'}
-                  className="px-3.5 py-2 rounded-xl bg-white text-xs"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
                 <input
                   type="text"
                   value={pSeoDescription}
                   onChange={(e) => setPSeoDescription(e.target.value)}
                   placeholder={isAr ? 'وصف SEO (اختياري)' : 'SEO Description (Optional)'}
-                  className="px-3.5 py-2 rounded-xl bg-white text-xs md:col-span-2"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs md:col-span-2"
                 />
                 <input
                   type="number"
@@ -3279,18 +3279,18 @@ export const AdminDashboard: React.FC = () => {
                   value={pSortOrder}
                   onChange={(e) => setPSortOrder(e.target.value)}
                   placeholder={isAr ? 'ترتيب الظهور' : 'Sort Order'}
-                  className="px-3.5 py-2 rounded-xl bg-white text-xs tabular-nums"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
                 />
               </div>
 
               {/* Flags */}
-              <div className="flex flex-wrap gap-5 text-xs font-semibold text-[#111114]">
+              <div className="flex flex-wrap gap-5 text-xs font-semibold text-[var(--text-primary)]">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={pFeatured}
                     onChange={(e) => setPFeatured(e.target.checked)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <span>{isAr ? 'منتج مميز' : 'Featured'}</span>
                 </label>
@@ -3299,7 +3299,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={pBestSeller}
                     onChange={(e) => setPBestSeller(e.target.checked)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <span>{isAr ? 'الأكثر مبيعاً' : 'Best Seller'}</span>
                 </label>
@@ -3308,7 +3308,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={pActive}
                     onChange={(e) => setPActive(e.target.checked)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <span>{isAr ? 'مفعّل في المتجر' : 'Active on Storefront'}</span>
                 </label>
@@ -3317,7 +3317,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingProduct}
-                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
                 {savingProduct
                   ? isAr
@@ -3354,9 +3354,9 @@ export const AdminDashboard: React.FC = () => {
               .map((prod) => (
                 <div
                   key={prod.id}
-                  className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs flex gap-4 items-center"
+                  className="bg-[var(--bg-card)] rounded-3xl p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none flex gap-4 items-center"
                 >
-                  <div className="w-20 h-16 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                  <div className="w-20 h-16 rounded-2xl bg-[var(--bg-secondary)] overflow-hidden shrink-0">
                     <SneakerImage
                       src={prod.images[0] || ''}
                       alt={prod.name}
@@ -3365,41 +3365,41 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <h3 className="font-display font-bold text-sm text-[#111114] truncate">
+                      <h3 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                         {prod.name}
                       </h3>
                       {prod.isDemo && (
-                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
                           {isAr ? 'تجريبي' : 'Demo'}
                         </span>
                       )}
                       {prod.merchantId && prod.merchantId !== 'store' && (
-                        <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
                           {prod.merchantName || (isAr ? 'تاجر' : 'Merchant')}
                         </span>
                       )}
                       {prod.approvalStatus === 'pending' && (
-                        <span className="px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-orange-50 dark:bg-orange-500/15 text-orange-700 dark:text-orange-300 text-[10px] font-bold">
                           {isAr ? 'بانتظار الموافقة' : 'Pending'}
                         </span>
                       )}
                       {prod.approvalStatus === 'rejected' && (
-                        <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300 text-[10px] font-bold">
                           {isAr ? 'مرفوض' : 'Rejected'}
                         </span>
                       )}
                       {prod.hasPendingEdit && (
-                        <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300 text-[10px] font-bold">
                           {isAr ? 'تعديل معلق' : 'Pending Edit'}
                         </span>
                       )}
                       {prod.status === 'draft' && (
-                        <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px] font-semibold text-neutral-600">
+                        <span className="px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] text-[10px] font-semibold text-[var(--text-secondary)]">
                           {isAr ? 'مسودة' : 'Draft'}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-neutral-500 tabular-nums truncate mt-0.5">
+                    <p className="text-xs text-[var(--text-secondary)] tabular-nums truncate mt-0.5">
                       {getCategoryLabel(prod.categoryId || prod.category)} · {formatPrice(prod.price)} ·{' '}
                       {isAr ? 'المخزون:' : 'Stock:'} {prod.stock}
                     </p>
@@ -3407,7 +3407,7 @@ export const AdminDashboard: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => openEditProductForm(prod)}
-                        className="text-xs font-semibold text-[#121211] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-[var(--text-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         <span>{isAr ? 'تعديل' : 'Edit'}</span>
@@ -3415,7 +3415,7 @@ export const AdminDashboard: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setDeleteProductTarget(prod)}
-                        className="text-xs font-semibold text-neutral-400 hover:text-red-600 inline-flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-semibold text-[var(--text-muted)] hover:text-red-600 inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>{isAr ? 'حذف' : 'Delete'}</span>
@@ -3432,14 +3432,14 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'categories' && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display font-bold text-xl text-[#111114]">
+            <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
               {isAr ? 'إدارة الأقسام وزر «أقسام صفقة»' : 'Dynamic Categories & Button Settings'}
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setTab('category_design')}
-                className="px-4 py-2 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{isAr ? 'تصميم الأقسام والزر' : 'Category & Button Design'}</span>
@@ -3462,7 +3462,7 @@ export const AdminDashboard: React.FC = () => {
                     setSeedingTaxonomy(false);
                   }
                 }}
-                className="px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-[#111114] hover:bg-[#F5F5F7] cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-full border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-50"
               >
                 {seedingTaxonomy
                   ? t.auth.pleaseWait
@@ -3473,7 +3473,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={openNewCategoryForm}
-                className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isAr ? 'إضافة قسم جديد' : 'Add Category'}</span>
@@ -3482,26 +3482,26 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           {hasPermission('manageWebsiteSettings') && (
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-5">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h3 className="font-display font-bold text-base sm:text-lg text-[#121211] flex items-center gap-2">
-                    <Palette className="w-4 h-4 text-[#121211]" />
+                  <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] flex items-center gap-2">
+                    <Palette className="w-4 h-4 text-[var(--text-primary)]" />
                     <span>
                       {isAr
                         ? 'تخصيص زر الأقسام واسمه وشكله'
                         : 'Customize Categories Button Name & Style'}
                     </span>
                   </h3>
-                  <p className="text-xs text-neutral-500 mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     {isAr
                       ? 'غيّر اسم الزر ولونه وشكله كما يظهر للعملاء في المتجر.'
                       : 'Edit the button label, color, and style displayed in the storefront.'}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 bg-[#F5F5F7] px-4 py-2.5 rounded-2xl">
-                  <span className="text-[11px] font-semibold text-neutral-500">
+                <div className="flex items-center gap-3 bg-[var(--bg-secondary)] border border-[var(--border-color)] px-4 py-2.5 rounded-2xl">
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
                     {isAr ? 'معاينة:' : 'Preview:'}
                   </span>
                   <SafqaCategoriesButton
@@ -3518,7 +3518,7 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'اسم الزر (عربي)' : 'Button Name (AR)'}
                   </label>
                   <input
@@ -3528,12 +3528,12 @@ export const AdminDashboard: React.FC = () => {
                     value={categoriesBtnLabelAr}
                     onChange={(e) => setCategoriesBtnLabelAr(e.target.value)}
                     placeholder="أقسام صفقة"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'اسم الزر (إنجليزي)' : 'Button Name (EN)'}
                   </label>
                   <input
@@ -3542,15 +3542,15 @@ export const AdminDashboard: React.FC = () => {
                     value={categoriesBtnLabelEn}
                     onChange={(e) => setCategoriesBtnLabelEn(e.target.value)}
                     placeholder="Safqah Categories"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-semibold"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'نمط الزر' : 'Button Style'}
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5 bg-[#F5F5F7] p-1 rounded-xl">
+                  <div className="grid grid-cols-3 gap-1.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] p-1 rounded-xl">
                     {(
                       [
                         { id: 'accent', ar: 'ملوّن', en: 'Filled' },
@@ -3564,8 +3564,8 @@ export const AdminDashboard: React.FC = () => {
                         onClick={() => setCategoriesBtnStyle(opt.id)}
                         className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                           categoriesBtnStyle === opt.id
-                            ? 'bg-white text-[#121211] shadow-xs'
-                            : 'text-neutral-500 hover:text-[#121211]'
+                            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs dark:shadow-none'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {isAr ? opt.ar : opt.en}
@@ -3575,10 +3575,10 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'لون الزر' : 'Button Color'}
                   </label>
-                  <div className="flex items-center justify-between gap-2 bg-[#F5F5F7] px-3 py-2 rounded-xl">
+                  <div className="flex items-center justify-between gap-2 bg-[var(--bg-secondary)] border border-[var(--border-color)] px-3 py-2 rounded-xl">
                     <div className="flex items-center gap-1.5">
                       {['#FEB401', '#121211', '#2563EB', '#059669', '#D97706', '#7C3AED'].map(
                         (sw) => (
@@ -3590,7 +3590,7 @@ export const AdminDashboard: React.FC = () => {
                             style={{ backgroundColor: sw }}
                             className={`w-5 h-5 rounded-full cursor-pointer transition-transform ${
                               categoriesBtnColor.toLowerCase() === sw.toLowerCase()
-                                ? 'ring-2 ring-offset-2 ring-[#121211] scale-110'
+                                ? 'ring-2 ring-offset-2 ring-[var(--border-strong)] scale-110'
                                 : 'opacity-80 hover:opacity-100'
                             }`}
                           />
@@ -3616,7 +3616,7 @@ export const AdminDashboard: React.FC = () => {
                     setCategoriesBtnColor(DEFAULT_PRIMARY_COLOR);
                     setCategoriesBtnStyle('accent');
                   }}
-                  className="px-4 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-semibold text-neutral-700 cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
                 >
                   {isAr ? 'استعادة الافتراضي' : 'Reset Default'}
                 </button>
@@ -3684,7 +3684,7 @@ export const AdminDashboard: React.FC = () => {
                       setSavingCatBtn(false);
                     }
                   }}
-                  className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
                 >
                   {savingCatBtn
                     ? t.auth.pleaseWait
@@ -3699,10 +3699,10 @@ export const AdminDashboard: React.FC = () => {
           {showCatForm && (
             <form
               onSubmit={handleSaveCategory}
-              className="bg-[#F5F5F7] rounded-3xl p-6 space-y-5 border border-neutral-200"
+              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-5 border border-[var(--border-color)]"
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-lg text-[#111114]">
+                <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
                   {editingCatId
                     ? isAr
                       ? 'تعديل القسم'
@@ -3714,7 +3714,7 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowCatForm(false)}
-                  className="text-xs font-semibold text-neutral-500 cursor-pointer"
+                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
@@ -3727,7 +3727,7 @@ export const AdminDashboard: React.FC = () => {
                   value={cNameEn}
                   onChange={(e) => setCNameEn(e.target.value)}
                   placeholder={isAr ? 'اسم القسم (إنجليزي)' : 'Category Name (EN)'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
                 <input
                   type="text"
@@ -3736,7 +3736,7 @@ export const AdminDashboard: React.FC = () => {
                   value={cNameAr}
                   onChange={(e) => setCNameAr(e.target.value)}
                   placeholder={isAr ? 'اسم القسم (عربي)' : 'Category Name (AR)'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
                 <select
                   value={cProdType}
@@ -3747,7 +3747,7 @@ export const AdminDashboard: React.FC = () => {
                       setCFieldSchema(getDefaultFieldsForProductType(nextType));
                     }
                   }}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm font-semibold"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm font-semibold"
                 >
                   {(Object.keys(BASE_PRODUCT_TYPE_LABELS) as ProductType[]).map((bt) => {
                     const builtInDef = productTypesList.find((pt) => pt.id === bt);
@@ -3760,14 +3760,14 @@ export const AdminDashboard: React.FC = () => {
                     );
                   })}
                 </select>
-                <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl">
+                <div className="flex items-center gap-2 bg-[var(--bg-input)] border border-[var(--border-color)] px-3 py-2 rounded-xl">
                   <input
                     type="color"
                     value={cAccent}
                     onChange={(e) => setCAccent(e.target.value)}
-                    className="w-7 h-7 rounded cursor-pointer border-0"
+                    className="w-7 h-7 rounded cursor-pointer border-0 bg-transparent"
                   />
-                  <span className="text-xs font-mono text-neutral-600">{cAccent}</span>
+                  <span className="text-xs font-mono text-[var(--text-secondary)]">{cAccent}</span>
                 </div>
               </div>
 
@@ -3777,7 +3777,7 @@ export const AdminDashboard: React.FC = () => {
                   value={cDescEn}
                   onChange={(e) => setCDescEn(e.target.value)}
                   placeholder={isAr ? 'وصف مختصر (إنجليزي)' : 'Short Description (EN)'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
                 <input
                   type="text"
@@ -3785,7 +3785,7 @@ export const AdminDashboard: React.FC = () => {
                   value={cDescAr}
                   onChange={(e) => setCDescAr(e.target.value)}
                   placeholder={isAr ? 'وصف مختصر (عربي)' : 'Short Description (AR)'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
               </div>
 
@@ -3799,7 +3799,7 @@ export const AdminDashboard: React.FC = () => {
                       ? 'الأقسام الفرعية (مفصولة بفاصلة)'
                       : 'Subcategories (comma-separated)'
                   }
-                  className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
                 <input
                   type="number"
@@ -3807,20 +3807,20 @@ export const AdminDashboard: React.FC = () => {
                   value={cSortOrder}
                   onChange={(e) => setCSortOrder(e.target.value)}
                   placeholder={isAr ? 'ترتيب العرض' : 'Sort Order'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm tabular-nums"
                 />
               </div>
 
               {/* Per-Category Dynamic Fields Builder */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-neutral-200/80 space-y-4">
+              <div className="bg-[var(--bg-card)] rounded-2xl p-4 sm:p-5 border border-[var(--border-color)] space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="font-display font-bold text-sm text-[#111114]">
+                    <h4 className="font-display font-bold text-sm text-[var(--text-primary)]">
                       {isAr
                         ? 'حقول منتجات هذا القسم (إضافة / حذف / تخصيص)'
                         : 'Category Product Fields (Add / Remove / Customize)'}
                     </h4>
-                    <p className="text-[11px] text-neutral-500">
+                    <p className="text-[11px] text-[var(--text-secondary)]">
                       {isAr
                         ? 'هذه الحقول فقط هي التي ستظهر عند إضافة منتج أو عرضه داخل هذا القسم (بالإضافة للاسم والسعر والخصم والصور والوصف والكمية).'
                         : 'Only these fields will appear when creating or viewing products in this category (plus Name, Price, Discount, Images, Description, Stock).'}
@@ -3829,7 +3829,7 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setCFieldSchema(getDefaultFieldsForProductType(cProdType))}
-                    className="px-3 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[11px] font-semibold text-[#111114] cursor-pointer"
+                    className="px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[11px] font-semibold text-[var(--text-primary)] cursor-pointer"
                   >
                     {isAr ? 'تطبيق الحقول الافتراضية للنوع' : 'Load Type Preset'}
                   </button>
@@ -3837,7 +3837,7 @@ export const AdminDashboard: React.FC = () => {
 
                 {/* Active Fields List */}
                 {cFieldSchema.length === 0 ? (
-                  <p className="text-xs text-neutral-500 bg-[#F5F5F7] rounded-xl p-3">
+                  <p className="text-xs text-[var(--text-secondary)] bg-[var(--bg-secondary)] rounded-xl p-3">
                     {isAr
                       ? 'لا توجد حقول إضافية حالياً — ستظهر الحقول الأساسية فقط (الاسم، السعر، الخصم، الصور، الوصف، الكمية).'
                       : 'No extra fields configured — only common fields (Name, Price, Discount, Images, Description, Stock) will appear.'}
@@ -3847,18 +3847,18 @@ export const AdminDashboard: React.FC = () => {
                     {cFieldSchema.map((field, idx) => (
                       <div
                         key={field.id}
-                        className="p-3 rounded-xl bg-[#F5F5F7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                       >
                         <div className="flex-1 min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-xs text-[#111114]">
+                            <span className="font-bold text-xs text-[var(--text-primary)]">
                               {isAr ? field.labelAr : field.labelEn}
                             </span>
-                            <span className="px-2 py-0.5 rounded-md bg-white text-[10px] font-semibold text-neutral-600">
+                            <span className="px-2 py-0.5 rounded-md bg-[var(--bg-card)] text-[10px] font-semibold text-[var(--text-secondary)] border border-[var(--border-color)]">
                               {field.type}
                             </span>
                             {field.required && (
-                              <span className="px-2 py-0.5 rounded-md bg-red-50 text-[10px] font-bold text-red-700">
+                              <span className="px-2 py-0.5 rounded-md bg-red-50 dark:bg-red-500/15 text-[10px] font-bold text-red-700 dark:text-red-300">
                                 {isAr ? 'إلزامي' : 'Required'}
                               </span>
                             )}
@@ -3881,13 +3881,13 @@ export const AdminDashboard: React.FC = () => {
                                   ? 'الخيارات مفصولة بفاصلة...'
                                   : 'Comma-separated options...'
                               }
-                              className="w-full px-2.5 py-1.5 rounded-lg bg-white text-[11px] text-neutral-700"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[var(--bg-input)] border border-[var(--border-color)] text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             />
                           )}
                         </div>
 
                         <div className="flex items-center gap-3 shrink-0">
-                          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-neutral-600 cursor-pointer">
+                          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(field.required)}
@@ -3898,7 +3898,7 @@ export const AdminDashboard: React.FC = () => {
                                   )
                                 )
                               }
-                              className="accent-[#121211]"
+                              className="accent-[var(--brand-primary)]"
                             />
                             <span>{isAr ? 'إلزامي' : 'Required'}</span>
                           </label>
@@ -3908,7 +3908,7 @@ export const AdminDashboard: React.FC = () => {
                               setCFieldSchema((prev) => prev.filter((_, i) => i !== idx))
                             }
                             aria-label={`Remove ${field.labelEn}`}
-                            className="p-1.5 rounded-lg hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
+                            className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -3920,7 +3920,7 @@ export const AdminDashboard: React.FC = () => {
 
                 {/* Quick Add Suggested Fields */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-neutral-500 block">
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
                     {isAr ? 'إضافة سريعة من الحقول الجاهزة:' : 'Quick-add standard field:'}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -3931,7 +3931,7 @@ export const AdminDashboard: React.FC = () => {
                         key={sug.id}
                         type="button"
                         onClick={() => setCFieldSchema((prev) => [...prev, { ...sug }])}
-                        className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] hover:bg-[#111114] hover:text-white text-[11px] font-semibold text-neutral-700 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--btn-ink-bg)] hover:text-[var(--btn-ink-text)] text-[11px] font-semibold text-[var(--text-secondary)] transition-colors cursor-pointer"
                       >
                         + {isAr ? sug.labelAr : sug.labelEn}
                       </button>
@@ -3940,8 +3940,8 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 {/* Add Custom Field */}
-                <div className="pt-2 border-t border-neutral-100 space-y-2">
-                  <span className="text-[11px] font-semibold text-neutral-600 block">
+                <div className="pt-2 border-t border-[var(--border-color)] space-y-2">
+                  <span className="text-[11px] font-semibold text-[var(--text-secondary)] block">
                     {isAr ? 'أو أضف حقلاً مخصصاً جديداً:' : 'Or create a custom field:'}
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
@@ -3951,19 +3951,19 @@ export const AdminDashboard: React.FC = () => {
                       value={newFieldLabelAr}
                       onChange={(e) => setNewFieldLabelAr(e.target.value)}
                       placeholder={isAr ? 'اسم الحقل بالعربي' : 'Field Label (AR)'}
-                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                      className="px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                     />
                     <input
                       type="text"
                       value={newFieldLabelEn}
                       onChange={(e) => setNewFieldLabelEn(e.target.value)}
                       placeholder={isAr ? 'الاسم بالإنجليزي (اختياري)' : 'Field Label (EN)'}
-                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                      className="px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                     />
                     <select
                       value={newFieldType}
                       onChange={(e) => setNewFieldType(e.target.value as CategoryFieldType)}
-                      className="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                      className="px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                     >
                       <option value="text">{isAr ? 'نص (Text)' : 'Text'}</option>
                       <option value="number">{isAr ? 'رقم (Number)' : 'Number'}</option>
@@ -3975,7 +3975,7 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleAddCustomCategoryField}
-                      className="px-3 py-2 rounded-xl bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold transition-colors cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold transition-colors cursor-pointer"
                     >
                       {isAr ? '+ إضافة الحقل' : '+ Add Field'}
                     </button>
@@ -3990,15 +3990,15 @@ export const AdminDashboard: React.FC = () => {
                           ? 'خيارات القائمة مفصولة بفاصلة (مثال: أحمر, أزرق أو 64GB, 128GB)'
                           : 'Comma-separated choices (e.g. Option A, Option B)'
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                      className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                     />
                   )}
-                  <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-neutral-600 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={newFieldRequired}
                       onChange={(e) => setNewFieldRequired(e.target.checked)}
-                      className="accent-[#121211]"
+                      className="accent-[var(--brand-primary)]"
                     />
                     <span>{isAr ? 'حقل إلزامي عند إضافة المنتج' : 'Required on product form'}</span>
                   </label>
@@ -4007,7 +4007,7 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Icon Picker Grid */}
               <div className="space-y-2">
-                <span className="text-xs font-semibold text-neutral-500 block">
+                <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                   {isAr ? 'اختر أيقونة القسم' : 'Select Category Icon'}
                 </span>
                 <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-2">
@@ -4021,8 +4021,8 @@ export const AdminDashboard: React.FC = () => {
                         onClick={() => setCIconName(opt.name)}
                         className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 text-[11px] font-semibold cursor-pointer ${
                           active
-                            ? 'bg-[#111114] text-white border-[#111114]'
-                            : 'bg-white text-neutral-700 border-neutral-200'
+                            ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-transparent'
+                            : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border-color)]'
                         }`}
                       >
                         <Icon className="w-4 h-4" />
@@ -4038,7 +4038,7 @@ export const AdminDashboard: React.FC = () => {
               {/* Custom Icon Upload & Banner Upload */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="flex items-center gap-2">
-                  <label className="px-3.5 py-2.5 rounded-xl bg-[#111114] text-white text-xs font-semibold cursor-pointer shrink-0">
+                  <label className="px-3.5 py-2.5 rounded-xl bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer shrink-0">
                     <Upload className="w-3.5 h-3.5 inline me-1.5" />
                     <span>{isAr ? 'أيقونة مخصصة' : 'Custom Icon'}</span>
                     <input
@@ -4058,12 +4058,12 @@ export const AdminDashboard: React.FC = () => {
                     value={cIconUrl}
                     onChange={(e) => setCIconUrl(e.target.value)}
                     placeholder={isAr ? 'رابط أيقونة مخصصة...' : 'Custom icon URL...'}
-                    className="flex-1 px-3 py-2.5 rounded-xl bg-white text-xs"
+                    className="flex-1 px-3 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                   />
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <label className="px-3.5 py-2.5 rounded-xl bg-[#111114] text-white text-xs font-semibold cursor-pointer shrink-0">
+                  <label className="px-3.5 py-2.5 rounded-xl bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer shrink-0">
                     <Upload className="w-3.5 h-3.5 inline me-1.5" />
                     <span>{isAr ? 'صورة القسم' : 'Category Image'}</span>
                     <input
@@ -4083,18 +4083,18 @@ export const AdminDashboard: React.FC = () => {
                     value={cBannerUrl}
                     onChange={(e) => setCBannerUrl(e.target.value)}
                     placeholder={isAr ? 'رابط صورة القسم...' : 'Category image URL...'}
-                    className="flex-1 px-3 py-2.5 rounded-xl bg-white text-xs"
+                    className="flex-1 px-3 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-5 text-xs font-semibold">
+              <div className="flex flex-wrap gap-5 text-xs font-semibold text-[var(--text-primary)]">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={cActive}
                     onChange={(e) => setCActive(e.target.checked)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <span>{isAr ? 'القسم مفعّل' : 'Active Category'}</span>
                 </label>
@@ -4103,7 +4103,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={cShowOnHome}
                     onChange={(e) => setCShowOnHome(e.target.checked)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <span>{isAr ? 'إظهار في الصفحة الرئيسية' : 'Show on Homepage'}</span>
                 </label>
@@ -4112,7 +4112,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingCat}
-                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer"
+                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
               >
                 {savingCat
                   ? t.auth.pleaseWait
@@ -4133,7 +4133,7 @@ export const AdminDashboard: React.FC = () => {
               return (
                 <div
                   key={cat.id}
-                  className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs flex items-center justify-between gap-3"
+                  className="bg-[var(--bg-card)] rounded-3xl p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
@@ -4146,16 +4146,16 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h3 className="font-display font-bold text-sm text-[#111114] truncate">
+                        <h3 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                           {isAr ? cat.nameAr : cat.nameEn}
                         </h3>
                         {!cat.active && (
-                          <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] text-[var(--text-secondary)] text-[10px] font-semibold">
                             {isAr ? 'مخفي' : 'Disabled'}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-neutral-500 truncate">
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
                         {isAr ? cat.nameEn : cat.nameAr} · {fieldsCount}{' '}
                         {isAr ? 'حقول' : 'fields'}
                       </p>
@@ -4166,7 +4166,7 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openEditCategoryForm(cat)}
-                      className="p-2 rounded-full hover:bg-neutral-100 text-neutral-700 cursor-pointer"
+                      className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer"
                       aria-label="Edit category"
                     >
                       <Edit3 className="w-4 h-4" />
@@ -4178,7 +4178,7 @@ export const AdminDashboard: React.FC = () => {
                         await refreshCatalog();
                         showToast(isAr ? 'تم حذف القسم.' : 'Category deleted.', 'info');
                       }}
-                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
+                      className="p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-600 cursor-pointer"
                       aria-label="Delete category"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -4197,10 +4197,10 @@ export const AdminDashboard: React.FC = () => {
           <div className="lg:col-span-6">
             <form
               onSubmit={handleSaveOffer}
-              className="bg-[#F5F5F7] rounded-3xl p-6 space-y-4 border border-neutral-200"
+              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-4 border border-[var(--border-color)]"
             >
               <div className="flex items-center justify-between">
-                <h2 className="font-display font-bold text-lg text-[#111114]">
+                <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
                   {editingOfferId
                     ? isAr
                       ? 'تعديل العرض الترويجي'
@@ -4213,21 +4213,23 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={resetOfferForm}
-                    className="text-xs font-semibold text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
+                    className="text-xs font-semibold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                   >
                     {isAr ? 'عرض جديد' : 'New Offer'}
                   </button>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 p-1 rounded-xl bg-white">
+              <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]">
                 {(['product', 'standalone'] as const).map((tp) => (
                   <button
                     key={tp}
                     type="button"
                     onClick={() => setOType(tp)}
                     className={`py-2 rounded-lg text-xs font-semibold cursor-pointer ${
-                      oType === tp ? 'bg-[#111114] text-white' : 'text-neutral-600'
+                      oType === tp
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                        : 'text-[var(--text-secondary)]'
                     }`}
                   >
                     {tp === 'product'
@@ -4248,7 +4250,7 @@ export const AdminDashboard: React.FC = () => {
                   value={oTitle}
                   onChange={(e) => setOTitle(e.target.value)}
                   placeholder={isAr ? 'عنوان العرض' : 'Offer Title'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
                 <input
                   type="text"
@@ -4256,7 +4258,7 @@ export const AdminDashboard: React.FC = () => {
                   value={oSubtitle}
                   onChange={(e) => setOSubtitle(e.target.value)}
                   placeholder={isAr ? 'الوصف الفرعي' : 'Subtitle / Description'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
               </div>
 
@@ -4266,7 +4268,7 @@ export const AdminDashboard: React.FC = () => {
                   value={oCode}
                   onChange={(e) => setOCode(e.target.value)}
                   placeholder={isAr ? 'كود الخصم' : 'Promo Code'}
-                  className="px-3.5 py-2.5 rounded-xl bg-white text-xs uppercase"
+                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs uppercase"
                 />
                 <input
                   type="number"
@@ -4275,7 +4277,7 @@ export const AdminDashboard: React.FC = () => {
                   value={oDiscount}
                   onChange={(e) => setODiscount(e.target.value)}
                   placeholder={isAr ? 'الخصم %' : 'Discount %'}
-                  className="px-3.5 py-2.5 rounded-xl bg-white text-xs tabular-nums"
+                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
                 />
                 <input
                   type="number"
@@ -4283,12 +4285,12 @@ export const AdminDashboard: React.FC = () => {
                   value={oSpecialPrice}
                   onChange={(e) => setOSpecialPrice(e.target.value)}
                   placeholder={isAr ? 'سعر العرض' : 'Offer Price'}
-                  className="px-3.5 py-2.5 rounded-xl bg-white text-xs tabular-nums"
+                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
                 />
                 <select
                   value={oCategory}
                   onChange={(e) => setOCategory(e.target.value)}
-                  className="px-3 py-2.5 rounded-xl bg-white text-xs font-semibold"
+                  className="px-3 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                 >
                   <option value="All">{t.categories.All}</option>
                   {categories.map((c) => (
@@ -4301,29 +4303,29 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'تاريخ البداية' : 'Start Date'}
                   </label>
                   <input
                     type="date"
                     value={oStartDate}
                     onChange={(e) => setOStartDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'تاريخ الانتهاء' : 'End Date'}
                   </label>
                   <input
                     type="date"
                     value={oEndDate}
                     onChange={(e) => setOEndDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'ترتيب العرض' : 'Sort Order'}
                   </label>
                   <input
@@ -4331,23 +4333,23 @@ export const AdminDashboard: React.FC = () => {
                     min={0}
                     value={oSortOrder}
                     onChange={(e) => setOSortOrder(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs tabular-nums"
                   />
                 </div>
               </div>
 
               {oType === 'product' && (
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-neutral-500 block">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                     {isAr ? 'المنتجات المرتبطة بالعرض' : 'Linked Products'}
                   </span>
-                  <div className="max-h-36 overflow-y-auto bg-white rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  <div className="max-h-36 overflow-y-auto bg-[var(--bg-card)] border border-[var(--border-color)] rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                     {products.map((p) => {
                       const checked = oProductIds.includes(p.id);
                       return (
                         <label
                           key={p.id}
-                          className="flex items-center gap-2 text-xs cursor-pointer truncate"
+                          className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer truncate"
                         >
                           <input
                             type="checkbox"
@@ -4357,7 +4359,7 @@ export const AdminDashboard: React.FC = () => {
                                 checked ? prev.filter((x) => x !== p.id) : [...prev, p.id]
                               )
                             }
-                            className="accent-[#121211]"
+                            className="accent-[var(--brand-primary)]"
                           />
                           <span className="truncate">{p.name}</span>
                         </label>
@@ -4369,7 +4371,7 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <label className="px-3.5 py-2 rounded-xl bg-[#111114] text-white text-xs font-semibold cursor-pointer shrink-0">
+                  <label className="px-3.5 py-2 rounded-xl bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer shrink-0">
                     <Upload className="w-3.5 h-3.5 inline me-1" />
                     <span>{isAr ? 'رفع بانر' : 'Upload Banner'}</span>
                     <input
@@ -4389,17 +4391,17 @@ export const AdminDashboard: React.FC = () => {
                     value={oBannerImage}
                     onChange={(e) => setOBannerImage(e.target.value)}
                     placeholder={isAr ? 'رابط صورة البانر...' : 'Banner image URL...'}
-                    className="flex-1 px-3 py-2 rounded-xl bg-white text-xs"
+                    className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                   />
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={oActive}
                   onChange={(e) => setOActive(e.target.checked)}
-                  className="accent-[#121211]"
+                  className="accent-[var(--brand-primary)]"
                 />
                 <span>{isAr ? 'تفعيل العرض الآن' : 'Offer Active'}</span>
               </label>
@@ -4407,7 +4409,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingOffer}
-                className="px-6 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer"
+                className="px-6 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
               >
                 {savingOffer
                   ? t.auth.pleaseWait
@@ -4426,9 +4428,9 @@ export const AdminDashboard: React.FC = () => {
             {offers.map((o: Offer) => (
               <div
                 key={o.id}
-                className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs flex items-center gap-4"
+                className="bg-[var(--bg-card)] rounded-3xl p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none flex items-center gap-4"
               >
-                <div className="w-20 h-16 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                <div className="w-20 h-16 rounded-2xl bg-[var(--bg-secondary)] overflow-hidden shrink-0">
                   <SneakerImage
                     src={o.bannerImage || ''}
                     alt={o.title}
@@ -4438,15 +4440,15 @@ export const AdminDashboard: React.FC = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="font-bold text-sm text-[#111114] truncate">{o.title}</p>
+                    <p className="font-bold text-sm text-[var(--text-primary)] truncate">{o.title}</p>
                     {!o.active && (
-                      <span className="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] text-[var(--text-secondary)] text-[10px]">
                         {isAr ? 'متوقف' : 'Paused'}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-neutral-500 truncate">{o.subtitle}</p>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] truncate">{o.subtitle}</p>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                     {o.code ? `${o.code} · ` : ''}
                     {o.discountPercent > 0 ? `${o.discountPercent}%` : ''}
                     {o.endDate ? ` · → ${o.endDate}` : ''}
@@ -4456,7 +4458,7 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => openEditOffer(o)}
-                    className="p-2 rounded-full hover:bg-neutral-100 text-neutral-700 cursor-pointer"
+                    className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer"
                     aria-label="Edit offer"
                   >
                     <Edit3 className="w-4 h-4" />
@@ -4468,7 +4470,7 @@ export const AdminDashboard: React.FC = () => {
                       await refreshCatalog();
                       showToast(isAr ? 'تم حذف العرض.' : 'Offer deleted.', 'info');
                     }}
-                    className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
+                    className="p-2 rounded-full hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-500 cursor-pointer"
                     aria-label="Delete offer"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -4535,7 +4537,7 @@ export const AdminDashboard: React.FC = () => {
                   className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors ${
                     orderFilter === st
                       ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] font-bold'
-                      : 'bg-[#F5F5F7] text-neutral-600 hover:bg-neutral-200'
+                      : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   <span>{st === 'All' ? t.categories.All : t.statuses[st]}</span>
@@ -4543,7 +4545,7 @@ export const AdminDashboard: React.FC = () => {
                     className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
                       orderFilter === st
                         ? 'bg-black/15 text-[#121211]'
-                        : 'bg-white text-neutral-700'
+                        : 'bg-[var(--bg-card)] text-[var(--text-primary)]'
                     }`}
                   >
                     {orderStatusCounts[st]}
@@ -4553,7 +4555,7 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
               <input
                 type="text"
                 value={orderSearchQuery}
@@ -4563,13 +4565,13 @@ export const AdminDashboard: React.FC = () => {
                     ? 'بحث برقم الطلب، العميل، الهاتف، أو المنتج...'
                     : 'Search order #, customer, phone, or item...'
                 }
-                className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                className="w-full h-10 ps-10 pe-4 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
               />
             </div>
           </div>
 
           {filteredOrders.length === 0 ? (
-            <div className="bg-[#F5F5F7] rounded-3xl p-10 text-center text-sm text-neutral-500">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-3xl p-10 text-center text-sm text-[var(--text-secondary)]">
               {isAr ? 'لا توجد طلبات مطابقة حتى الآن.' : 'No matching orders yet.'}
             </div>
           ) : (
@@ -4595,7 +4597,7 @@ export const AdminDashboard: React.FC = () => {
                         setSelectedOrderId(ord.id);
                       }
                     }}
-                    className="bg-white rounded-3xl p-4 sm:p-5 border border-neutral-100 hover:border-[var(--brand-primary)] shadow-xs hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer group"
+                    className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] hover:border-[var(--brand-primary)] shadow-xs dark:shadow-none hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer group"
                   >
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
                       {/* Item Thumbnail Stack */}
@@ -4603,7 +4605,7 @@ export const AdminDashboard: React.FC = () => {
                         {ord.items.slice(0, 2).map((item, idx) => (
                           <div
                             key={`${ord.id}-thumb-${idx}`}
-                            className={`w-14 h-14 rounded-2xl bg-[#F5F5F7] border-2 border-white overflow-hidden shadow-xs ${
+                            className={`w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] border-2 border-[var(--bg-card)] overflow-hidden shadow-xs dark:shadow-none ${
                               idx > 0 ? '-ms-5' : ''
                             }`}
                           >
@@ -4615,7 +4617,7 @@ export const AdminDashboard: React.FC = () => {
                           </div>
                         ))}
                         {ord.items.length > 2 && (
-                          <span className="-ms-3 w-7 h-7 rounded-full bg-[#111114] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
+                          <span className="-ms-3 w-7 h-7 rounded-full bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-[10px] font-bold flex items-center justify-center border-2 border-[var(--bg-card)]">
                             +{ord.items.length - 2}
                           </span>
                         )}
@@ -4623,28 +4625,28 @@ export const AdminDashboard: React.FC = () => {
 
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono font-bold text-sm text-[#111114]">
+                          <span className="font-mono font-bold text-sm text-[var(--text-primary)]">
                             {ord.orderNumber}
                           </span>
                           <StatusLabel status={ord.status} />
-                          <span className="px-2 py-0.5 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold text-neutral-700 tabular-nums">
+                          <span className="px-2 py-0.5 rounded-lg bg-[var(--bg-secondary)] text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
                             {totalUnits} {isAr ? 'قطعة' : totalUnits === 1 ? 'item' : 'items'}
                           </span>
                           {ordTime && (
-                            <span className="text-[11px] text-neutral-400">{ordTime}</span>
+                            <span className="text-[11px] text-[var(--text-muted)]">{ordTime}</span>
                           )}
                         </div>
 
-                        <p className="text-sm font-bold text-[#111114] truncate">
+                        <p className="text-sm font-bold text-[var(--text-primary)] truncate">
                           {ord.customerName}
                           {customerContact ? (
-                            <span className="font-normal text-neutral-500 text-xs ms-2" dir="ltr">
+                            <span className="font-normal text-[var(--text-secondary)] text-xs ms-2" dir="ltr">
                               {customerContact}
                             </span>
                           ) : null}
                         </p>
 
-                        <p className="text-xs text-neutral-600 line-clamp-1">
+                        <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
                           {ord.items
                             .map((i) => {
                               const vp = formatCartItemVariantParts(i, isAr);
@@ -4656,15 +4658,15 @@ export const AdminDashboard: React.FC = () => {
                             .join(' · ')}
                         </p>
 
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-400">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-muted)]">
                           <span className="inline-flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-[#121211]" />
+                            <MapPin className="w-3 h-3 text-[var(--text-primary)]" />
                             {ord.shippingAddress.city}, {ord.shippingAddress.country}
                           </span>
                           <span>·</span>
                           <span>{ord.paymentSummary}</span>
                           {ord.paymentReceiptUrl && (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold">
                               {isAr ? 'إيصال مرفق' : 'Receipt Attached'}
                             </span>
                           )}
@@ -4672,8 +4674,8 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-neutral-100">
-                      <span className="font-display font-extrabold text-lg text-[#121211] tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[var(--border-color)]">
+                      <span className="font-display font-extrabold text-lg text-[var(--text-primary)] tabular-nums">
                         {formatOrderMoney(ord, ord.total)}
                       </span>
 
@@ -4684,7 +4686,7 @@ export const AdminDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setSelectedOrderId(ord.id)}
-                          className="px-3.5 py-2 rounded-full bg-[var(--brand-ink)] group-hover:bg-[var(--brand-primary)] text-white group-hover:text-[var(--brand-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="px-3.5 py-2 rounded-full bg-[var(--btn-ink-bg)] group-hover:bg-[var(--brand-primary)] text-[var(--btn-ink-text)] group-hover:text-[var(--brand-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>{isAr ? 'عرض التفاصيل' : 'View'}</span>
@@ -4697,7 +4699,7 @@ export const AdminDashboard: React.FC = () => {
                             void handleAdminOrderStatusChange(ord, e.target.value as OrderStatus)
                           }
                           aria-label={isAr ? 'حالة الطلب' : 'Order status'}
-                          className="px-3.5 py-2 rounded-full bg-[#F5F5F7] text-xs font-semibold text-[#111114] cursor-pointer disabled:opacity-60"
+                          className="px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
                         >
                           <option value="AwaitingConfirmation">{t.statuses.AwaitingConfirmation}</option>
                           <option value="Pending">{t.statuses.Pending}</option>
@@ -4719,14 +4721,14 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 6: USERS & RBAC PERMISSIONS */}
       {tab === 'customers' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
-            <h2 className="font-display font-bold text-lg text-[#111114]">
+          <div className="lg:col-span-7 bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
+            <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
               {isAr
                 ? `المستخدمون وإدارة الصلاحيات (${adminUsers.length})`
                 : `Users & RBAC Permissions (${adminUsers.length})`}
             </h2>
 
-            <div className="divide-y divide-neutral-100">
+            <div className="divide-y divide-[var(--border-color)]">
               {adminUsers.map((u) => {
                 const isRootSuper =
                   u.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL ||
@@ -4736,8 +4738,8 @@ export const AdminDashboard: React.FC = () => {
                   <div key={u.uid} className="py-3.5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <div>
-                        <p className="font-semibold text-[#111114]">{u.displayName}</p>
-                        <p className="text-xs text-neutral-500">
+                        <p className="font-semibold text-[var(--text-primary)]">{u.displayName}</p>
+                        <p className="text-xs text-[var(--text-secondary)]">
                           {[
                             !isSyntheticPhoneEmail(u.email) ? u.email : '',
                             u.phone,
@@ -4754,8 +4756,8 @@ export const AdminDashboard: React.FC = () => {
                             u.role === 'super_admin' || isRootSuper
                               ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
                               : u.role === 'admin'
-                              ? 'bg-[var(--brand-ink)] text-white'
-                              : 'bg-[#F5F5F7] text-neutral-600'
+                              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                              : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
                           }`}
                         >
                           {isRootSuper || u.role === 'super_admin'
@@ -4783,7 +4785,7 @@ export const AdminDashboard: React.FC = () => {
                                 setEditUserPerms(u.permissions || []);
                               }
                             }}
-                            className="px-3 py-1 rounded-full border border-neutral-200 text-[11px] font-semibold text-[#121211] hover:border-[var(--brand-primary)] cursor-pointer"
+                            className="px-3 py-1 rounded-full border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--brand-primary)] cursor-pointer"
                           >
                             {editingUserUid === u.uid
                               ? isAr
@@ -4798,9 +4800,9 @@ export const AdminDashboard: React.FC = () => {
                     </div>
 
                     {editingUserUid === u.uid && (
-                      <div className="p-4 rounded-2xl bg-[#F5F5F7] space-y-3">
+                      <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-bold text-[#111114]">
+                          <span className="text-xs font-bold text-[var(--text-primary)]">
                             {isAr ? 'الدور:' : 'Role:'}
                           </span>
                           {(['customer', 'admin', 'super_admin'] as UserRole[]).map((roleOpt) => (
@@ -4815,8 +4817,8 @@ export const AdminDashboard: React.FC = () => {
                               }}
                               className={`px-3 py-1 rounded-xl text-xs font-semibold cursor-pointer ${
                                 editUserRole === roleOpt
-                                  ? 'bg-[#111114] text-white'
-                                  : 'bg-white text-neutral-600'
+                                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                                  : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-color)]'
                               }`}
                             >
                               {roleOpt === 'super_admin'
@@ -4841,7 +4843,7 @@ export const AdminDashboard: React.FC = () => {
                               return (
                                 <label
                                   key={perm}
-                                  className="flex items-center gap-2 bg-white px-3 py-2 rounded-xl text-xs font-medium cursor-pointer"
+                                  className="flex items-center gap-2 bg-[var(--bg-card)] border border-[var(--border-color)] px-3 py-2 rounded-xl text-xs font-medium text-[var(--text-primary)] cursor-pointer"
                                 >
                                   <input
                                     type="checkbox"
@@ -4853,7 +4855,7 @@ export const AdminDashboard: React.FC = () => {
                                           : [...prev, perm]
                                       )
                                     }
-                                    className="accent-[#121211]"
+                                    className="accent-[var(--brand-primary)]"
                                   />
                                   <span>
                                     {isAr
@@ -4896,7 +4898,7 @@ export const AdminDashboard: React.FC = () => {
                               setSavingUserRole(false);
                             }
                           }}
-                          className="px-5 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-5 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           <span>
@@ -4915,28 +4917,28 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4 h-fit">
-            <h2 className="font-display font-bold text-lg text-[#111114]">
+          <div className="lg:col-span-5 bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4 h-fit">
+            <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
               {isAr
                 ? `تذاكر الدعم الفني (${tickets.length})`
                 : `Support Tickets (${tickets.length})`}
             </h2>
             {tickets.length === 0 ? (
-              <p className="text-sm text-neutral-500">
+              <p className="text-sm text-[var(--text-secondary)]">
                 {isAr ? 'لا توجد استفسارات دعم مفتوحة حالياً.' : 'No open support inquiries.'}
               </p>
             ) : (
               <div className="space-y-3">
                 {tickets.map((ticket) => (
-                  <div key={ticket.id} className="p-4 rounded-2xl bg-[#F5F5F7] space-y-1">
-                    <div className="flex justify-between text-xs font-semibold">
+                  <div key={ticket.id} className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1">
+                    <div className="flex justify-between text-xs font-semibold text-[var(--text-primary)]">
                       <span>{ticket.subject}</span>
                       <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
                         {isAr ? (ticket.status === 'Open' ? 'مفتوحة' : 'تم الحل') : ticket.status}
                       </span>
                     </div>
-                    <p className="text-xs text-neutral-600">{ticket.message}</p>
-                    <p className="text-[11px] text-neutral-400">{ticket.email}</p>
+                    <p className="text-xs text-[var(--text-secondary)]">{ticket.message}</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">{ticket.email}</p>
                   </div>
                 ))}
               </div>
@@ -4949,13 +4951,13 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'countries' && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display font-bold text-xl text-[#111114]">
+            <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
               {isAr ? 'الدول ومناطق التوصيل والعملات' : 'Countries, Currencies & Delivery Zones'}
             </h2>
             <button
               type="button"
               onClick={openNewCountryForm}
-              className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{isAr ? 'إضافة دولة جديدة' : 'Add Country'}</span>
@@ -4965,10 +4967,10 @@ export const AdminDashboard: React.FC = () => {
           {showCountryForm && (
             <form
               onSubmit={handleSaveCountry}
-              className="bg-[#F5F5F7] rounded-3xl p-6 space-y-4 border border-neutral-200"
+              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-4 border border-[var(--border-color)]"
             >
               <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-lg text-[#111114]">
+                <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
                   {editingCountryId
                     ? isAr
                       ? 'تعديل إعدادات الدولة'
@@ -4980,7 +4982,7 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowCountryForm(false)}
-                  className="text-xs font-semibold text-neutral-500 cursor-pointer"
+                  className="text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
                 >
                   {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
@@ -4993,7 +4995,7 @@ export const AdminDashboard: React.FC = () => {
                   value={ctCode}
                   onChange={(e) => setCtCode(e.target.value)}
                   placeholder="ISO (EG, SA)"
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm uppercase font-mono"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm uppercase font-mono"
                 />
                 <input
                   type="text"
@@ -5001,7 +5003,7 @@ export const AdminDashboard: React.FC = () => {
                   value={ctFlag}
                   onChange={(e) => setCtFlag(e.target.value)}
                   placeholder="Flag (🇪🇬)"
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
                 <input
                   type="text"
@@ -5009,7 +5011,7 @@ export const AdminDashboard: React.FC = () => {
                   value={ctNameEn}
                   onChange={(e) => setCtNameEn(e.target.value)}
                   placeholder={isAr ? 'الاسم بالإنجليزية' : 'Name (EN)'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
                 <input
                   type="text"
@@ -5018,13 +5020,13 @@ export const AdminDashboard: React.FC = () => {
                   value={ctNameAr}
                   onChange={(e) => setCtNameAr(e.target.value)}
                   placeholder={isAr ? 'الاسم بالعربية' : 'Name (AR)'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'كود الهاتف' : 'Dial Code'}
                   </label>
                   <input
@@ -5033,11 +5035,11 @@ export const AdminDashboard: React.FC = () => {
                     value={ctDialCode}
                     onChange={(e) => setCtDialCode(e.target.value)}
                     placeholder="+20"
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs font-mono"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'كود العملة' : 'Currency Code'}
                   </label>
                   <input
@@ -5046,11 +5048,11 @@ export const AdminDashboard: React.FC = () => {
                     value={ctCurrCode}
                     onChange={(e) => setCtCurrCode(e.target.value)}
                     placeholder="EGP"
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs uppercase"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs uppercase"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'رمز العملة' : 'Currency Symbol'}
                   </label>
                   <input
@@ -5059,11 +5061,11 @@ export const AdminDashboard: React.FC = () => {
                     value={ctCurrSymbol}
                     onChange={(e) => setCtCurrSymbol(e.target.value)}
                     placeholder="EGP / $"
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'سعر الشحن' : 'Shipping Fee'}
                   </label>
                   <input
@@ -5071,11 +5073,11 @@ export const AdminDashboard: React.FC = () => {
                     min={0}
                     value={ctShippingFee}
                     onChange={(e) => setCtShippingFee(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'حد الشحن المجاني' : 'Free Shipping ≥'}
                   </label>
                   <input
@@ -5083,11 +5085,11 @@ export const AdminDashboard: React.FC = () => {
                     min={0}
                     value={ctFreeThreshold}
                     onChange={(e) => setCtFreeThreshold(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'الحد الأدنى للطلب' : 'Min Order'}
                   </label>
                   <input
@@ -5095,7 +5097,7 @@ export const AdminDashboard: React.FC = () => {
                     min={0}
                     value={ctMinOrder}
                     onChange={(e) => setCtMinOrder(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white text-xs tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs tabular-nums"
                   />
                 </div>
               </div>
@@ -5107,7 +5109,7 @@ export const AdminDashboard: React.FC = () => {
                   value={ctLat}
                   onChange={(e) => setCtLat(e.target.value)}
                   placeholder="Center Lat"
-                  className="px-3.5 py-2.5 rounded-xl bg-white text-xs font-mono"
+                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono"
                 />
                 <input
                   type="number"
@@ -5115,7 +5117,7 @@ export const AdminDashboard: React.FC = () => {
                   value={ctLng}
                   onChange={(e) => setCtLng(e.target.value)}
                   placeholder="Center Lng"
-                  className="px-3.5 py-2.5 rounded-xl bg-white text-xs font-mono"
+                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono"
                 />
                 <input
                   type="number"
@@ -5123,7 +5125,7 @@ export const AdminDashboard: React.FC = () => {
                   value={ctRadiusKm}
                   onChange={(e) => setCtRadiusKm(e.target.value)}
                   placeholder={isAr ? 'نطاق التغطية (كم)' : 'Delivery Radius (km)'}
-                  className="px-3.5 py-2.5 rounded-xl bg-white text-xs tabular-nums"
+                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
                 />
                 <input
                   type="number"
@@ -5131,7 +5133,7 @@ export const AdminDashboard: React.FC = () => {
                   value={ctSortOrder}
                   onChange={(e) => setCtSortOrder(e.target.value)}
                   placeholder={isAr ? 'الترتيب' : 'Sort Order'}
-                  className="px-3.5 py-2.5 rounded-xl bg-white text-xs tabular-nums"
+                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
                 />
               </div>
 
@@ -5144,16 +5146,16 @@ export const AdminDashboard: React.FC = () => {
                     ? 'مناطق التوصيل / المدن المدعومة (مفصولة بفاصلة)'
                     : 'Supported Cities / Delivery Zones (comma-separated)'
                 }
-                className="w-full px-4 py-2.5 rounded-xl bg-white text-sm"
+                className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
               />
 
-              <div className="flex flex-wrap gap-5 text-xs font-semibold">
+              <div className="flex flex-wrap gap-5 text-xs font-semibold text-[var(--text-primary)]">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={ctActive}
                     onChange={(e) => setCtActive(e.target.checked)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <span>{isAr ? 'دولة مفعّلة' : 'Active Country'}</span>
                 </label>
@@ -5162,7 +5164,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={ctAllowReg}
                     onChange={(e) => setCtAllowReg(e.target.checked)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <span>{isAr ? 'السماح بالتسجيل' : 'Allow Registration'}</span>
                 </label>
@@ -5171,7 +5173,7 @@ export const AdminDashboard: React.FC = () => {
                     type="checkbox"
                     checked={ctAllowOrders}
                     onChange={(e) => setCtAllowOrders(e.target.checked)}
-                    className="accent-[#121211]"
+                    className="accent-[var(--brand-primary)]"
                   />
                   <span>{isAr ? 'السماح باستقبال الطلبات' : 'Allow Orders'}</span>
                 </label>
@@ -5180,7 +5182,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingCountry}
-                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer"
+                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
               >
                 {savingCountry ? t.auth.pleaseWait : isAr ? 'حفظ الدولة' : 'Save Country'}
               </button>
@@ -5191,16 +5193,16 @@ export const AdminDashboard: React.FC = () => {
             {countries.map((c) => (
               <div
                 key={c.id}
-                className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs space-y-3"
+                className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <span className="text-2xl">{c.flag}</span>
                     <div>
-                      <h3 className="font-display font-bold text-sm text-[#111114]">
+                      <h3 className="font-display font-bold text-sm text-[var(--text-primary)]">
                         {isAr ? c.nameAr : c.nameEn} ({c.code})
                       </h3>
-                      <p className="text-[11px] text-neutral-500">
+                      <p className="text-[11px] text-[var(--text-secondary)]">
                         {c.dialCode} · {c.currencySymbol} ({c.currencyCode})
                       </p>
                     </div>
@@ -5209,7 +5211,7 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => openEditCountryForm(c)}
-                      className="p-2 rounded-full hover:bg-neutral-100 cursor-pointer"
+                      className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer"
                       aria-label="Edit country"
                     >
                       <Edit3 className="w-4 h-4" />
@@ -5228,7 +5230,7 @@ export const AdminDashboard: React.FC = () => {
                           );
                         }
                       }}
-                      className="p-2 rounded-full hover:bg-red-50 text-neutral-400 hover:text-red-600 cursor-pointer"
+                      className="p-2 rounded-full hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-500 cursor-pointer"
                       aria-label="Delete country"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -5236,20 +5238,20 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="text-xs text-neutral-600 bg-[#F5F5F7] rounded-2xl p-3 space-y-1">
+                <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-3 space-y-1">
                   <p>
                     {isAr ? 'الشحن:' : 'Shipping:'}{' '}
-                    <strong>
+                    <strong className="text-[var(--text-primary)]">
                       {c.currencySymbol} {c.shippingFee}
                     </strong>{' '}
                     · {isAr ? 'مجاني فوق' : 'Free ≥'}{' '}
-                    <strong>{c.freeShippingThreshold}</strong>
+                    <strong className="text-[var(--text-primary)]">{c.freeShippingThreshold}</strong>
                   </p>
                   <p>
                     {isAr ? 'الحد الأدنى:' : 'Min order:'}{' '}
-                    <strong>{c.minOrderAmount}</strong> ·{' '}
+                    <strong className="text-[var(--text-primary)]">{c.minOrderAmount}</strong> ·{' '}
                     {isAr ? 'نطاق التغطية:' : 'Radius:'}{' '}
-                    <strong>{c.deliveryRadiusKm} km</strong>
+                    <strong className="text-[var(--text-primary)]">{c.deliveryRadiusKm} km</strong>
                   </p>
                 </div>
 
@@ -5257,8 +5259,8 @@ export const AdminDashboard: React.FC = () => {
                   <span
                     className={`px-2 py-0.5 rounded-md ${
                       c.active
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-neutral-100 text-neutral-500'
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-[var(--bg-secondary)] text-[var(--text-muted)]'
                     }`}
                   >
                     {c.active ? (isAr ? 'مفعلة' : 'Active') : isAr ? 'معطلة' : 'Inactive'}
@@ -5266,8 +5268,8 @@ export const AdminDashboard: React.FC = () => {
                   <span
                     className={`px-2 py-0.5 rounded-md ${
                       c.allowOrders
-                        ? 'bg-blue-50 text-blue-700'
-                        : 'bg-amber-50 text-amber-700'
+                        ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                        : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
                     }`}
                   >
                     {c.allowOrders
@@ -5289,9 +5291,9 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'website' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Brand Name, Colors, Logo, Favicon & SEO Titles */}
-          <div className="lg:col-span-6 bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-5">
-            <h2 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
-              <Palette className="w-5 h-5 text-[#121211]" />
+          <div className="lg:col-span-6 bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5">
+            <h2 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
+              <Palette className="w-5 h-5 text-[var(--text-primary)]" />
               <span>
                 {isAr
                   ? 'الهوية والألوان، الشعار والأيقونة'
@@ -5299,7 +5301,7 @@ export const AdminDashboard: React.FC = () => {
               </span>
             </h2>
 
-            {/* 3-Surface BrandLogo Contrast Preview */}
+            {/* 3-Surface BrandLogo Contrast Preview (Intentional light/primary/dark surfaces) */}
             {(() => {
               const safePrimary = normalizeHexColor(primaryColor, DEFAULT_PRIMARY_COLOR);
               const onSafePrimary = getContrastTextColor(safePrimary);
@@ -5339,7 +5341,7 @@ export const AdminDashboard: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="rounded-2xl bg-[#121211] p-3 flex flex-col items-center justify-center gap-1.5 min-h-[76px]">
+                    <div className="rounded-2xl bg-[#121211] border border-white/10 p-3 flex flex-col items-center justify-center gap-1.5 min-h-[76px]">
                       {resolvedPreviewLogo ? (
                         <img
                           src={resolvedPreviewLogo}
@@ -5356,13 +5358,13 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   {/* Primary Brand Color Controls */}
-                  <div className="p-4 rounded-2xl bg-[#F4F4F6] space-y-3">
+                  <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span className="text-xs font-bold text-[#121211] block">
+                        <span className="text-xs font-bold text-[var(--text-primary)] block">
                           {isAr ? 'اللون الأساسي للموقع (يتطبق على كل الصفحات)' : 'Primary Brand Color (Global)'}
                         </span>
-                        <span className="text-[11px] text-neutral-500">
+                        <span className="text-[11px] text-[var(--text-secondary)]">
                           {isAr
                             ? 'يتم استخراج درجة النص والتباين تلقائياً للوضوح التام.'
                             : 'Text contrast and soft surfaces adapt automatically.'}
@@ -5371,7 +5373,7 @@ export const AdminDashboard: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setPrimaryColor(DEFAULT_PRIMARY_COLOR)}
-                        className="px-3 py-1 rounded-full bg-white hover:bg-neutral-200 text-[11px] font-semibold text-[#121211] cursor-pointer border border-neutral-200"
+                        className="px-3 py-1 rounded-full bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[11px] font-semibold text-[var(--text-primary)] cursor-pointer border border-[var(--border-color)]"
                       >
                         {isAr ? 'أصفر صفقة الافتراضي' : 'Reset (#FEB401)'}
                       </button>
@@ -5384,7 +5386,7 @@ export const AdminDashboard: React.FC = () => {
                           value={safePrimary}
                           onChange={(e) => setPrimaryColor(e.target.value.toUpperCase())}
                           aria-label={isAr ? 'اختيار اللون الأساسي' : 'Primary brand color picker'}
-                          className="w-9 h-9 rounded-xl cursor-pointer border border-neutral-200 bg-white p-0.5 shrink-0"
+                          className="w-9 h-9 rounded-xl cursor-pointer border border-[var(--border-color)] bg-[var(--bg-input)] p-0.5 shrink-0"
                         />
                         <input
                           type="text"
@@ -5393,7 +5395,7 @@ export const AdminDashboard: React.FC = () => {
                           value={primaryColor}
                           onChange={(e) => setPrimaryColor(e.target.value)}
                           placeholder="#FEB401"
-                          className="w-28 px-3 py-2 rounded-xl bg-white text-xs font-mono font-bold text-[#121211] border border-neutral-200"
+                          className="w-28 px-3 py-2 rounded-xl bg-[var(--bg-input)] text-xs font-mono font-bold text-[var(--text-primary)] border border-[var(--border-color)]"
                         />
                       </div>
 
@@ -5405,9 +5407,9 @@ export const AdminDashboard: React.FC = () => {
                             onClick={() => setPrimaryColor(preset)}
                             aria-label={`Preset ${preset}`}
                             style={{ backgroundColor: preset }}
-                            className={`w-6 h-6 rounded-full cursor-pointer border border-black/15 transition-transform ${
+                            className={`w-6 h-6 rounded-full cursor-pointer border border-black/15 dark:border-white/20 transition-transform ${
                               safePrimary.toLowerCase() === preset.toLowerCase()
-                                ? 'ring-2 ring-offset-2 ring-[#121211] scale-110'
+                                ? 'ring-2 ring-offset-2 dark:ring-offset-[var(--bg-secondary)] ring-[var(--text-primary)] scale-110'
                                 : 'opacity-85 hover:opacity-100'
                             }`}
                           />
@@ -5423,14 +5425,14 @@ export const AdminDashboard: React.FC = () => {
                         >
                           {isAr ? 'شارة مميزة' : 'Highlight Badge'}
                         </span>
-                        <span className="px-3 py-1 rounded-full bg-[#121211] text-white text-[11px] font-bold">
+                        <span className="px-3 py-1 rounded-full bg-[#121211] text-white border border-white/15 text-[11px] font-bold">
                           {isAr ? 'زر رئيسي' : 'Primary CTA'}
                         </span>
                       </div>
                       {resolvedPreviewFavicon && (
-                        <div className="inline-flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-neutral-200">
+                        <div className="inline-flex items-center gap-1.5 bg-[var(--bg-card)] px-2.5 py-1 rounded-xl border border-[var(--border-color)]">
                           <img src={resolvedPreviewFavicon} alt="Favicon" className="w-4 h-4 object-contain" />
-                          <span className="text-[10px] font-semibold text-neutral-600">Favicon</span>
+                          <span className="text-[10px] font-semibold text-[var(--text-secondary)]">Favicon</span>
                         </div>
                       )}
                     </div>
@@ -5442,14 +5444,14 @@ export const AdminDashboard: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-neutral-500">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
                     {isAr ? 'اسم المتجر (EN)' : 'Store Name (EN)'}
                   </label>
                   {brandNameEn && (
                     <button
                       type="button"
                       onClick={() => setBrandNameEn('')}
-                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
                       {isAr ? 'حذف' : 'Clear'}
                     </button>
@@ -5460,19 +5462,19 @@ export const AdminDashboard: React.FC = () => {
                   value={brandNameEn}
                   onChange={(e) => setBrandNameEn(e.target.value)}
                   placeholder={isAr ? 'اتركه فارغاً لإخفاء الاسم النصي' : 'Leave empty to hide text name'}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-semibold"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-neutral-500">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
                     {isAr ? 'اسم المتجر (AR)' : 'Store Name (AR)'}
                   </label>
                   {brandNameAr && (
                     <button
                       type="button"
                       onClick={() => setBrandNameAr('')}
-                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
                       {isAr ? 'حذف' : 'Clear'}
                     </button>
@@ -5484,19 +5486,19 @@ export const AdminDashboard: React.FC = () => {
                   value={brandNameAr}
                   onChange={(e) => setBrandNameAr(e.target.value)}
                   placeholder={isAr ? 'اتركه فارغاً لإخفاء الاسم النصي' : 'Leave empty to hide text name'}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-semibold"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-semibold"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-neutral-500">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
                     {isAr ? 'عنوان التبويب على المتصفح (EN)' : 'Browser Tab Title (EN)'}
                   </label>
                   {browserTitleEn && (
                     <button
                       type="button"
                       onClick={() => setBrowserTitleEn('')}
-                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
                       {isAr ? 'حذف' : 'Clear'}
                     </button>
@@ -5507,19 +5509,19 @@ export const AdminDashboard: React.FC = () => {
                   value={browserTitleEn}
                   onChange={(e) => setBrowserTitleEn(e.target.value)}
                   placeholder={isAr ? 'اتركه فارغاً لحذف كتابة المتصفح' : 'Leave empty to hide browser tab text'}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-neutral-500">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
                     {isAr ? 'عنوان التبويب على المتصفح (AR)' : 'Browser Tab Title (AR)'}
                   </label>
                   {browserTitleAr && (
                     <button
                       type="button"
                       onClick={() => setBrowserTitleAr('')}
-                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
                       {isAr ? 'حذف' : 'Clear'}
                     </button>
@@ -5531,19 +5533,19 @@ export const AdminDashboard: React.FC = () => {
                   value={browserTitleAr}
                   onChange={(e) => setBrowserTitleAr(e.target.value)}
                   placeholder={isAr ? 'اتركه فارغاً لحذف كتابة المتصفح' : 'Leave empty to hide browser tab text'}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-neutral-500">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
                     {isAr ? 'عنوان الصفحة الافتراضي (EN)' : 'Default Page Title (EN)'}
                   </label>
                   {defaultPageTitleEn && (
                     <button
                       type="button"
                       onClick={() => setDefaultPageTitleEn('')}
-                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
                       {isAr ? 'حذف' : 'Clear'}
                     </button>
@@ -5553,19 +5555,19 @@ export const AdminDashboard: React.FC = () => {
                   type="text"
                   value={defaultPageTitleEn}
                   onChange={(e) => setDefaultPageTitleEn(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-neutral-500">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
                     {isAr ? 'عنوان الصفحة الافتراضي (AR)' : 'Default Page Title (AR)'}
                   </label>
                   {defaultPageTitleAr && (
                     <button
                       type="button"
                       onClick={() => setDefaultPageTitleAr('')}
-                      className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                     >
                       {isAr ? 'حذف' : 'Clear'}
                     </button>
@@ -5576,22 +5578,22 @@ export const AdminDashboard: React.FC = () => {
                   dir="rtl"
                   value={defaultPageTitleAr}
                   onChange={(e) => setDefaultPageTitleAr(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                   {isAr ? 'اسم زر الأقسام (EN)' : 'Categories Button Name (EN)'}
                 </label>
                 <input
                   type="text"
                   value={categoriesBtnLabelEn}
                   onChange={(e) => setCategoriesBtnLabelEn(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                   {isAr ? 'اسم زر الأقسام (AR)' : 'Categories Button Name (AR)'}
                 </label>
                 <input
@@ -5599,7 +5601,7 @@ export const AdminDashboard: React.FC = () => {
                   dir="rtl"
                   value={categoriesBtnLabelAr}
                   onChange={(e) => setCategoriesBtnLabelAr(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                 />
               </div>
             </div>
@@ -5610,7 +5612,7 @@ export const AdminDashboard: React.FC = () => {
                 value={siteDescriptionEn}
                 onChange={(e) => setSiteDescriptionEn(e.target.value)}
                 placeholder={isAr ? 'وصف الموقع Meta (EN)' : 'Site Meta Description (EN)'}
-                className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
               />
               <textarea
                 rows={2}
@@ -5618,26 +5620,26 @@ export const AdminDashboard: React.FC = () => {
                 value={siteDescriptionAr}
                 onChange={(e) => setSiteDescriptionAr(e.target.value)}
                 placeholder={isAr ? 'وصف الموقع Meta (AR)' : 'Site Meta Description (AR)'}
-                className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
               />
             </div>
 
             {/* Logo Uploader */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-neutral-500">
+              <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
                 <span>{isAr ? 'شعار الموقع (Logo)' : 'Brand Logo'}</span>
                 {logoUrl && (
                   <button
                     type="button"
                     onClick={() => setLogoUrl('')}
-                    className="text-[#121211] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
+                    className="text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
                   >
                     {isAr ? 'استعادة الشعار الافتراضي' : 'Reset Default'}
                   </button>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
-                <label className="px-4 py-2 rounded-full bg-[var(--brand-ink)] text-white text-xs font-semibold cursor-pointer">
+                <label className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer">
                   <Upload className="w-3.5 h-3.5 inline me-1" />
                   <span>
                     {assetUploadPct?.startsWith('logo:')
@@ -5670,27 +5672,27 @@ export const AdminDashboard: React.FC = () => {
                   value={logoUrl}
                   onChange={(e) => setLogoUrl(e.target.value)}
                   placeholder={isAr ? 'رابط الشعار...' : 'Logo URL...'}
-                  className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                  className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
               </div>
             </div>
 
             {/* Favicon Uploader */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-neutral-500">
+              <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
                 <span>{isAr ? 'أيقونة التبويب (Favicon)' : 'Browser Tab Icon (Favicon)'}</span>
                 {faviconUrl && (
                   <button
                     type="button"
                     onClick={() => setFaviconUrl('')}
-                    className="text-red-600 cursor-pointer"
+                    className="text-red-600 dark:text-red-400 cursor-pointer"
                   >
                     {isAr ? 'إزالة' : 'Clear'}
                   </button>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
-                <label className="px-4 py-2 rounded-full bg-[var(--brand-ink)] text-white text-xs font-semibold cursor-pointer">
+                <label className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer">
                   <Upload className="w-3.5 h-3.5 inline me-1" />
                   <span>
                     {assetUploadPct?.startsWith('fav:')
@@ -5723,43 +5725,43 @@ export const AdminDashboard: React.FC = () => {
                   value={faviconUrl}
                   onChange={(e) => setFaviconUrl(e.target.value)}
                   placeholder={isAr ? 'رابط Favicon...' : 'Favicon URL...'}
-                  className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                  className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
               </div>
             </div>
 
             {/* Contact & Social */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-neutral-100">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-color)]">
               <input
                 type="text"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 placeholder={isAr ? 'بريد التواصل' : 'Contact Email'}
-                className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
               />
               <input
                 type="text"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder={isAr ? 'هاتف التواصل' : 'Contact Phone'}
-                className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
               />
               <input
                 type="text"
                 value={contactAddress}
                 onChange={(e) => setContactAddress(e.target.value)}
                 placeholder={isAr ? 'عنوان المتجر' : 'Store Address'}
-                className="sm:col-span-2 px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                className="sm:col-span-2 px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
               />
               <input
                 type="text"
                 value={socialInstagram}
                 onChange={(e) => setSocialInstagram(e.target.value)}
                 placeholder="Instagram URL"
-                className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
               />
               <div className="sm:col-span-2 space-y-1">
-                <label className="text-[11px] font-bold text-neutral-600 block">
+                <label className="text-[11px] font-bold text-[var(--text-secondary)] block">
                   {isAr
                     ? 'رقم أو رابط واتساب لاستقبال الطلبات'
                     : 'WhatsApp Number or Link for Orders'}
@@ -5773,7 +5775,7 @@ export const AdminDashboard: React.FC = () => {
                       ? '201001234567 أو https://wa.me/201001234567'
                       : '201001234567 or https://wa.me/201001234567'
                   }
-                  className="w-full px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                  className="w-full px-3.5 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
               </div>
             </div>
@@ -5833,7 +5835,7 @@ export const AdminDashboard: React.FC = () => {
                   setSavingBrandIdentity(false);
                 }
               }}
-              className="w-full py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
             >
               {savingBrandIdentity
                 ? isAr
@@ -5848,16 +5850,16 @@ export const AdminDashboard: React.FC = () => {
           {/* Right Column: Language Settings, Typography, Homepage Sections Order & Save */}
           <div className="lg:col-span-6 space-y-6">
             {/* Website Default Language & Switcher Control */}
-            <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
-                    <Globe className="w-5 h-5 text-[#121211]" />
+                  <h2 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
+                    <Globe className="w-5 h-5 text-[var(--text-primary)]" />
                     <span>
                       {isAr ? 'لغة الموقع وتفعيل التبديل' : 'Site Language & Switcher Control'}
                     </span>
                   </h2>
-                  <p className="text-xs text-neutral-500 mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     {isAr
                       ? 'تحكم في اللغة الافتراضية للمتجر وإمكانية تغيير اللغة للزوار.'
                       : 'Choose the default store language and whether visitors can switch languages.'}
@@ -5865,12 +5867,12 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#F5F5F7] flex items-center justify-between gap-4">
+              <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
-                  <span className="text-xs sm:text-sm font-bold text-[#111114] block">
+                  <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] block">
                     {isAr ? 'تفعيل زر تغيير لغة الموقع' : 'Enable Language Switching'}
                   </span>
-                  <span className="text-[11px] text-neutral-500 block">
+                  <span className="text-[11px] text-[var(--text-secondary)] block">
                     {allowLanguageSwitchInput
                       ? isAr
                         ? 'مفعّل: يظهر زر AR/EN للعملاء ويمكنهم التبديل بين اللغتين.'
@@ -5886,7 +5888,7 @@ export const AdminDashboard: React.FC = () => {
                   aria-checked={allowLanguageSwitchInput}
                   onClick={() => setAllowLanguageSwitchInput((v) => !v)}
                   className={`relative w-12 h-7 rounded-full transition-colors shrink-0 cursor-pointer ${
-                    allowLanguageSwitchInput ? 'bg-[var(--brand-primary)]' : 'bg-neutral-300'
+                    allowLanguageSwitchInput ? 'bg-[var(--brand-primary)]' : 'bg-neutral-300 dark:bg-white/20'
                   }`}
                 >
                   <span
@@ -5904,17 +5906,17 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-neutral-600 block">
+                <label className="text-xs font-semibold text-[var(--text-secondary)] block">
                   {isAr ? 'اللغة الافتراضية للموقع' : 'Default Website Language'}
                 </label>
-                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F5F5F7]">
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
                   <button
                     type="button"
                     onClick={() => setDefaultLanguageInput('ar')}
                     className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                       defaultLanguageInput === 'ar'
                         ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
-                        : 'text-neutral-600 hover:text-[#121211]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     العربية (AR · RTL)
@@ -5924,8 +5926,8 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setDefaultLanguageInput('en')}
                     className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                       defaultLanguageInput === 'en'
-                        ? 'bg-[var(--brand-ink)] text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-[#121211]'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     English (EN · LTR)
@@ -6002,7 +6004,7 @@ export const AdminDashboard: React.FC = () => {
                     setSavingLangSettings(false);
                   }
                 }}
-                className="w-full py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                className="w-full py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {savingLangSettings
                   ? isAr
@@ -6015,14 +6017,14 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             {/* Custom AR/EN Typography */}
-            <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
-              <h2 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
-                <Type className="w-5 h-5 text-[#121211]" />
+            <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
+              <h2 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
+                <Type className="w-5 h-5 text-[var(--text-primary)]" />
                 <span>{isAr ? 'الخطوط المخصصة (عربي / إنجليزي)' : 'Custom Fonts (AR & EN)'}</span>
               </h2>
 
-              <div className="p-4 rounded-2xl bg-[#F5F5F7] space-y-2.5">
-                <span className="text-xs font-bold text-[#111114] block">
+              <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5">
+                <span className="text-xs font-bold text-[var(--text-primary)] block">
                   {isAr ? 'الخط العربي (.woff2 / .ttf)' : 'Arabic Font (.woff2 / .ttf)'}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -6031,9 +6033,9 @@ export const AdminDashboard: React.FC = () => {
                     value={arabicFontName}
                     onChange={(e) => setArabicFontName(e.target.value)}
                     placeholder="Cairo"
-                    className="px-3 py-2 rounded-xl bg-white text-xs font-semibold"
+                    className="px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                   />
-                  <label className="px-3 py-2 rounded-xl bg-[#111114] text-white text-xs font-semibold text-center cursor-pointer">
+                  <label className="px-3 py-2 rounded-xl bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold text-center cursor-pointer">
                     <Upload className="w-3.5 h-3.5 inline me-1" />
                     <span>{isAr ? 'رفع خط عربي' : 'Upload AR Font'}</span>
                     <input
@@ -6054,7 +6056,7 @@ export const AdminDashboard: React.FC = () => {
                   value={arabicFontUrl}
                   onChange={(e) => setArabicFontUrl(e.target.value)}
                   placeholder={isAr ? 'رابط الخط العربي...' : 'Arabic font URL...'}
-                  className="w-full px-3 py-2 rounded-xl bg-white text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
                 <p
                   dir="rtl"
@@ -6063,14 +6065,14 @@ export const AdminDashboard: React.FC = () => {
                       ? `'SafqaPreviewArabic', '${arabicFontName || 'Cairo'}', sans-serif`
                       : `'${arabicFontName || 'Cairo'}', sans-serif`,
                   }}
-                  className="text-xs bg-white/80 rounded-xl px-3 py-2"
+                  className="text-xs bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-color)] rounded-xl px-3 py-2"
                 >
                   معاينة العربية: {brandNameAr || 'صفقة'} — متجر شامل بتصميم عصري
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-[#F5F5F7] space-y-2.5">
-                <span className="text-xs font-bold text-[#111114] block">
+              <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5">
+                <span className="text-xs font-bold text-[var(--text-primary)] block">
                   {isAr ? 'الخط الإنجليزي (.woff2 / .ttf)' : 'English Font (.woff2 / .ttf)'}
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -6079,9 +6081,9 @@ export const AdminDashboard: React.FC = () => {
                     value={englishFontName}
                     onChange={(e) => setEnglishFontName(e.target.value)}
                     placeholder="Outfit"
-                    className="px-3 py-2 rounded-xl bg-white text-xs font-semibold"
+                    className="px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                   />
-                  <label className="px-3 py-2 rounded-xl bg-[#111114] text-white text-xs font-semibold text-center cursor-pointer">
+                  <label className="px-3 py-2 rounded-xl bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold text-center cursor-pointer">
                     <Upload className="w-3.5 h-3.5 inline me-1" />
                     <span>{isAr ? 'رفع خط إنجليزي' : 'Upload EN Font'}</span>
                     <input
@@ -6102,7 +6104,7 @@ export const AdminDashboard: React.FC = () => {
                   value={englishFontUrl}
                   onChange={(e) => setEnglishFontUrl(e.target.value)}
                   placeholder={isAr ? 'رابط الخط الإنجليزي...' : 'English font URL...'}
-                  className="w-full px-3 py-2 rounded-xl bg-white text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                 />
                 <p
                   dir="ltr"
@@ -6111,7 +6113,7 @@ export const AdminDashboard: React.FC = () => {
                       ? `'SafqaPreviewEnglish', '${englishFontName || 'Outfit'}', sans-serif`
                       : `'${englishFontName || 'Outfit'}', sans-serif`,
                   }}
-                  className="text-xs bg-white/80 rounded-xl px-3 py-2"
+                  className="text-xs bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-color)] rounded-xl px-3 py-2"
                 >
                   English Preview: {brandNameEn || 'Safqah'} — Multi-Category Commerce
                 </p>
@@ -6119,16 +6121,16 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             {/* Product Display & Grid Columns Settings */}
-            <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-display font-bold text-lg text-[#121211] flex items-center gap-2">
-                    <Grid className="w-5 h-5 text-[#121211]" />
+                  <h2 className="font-display font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
+                    <Grid className="w-5 h-5 text-[var(--text-primary)]" />
                     <span>
                       {isAr ? 'طريقة عرض المنتجات والشبكة' : 'Product Display & Grid Columns'}
                     </span>
                   </h2>
-                  <p className="text-xs text-neutral-500 mt-0.5">
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                     {isAr
                       ? 'حدد العرض الافتراضي للعملاء وعدد المنتجات في صف المربعات على الموبايل والكمبيوتر.'
                       : 'Set default storefront layout and grid columns on mobile and desktop.'}
@@ -6137,17 +6139,17 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-neutral-600 block">
+                <label className="text-xs font-semibold text-[var(--text-secondary)] block">
                   {isAr ? 'العرض الافتراضي في المتجر' : 'Default Storefront View'}
                 </label>
-                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F5F5F7]">
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
                   <button
                     type="button"
                     onClick={() => setDefaultProductView('list')}
                     className={`py-2.5 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                       defaultProductView === 'list'
-                        ? 'bg-[var(--brand-ink)] text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-[#121211]'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <List className="w-4 h-4" />
@@ -6159,7 +6161,7 @@ export const AdminDashboard: React.FC = () => {
                     className={`py-2.5 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                       defaultProductView === 'grid'
                         ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
-                        : 'text-neutral-600 hover:text-[#121211]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <Grid className="w-4 h-4" />
@@ -6170,7 +6172,7 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-neutral-600 block">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block">
                     {isAr ? 'عدد المنتجات في الصف (موبايل)' : 'Grid Columns (Mobile)'}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -6181,8 +6183,8 @@ export const AdminDashboard: React.FC = () => {
                         onClick={() => setGridColsMobile(cols)}
                         className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                           gridColsMobile === cols
-                            ? 'bg-[#111114] text-white border-[#111114]'
-                            : 'bg-[#F5F5F7] text-neutral-700 border-transparent hover:border-neutral-300'
+                            ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--btn-ink-bg)]'
+                            : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                         }`}
                       >
                         {cols} {isAr ? 'في الصف' : 'cols'}
@@ -6192,7 +6194,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-neutral-600 block">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block">
                     {isAr ? 'عدد المنتجات في الصف (كمبيوتر)' : 'Grid Columns (Desktop)'}
                   </label>
                   <div className="grid grid-cols-4 gap-2">
@@ -6203,8 +6205,8 @@ export const AdminDashboard: React.FC = () => {
                         onClick={() => setGridColsDesktop(cols)}
                         className={`py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                           gridColsDesktop === cols
-                            ? 'bg-[#111114] text-white border-[#111114]'
-                            : 'bg-[#F5F5F7] text-neutral-700 border-transparent hover:border-neutral-300'
+                            ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--btn-ink-bg)]'
+                            : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                         }`}
                       >
                         {cols}
@@ -6251,7 +6253,7 @@ export const AdminDashboard: React.FC = () => {
                     setSavingDisplaySettings(false);
                   }
                 }}
-                className="w-full py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                className="w-full py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {savingDisplaySettings
                   ? isAr
@@ -6264,8 +6266,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             {/* Homepage Sections Visibility & Order */}
-            <div className="bg-white rounded-3xl p-6 border border-neutral-100 shadow-xs space-y-4">
-              <h2 className="font-display font-bold text-lg text-[#111114]">
+            <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
+              <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
                 {isAr
                   ? 'ترتيب وظهور أقسام الصفحة الرئيسية'
                   : 'Homepage Sections Order & Visibility'}
@@ -6274,9 +6276,9 @@ export const AdminDashboard: React.FC = () => {
                 {homeSections.map((sec, idx) => (
                   <div
                     key={sec.id}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[#F5F5F7]"
+                    className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]"
                   >
-                    <label className="flex items-center gap-2.5 text-xs font-semibold text-[#111114] cursor-pointer">
+                    <label className="flex items-center gap-2.5 text-xs font-semibold text-[var(--text-primary)] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={sec.enabled}
@@ -6287,7 +6289,7 @@ export const AdminDashboard: React.FC = () => {
                             )
                           )
                         }
-                        className="accent-[#121211]"
+                        className="accent-[var(--brand-primary)]"
                       />
                       <span>
                         {isAr ? SECTION_LABELS[sec.id].ar : SECTION_LABELS[sec.id].en}
@@ -6298,7 +6300,7 @@ export const AdminDashboard: React.FC = () => {
                         type="button"
                         disabled={idx === 0}
                         onClick={() => moveHomeSection(idx, -1)}
-                        className="p-1.5 rounded-lg bg-white text-neutral-700 disabled:opacity-30 cursor-pointer"
+                        className="p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] disabled:opacity-30 cursor-pointer"
                         aria-label="Move up"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
@@ -6307,7 +6309,7 @@ export const AdminDashboard: React.FC = () => {
                         type="button"
                         disabled={idx === homeSections.length - 1}
                         onClick={() => moveHomeSection(idx, 1)}
-                        className="p-1.5 rounded-lg bg-white text-neutral-700 disabled:opacity-30 cursor-pointer"
+                        className="p-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] disabled:opacity-30 cursor-pointer"
                         aria-label="Move down"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
@@ -6319,13 +6321,13 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'الدولة الافتراضية' : 'Default Country'}
                   </label>
                   <select
                     value={defaultCountryInput}
                     onChange={(e) => setDefaultCountryInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                   >
                     {countries.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -6335,7 +6337,7 @@ export const AdminDashboard: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'شحن افتراضي' : 'Default Shipping'}
                   </label>
                   <input
@@ -6343,11 +6345,11 @@ export const AdminDashboard: React.FC = () => {
                     min={0}
                     value={shippingFeeInput}
                     onChange={(e) => setShippingFeeInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'حد الشحن المجاني' : 'Free Shipping ≥'}
                   </label>
                   <input
@@ -6355,11 +6357,11 @@ export const AdminDashboard: React.FC = () => {
                     min={0}
                     value={freeThresholdInput}
                     onChange={(e) => setFreeThresholdInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-neutral-500 block mb-1">
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                     {isAr ? 'عمولة الموقع (%)' : 'Commission (%)'}
                   </label>
                   <input
@@ -6369,7 +6371,7 @@ export const AdminDashboard: React.FC = () => {
                     step="0.5"
                     value={commissionPercentInput}
                     onChange={(e) => setCommissionPercentInput(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-bold tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-bold tabular-nums"
                   />
                 </div>
               </div>
@@ -6447,7 +6449,7 @@ export const AdminDashboard: React.FC = () => {
                     setSavingWebsite(false);
                   }
                 }}
-                className="w-full py-3.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                className="w-full py-3.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 {savingWebsite
                   ? isAr
@@ -6468,7 +6470,7 @@ export const AdminDashboard: React.FC = () => {
       {/* RICH ORDER DETAILS MODAL */}
       {selectedOrder && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-50 bg-black/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
           onClick={() => setSelectedOrderId(null)}
         >
           <div
@@ -6476,22 +6478,22 @@ export const AdminDashboard: React.FC = () => {
             aria-modal="true"
             aria-labelledby="admin-order-modal-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-neutral-100"
+            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto bg-[var(--bg-card)] rounded-3xl shadow-2xl border border-[var(--border-color)]"
           >
             {/* Sticky Modal Header */}
-            <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-md px-5 sm:px-7 py-4 border-b border-neutral-100 flex items-center justify-between gap-3">
+            <div className="sticky top-0 z-10 bg-[var(--bg-card)]/95 backdrop-blur-md px-5 sm:px-7 py-4 border-b border-[var(--border-color)] flex items-center justify-between gap-3">
               <div className="space-y-0.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2
                     id="admin-order-modal-title"
-                    className="font-mono font-extrabold text-base sm:text-lg text-[#111114]"
+                    className="font-mono font-extrabold text-base sm:text-lg text-[var(--text-primary)]"
                   >
                     {selectedOrder.orderNumber}
                   </h2>
                   <StatusLabel status={selectedOrder.status} />
                 </div>
                 {formatOrderTimestamp(selectedOrder.createdAt) && (
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     {formatOrderTimestamp(selectedOrder.createdAt)}
                   </p>
                 )}
@@ -6501,7 +6503,7 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleCopyOrderSummary(selectedOrder)}
-                  className="px-3.5 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[#111114] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">{isAr ? 'نسخ الملخص' : 'Copy'}</span>
@@ -6510,7 +6512,7 @@ export const AdminDashboard: React.FC = () => {
                   type="button"
                   onClick={() => setSelectedOrderId(null)}
                   aria-label={isAr ? 'إغلاق' : 'Close'}
-                  className="w-9 h-9 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-[#111114] flex items-center justify-center cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -6519,16 +6521,16 @@ export const AdminDashboard: React.FC = () => {
 
             <div className="p-5 sm:p-7 space-y-6">
               {selectedOrder.status === 'AwaitingConfirmation' && (
-                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-2.5 text-amber-900">
-                    <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
+                    <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                     <div className="text-xs space-y-0.5">
                       <p className="font-bold">
                         {isAr
                           ? 'الطلب في انتظار تأكيد إيصال التحويل'
                           : 'Order awaiting payment receipt confirmation'}
                       </p>
-                      <p className="text-amber-700">
+                      <p className="text-amber-700 dark:text-amber-300">
                         {isAr
                           ? 'راجع صورة الإيصال أدناه ثم اضغط لاعتماد الطلب وتأكيد الدفع.'
                           : 'Review the transfer receipt below then click to confirm this order.'}
@@ -6548,8 +6550,8 @@ export const AdminDashboard: React.FC = () => {
               )}
 
               {/* 1. Quick Status Controls */}
-              <div className="bg-[#F5F5F7] rounded-2xl p-4 space-y-2.5">
-                <span className="text-xs font-bold text-neutral-600 block">
+              <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-4 space-y-2.5">
+                <span className="text-xs font-bold text-[var(--text-secondary)] block">
                   {isAr ? 'تحديث حالة الطلب سريعاً' : 'Quick Order Status Update'}
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -6574,8 +6576,8 @@ export const AdminDashboard: React.FC = () => {
                           active
                             ? st === 'Cancelled'
                               ? 'bg-red-600 text-white shadow-xs'
-                              : 'bg-[var(--brand-ink)] text-white shadow-xs'
-                            : 'bg-white text-neutral-700 hover:bg-neutral-200'
+                              : 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-xs'
+                            : 'bg-[var(--bg-card)] text-[var(--text-secondary)] border border-[var(--border-color)] hover:bg-[var(--bg-hover)]'
                         }`}
                       >
                         {t.statuses[st]}
@@ -6587,19 +6589,19 @@ export const AdminDashboard: React.FC = () => {
 
               {/* 2. Customer Info & Direct Contact */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-2xl border border-neutral-100 p-4 space-y-3 bg-white">
-                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
-                    <User className="w-4 h-4 text-[#121211]" />
+                <div className="rounded-2xl border border-[var(--border-color)] p-4 space-y-3 bg-[var(--bg-elevated)]">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+                    <User className="w-4 h-4 text-[var(--text-primary)]" />
                     <span>{isAr ? 'بيانات العميل' : 'Customer Details'}</span>
                   </div>
 
                   <div className="space-y-1.5">
-                    <p className="font-display font-bold text-base text-[#111114]">
+                    <p className="font-display font-bold text-base text-[var(--text-primary)]">
                       {selectedOrder.customerName}
                     </p>
                     {(selectedOrder.customerPhone || selectedOrder.shippingAddress.phone) && (
-                      <p className="text-sm text-neutral-700 flex items-center gap-2">
-                        <Phone className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                      <p className="text-sm text-[var(--text-secondary)] flex items-center gap-2">
+                        <Phone className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                         <span dir="ltr" className="font-mono">
                           {selectedOrder.customerPhone || selectedOrder.shippingAddress.phone}
                         </span>
@@ -6607,8 +6609,8 @@ export const AdminDashboard: React.FC = () => {
                     )}
                     {selectedOrder.customerEmail &&
                       !isSyntheticPhoneEmail(selectedOrder.customerEmail) && (
-                        <p className="text-xs text-neutral-500 flex items-center gap-2 truncate">
-                          <Mail className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                        <p className="text-xs text-[var(--text-secondary)] flex items-center gap-2 truncate">
+                          <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                           <span dir="ltr" className="truncate">
                             {selectedOrder.customerEmail}
                           </span>
@@ -6632,7 +6634,7 @@ export const AdminDashboard: React.FC = () => {
                         {rawPhone && (
                           <a
                             href={`tel:${rawPhone}`}
-                            className="px-3.5 py-2 rounded-xl bg-[#F5F5F7] hover:bg-neutral-200 text-[#111114] text-xs font-semibold inline-flex items-center gap-1.5"
+                            className="px-3.5 py-2 rounded-xl bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-semibold inline-flex items-center gap-1.5"
                           >
                             <Phone className="w-3.5 h-3.5" />
                             <span>{isAr ? 'اتصال' : 'Call'}</span>
@@ -6655,17 +6657,17 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 {/* 3. Delivery Address & GPS Pin */}
-                <div className="rounded-2xl border border-neutral-100 p-4 space-y-3 bg-white">
-                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
-                    <MapPin className="w-4 h-4 text-[#121211]" />
+                <div className="rounded-2xl border border-[var(--border-color)] p-4 space-y-3 bg-[var(--bg-elevated)]">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+                    <MapPin className="w-4 h-4 text-[var(--text-primary)]" />
                     <span>{isAr ? 'عنوان التوصيل' : 'Delivery Address'}</span>
                   </div>
 
-                  <div className="text-sm text-[#111114] space-y-1">
+                  <div className="text-sm text-[var(--text-primary)] space-y-1">
                     <p className="font-semibold">
                       {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.country}
                     </p>
-                    <p className="text-xs text-neutral-600 leading-relaxed">
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                       {selectedOrder.shippingAddress.street}
                       {selectedOrder.shippingAddress.building
                         ? ` · ${isAr ? 'مبنى' : 'Bldg'} ${selectedOrder.shippingAddress.building}`
@@ -6675,7 +6677,7 @@ export const AdminDashboard: React.FC = () => {
                         : ''}
                     </p>
                     {selectedOrder.shippingAddress.landmark && (
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-[var(--text-secondary)]">
                         <span className="font-semibold">
                           {isAr ? 'علامة مميزة:' : 'Landmark:'}
                         </span>{' '}
@@ -6683,7 +6685,7 @@ export const AdminDashboard: React.FC = () => {
                       </p>
                     )}
                     {selectedOrder.shippingAddress.postalCode && (
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-[var(--text-secondary)]">
                         <span className="font-semibold">
                           {isAr ? 'الرمز البريدي:' : 'Postal Code:'}
                         </span>{' '}
@@ -6698,7 +6700,7 @@ export const AdminDashboard: React.FC = () => {
                         href={`https://www.google.com/maps?q=${selectedOrder.shippingAddress.lat},${selectedOrder.shippingAddress.lng}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-primary-soft)] hover:bg-[var(--brand-primary)]/30 text-[#121211] text-xs font-semibold"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-primary-soft)] hover:bg-[var(--brand-primary)]/30 text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-semibold"
                       >
                         <MapPin className="w-3.5 h-3.5" />
                         <span>{isAr ? 'فتح الموقع على الخريطة' : 'Open Pin on Google Maps'}</span>
@@ -6711,8 +6713,8 @@ export const AdminDashboard: React.FC = () => {
               {/* 4. Ordered Items Breakdown (What the Customer Wants!) */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-neutral-500 uppercase tracking-wide">
-                    <Package className="w-4 h-4 text-[#121211]" />
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wide">
+                    <Package className="w-4 h-4 text-[var(--text-primary)]" />
                     <span>
                       {isAr
                         ? `المنتجات المطلوبة (${selectedOrder.items.reduce((s, i) => s + (i.quantity || 1), 0)} قطعة)`
@@ -6721,7 +6723,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="divide-y divide-neutral-100 rounded-2xl border border-neutral-100 bg-white overflow-hidden">
+                <div className="divide-y divide-[var(--border-color)] rounded-2xl border border-[var(--border-color)] bg-[var(--bg-elevated)] overflow-hidden">
                   {selectedOrder.items.map((item, idx) => {
                     const catalogProduct = products.find((p) => p.id === item.productId);
                     return (
@@ -6730,7 +6732,7 @@ export const AdminDashboard: React.FC = () => {
                         className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
-                          <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0 border border-neutral-100">
+                          <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-[var(--bg-secondary)] overflow-hidden shrink-0 border border-[var(--border-color)]">
                             <SneakerImage
                               src={item.image}
                               alt={item.name}
@@ -6739,11 +6741,11 @@ export const AdminDashboard: React.FC = () => {
                           </div>
 
                           <div className="space-y-1.5 min-w-0">
-                            <p className="font-display font-bold text-sm sm:text-base text-[#111114]">
+                            <p className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)]">
                               {item.name}
                             </p>
                             {catalogProduct?.sku && (
-                              <p className="font-mono text-[11px] text-neutral-400">
+                              <p className="font-mono text-[11px] text-[var(--text-muted)]">
                                 SKU: {catalogProduct.sku}
                               </p>
                             )}
@@ -6752,20 +6754,20 @@ export const AdminDashboard: React.FC = () => {
                               return (
                                 <div className="flex flex-wrap items-center gap-2">
                                   {vp.showSize && (
-                                    <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-[#111114]">
+                                    <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)]">
                                       {isAr ? 'المقاس / الخيار:' : 'Option:'} {vp.sizeText}
                                     </span>
                                   )}
                                   {vp.showColor && (
-                                    <span className="px-2.5 py-1 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-[#111114] inline-flex items-center gap-1.5">
+                                    <span className="px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5">
                                       <span
-                                        className="w-3 h-3 rounded-full border border-black/15 shrink-0"
+                                        className="w-3 h-3 rounded-full border border-black/15 dark:border-white/25 shrink-0"
                                         style={{ backgroundColor: vp.colorHex }}
                                       />
                                       <span>{vp.colorName}</span>
                                     </span>
                                   )}
-                                  <span className="px-2.5 py-1 rounded-lg bg-[var(--brand-primary-soft)] text-[#121211] text-xs font-bold tabular-nums">
+                                  <span className="px-2.5 py-1 rounded-lg bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold tabular-nums">
                                     {isAr ? 'الكمية:' : 'Qty:'} ×{item.quantity}
                                   </span>
                                 </div>
@@ -6775,10 +6777,10 @@ export const AdminDashboard: React.FC = () => {
                         </div>
 
                         <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0 ps-22 sm:ps-0">
-                          <span className="text-xs text-neutral-400 tabular-nums">
+                          <span className="text-xs text-[var(--text-muted)] tabular-nums">
                             {formatOrderMoney(selectedOrder, item.price)} × {item.quantity}
                           </span>
-                          <span className="font-display font-extrabold text-base text-[#111114] tabular-nums">
+                          <span className="font-display font-extrabold text-base text-[var(--text-primary)] tabular-nums">
                             {formatOrderMoney(selectedOrder, item.price * item.quantity)}
                           </span>
                         </div>
@@ -6789,13 +6791,13 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               {/* 5. Payment & Financial Summary */}
-              <div className="rounded-2xl bg-[#F5F5F7] p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-neutral-200/80">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#111114]">
+              <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-color)]">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
                     {selectedOrder.paymentMethod === 'cod' ? (
-                      <Banknote className="w-4 h-4 text-emerald-600" />
+                      <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     ) : (
-                      <CreditCard className="w-4 h-4 text-[#121211]" />
+                      <CreditCard className="w-4 h-4 text-[var(--text-primary)]" />
                     )}
                     <span>
                       {isAr ? 'طريقة الدفع:' : 'Payment Method:'}{' '}
@@ -6807,9 +6809,9 @@ export const AdminDashboard: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-neutral-500">{selectedOrder.paymentSummary}</span>
+                    <span className="text-xs text-[var(--text-secondary)]">{selectedOrder.paymentSummary}</span>
                     {selectedOrder.promoCode && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#111114] text-white font-mono text-[11px] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] font-mono text-[11px] font-bold">
                         {selectedOrder.promoCode}
                       </span>
                     )}
@@ -6817,42 +6819,42 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5 text-sm">
-                  <div className="flex justify-between text-neutral-600">
+                  <div className="flex justify-between text-[var(--text-secondary)]">
                     <span>{t.cart.subtotal}</span>
-                    <span className="font-semibold tabular-nums">
+                    <span className="font-semibold tabular-nums text-[var(--text-primary)]">
                       {formatOrderMoney(selectedOrder, selectedOrder.subtotal)}
                     </span>
                   </div>
                   {selectedOrder.discount > 0 && (
-                    <div className="flex justify-between text-emerald-700">
+                    <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                       <span>{t.checkout.discount}</span>
                       <span className="font-semibold tabular-nums">
                         -{formatOrderMoney(selectedOrder, selectedOrder.discount)}
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between text-neutral-600">
+                  <div className="flex justify-between text-[var(--text-secondary)]">
                     <span>{t.cart.shipping}</span>
-                    <span className="font-semibold tabular-nums">
+                    <span className="font-semibold tabular-nums text-[var(--text-primary)]">
                       {selectedOrder.shippingFee === 0
                         ? t.cart.free
                         : formatOrderMoney(selectedOrder, selectedOrder.shippingFee)}
                     </span>
                   </div>
-                  <div className="flex justify-between pt-2 border-t border-neutral-200/80 text-base font-extrabold text-[#111114]">
+                  <div className="flex justify-between pt-2 border-t border-[var(--border-color)] text-base font-extrabold text-[var(--text-primary)]">
                     <span>{t.cart.total}</span>
-                    <span className="text-[#121211] text-lg tabular-nums">
+                    <span className="text-[var(--text-primary)] text-lg tabular-nums">
                       {formatOrderMoney(selectedOrder, selectedOrder.total)}
                     </span>
                   </div>
                 </div>
 
                 {selectedOrder.paymentReference && (
-                  <p className="text-xs text-neutral-600 pt-1">
+                  <p className="text-xs text-[var(--text-secondary)] pt-1">
                     <span className="font-bold">
                       {isAr ? 'المرجع / رقم المحول:' : 'Reference:'}
                     </span>{' '}
-                    <span className="font-mono">{selectedOrder.paymentReference}</span>
+                    <span className="font-mono text-[var(--text-primary)]">{selectedOrder.paymentReference}</span>
                   </p>
                 )}
 
@@ -6872,23 +6874,23 @@ export const AdminDashboard: React.FC = () => {
       {/* CONFIRM DELETE DEMO PRODUCTS MODAL */}
       {confirmDeleteDemo && (
         <div
-          className="fixed inset-0 z-[80] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[80] bg-black/55 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => !deletingDemo && setConfirmDeleteDemo(false)}
         >
           <div
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-4"
+            className="max-w-md w-full bg-[var(--bg-card)] rounded-3xl p-6 shadow-2xl border border-[var(--border-color)] space-y-4"
           >
-            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center">
               <Trash2 className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h3 className="font-display font-bold text-lg text-[#111114]">
+              <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
                 {isAr ? 'حذف المنتجات التجريبية؟' : 'Delete Demo Products?'}
               </h3>
-              <p className="text-sm text-neutral-600 leading-relaxed">
+              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                 {isAr
                   ? `سيتم حذف ${demoCount} منتجاً مُعلماً كمنتجات تجريبية فقط، ولن يتم المساس بأي منتجات أضفتها أو أضافها التجار، ولن تُعاد إضافتها تلقائياً مرة أخرى.`
                   : `This will permanently delete ${demoCount} demo products only. Your own and merchant products will remain untouched, and demo items won't re-seed automatically.`}
@@ -6899,7 +6901,7 @@ export const AdminDashboard: React.FC = () => {
                 type="button"
                 disabled={deletingDemo}
                 onClick={() => setConfirmDeleteDemo(false)}
-                className="px-4 py-2.5 rounded-full bg-[#F5F5F7] text-xs font-bold text-[#111114] cursor-pointer disabled:opacity-50"
+                className="px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
@@ -6945,29 +6947,29 @@ export const AdminDashboard: React.FC = () => {
       {/* FULLSCREEN RECEIPT PREVIEW MODAL */}
       {receiptPreviewUrl && (
         <div
-          className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[90] bg-black/75 dark:bg-black/85 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setReceiptPreviewUrl(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-xl w-full bg-white rounded-3xl p-4 shadow-2xl space-y-3"
+            className="max-w-xl w-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-4 shadow-2xl space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-sm text-[#111114]">
+              <h3 className="font-display font-bold text-sm text-[var(--text-primary)]">
                 {isAr ? 'صورة إيصال التحويل' : 'Transfer Receipt Preview'}
               </h3>
               <button
                 type="button"
                 onClick={() => setReceiptPreviewUrl(null)}
                 aria-label={isAr ? 'إغلاق' : 'Close'}
-                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="max-h-[78vh] overflow-auto rounded-2xl bg-[#F5F5F7] flex items-center justify-center">
+            <div className="max-h-[78vh] overflow-auto rounded-2xl bg-[var(--bg-secondary)] flex items-center justify-center">
               <img
                 src={receiptPreviewUrl}
                 alt="Transfer receipt"

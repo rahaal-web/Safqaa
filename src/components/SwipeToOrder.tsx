@@ -146,7 +146,7 @@ export const SwipeToOrder: React.FC<SwipeToOrderProps> = ({
             void triggerOrderConfirm();
           }
         }}
-        className={`relative h-16 rounded-2xl bg-[#111114] text-white select-none overflow-hidden shadow-lg border border-neutral-800 flex items-center justify-center transition-opacity ${
+        className={`relative h-16 rounded-2xl bg-[#111114] dark:bg-[#1D1D26] text-white select-none overflow-hidden shadow-lg border border-neutral-800 dark:border-[var(--border-strong)] flex items-center justify-center transition-opacity ${
           disabled ? 'opacity-50 pointer-events-none' : ''
         }`}
         style={{ touchAction: 'none' }}
@@ -245,14 +245,14 @@ export const SwipeToOrder: React.FC<SwipeToOrderProps> = ({
 
       {/* Live Progress Bar & Bidirectional Hint */}
       <div className="space-y-1">
-        <div className="h-1 w-full rounded-full bg-neutral-100 overflow-hidden">
+        <div className="h-1 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
           <div
             className="h-full bg-[var(--brand-primary)] transition-all duration-75"
             style={{ width: `${confirmed ? 100 : Math.round(progress * 100)}%` }}
           />
         </div>
         {hint && (
-          <p className="text-[11px] text-center text-neutral-500 font-medium">
+          <p className="text-[11px] text-center text-[var(--text-muted)] font-medium">
             {hint}
           </p>
         )}

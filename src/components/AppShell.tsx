@@ -30,6 +30,7 @@ import { LiquidBottomNav } from './LiquidBottomNav';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SafqaCategoriesSheet } from './SafqaCategoriesSheet';
 import { SneakerImage } from './SneakerImage';
+import { ThemeToggle } from './ThemeToggle';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -84,34 +85,39 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     currentPage === 'auth';
   if (isAuthLocked) {
     return (
-      <div className="min-h-screen flex flex-col bg-white text-[var(--brand-ink)]">
-        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between">
+      <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+        <header className="sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
             <BrandLogo size="md" />
-            {storeConfig.allowLanguageSwitch !== false && (
-              <div className="inline-flex items-center p-1 rounded-full bg-[var(--brand-input-bg)] border border-neutral-200/70">
-                <button
-                  type="button"
-                  onClick={() => setLang('en')}
-                  className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                    lang === 'en' ? 'bg-[var(--brand-ink)] text-white' : 'text-neutral-600'
-                  }`}
-                >
-                  EN
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang('ar')}
-                  className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                    lang === 'ar'
-                      ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                      : 'text-neutral-600'
-                  }`}
-                >
-                  AR
-                </button>
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              <ThemeToggle variant="icon" />
+              {storeConfig.allowLanguageSwitch !== false && (
+                <div className="inline-flex items-center p-1 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)]">
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                      lang === 'en'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    EN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('ar')}
+                    className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                      lang === 'ar'
+                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    AR
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
         <main className="flex-1">{children}</main>
@@ -154,10 +160,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   ).trim();
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[var(--brand-ink)] relative">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] relative">
 
       {/* Desktop Header */}
-      <header className="hidden md:block sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
+      <header className="hidden md:block sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 h-[76px] flex items-center justify-between gap-6">
           {/* Zone 1: Brand Wordmark + Location Pill */}
           <div className="flex items-center gap-4 shrink-0">
@@ -173,10 +179,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate('location')}
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--brand-input-bg)] hover:bg-neutral-200/70 text-xs font-semibold text-[var(--brand-ink)] transition-colors cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-xs font-semibold text-[var(--text-primary)] transition-colors cursor-pointer"
               title={t.nav.selectLocation}
             >
-              <MapPin className="w-3.5 h-3.5 text-[var(--brand-ink)]" />
+              <MapPin className="w-3.5 h-3.5 text-[var(--text-primary)]" />
               <span>{selectedCountry.flag}</span>
               <span className="max-w-[180px] truncate">
                 {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
@@ -186,14 +192,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
           </div>
 
           {/* Zone 2: Navigation links */}
-          <nav className="flex items-center gap-6 text-sm font-medium text-neutral-600">
+          <nav className="flex items-center gap-6 text-sm font-medium text-[var(--text-secondary)]">
             <button
               type="button"
               onClick={() => navigate('home')}
               className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                 currentPage === 'home'
-                  ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
-                  : 'border-transparent hover:text-[var(--brand-ink)]'
+                  ? 'text-[var(--text-primary)] border-[var(--brand-primary)] font-bold'
+                  : 'border-transparent hover:text-[var(--text-primary)]'
               }`}
             >
               {t.nav.home}
@@ -204,8 +210,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               onClick={() => navigate('search')}
               className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                 currentPage === 'search'
-                  ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
-                  : 'border-transparent hover:text-[var(--brand-ink)]'
+                  ? 'text-[var(--text-primary)] border-[var(--brand-primary)] font-bold'
+                  : 'border-transparent hover:text-[var(--text-primary)]'
               }`}
             >
               {t.nav.search}
@@ -215,8 +221,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               onClick={() => navigate('orders')}
               className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                 currentPage === 'orders'
-                  ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
-                  : 'border-transparent hover:text-[var(--brand-ink)]'
+                  ? 'text-[var(--text-primary)] border-[var(--brand-primary)] font-bold'
+                  : 'border-transparent hover:text-[var(--text-primary)]'
               }`}
             >
               {t.nav.orders}
@@ -227,8 +233,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 onClick={() => navigate('merchant')}
                 className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors inline-flex items-center gap-1.5 ${
                   currentPage === 'merchant'
-                    ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
-                    : 'border-transparent text-neutral-700 hover:text-[var(--brand-ink)]'
+                    ? 'text-[var(--text-primary)] border-[var(--brand-primary)] font-bold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <span>{t.profile.merchantDashboard}</span>
@@ -244,8 +250,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 onClick={() => navigate('sell')}
                 className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                   currentPage === 'sell'
-                    ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
-                    : 'border-transparent text-neutral-700 hover:text-[var(--brand-ink)]'
+                    ? 'text-[var(--text-primary)] border-[var(--brand-primary)] font-bold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {t.profile.sellOnSafqa}
@@ -257,8 +263,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 onClick={() => navigate('admin')}
                 className={`whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 transition-colors ${
                   currentPage === 'admin'
-                    ? 'text-[var(--brand-ink)] border-[var(--brand-primary)] font-bold'
-                    : 'border-transparent text-neutral-700 hover:text-[var(--brand-ink)]'
+                    ? 'text-[var(--text-primary)] border-[var(--brand-primary)] font-bold'
+                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {t.nav.admin}
@@ -268,12 +274,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
           {/* Zone 3: Action Cluster */}
           <div className="flex items-center gap-2 shrink-0">
+            <ThemeToggle variant="icon" />
+
             {storeConfig.allowLanguageSwitch !== false && (
               <button
                 type="button"
                 onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
                 aria-label="Switch Language"
-                className="px-3 py-1.5 rounded-full bg-[var(--brand-input-bg)] hover:bg-neutral-200 text-xs font-bold text-[var(--brand-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-full bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {lang === 'en' ? 'AR' : 'EN'}
               </button>
@@ -282,12 +290,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate('wishlist')}
-              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer"
+              className="relative p-2.5 rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-input)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               aria-label={t.nav.wishlist}
             >
               <Heart
                 className={`w-5 h-5 ${
-                  currentPage === 'wishlist' ? 'text-[var(--brand-ink)] fill-[var(--brand-primary)]' : ''
+                  currentPage === 'wishlist' ? 'text-[var(--text-primary)] fill-[var(--brand-primary)]' : ''
                 }`}
               />
               {wishlistIds.length > 0 && (
@@ -298,7 +306,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate('cart')}
-              className="relative p-2.5 rounded-full text-neutral-700 hover:bg-[var(--brand-input-bg)] transition-colors cursor-pointer"
+              className="relative p-2.5 rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-input)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               aria-label={t.nav.cart}
             >
               <ShoppingBag className="w-5 h-5" />
@@ -318,7 +326,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate(user ? 'profile' : 'auth')}
-              className="px-4 py-2 rounded-full bg-[var(--brand-ink)] text-white text-xs font-bold hover:bg-[var(--brand-ink-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2"
+              className="px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2"
             >
               <User className="w-3.5 h-3.5" />
               <span>
@@ -334,13 +342,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       </header>
 
       {/* Mobile Header */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-100">
-        <div className="px-4 h-[68px] flex items-center justify-between">
+      <header className="md:hidden sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
+        <div className="px-4 h-[68px] flex items-center justify-between gap-2">
           {isHome ? (
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+              className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
@@ -349,29 +357,30 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={goBack}
-              className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+              className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
               aria-label="Go back"
             >
               <BackIcon className="w-5 h-5" />
             </button>
           )}
 
-          <div className="flex items-center justify-center">
+          <div className="flex items-center justify-center min-w-0">
             {isHome ? (
               <BrandLogo size="header" />
             ) : (
-              <h1 className="font-display font-bold text-base text-[#111114] truncate max-w-[200px]">
+              <h1 className="font-display font-bold text-base text-[var(--text-primary)] truncate max-w-[180px]">
                 {pageTitles[currentPage] || activeBrand}
               </h1>
             )}
           </div>
 
-          <div className="flex items-center">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ThemeToggle variant="icon" className="!w-9 !h-9" />
             {currentPage === 'collections' ? (
               <button
                 type="button"
                 onClick={() => navigate('search')}
-                className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+                className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
                 aria-label="Search products"
               >
                 <Search className="w-4 h-4" />
@@ -380,7 +389,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               <button
                 type="button"
                 onClick={onHeaderTrash}
-                className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+                className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
                 aria-label="Clear items"
               >
                 <Trash2 className="w-4 h-4" />
@@ -389,7 +398,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               <button
                 type="button"
                 onClick={() => navigate('profile', { profileSubView: 'settings' })}
-                className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+                className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
                 aria-label="Account settings"
               >
                 <Settings className="w-4 h-4" />
@@ -398,7 +407,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               <button
                 type="button"
                 onClick={() => navigate('cart')}
-                className="relative w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-[#111114] cursor-pointer"
+                className="relative w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
                 aria-label="Shopping bag"
               >
                 <ShoppingBag className="w-4 h-4" />
@@ -423,17 +432,17 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       {drawerOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-xs"
+            className="absolute inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative w-72 max-w-[82vw] h-full bg-white p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
+          <aside className="relative w-72 max-w-[82vw] h-full bg-[var(--bg-card)] border-e border-[var(--border-color)] p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <BrandLogo size="md" />
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
-                  className="p-2 rounded-full hover:bg-neutral-100 cursor-pointer"
+                  className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-primary)] cursor-pointer"
                   aria-label="Close menu"
                 >
                   <X className="w-5 h-5" />
@@ -446,10 +455,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   setDrawerOpen(false);
                   navigate('location');
                 }}
-                className="w-full px-4 py-2.5 rounded-2xl bg-[var(--brand-input-bg)] text-xs font-semibold text-[var(--brand-ink)] flex items-center justify-between cursor-pointer"
+                className="w-full px-4 py-2.5 rounded-2xl bg-[var(--bg-input)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-between cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-[var(--brand-ink)]" />
+                  <MapPin className="w-4 h-4 text-[var(--text-primary)]" />
                   <span>{t.nav.deliverTo}</span>
                 </span>
                 <span className="truncate max-w-[140px]">
@@ -502,7 +511,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition-colors cursor-pointer ${
                         currentPage === item.page
                           ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                          : 'text-neutral-700 hover:bg-[var(--brand-input-bg)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-input)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -520,8 +529,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     }}
                     className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
                       currentPage === 'merchant'
-                        ? 'bg-[var(--brand-ink)] text-white'
-                        : 'text-[var(--brand-ink)] bg-[var(--brand-input-bg)] hover:bg-neutral-200'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                        : 'text-[var(--text-primary)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -543,8 +552,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     }}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
                       currentPage === 'sell'
-                        ? 'bg-[var(--brand-ink)] text-white'
-                        : 'text-[var(--brand-ink)] bg-[var(--brand-input-bg)] hover:bg-neutral-200'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                        : 'text-[var(--text-primary)] bg-[var(--bg-input)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
                     <Store className="w-4 h-4" />
@@ -561,8 +570,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     }}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition-colors cursor-pointer ${
                       currentPage === 'admin'
-                        ? 'bg-[var(--brand-ink)] text-white'
-                        : 'text-[var(--brand-ink)] bg-[var(--brand-primary-soft)] hover:bg-[var(--brand-primary)]/30'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                        : 'text-[var(--text-primary)] bg-[var(--brand-primary-soft)] hover:bg-[var(--brand-primary)]/30'
                     }`}
                   >
                     <ShieldCheck className="w-4 h-4" />
@@ -571,14 +580,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 )}
               </div>
 
+              {/* تبديل الوضع الداكن / الفاتح */}
+              <ThemeToggle variant="row" />
+
               {/* Mobile Language Switch */}
               {storeConfig.allowLanguageSwitch !== false && (
-                <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--brand-input-bg)]">
+                <div className="grid grid-cols-2 p-1 rounded-full bg-[var(--bg-input)]">
                   <button
                     type="button"
                     onClick={() => setLang('en')}
                     className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
-                      lang === 'en' ? 'bg-[var(--brand-ink)] text-white' : 'text-neutral-600'
+                      lang === 'en'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                        : 'text-[var(--text-secondary)]'
                     }`}
                   >
                     English
@@ -589,7 +603,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     className={`py-2 rounded-full text-xs font-bold cursor-pointer ${
                       lang === 'ar'
                         ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                        : 'text-neutral-600'
+                        : 'text-[var(--text-secondary)]'
                     }`}
                   >
                     العربية
@@ -598,11 +612,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               )}
             </div>
 
-            <div className="pt-4 border-t border-neutral-100">
+            <div className="pt-4 border-t border-[var(--border-color)]">
               {user ? (
-                <div className="text-xs text-neutral-500">
+                <div className="text-xs text-[var(--text-muted)]">
                   {t.nav.signedInAs}{' '}
-                  <span className="font-semibold text-neutral-900">
+                  <span className="font-semibold text-[var(--text-primary)]">
                     {(!isSyntheticPhoneEmail(user.email) ? user.email : '') ||
                       userProfile?.phone ||
                       user.phoneNumber ||
@@ -616,7 +630,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                     setDrawerOpen(false);
                     navigate('auth');
                   }}
-                  className="w-full py-3 rounded-full bg-[#111114] text-white text-sm font-semibold cursor-pointer"
+                  className="w-full py-3 rounded-full bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
                 >
                   {t.nav.signInRegister}
                 </button>
@@ -630,14 +644,14 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       <main className="flex-1 pb-28 md:pb-12 relative z-10">{children}</main>
 
       {/* Clean Desktop Footer */}
-      <footer className="hidden md:block relative z-10 border-t border-neutral-100 bg-[#FAFAFB]/95 backdrop-blur-xs mt-auto">
+      <footer className="hidden md:block relative z-10 border-t border-[var(--border-color)] bg-[var(--bg-secondary)]/95 backdrop-blur-xs mt-auto">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 py-10 flex flex-col lg:flex-row items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <BrandLogo size="md" />
-            <div className="text-xs text-neutral-500 space-y-0.5 text-center sm:text-start">
+            <div className="text-xs text-[var(--text-muted)] space-y-0.5 text-center sm:text-start">
               <p>{t.nav.footerTagline}</p>
               {(storeConfig.contactEmail || storeConfig.contactPhone) && (
-                <p className="text-[11px] text-neutral-400">
+                <p className="text-[11px] text-[var(--text-muted)]">
                   {[storeConfig.contactEmail, storeConfig.contactPhone, storeConfig.contactAddress]
                     .filter(Boolean)
                     .join(' · ')}
@@ -646,13 +660,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-neutral-600">
+          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-[var(--text-secondary)]">
             {activeCategories.slice(0, 4).map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
-                className="hover:text-[#111114] cursor-pointer"
+                className="hover:text-[var(--text-primary)] cursor-pointer"
               >
                 {isRtl ? cat.nameAr : cat.nameEn}
               </button>
@@ -660,26 +674,26 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             <button
               type="button"
               onClick={() => navigate('orders')}
-              className="hover:text-[#111114] cursor-pointer"
+              className="hover:text-[var(--text-primary)] cursor-pointer"
             >
               {t.nav.trackOrders}
             </button>
             <button
               type="button"
               onClick={() => navigate('profile', { profileSubView: 'support' })}
-              className="hover:text-[#111114] cursor-pointer"
+              className="hover:text-[var(--text-primary)] cursor-pointer"
             >
               {t.nav.support}
             </button>
           </div>
 
-          <div className="flex items-center gap-4 text-xs text-neutral-400">
+          <div className="flex items-center gap-4 text-xs text-[var(--text-muted)]">
             {storeConfig.socialLinks?.instagram && (
               <a
                 href={storeConfig.socialLinks.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-[var(--brand-ink)]"
+                className="hover:text-[var(--text-primary)]"
               >
                 Instagram
               </a>
@@ -752,10 +766,10 @@ const CartToastBanner: React.FC<{
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-auto w-full bg-[#111114] text-white rounded-3xl p-3.5 shadow-[0_18px_44px_rgba(0,0,0,0.28)] border border-white/10 flex items-center gap-3"
+            className="pointer-events-auto w-full bg-[#16161D] dark:bg-[#1D1D26] text-white rounded-3xl p-3.5 shadow-[0_18px_44px_rgba(0,0,0,0.38)] border border-white/15 flex items-center gap-3"
           >
             {/* Product Thumbnail */}
-            <div className="relative w-12 h-12 rounded-2xl bg-[#F5F5F7] shrink-0 overflow-hidden">
+            <div className="relative w-12 h-12 rounded-2xl bg-[var(--bg-elevated)] shrink-0 overflow-hidden">
               <SneakerImage
                 src={cartToast.productImage}
                 alt={cartToast.productName}
@@ -821,7 +835,7 @@ const ToastBanner: React.FC<{
   const styles = {
     success: 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-950/25',
     error: 'bg-red-600 text-white border-red-500 shadow-red-950/30',
-    info: 'bg-[var(--brand-ink)] text-white border-neutral-800 shadow-black/25',
+    info: 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--border-strong)] shadow-black/25',
   }[toast.type];
 
   const Icon =

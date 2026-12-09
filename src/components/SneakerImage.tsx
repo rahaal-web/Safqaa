@@ -675,14 +675,14 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
   if (!resolvedSrc || failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#F5F5F7] to-[#EAEAEF] text-neutral-500 p-4 select-none ${className}`}
+        className={`flex flex-col items-center justify-center bg-[var(--bg-elevated)] text-[var(--text-muted)] p-4 select-none ${className}`}
         role="img"
         aria-label={alt}
       >
         <svg
           viewBox="0 0 80 48"
           fill="none"
-          className="w-16 h-10 text-neutral-300 mb-2"
+          className="w-16 h-10 text-[var(--text-muted)] opacity-55 mb-2"
           aria-hidden="true"
         >
           <path
@@ -693,7 +693,7 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
           />
           <path d="M12 34H72" stroke="#FEB401" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
-        <span className="text-xs font-medium text-neutral-500 text-center truncate max-w-full">
+        <span className="text-xs font-medium text-[var(--text-muted)] text-center truncate max-w-full">
           {fallbackLabel || alt}
         </span>
       </div>

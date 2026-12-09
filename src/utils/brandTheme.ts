@@ -11,6 +11,9 @@ export const BRAND_INPUT_BG = '#F4F4F6';
 
 export const STORE_CONFIG_CACHE_KEY = 'safqa_store_config_cache_v1';
 export const RESOLVED_FONT_CACHE_KEY = 'safqa_resolved_fonts_cache_v1';
+export const THEME_STORAGE_KEY = 'safqa_theme_v1';
+
+export type AppTheme = 'light' | 'dark';
 
 export interface BrandThemeTokens {
   primary: string;
@@ -30,6 +33,37 @@ export interface CachedResolvedFontAssets {
   enResolved?: string;
   faviconSource?: string;
   faviconResolved?: string;
+}
+
+export function getSavedThemePreference(): AppTheme | null {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function getInitialTheme(): AppTheme {
+  const saved = getSavedThemePreference();
+  if (saved) return saved;
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'dark';
+  }
+  return 'light';
+}
+
+export function applyThemeToDocument(theme: AppTheme): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.setAttribute('data-theme', theme);
+  root.classList.toggle('dark', theme === 'dark');
+  root.style.colorScheme = theme;
 }
 
 export function normalizeHexColor(
@@ -90,45 +124,53 @@ export function getContrastTextColor(bgHex: string): string {
   return lum > 0.42 ? BRAND_INK : '#FFFFFF';
 }
 
-export function computeBrandThemeTokens(rawPrimary?: string): BrandThemeTokens {
+export function computeBrandThemeTokens(
+  rawPrimary?: string,
+  theme: AppTheme = 'light'
+): BrandThemeTokens {
   const primary = normalizeHexColor(rawPrimary, DEFAULT_PRIMARY_COLOR);
   const onPrimary = getContrastTextColor(primary);
   const primaryHover =
     onPrimary === BRAND_INK
       ? mixHex(primary, '#000000', 0.12)
       : mixHex(primary, '#FFFFFF', 0.14);
-  const primarySoft = mixHex(primary, '#FFFFFF', 0.88);
+  const { r, g, b } = hexToRgb(primary);
+  const primarySoft =
+    theme === 'dark'
+      ? `rgba(${r}, ${g}, ${b}, 0.16)`
+      : mixHex(primary, '#FFFFFF', 0.88);
 
   return {
     primary,
     primaryHover,
     primarySoft,
     onPrimary,
-    ink: BRAND_INK,
-    inkHover: BRAND_INK_HOVER,
-    surface: BRAND_SURFACE,
-    inputBg: BRAND_INPUT_BG,
+    ink: theme === 'dark' ? '#EDEDED' : BRAND_INK,
+    inkHover: theme === 'dark' ? '#FFFFFF' : BRAND_INK_HOVER,
+    surface: theme === 'dark' ? '#121217' : BRAND_SURFACE,
+    inputBg: theme === 'dark' ? '#252531' : BRAND_INPUT_BG,
   };
 }
 
-export function applyBrandThemeToDocument(rawPrimary?: string): BrandThemeTokens {
-  const tokens = computeBrandThemeTokens(rawPrimary);
+export function applyBrandThemeToDocument(
+  rawPrimary?: string,
+  theme: AppTheme = 'light'
+): BrandThemeTokens {
+  const tokens = computeBrandThemeTokens(rawPrimary, theme);
   if (typeof document !== 'undefined') {
     const root = document.documentElement;
+    // تطبيق متغيرات لون الهوية فقط حتى لا تطغى على متغيرات :root و [data-theme="dark"]
     root.style.setProperty('--brand-primary', tokens.primary);
     root.style.setProperty('--brand-primary-hover', tokens.primaryHover);
     root.style.setProperty('--brand-primary-soft', tokens.primarySoft);
     root.style.setProperty('--brand-on-primary', tokens.onPrimary);
-    root.style.setProperty('--brand-ink', tokens.ink);
-    root.style.setProperty('--brand-ink-hover', tokens.inkHover);
-    root.style.setProperty('--brand-surface', tokens.surface);
-    root.style.setProperty('--brand-input-bg', tokens.inputBg);
   }
   return tokens;
 }
 
 const BUILTIN_FONTS = new Set([
   'cairo',
+  'tajawal',
   'outfit',
   'plus jakarta sans',
   'jetbrains mono',
@@ -199,8 +241,8 @@ export function applyDynamicFontStylesToDocument(params: {
   }
 
   const activeArFamily = params.resolvedArUrl
-    ? `'SafqaCustomArabic', '${arFontName}', 'Cairo', system-ui, sans-serif`
-    : `'${arFontName}', 'Cairo', system-ui, sans-serif`;
+    ? `'SafqaCustomArabic', '${arFontName}', 'Cairo', 'Tajawal', system-ui, sans-serif`
+    : `'${arFontName}', 'Cairo', 'Tajawal', system-ui, sans-serif`;
 
   const activeEnFamily = params.resolvedEnUrl
     ? `'SafqaCustomEnglish', '${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`

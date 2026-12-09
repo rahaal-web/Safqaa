@@ -29,18 +29,25 @@ const CategoryBanner: React.FC<{ category: Category; count: number }> = ({
   const opacityRatio = Math.min(1, Math.max(0.15, (category.backgroundOpacity ?? 85) / 100));
   const blurPx = Math.min(24, Math.max(0, category.backgroundBlur ?? 0));
 
+  const isDefaultLightColor =
+    !category.backgroundValue ||
+    category.backgroundValue.toUpperCase() === '#F5F5F7' ||
+    category.backgroundValue.toUpperCase() === '#FFFFFF';
+
   const bgStyle: React.CSSProperties =
     category.backgroundMode === 'color'
-      ? { backgroundColor: category.backgroundValue || '#F5F5F7' }
+      ? isDefaultLightColor
+        ? {}
+        : { backgroundColor: category.backgroundValue }
       : category.backgroundMode === 'preset' || !resolvedBg
       ? { backgroundImage: preset.cssGradient }
       : {};
 
   return (
     <div
-      className={`relative rounded-3xl overflow-hidden border border-neutral-200/70 shadow-sm ${
-        variant === 'layout_3' ? 'p-7 sm:p-10 text-center' : 'p-5 sm:p-7'
-      }`}
+      className={`relative rounded-3xl overflow-hidden border border-[var(--border-color)] shadow-sm ${
+        category.backgroundMode === 'color' && isDefaultLightColor ? 'bg-[var(--bg-card)]' : ''
+      } ${variant === 'layout_3' ? 'p-7 sm:p-10 text-center' : 'p-5 sm:p-7'}`}
       style={bgStyle}
     >
       {category.backgroundMode === 'image' && resolvedBg && (
@@ -94,21 +101,23 @@ const CategoryBanner: React.FC<{ category: Category; count: number }> = ({
           <div className="flex items-center gap-2 flex-wrap justify-start">
             <h2
               className={`font-display font-extrabold text-xl sm:text-2xl ${
-                dark ? 'text-white' : 'text-[#111114]'
+                dark ? 'text-white' : 'text-[var(--text-primary)]'
               }`}
             >
               {isRtl ? category.nameAr : category.nameEn}
             </h2>
             <span
               className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                dark ? 'bg-white/20 text-white' : 'bg-[#111114]/10 text-[#111114]'
+                dark
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-color)]'
               }`}
             >
               {count} {t.collections.available}
             </span>
           </div>
           {(isRtl ? category.descriptionAr : category.descriptionEn) && (
-            <p className={`text-xs sm:text-sm ${dark ? 'text-white/85' : 'text-neutral-600'}`}>
+            <p className={`text-xs sm:text-sm ${dark ? 'text-white/85' : 'text-[var(--text-secondary)]'}`}>
               {isRtl ? category.descriptionAr : category.descriptionEn}
             </p>
           )}
@@ -205,18 +214,18 @@ export const CollectionsPage: React.FC = () => {
           <button
             type="button"
             onClick={goBack}
-            className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+            className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <BackIcon className="w-3.5 h-3.5" />
             <span>{t.product.back}</span>
           </button>
           <div className="flex items-baseline gap-3">
-            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114]">
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)]">
               {selectedCategory === 'All'
                 ? categoriesTitle
                 : getCategoryLabel(selectedCategory)}
             </h1>
-            <span className="text-xs sm:text-sm text-neutral-500 tabular-nums">
+            <span className="text-xs sm:text-sm text-[var(--text-muted)] tabular-nums">
               {filteredProducts.length} {t.collections.available}
             </span>
           </div>
@@ -224,14 +233,14 @@ export const CollectionsPage: React.FC = () => {
 
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
           {/* Customer Display Mode Switcher */}
-          <div className="inline-flex items-center bg-[#F5F5F7] rounded-full p-1 border border-neutral-200">
+          <div className="inline-flex items-center bg-[var(--bg-elevated)] rounded-full p-1 border border-[var(--border-color)]">
             <button
               type="button"
               onClick={() => setProductDisplayMode('list')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 productDisplayMode === 'list'
-                  ? 'bg-[#111114] text-white shadow-sm'
-                  : 'text-neutral-600 hover:text-[#11114]'
+                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <LayoutList className="w-3.5 h-3.5" />
@@ -242,8 +251,8 @@ export const CollectionsPage: React.FC = () => {
               onClick={() => setProductDisplayMode('grid')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 productDisplayMode === 'grid'
-                  ? 'bg-[#111114] text-white shadow-sm'
-                  : 'text-neutral-600 hover:text-[#11114]'
+                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -252,7 +261,7 @@ export const CollectionsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <ArrowUpDown className="w-4 h-4 text-neutral-500" />
+            <ArrowUpDown className="w-4 h-4 text-[var(--text-muted)]" />
             <select
               value={collectionsSort}
               onChange={(e) =>
@@ -261,7 +270,7 @@ export const CollectionsPage: React.FC = () => {
                 )
               }
               aria-label="Sort products"
-              className="text-xs sm:text-sm font-medium bg-[#F5F5F7] border border-neutral-200 rounded-full px-4 py-2 text-[#111114] focus:outline-none focus:border-[#111114] cursor-pointer"
+              className="text-xs sm:text-sm font-medium bg-[var(--bg-elevated)] border border-[var(--border-color)] rounded-full px-4 py-2 text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)] cursor-pointer"
             >
               <option value="featured">{t.collections.featured}</option>
               <option value="popular">{t.collections.popular}</option>
@@ -282,8 +291,8 @@ export const CollectionsPage: React.FC = () => {
           }}
           className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
             selectedCategory === 'All'
-              ? 'bg-[#111114] text-white shadow-sm'
-              : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
+              : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
           }`}
         >
           {t.categories.All}
@@ -304,8 +313,8 @@ export const CollectionsPage: React.FC = () => {
               }}
               className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-[#111114] text-white shadow-sm'
-                  : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
               }`}
             >
               {isRtl ? cat.nameAr : cat.nameEn}
@@ -335,7 +344,7 @@ export const CollectionsPage: React.FC = () => {
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
               selectedSubcategory === 'All'
                 ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
-                : 'bg-[#F4F4F6] text-neutral-600 hover:bg-neutral-200'
+                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
             }`}
           >
             {t.collections.allSubcategories}
@@ -348,7 +357,7 @@ export const CollectionsPage: React.FC = () => {
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                 selectedSubcategory === sub
                   ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
-                  : 'bg-[#F4F4F6] text-neutral-600 hover:bg-neutral-200'
+                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               {t.categories[sub] || sub}
@@ -358,18 +367,18 @@ export const CollectionsPage: React.FC = () => {
       )}
 
       {filteredProducts.length === 0 ? (
-        <div className="bg-[#F5F5F7] rounded-3xl p-12 text-center space-y-3">
-          <p className="font-display font-bold text-lg text-[#111114]">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-12 text-center space-y-3">
+          <p className="font-display font-bold text-lg text-[var(--text-primary)]">
             {t.collections.emptyTitle}
           </p>
-          <p className="text-sm text-neutral-500">{t.collections.emptyDesc}</p>
+          <p className="text-sm text-[var(--text-muted)]">{t.collections.emptyDesc}</p>
           <button
             type="button"
             onClick={() => {
               setSelectedCategory('All');
               setSelectedSubcategory('All');
             }}
-            className="mt-2 px-6 py-2.5 rounded-full bg-[#111114] text-white text-sm font-semibold cursor-pointer"
+            className="mt-2 px-6 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
           >
             {t.collections.showAll}
           </button>
@@ -383,10 +392,10 @@ export const CollectionsPage: React.FC = () => {
 
           <div className="space-y-3 pt-1">
             <div className="flex items-center justify-between">
-              <h2 className="font-display font-bold text-base sm:text-lg text-[#111114] tabular-nums">
+              <h2 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] tabular-nums">
                 {filteredProducts.length} {isRtl ? 'نتيجة' : 'Results'}
               </h2>
-              <span className="text-xs text-neutral-500">
+              <span className="text-xs text-[var(--text-muted)]">
                 {productDisplayMode === 'list' ? t.collections.listView : t.collections.gridView}
               </span>
             </div>

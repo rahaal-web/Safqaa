@@ -620,13 +620,13 @@ export const MerchantDashboard: React.FC = () => {
   if (!user || !isActiveMerchant || !merchantAccount) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
-        <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 mx-auto flex items-center justify-center">
+        <div className="w-14 h-14 rounded-full bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-300 mx-auto flex items-center justify-center">
           <ShieldAlert className="w-7 h-7" />
         </div>
-        <h1 className="font-display font-bold text-2xl text-[#111114]">
+        <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
           {isRtl ? 'لوحة التاجر للمعتمدين فقط' : 'Approved Merchants Only'}
         </h1>
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-[var(--text-secondary)]">
           {isRtl
             ? 'هذه الصفحة متاحة للتجار النشطين فقط بعد موافقة الإدارة.'
             : 'This workspace is only available to active approved merchants.'}
@@ -635,14 +635,14 @@ export const MerchantDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('sell')}
-            className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-semibold cursor-pointer transition-colors"
+            className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer transition-colors"
           >
             {t.profile.sellOnSafqa}
           </button>
           <button
             type="button"
             onClick={() => navigate('home')}
-            className="px-6 py-3 rounded-full border border-neutral-200 text-sm font-semibold cursor-pointer"
+            className="px-6 py-3 rounded-full border border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] text-sm font-semibold cursor-pointer transition-colors"
           >
             {t.nav.home}
           </button>
@@ -658,26 +658,26 @@ export const MerchantDashboard: React.FC = () => {
           <button
             type="button"
             onClick={goBack}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
           >
             <BackIcon className="w-3.5 h-3.5" />
             <span>{t.product.back}</span>
           </button>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#111114] flex items-center gap-2">
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)] flex items-center gap-2">
               <Store className="w-6 h-6 text-[var(--brand-primary)]" />
               <span>{merchantAccount.storeName}</span>
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
               {isRtl ? 'تاجر نشط' : 'Active Merchant'}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-500">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
             <span>{isRtl ? 'الأقسام المسموحة:' : 'Allowed categories:'}</span>
             {allowedCategories.map((c) => (
               <span
                 key={c.id}
-                className="px-2 py-0.5 rounded-md bg-[#F5F5F7] text-[#111114] font-semibold"
+                className="px-2 py-0.5 rounded-md bg-[var(--bg-secondary)] text-[var(--text-primary)] font-semibold"
               >
                 {isRtl ? c.nameAr : c.nameEn}
               </span>
@@ -688,7 +688,7 @@ export const MerchantDashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => void Promise.all([loadMerchantWorkspace(), refreshMerchantState()])}
-          className="px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#F5F5F7] cursor-pointer"
+          className="px-4 py-2 rounded-full border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--bg-secondary)] cursor-pointer transition-colors"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>{isRtl ? 'تحديث' : 'Refresh'}</span>
@@ -700,10 +700,10 @@ export const MerchantDashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => setTab('products')}
-          className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shrink-0 cursor-pointer ${
+          className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shrink-0 cursor-pointer transition-colors ${
             tab === 'products'
-              ? 'bg-[#111114] text-white'
-              : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+              : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
           }`}
         >
           <Package className="w-4 h-4" />
@@ -715,10 +715,10 @@ export const MerchantDashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => setTab('orders')}
-          className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shrink-0 cursor-pointer ${
+          className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shrink-0 cursor-pointer transition-colors ${
             tab === 'orders'
-              ? 'bg-[#111114] text-white'
-              : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+              : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
           }`}
         >
           <ShoppingBag className="w-4 h-4" />
@@ -730,10 +730,10 @@ export const MerchantDashboard: React.FC = () => {
         <button
           type="button"
           onClick={() => setTab('notifications')}
-          className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shrink-0 cursor-pointer ${
+          className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shrink-0 cursor-pointer transition-colors ${
             tab === 'notifications'
-              ? 'bg-[#111114] text-white'
-              : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+              : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
           }`}
         >
           <Bell className="w-4 h-4" />
@@ -750,7 +750,7 @@ export const MerchantDashboard: React.FC = () => {
       {tab === 'products' && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-neutral-500">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
               {isRtl
                 ? 'أي منتج جديد أو تعديل على منتج معتمد يمر بمراجعة الإدارة قبل الظهور للعملاء.'
                 : 'New products and edits to approved products are reviewed by Admin before going live.'}
@@ -759,7 +759,7 @@ export const MerchantDashboard: React.FC = () => {
               type="button"
               disabled={allowedCategories.length === 0}
               onClick={openNewProduct}
-              className="px-5 py-2.5 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+              className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
             >
               <Plus className="w-4 h-4" />
               <span>{isRtl ? 'إضافة منتج جديد' : 'Add Product'}</span>
@@ -769,10 +769,10 @@ export const MerchantDashboard: React.FC = () => {
           {showProductForm && (
             <form
               onSubmit={(e) => void handleSave(e)}
-              className="bg-[#F5F5F7] rounded-3xl p-5 sm:p-6 border border-neutral-200 space-y-4"
+              className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] space-y-4"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display font-bold text-lg text-[#111114]">
+                <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
                   {editingProduct
                     ? isRtl
                       ? 'تعديل المنتج'
@@ -784,15 +784,15 @@ export const MerchantDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowProductForm(false)}
-                  className="text-xs font-semibold text-neutral-500 hover:text-[#111114] cursor-pointer"
+                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                 >
                   {isRtl ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
 
               {editingProduct?.approvalStatus === 'approved' && (
-                <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-semibold text-amber-800 flex items-start gap-2">
-                  <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/25 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                  <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <span>
                     {isRtl
                       ? 'هذا المنتج معتمد وظاهر حالياً للعملاء. أي تعديل سيبقى بانتظار موافقة الإدارة مع بقاء النسخة القديمة ظاهرة.'
@@ -802,15 +802,15 @@ export const MerchantDashboard: React.FC = () => {
               )}
 
               {formError && (
-                <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-semibold text-red-700 space-y-2">
+                <div className="rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/25 px-4 py-3 text-xs font-semibold text-red-700 dark:text-red-300 space-y-2">
                   <div className="flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span className="leading-relaxed">{formError}</span>
                   </div>
                   {diagnosticJson && (
-                    <div className="space-y-1.5 pt-1 border-t border-red-200/70">
+                    <div className="space-y-1.5 pt-1 border-t border-red-200/70 dark:border-red-500/25">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-red-900">
+                        <span className="text-[11px] font-bold text-red-900 dark:text-red-200">
                           {isRtl ? 'التقرير التشخيصي من الخادم:' : 'Live Server Diagnostic Report:'}
                         </span>
                         <button
@@ -822,7 +822,7 @@ export const MerchantDashboard: React.FC = () => {
                               'info'
                             );
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-red-200 text-[11px] font-bold text-[#111114] cursor-pointer hover:bg-red-100/40"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-red-200 dark:border-red-500/30 text-[11px] font-bold text-[var(--text-primary)] cursor-pointer hover:bg-red-100/40 dark:hover:bg-red-500/20"
                         >
                           <Copy className="w-3 h-3" />
                           <span>{isRtl ? 'نسخ التفاصيل' : 'Copy Details'}</span>
@@ -830,7 +830,7 @@ export const MerchantDashboard: React.FC = () => {
                       </div>
                       <pre
                         dir="ltr"
-                        className="max-h-48 overflow-auto rounded-xl bg-white/90 border border-red-100 p-2.5 text-[10px] font-mono text-neutral-800 whitespace-pre-wrap break-all"
+                        className="max-h-48 overflow-auto rounded-xl bg-[var(--bg-card)] border border-red-100 dark:border-red-500/25 p-2.5 text-[10px] font-mono text-[var(--text-primary)] whitespace-pre-wrap break-all"
                       >
                         {diagnosticJson}
                       </pre>
@@ -841,7 +841,7 @@ export const MerchantDashboard: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isRtl ? 'القسم (المسموح لك) *' : 'Allowed Category *'}
                   </label>
                   <select
@@ -853,7 +853,7 @@ export const MerchantDashboard: React.FC = () => {
                       setPSubcategory(nextCat?.subcategories?.[0] || '');
                       setPDynamicAttrs({});
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm font-bold"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm font-bold"
                   >
                     {allowedCategories.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -864,7 +864,7 @@ export const MerchantDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isRtl ? 'القسم الفرعي' : 'Subcategory'}
                   </label>
                   <input
@@ -873,7 +873,7 @@ export const MerchantDashboard: React.FC = () => {
                     value={pSubcategory}
                     onChange={(e) => setPSubcategory(e.target.value)}
                     placeholder={isRtl ? 'اختياري' : 'Optional'}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                   />
                   <datalist id="merchant-subcat-list">
                     {(selectedCategoryObj?.subcategories || []).map((s) => (
@@ -883,7 +883,7 @@ export const MerchantDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     SKU
                   </label>
                   <input
@@ -891,7 +891,7 @@ export const MerchantDashboard: React.FC = () => {
                     value={pSku}
                     onChange={(e) => setPSku(e.target.value)}
                     placeholder="MER-001"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm font-mono"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-mono"
                   />
                 </div>
               </div>
@@ -903,20 +903,20 @@ export const MerchantDashboard: React.FC = () => {
                   value={pName}
                   onChange={(e) => setPName(e.target.value)}
                   placeholder={isRtl ? 'اسم المنتج *' : 'Product Name *'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
                 <input
                   type="text"
                   value={pSubtitle}
                   onChange={(e) => setPSubtitle(e.target.value)}
                   placeholder={isRtl ? 'وصف مختصر' : 'Short subtitle'}
-                  className="px-4 py-2.5 rounded-xl bg-white text-sm"
+                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isRtl ? 'السعر (EGP) *' : 'Price (EGP) *'}
                   </label>
                   <input
@@ -925,11 +925,11 @@ export const MerchantDashboard: React.FC = () => {
                     min={1}
                     value={pPrice}
                     onChange={(e) => setPPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isRtl ? 'السعر قبل الخصم' : 'Compare Price'}
                   </label>
                   <input
@@ -938,11 +938,11 @@ export const MerchantDashboard: React.FC = () => {
                     value={pComparePrice}
                     onChange={(e) => setPComparePrice(e.target.value)}
                     placeholder="0"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                     {isRtl ? 'المخزون *' : 'Stock *'}
                   </label>
                   <input
@@ -951,7 +951,7 @@ export const MerchantDashboard: React.FC = () => {
                     min={0}
                     value={pStock}
                     onChange={(e) => setPStock(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white text-sm tabular-nums"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-sm tabular-nums"
                   />
                 </div>
               </div>
@@ -962,13 +962,13 @@ export const MerchantDashboard: React.FC = () => {
                 value={pDescription}
                 onChange={(e) => setPDescription(e.target.value)}
                 placeholder={isRtl ? 'الوصف الكامل للمنتج *' : 'Full description *'}
-                className="w-full px-4 py-3 rounded-xl bg-white text-sm"
+                className="w-full px-4 py-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
               />
 
               {/* Category-specific fields */}
               {activeFields.length > 0 && (
-                <div className="bg-white rounded-2xl p-4 space-y-3 border border-neutral-200/80">
-                  <p className="text-xs font-bold text-[#111114]">
+                <div className="bg-[var(--bg-card)] rounded-2xl p-4 space-y-3 border border-[var(--border-color)]">
+                  <p className="text-xs font-bold text-[var(--text-primary)]">
                     {isRtl ? 'حقول القسم المختار' : 'Category Fields'}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -979,7 +979,7 @@ export const MerchantDashboard: React.FC = () => {
                         if (field.type === 'brand' || field.id === 'brand') {
                           return (
                             <div key={field.id}>
-                              <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                              <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                                 {label}
                                 {field.required ? ' *' : ''}
                               </label>
@@ -987,7 +987,7 @@ export const MerchantDashboard: React.FC = () => {
                                 type="text"
                                 value={pBrand}
                                 onChange={(e) => setPBrand(e.target.value)}
-                                className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs"
                               />
                             </div>
                           );
@@ -995,7 +995,7 @@ export const MerchantDashboard: React.FC = () => {
                         if (field.type === 'select') {
                           return (
                             <div key={field.id}>
-                              <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                              <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                                 {label}
                                 {field.required ? ' *' : ''}
                               </label>
@@ -1007,7 +1007,7 @@ export const MerchantDashboard: React.FC = () => {
                                     [field.id]: e.target.value,
                                   }))
                                 }
-                                className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                                className="w-full px-3 py-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                               >
                                 <option value="">{isRtl ? 'اختر...' : 'Select...'}</option>
                                 {(field.options || []).map((opt) => (
@@ -1021,7 +1021,7 @@ export const MerchantDashboard: React.FC = () => {
                         }
                         return (
                           <div key={field.id}>
-                            <label className="text-xs font-semibold text-neutral-500 block mb-1">
+                            <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                               {label}
                               {field.required ? ' *' : ''}
                             </label>
@@ -1034,7 +1034,7 @@ export const MerchantDashboard: React.FC = () => {
                                   [field.id]: e.target.value,
                                 }))
                               }
-                              className="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs"
+                              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs"
                             />
                           </div>
                         );
@@ -1044,8 +1044,8 @@ export const MerchantDashboard: React.FC = () => {
                   {activeFields
                     .filter((f) => f.type === 'sizes' || f.id === 'sizes')
                     .map((sizesField) => (
-                      <div key={sizesField.id} className="space-y-1.5 pt-1 border-t border-neutral-100">
-                        <span className="text-xs font-semibold text-neutral-600 block">
+                      <div key={sizesField.id} className="space-y-1.5 pt-1 border-t border-[var(--border-color)]">
+                        <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                           {isRtl ? sizesField.labelAr : sizesField.labelEn}
                         </span>
                         <div className="flex flex-wrap gap-1.5">
@@ -1060,21 +1060,23 @@ export const MerchantDashboard: React.FC = () => {
                                     selected ? prev.filter((x) => x !== sz) : [...prev, sz]
                                   )
                                 }
-                                className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer ${
-                                  selected ? 'bg-[#111114] text-white' : 'bg-[#F5F5F7] text-neutral-700'
+                                className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                                  selected
+                                    ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                                    : 'bg-[var(--bg-secondary)] text-[var(--text-primary)]'
                                 }`}
                               >
                                 {sz}
                               </button>
                             );
                           })}
-                          <div className="inline-flex items-center gap-1 bg-[#F5F5F7] px-2.5 py-1 rounded-xl">
+                          <div className="inline-flex items-center gap-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] px-2.5 py-1 rounded-xl">
                             <input
                               type="text"
                               value={customSizeInput}
                               onChange={(e) => setCustomSizeInput(e.target.value)}
                               placeholder={isRtl ? 'خيار مخصص' : 'Custom'}
-                              className="text-xs w-20 bg-transparent focus:outline-none"
+                              className="text-xs w-20 bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                             />
                             <button
                               type="button"
@@ -1085,7 +1087,7 @@ export const MerchantDashboard: React.FC = () => {
                                 );
                                 setCustomSizeInput('');
                               }}
-                              className="text-xs font-bold text-[#121211] cursor-pointer"
+                              className="text-xs font-bold text-[var(--text-primary)] cursor-pointer"
                             >
                               +
                             </button>
@@ -1097,43 +1099,43 @@ export const MerchantDashboard: React.FC = () => {
                   {activeFields
                     .filter((f) => f.type === 'colors' || f.id === 'colors')
                     .map((colorsField) => (
-                      <div key={colorsField.id} className="space-y-1.5 pt-1 border-t border-neutral-100">
-                        <span className="text-xs font-semibold text-neutral-600 block">
+                      <div key={colorsField.id} className="space-y-1.5 pt-1 border-t border-[var(--border-color)]">
+                        <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                           {isRtl ? colorsField.labelAr : colorsField.labelEn}
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
                           {pColors.map((col, idx) => (
                             <span
                               key={`${col.name}-${idx}`}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#F5F5F7] text-xs font-semibold"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--bg-secondary)] text-[var(--text-primary)] text-xs font-semibold"
                             >
                               <span
-                                className="w-3 h-3 rounded-full border border-black/10"
+                                className="w-3 h-3 rounded-full border border-black/15 dark:border-white/20"
                                 style={{ backgroundColor: col.hex }}
                               />
                               <span>{col.name}</span>
                               <button
                                 type="button"
                                 onClick={() => setPColors((prev) => prev.filter((_, i) => i !== idx))}
-                                className="text-neutral-400 hover:text-red-600 cursor-pointer"
+                                className="text-[var(--text-muted)] hover:text-red-500 cursor-pointer"
                               >
                                 ×
                               </button>
                             </span>
                           ))}
-                          <div className="inline-flex items-center gap-1.5 bg-[#F5F5F7] px-2.5 py-1 rounded-xl">
+                          <div className="inline-flex items-center gap-1.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] px-2.5 py-1 rounded-xl">
                             <input
                               type="color"
                               value={newColorHex}
                               onChange={(e) => setNewColorHex(e.target.value)}
-                              className="w-5 h-5 rounded cursor-pointer border-0"
+                              className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent"
                             />
                             <input
                               type="text"
                               value={newColorName}
                               onChange={(e) => setNewColorName(e.target.value)}
                               placeholder={isRtl ? 'اسم اللون' : 'Color'}
-                              className="text-xs w-20 bg-transparent focus:outline-none"
+                              className="text-xs w-20 bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                             />
                             <button
                               type="button"
@@ -1145,7 +1147,7 @@ export const MerchantDashboard: React.FC = () => {
                                 ]);
                                 setNewColorName('');
                               }}
-                              className="text-xs font-bold text-[#121211] cursor-pointer"
+                              className="text-xs font-bold text-[var(--text-primary)] cursor-pointer"
                             >
                               +
                             </button>
@@ -1159,10 +1161,10 @@ export const MerchantDashboard: React.FC = () => {
               {/* Product Images */}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-neutral-600">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
                     {isRtl ? `صور المنتج (${pImages.length}/8) *` : `Images (${pImages.length}/8) *`}
                   </span>
-                  <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#111114] text-white text-xs font-semibold cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer transition-colors">
                     <Upload className="w-3.5 h-3.5" />
                     <span>
                       {uploadPct !== null
@@ -1185,7 +1187,7 @@ export const MerchantDashboard: React.FC = () => {
                     {pImages.map((img, idx) => (
                       <div
                         key={`${img}-${idx}`}
-                        className="relative w-20 h-16 rounded-xl bg-white overflow-hidden border border-neutral-200"
+                        className="relative w-20 h-16 rounded-xl bg-[var(--bg-card)] overflow-hidden border border-[var(--border-color)]"
                       >
                         <SneakerImage src={img} alt="Preview" className="w-full h-full object-cover" />
                         <button
@@ -1206,7 +1208,7 @@ export const MerchantDashboard: React.FC = () => {
                     value={imageUrlInput}
                     onChange={(e) => setImageUrlInput(e.target.value)}
                     placeholder={isRtl ? 'أو الصق رابط صورة مباشر...' : 'Or paste image URL...'}
-                    className="flex-1 px-3 py-2 rounded-xl bg-white text-xs"
+                    className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                   />
                   <button
                     type="button"
@@ -1227,7 +1229,7 @@ export const MerchantDashboard: React.FC = () => {
                         setImageUrlInput('');
                       }
                     }}
-                    className="px-3 py-2 rounded-xl bg-white text-xs font-semibold cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-xs font-semibold cursor-pointer transition-colors"
                   >
                     <ImagePlus className="w-4 h-4" />
                   </button>
@@ -1237,7 +1239,7 @@ export const MerchantDashboard: React.FC = () => {
               <button
                 type="submit"
                 disabled={savingProduct}
-                className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-sm font-bold cursor-pointer disabled:opacity-60 transition-colors"
+                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold cursor-pointer disabled:opacity-60 transition-colors"
               >
                 {savingProduct
                   ? t.auth.pleaseWait
@@ -1253,9 +1255,9 @@ export const MerchantDashboard: React.FC = () => {
           )}
 
           {myProducts.length === 0 ? (
-            <div className="bg-[#F5F5F7] rounded-3xl p-10 text-center space-y-3">
-              <Package className="w-10 h-10 text-neutral-400 mx-auto" />
-              <p className="text-sm font-semibold text-neutral-600">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-3xl p-10 text-center space-y-3">
+              <Package className="w-10 h-10 text-[var(--text-muted)] mx-auto" />
+              <p className="text-sm font-semibold text-[var(--text-secondary)]">
                 {isRtl ? 'لم تقم بإضافة منتجات بعد.' : 'You have not added any products yet.'}
               </p>
             </div>
@@ -1266,10 +1268,10 @@ export const MerchantDashboard: React.FC = () => {
                 return (
                   <div
                     key={prod.id}
-                    className="bg-white rounded-3xl p-4 border border-neutral-100 shadow-xs space-y-3 flex flex-col justify-between"
+                    className="bg-[var(--bg-card)] rounded-3xl p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-3 flex flex-col justify-between"
                   >
                     <div className="flex gap-3.5 items-start">
-                      <div className="w-20 h-16 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                      <div className="w-20 h-16 rounded-2xl bg-[var(--bg-secondary)] overflow-hidden shrink-0">
                         <SneakerImage
                           src={prod.images[0] || ''}
                           alt={prod.name}
@@ -1277,20 +1279,20 @@ export const MerchantDashboard: React.FC = () => {
                         />
                       </div>
                       <div className="flex-1 min-w-0 space-y-1">
-                        <h3 className="font-display font-bold text-sm text-[#111114] truncate">
+                        <h3 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                           {prod.name}
                         </h3>
-                        <p className="text-xs text-neutral-500 truncate">
+                        <p className="text-xs text-[var(--text-secondary)] truncate">
                           {getCategoryLabel(prod.categoryId || prod.category)} · {formatPrice(prod.price)}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${
                               st === 'approved'
-                                ? 'bg-emerald-50 text-emerald-700'
+                                ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                                 : st === 'rejected'
-                                ? 'bg-red-50 text-red-700'
-                                : 'bg-amber-50 text-amber-700'
+                                ? 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-300'
+                                : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
                             }`}
                           >
                             {st === 'approved' ? (
@@ -1316,7 +1318,7 @@ export const MerchantDashboard: React.FC = () => {
                           </span>
 
                           {prod.hasPendingEdit && (
-                            <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
                               {isRtl ? 'تعديل قيد المراجعة' : 'Edit Pending'}
                             </span>
                           )}
@@ -1325,7 +1327,7 @@ export const MerchantDashboard: React.FC = () => {
                     </div>
 
                     {prod.rejectionReason && (
-                      <div className="rounded-xl bg-red-50 border border-red-100 p-2.5 text-[11px] font-medium text-red-700 flex items-start gap-1.5">
+                      <div className="rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-100 dark:border-red-500/25 p-2.5 text-[11px] font-medium text-red-700 dark:text-red-300 flex items-start gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <span>
                           {isRtl ? 'سبب الرفض: ' : 'Reason: '}
@@ -1334,15 +1336,15 @@ export const MerchantDashboard: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between pt-2 border-t border-neutral-100 text-xs">
-                      <span className="text-neutral-500 tabular-nums">
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-color)] text-xs">
+                      <span className="text-[var(--text-secondary)] tabular-nums">
                         {isRtl ? `المخزون: ${prod.stock}` : `Stock: ${prod.stock}`}
                       </span>
                       <div className="flex items-center gap-3">
                         <button
                           type="button"
                           onClick={() => openEditProduct(prod)}
-                          className="font-semibold text-[#111114] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          className="font-semibold text-[var(--text-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>{isRtl ? 'تعديل' : 'Edit'}</span>
@@ -1350,7 +1352,7 @@ export const MerchantDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setDeleteTargetProduct(prod)}
-                          className="font-semibold text-neutral-400 hover:text-red-600 inline-flex items-center gap-1 cursor-pointer"
+                          className="font-semibold text-[var(--text-muted)] hover:text-red-500 inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>{isRtl ? 'حذف' : 'Delete'}</span>
@@ -1369,9 +1371,9 @@ export const MerchantDashboard: React.FC = () => {
       {tab === 'orders' && (
         <div className="space-y-4">
           {myOrders.length === 0 ? (
-            <div className="bg-[#F5F5F7] rounded-3xl p-10 text-center space-y-3">
-              <ShoppingBag className="w-10 h-10 text-neutral-400 mx-auto" />
-              <p className="text-sm font-semibold text-neutral-600">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-3xl p-10 text-center space-y-3">
+              <ShoppingBag className="w-10 h-10 text-[var(--text-muted)] mx-auto" />
+              <p className="text-sm font-semibold text-[var(--text-secondary)]">
                 {isRtl ? 'لا توجد طلبات لمنتجاتك حتى الآن.' : 'No orders for your products yet.'}
               </p>
             </div>
@@ -1379,14 +1381,14 @@ export const MerchantDashboard: React.FC = () => {
             myOrders.map((mo) => (
               <div
                 key={mo.id}
-                className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs space-y-3"
+                className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="font-mono font-bold text-sm text-[#111114]">
+                    <span className="font-mono font-bold text-sm text-[var(--text-primary)]">
                       {mo.orderNumber}
                     </span>
-                    <p className="text-xs text-neutral-500 mt-0.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                       {mo.customerName}
                       {mo.city ? ` · ${mo.city}` : ''}
                     </p>
@@ -1394,7 +1396,7 @@ export const MerchantDashboard: React.FC = () => {
                   <StatusLabel status={mo.status} />
                 </div>
 
-                <div className="divide-y divide-neutral-100">
+                <div className="divide-y divide-[var(--border-color)]">
                   {mo.items.map((item, idx) => {
                     const vp = formatCartItemVariantParts(item, isRtl);
                     const meta = [
@@ -1406,7 +1408,7 @@ export const MerchantDashboard: React.FC = () => {
                       .join(' · ');
                     return (
                       <div key={`${mo.id}-${idx}`} className="py-2.5 flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                        <div className="w-12 h-12 rounded-xl bg-[var(--bg-secondary)] overflow-hidden shrink-0">
                           <SneakerImage
                             src={item.image}
                             alt={item.name}
@@ -1414,12 +1416,12 @@ export const MerchantDashboard: React.FC = () => {
                           />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-xs sm:text-sm text-[#111114] truncate">
+                          <p className="font-semibold text-xs sm:text-sm text-[var(--text-primary)] truncate">
                             {item.name}
                           </p>
-                          <p className="text-[11px] text-neutral-500">{meta}</p>
+                          <p className="text-[11px] text-[var(--text-secondary)]">{meta}</p>
                         </div>
-                        <span className="font-bold text-xs sm:text-sm text-[#111114] tabular-nums">
+                        <span className="font-bold text-xs sm:text-sm text-[var(--text-primary)] tabular-nums">
                           {mo.currencySymbol ? `${mo.currencySymbol} ` : ''}
                           {item.price * item.quantity}
                         </span>
@@ -1428,11 +1430,11 @@ export const MerchantDashboard: React.FC = () => {
                   })}
                 </div>
 
-                <div className="pt-2 border-t border-neutral-100 flex justify-between items-center text-xs sm:text-sm">
-                  <span className="text-neutral-500">
+                <div className="pt-2 border-t border-[var(--border-color)] flex justify-between items-center text-xs sm:text-sm">
+                  <span className="text-[var(--text-secondary)]">
                     {isRtl ? 'إجمالي منتجاتك في الطلب' : 'Your items subtotal'}
                   </span>
-                  <span className="font-display font-extrabold text-[#121211] tabular-nums">
+                  <span className="font-display font-extrabold text-[var(--text-primary)] tabular-nums">
                     {mo.currencySymbol ? `${mo.currencySymbol} ${mo.subtotal}` : formatPrice(mo.subtotal)}
                   </span>
                 </div>
@@ -1446,9 +1448,9 @@ export const MerchantDashboard: React.FC = () => {
       {tab === 'notifications' && (
         <div className="space-y-3">
           {userNotifications.length === 0 ? (
-            <div className="bg-[#F5F5F7] rounded-3xl p-10 text-center space-y-2">
-              <Bell className="w-10 h-10 text-neutral-400 mx-auto" />
-              <p className="text-sm text-neutral-500">
+            <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-3xl p-10 text-center space-y-2">
+              <Bell className="w-10 h-10 text-[var(--text-muted)] mx-auto" />
+              <p className="text-sm text-[var(--text-secondary)]">
                 {isRtl ? 'لا توجد إشعارات حالياً.' : 'No notifications yet.'}
               </p>
             </div>
@@ -1462,19 +1464,19 @@ export const MerchantDashboard: React.FC = () => {
                 }}
                 className={`w-full text-start p-4 rounded-2xl border transition-colors cursor-pointer ${
                   n.read
-                    ? 'bg-white border-neutral-100 text-neutral-600'
-                    : 'bg-[var(--brand-primary-soft)] border-[var(--brand-primary)]/40 text-[#111114]'
+                    ? 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                    : 'bg-[var(--brand-primary-soft)] border-[var(--brand-primary)]/40 text-[var(--text-primary)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-bold text-sm">{isRtl ? n.titleAr : n.titleEn}</p>
+                  <p className="font-bold text-sm text-[var(--text-primary)]">{isRtl ? n.titleAr : n.titleEn}</p>
                   {!n.read && (
                     <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
                       {isRtl ? 'جديد' : 'New'}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
                   {isRtl ? n.messageAr : n.messageEn}
                 </p>
               </button>

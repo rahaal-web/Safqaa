@@ -124,20 +124,20 @@ const BannerRowThumbnail: React.FC<{ imageUrl: string; title: string }> = ({
   const resolved = useBannerCutoutUrl(imageUrl);
   if (!resolved) {
     return (
-      <div className="w-14 h-14 rounded-2xl bg-[#F5F5F7] flex items-center justify-center text-neutral-400 shrink-0">
+      <div className="w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
         <ImagePlus className="w-5 h-5" />
       </div>
     );
   }
   if (resolved.startsWith('safqa-visual://')) {
     return (
-      <div className="w-14 h-14 rounded-2xl bg-[#F5F5F7] p-1 shrink-0 flex items-center justify-center">
+      <div className="w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] p-1 shrink-0 flex items-center justify-center">
         <SneakerImage src={resolved} alt={title} className="w-full h-full object-contain" />
       </div>
     );
   }
   return (
-    <div className="w-14 h-14 rounded-2xl bg-[#F5F5F7] p-1 shrink-0 flex items-center justify-center">
+    <div className="w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] p-1 shrink-0 flex items-center justify-center">
       <img src={resolved} alt={title} className="w-full h-full object-contain" />
     </div>
   );
@@ -602,15 +602,15 @@ export const AdminBannersTab: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <form
           onSubmit={handleSaveCarouselSettings}
-          className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4"
+          className="lg:col-span-7 bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4"
         >
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-display font-extrabold text-base sm:text-lg text-[#111114] flex items-center gap-2">
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)] flex items-center gap-2">
                 <Layers className="w-5 h-5 text-[var(--brand-primary)]" />
                 <span>{isAr ? 'إعدادات كاروسيل البانرات' : 'Banner Carousel Settings'}</span>
               </h2>
-              <p className="text-xs text-neutral-500 mt-0.5">
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {isAr
                   ? 'حدد أقصى عدد للبانرات المعروضة وسرعة التحريك التلقائي بالثواني.'
                   : 'Configure max visible slides and auto-advance speed in seconds.'}
@@ -620,7 +620,7 @@ export const AdminBannersTab: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'عدد البانرات في الكاروسيل (1 – 20)' : 'Banners in Carousel (1 – 20)'}
               </span>
               <input
@@ -629,12 +629,12 @@ export const AdminBannersTab: React.FC = () => {
                 max={20}
                 value={carouselLimit}
                 onChange={(e) => setCarouselLimit(Number(e.target.value))}
-                className="w-full h-11 px-4 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-sm font-bold text-[#111114] focus:outline-none"
+                className="w-full h-11 px-4 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-sm font-bold text-[var(--text-primary)] focus:outline-none"
               />
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'سرعة التحريك التلقائي (بالثواني)' : 'Auto-Slide Interval (Seconds)'}
               </span>
               <input
@@ -643,7 +643,7 @@ export const AdminBannersTab: React.FC = () => {
                 max={30}
                 value={autoSlideSeconds}
                 onChange={(e) => setAutoSlideSeconds(Number(e.target.value))}
-                className="w-full h-11 px-4 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-sm font-bold text-[#111114] focus:outline-none"
+                className="w-full h-11 px-4 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-sm font-bold text-[var(--text-primary)] focus:outline-none"
               />
             </label>
           </div>
@@ -652,7 +652,7 @@ export const AdminBannersTab: React.FC = () => {
             <button
               type="submit"
               disabled={savingSettings}
-              className="px-5 py-2.5 rounded-full bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
             >
               <Check className="w-4 h-4 text-[var(--brand-primary)]" />
               <span>
@@ -669,7 +669,7 @@ export const AdminBannersTab: React.FC = () => {
         </form>
 
         {/* Demo Banners Seeding & Cleanup Card */}
-        <div className="lg:col-span-5 bg-[var(--brand-ink)] text-white rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col justify-between gap-4">
+        <div className="lg:col-span-5 bg-[#111114] dark:bg-[var(--bg-elevated)] border border-transparent dark:border-[var(--border-color)] text-white rounded-3xl p-5 sm:p-6 shadow-xs dark:shadow-none flex flex-col justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[11px] font-extrabold">
               <Sparkles className="w-3.5 h-3.5" />
@@ -723,15 +723,15 @@ export const AdminBannersTab: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSaveBanner}
-          className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-5"
+          className="lg:col-span-7 bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-4">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border-color)] pb-4">
             <div>
-              <h2 className="font-display font-extrabold text-base sm:text-lg text-[#111114] flex items-center gap-2">
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)] flex items-center gap-2">
                 {editingBannerId ? (
-                  <Edit3 className="w-4 h-4 text-[#121211]" />
+                  <Edit3 className="w-4 h-4 text-[var(--text-primary)]" />
                 ) : (
-                  <Plus className="w-4 h-4 text-[#111114]" />
+                  <Plus className="w-4 h-4 text-[var(--text-primary)]" />
                 )}
                 <span>
                   {editingBannerId
@@ -749,7 +749,7 @@ export const AdminBannersTab: React.FC = () => {
               <button
                 type="button"
                 onClick={handleStartNewBanner}
-                className="px-3.5 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
               >
                 {isAr ? '+ بانر جديد' : '+ New Banner'}
               </button>
@@ -757,17 +757,17 @@ export const AdminBannersTab: React.FC = () => {
           </div>
 
           {/* Image Upload + Recommended Size + Auto Crop */}
-          <div className="rounded-2xl bg-[#F5F5F7] p-4 space-y-3">
+          <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3 border border-[var(--border-color)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-extrabold text-[#111114]">
+                <p className="text-xs font-extrabold text-[var(--text-primary)]">
                   {isAr ? 'صورة البانر الجانبية (بخلفية شفافة)' : 'Banner Cutout Image'}
                 </p>
-                <p className="text-[11px] text-neutral-600 mt-0.5">
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                   {isAr ? RECOMMENDED_BANNER_SIZE_LABEL_AR : RECOMMENDED_BANNER_SIZE_LABEL_EN}
                 </p>
               </div>
-              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs font-bold cursor-pointer shrink-0">
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold cursor-pointer shrink-0">
                 <Upload className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                 <span>
                   {uploadingImage
@@ -787,7 +787,7 @@ export const AdminBannersTab: React.FC = () => {
             </div>
 
             {uploadingImage && (
-              <div className="w-full h-1.5 bg-neutral-200 rounded-full overflow-hidden">
+              <div className="w-full h-1.5 bg-[var(--bg-hover)] rounded-full overflow-hidden">
                 <div
                   className="h-full bg-[var(--brand-primary)] transition-all"
                   style={{ width: `${uploadProgress}%` }}
@@ -796,7 +796,7 @@ export const AdminBannersTab: React.FC = () => {
             )}
 
             {cropNotice && (
-              <p className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl px-3 py-1.5">
                 {cropNotice}
               </p>
             )}
@@ -812,7 +812,7 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.imageUrl}
                 onChange={(e) => setDraft((p) => ({ ...p, imageUrl: e.target.value }))}
                 placeholder="https://... or /src/assets/..."
-                className="flex-1 h-10 px-3.5 rounded-xl bg-white border border-neutral-200 focus:border-[#111114] text-xs text-[#111114] focus:outline-none"
+                className="flex-1 h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
           </div>
@@ -820,13 +820,13 @@ export const AdminBannersTab: React.FC = () => {
           {/* Category Assignment + Sort Order */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'القسم المرتبط بالبانر' : 'Assigned Category'}
               </span>
               <select
                 value={draft.categoryId}
                 onChange={(e) => setDraft((p) => ({ ...p, categoryId: e.target.value }))}
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none"
               >
                 <option value="all">{isAr ? 'كل الأقسام (عام)' : 'All Categories'}</option>
                 {categories.map((c) => (
@@ -838,7 +838,7 @@ export const AdminBannersTab: React.FC = () => {
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'ترتيب العرض' : 'Sort Order'}
               </span>
               <input
@@ -849,7 +849,7 @@ export const AdminBannersTab: React.FC = () => {
                 onChange={(e) =>
                   setDraft((p) => ({ ...p, sortOrder: Number(e.target.value) || 0 }))
                 }
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none"
               />
             </label>
           </div>
@@ -857,7 +857,7 @@ export const AdminBannersTab: React.FC = () => {
           {/* Bilingual Badge */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'نص الشارة (عربي)' : 'Badge Text (AR)'}
               </span>
               <input
@@ -866,11 +866,11 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.badgeAr}
                 onChange={(e) => setDraft((p) => ({ ...p, badgeAr: e.target.value }))}
                 placeholder="عرض محدود"
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'نص الشارة (إنجليزي)' : 'Badge Text (EN)'}
               </span>
               <input
@@ -880,7 +880,7 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.badgeEn}
                 onChange={(e) => setDraft((p) => ({ ...p, badgeEn: e.target.value }))}
                 placeholder="Limited Offer"
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </label>
           </div>
@@ -888,7 +888,7 @@ export const AdminBannersTab: React.FC = () => {
           {/* Bilingual Title */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'العنوان الرئيسي (عربي) *' : 'Headline (AR) *'}
               </span>
               <input
@@ -898,11 +898,11 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.titleAr}
                 onChange={(e) => setDraft((p) => ({ ...p, titleAr: e.target.value }))}
                 placeholder={isAr ? 'خصم 25% على أحدث التشكيلة' : 'Arabic headline'}
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'العنوان الرئيسي (إنجليزي) *' : 'Headline (EN) *'}
               </span>
               <input
@@ -912,7 +912,7 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.titleEn}
                 onChange={(e) => setDraft((p) => ({ ...p, titleEn: e.target.value }))}
                 placeholder="25% Off New Collection"
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </label>
           </div>
@@ -920,7 +920,7 @@ export const AdminBannersTab: React.FC = () => {
           {/* Bilingual Subtitle */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'سطر الوصف (عربي)' : 'Description Line (AR)'}
               </span>
               <input
@@ -929,11 +929,11 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.subtitleAr}
                 onChange={(e) => setDraft((p) => ({ ...p, subtitleAr: e.target.value }))}
                 placeholder={isAr ? 'شحن سريع وعروض حصرية لفترة محدودة' : 'Arabic description'}
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'سطر الوصف (إنجليزي)' : 'Description Line (EN)'}
               </span>
               <input
@@ -943,7 +943,7 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.subtitleEn}
                 onChange={(e) => setDraft((p) => ({ ...p, subtitleEn: e.target.value }))}
                 placeholder="Fast delivery & limited-time savings"
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </label>
           </div>
@@ -951,7 +951,7 @@ export const AdminBannersTab: React.FC = () => {
           {/* Bilingual CTA Text */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'نص الزر (عربي)' : 'Button Label (AR)'}
               </span>
               <input
@@ -960,11 +960,11 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.ctaAr}
                 onChange={(e) => setDraft((p) => ({ ...p, ctaAr: e.target.value }))}
                 placeholder="تسوق الآن"
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'نص الزر (إنجليزي)' : 'Button Label (EN)'}
               </span>
               <input
@@ -974,7 +974,7 @@ export const AdminBannersTab: React.FC = () => {
                 value={draft.ctaEn}
                 onChange={(e) => setDraft((p) => ({ ...p, ctaEn: e.target.value }))}
                 placeholder="Shop Now"
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </label>
           </div>
@@ -982,7 +982,7 @@ export const AdminBannersTab: React.FC = () => {
           {/* Identity Colors */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'لون الخلفية ولون النص' : 'Background & Text Colors'}
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -997,10 +997,10 @@ export const AdminBannersTab: React.FC = () => {
                         textColor: pal.textColor,
                       }))
                     }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-neutral-200 bg-white hover:border-[#111114] text-[11px] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--border-strong)] text-[11px] font-semibold cursor-pointer"
                   >
                     <span
-                      className="w-3 h-3 rounded-full border border-neutral-300"
+                      className="w-3 h-3 rounded-full border border-neutral-300 dark:border-neutral-600"
                       style={{ backgroundColor: pal.bgColor }}
                     />
                     <span>{isAr ? pal.labelAr : pal.labelEn}</span>
@@ -1010,7 +1010,7 @@ export const AdminBannersTab: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="flex items-center gap-2.5 bg-[#F5F5F7] rounded-xl px-3 py-2">
+              <div className="flex items-center gap-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-3 py-2">
                 <input
                   type="color"
                   value={draft.bgColor}
@@ -1019,7 +1019,7 @@ export const AdminBannersTab: React.FC = () => {
                   aria-label="Banner background color"
                 />
                 <div className="flex-1 min-w-0">
-                  <span className="text-[11px] font-bold text-neutral-500 block">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] block">
                     {isAr ? 'لون الخلفية' : 'Background'}
                   </span>
                   <input
@@ -1027,12 +1027,12 @@ export const AdminBannersTab: React.FC = () => {
                     dir="ltr"
                     value={draft.bgColor}
                     onChange={(e) => setDraft((p) => ({ ...p, bgColor: e.target.value }))}
-                    className="w-full text-xs font-mono font-bold text-[#111114] bg-transparent focus:outline-none"
+                    className="w-full text-xs font-mono font-bold text-[var(--text-primary)] bg-transparent focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 bg-[#F5F5F7] rounded-xl px-3 py-2">
+              <div className="flex items-center gap-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-3 py-2">
                 <input
                   type="color"
                   value={draft.textColor}
@@ -1041,7 +1041,7 @@ export const AdminBannersTab: React.FC = () => {
                   aria-label="Banner text color"
                 />
                 <div className="flex-1 min-w-0">
-                  <span className="text-[11px] font-bold text-neutral-500 block">
+                  <span className="text-[11px] font-bold text-[var(--text-secondary)] block">
                     {isAr ? 'لون النص' : 'Text Color'}
                   </span>
                   <input
@@ -1049,7 +1049,7 @@ export const AdminBannersTab: React.FC = () => {
                     dir="ltr"
                     value={draft.textColor}
                     onChange={(e) => setDraft((p) => ({ ...p, textColor: e.target.value }))}
-                    className="w-full text-xs font-mono font-bold text-[#111114] bg-transparent focus:outline-none"
+                    className="w-full text-xs font-mono font-bold text-[var(--text-primary)] bg-transparent focus:outline-none"
                   />
                 </div>
               </div>
@@ -1059,8 +1059,8 @@ export const AdminBannersTab: React.FC = () => {
           {/* Destination Type & Value */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114] flex items-center gap-1.5">
-                <Link2 className="w-3.5 h-3.5 text-neutral-500" />
+              <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <span>{isAr ? 'وجهة الزر' : 'Button Destination'}</span>
               </span>
               <select
@@ -1068,7 +1068,7 @@ export const AdminBannersTab: React.FC = () => {
                 onChange={(e) =>
                   handleDestinationTypeChange(e.target.value as BannerDestinationType)
                 }
-                className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none"
               >
                 <option value="category">{isAr ? 'قسم' : 'Category'}</option>
                 <option value="product">{isAr ? 'منتج' : 'Product'}</option>
@@ -1078,7 +1078,7 @@ export const AdminBannersTab: React.FC = () => {
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {draft.destinationType === 'category'
                   ? isAr
                     ? 'اختر القسم'
@@ -1102,7 +1102,7 @@ export const AdminBannersTab: React.FC = () => {
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, destinationValue: e.target.value }))
                   }
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none"
                 >
                   <option value="all">{isAr ? 'جميع الأقسام' : 'All Categories'}</option>
                   {categories.map((c) => (
@@ -1119,7 +1119,7 @@ export const AdminBannersTab: React.FC = () => {
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, destinationValue: e.target.value }))
                   }
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none"
                 >
                   {allProducts.map((pr) => (
                     <option key={pr.id} value={pr.id}>
@@ -1135,7 +1135,7 @@ export const AdminBannersTab: React.FC = () => {
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, destinationValue: e.target.value }))
                   }
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm font-semibold text-[#111114] focus:outline-none"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none"
                 >
                   {offers.map((of) => (
                     <option key={of.id} value={of.id}>
@@ -1154,7 +1154,7 @@ export const AdminBannersTab: React.FC = () => {
                     setDraft((p) => ({ ...p, destinationValue: e.target.value }))
                   }
                   placeholder="https://example.com"
-                  className="w-full h-10 px-3.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:border-[#111114] focus:bg-white text-xs sm:text-sm text-[#111114] focus:outline-none"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
               )}
             </label>
@@ -1163,39 +1163,39 @@ export const AdminBannersTab: React.FC = () => {
           {/* Schedule Start / End Dates + Active Toggle */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114] flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+              <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <span>{isAr ? 'تاريخ البداية' : 'Start Date'}</span>
               </span>
               <input
                 type="date"
                 value={draft.startDate}
                 onChange={(e) => setDraft((p) => ({ ...p, startDate: e.target.value }))}
-                className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
               />
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[#111114] flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+              <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <span>{isAr ? 'تاريخ النهاية' : 'End Date'}</span>
               </span>
               <input
                 type="date"
                 value={draft.endDate}
                 onChange={(e) => setDraft((p) => ({ ...p, endDate: e.target.value }))}
-                className="w-full h-10 px-3 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#111114] focus:outline-none"
+                className="w-full h-10 px-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] focus:outline-none"
               />
             </label>
 
-            <label className="flex items-center gap-2.5 h-10 px-3.5 rounded-xl bg-[#F5F5F7] cursor-pointer">
+            <label className="flex items-center gap-2.5 h-10 px-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={draft.active}
                 onChange={(e) => setDraft((p) => ({ ...p, active: e.target.checked }))}
-                className="w-4 h-4 accent-[#111114]"
+                className="w-4 h-4 accent-[var(--brand-primary)]"
               />
-              <span className="text-xs font-bold text-[#111114]">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
                 {isAr ? 'تفعيل البانر' : 'Banner Active'}
               </span>
             </label>
@@ -1206,7 +1206,7 @@ export const AdminBannersTab: React.FC = () => {
               <button
                 type="button"
                 onClick={handleStartNewBanner}
-                className="px-5 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer"
+                className="px-5 py-2.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
               >
                 {isAr ? 'إلغاء التعديل' : 'Cancel'}
               </button>
@@ -1214,7 +1214,7 @@ export const AdminBannersTab: React.FC = () => {
             <button
               type="submit"
               disabled={savingBanner}
-              className="px-6 py-3 rounded-full bg-[var(--brand-ink)] hover:bg-[var(--brand-ink-hover)] text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
+              className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-sm dark:shadow-none cursor-pointer disabled:opacity-60"
             >
               <Check className="w-4 h-4 text-[var(--brand-primary)]" />
               <span>
@@ -1235,27 +1235,27 @@ export const AdminBannersTab: React.FC = () => {
         </form>
 
         {/* Live Preview Panel (Mobile / Desktop Toggle) */}
-        <div className="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4 lg:sticky lg:top-24">
+        <div className="lg:col-span-5 bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4 lg:sticky lg:top-24">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="font-display font-extrabold text-sm sm:text-base text-[#111114]">
+              <h3 className="font-display font-extrabold text-sm sm:text-base text-[var(--text-primary)]">
                 {isAr ? 'معاينة حية قبل الحفظ' : 'Live Preview Before Saving'}
               </h3>
-              <p className="text-[11px] text-neutral-500">
+              <p className="text-[11px] text-[var(--text-secondary)]">
                 {isAr
                   ? 'شاهد شكل البانر كما يظهر للعملاء مباشرة.'
                   : 'See how the banner looks for shoppers.'}
               </p>
             </div>
 
-            <div className="inline-flex items-center bg-[#F5F5F7] rounded-full p-1 border border-neutral-200">
+            <div className="inline-flex items-center bg-[var(--bg-secondary)] rounded-full p-1 border border-[var(--border-color)]">
               <button
                 type="button"
                 onClick={() => setPreviewMode('mobile')}
                 className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-all ${
                   previewMode === 'mobile'
-                    ? 'bg-[#111114] text-white'
-                    : 'text-neutral-600 hover:text-[#111114]'
+                    ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Smartphone className="w-3.5 h-3.5" />
@@ -1266,8 +1266,8 @@ export const AdminBannersTab: React.FC = () => {
                 onClick={() => setPreviewMode('desktop')}
                 className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-all ${
                   previewMode === 'desktop'
-                    ? 'bg-[#111114] text-white'
-                    : 'text-neutral-600 hover:text-[#111114]'
+                    ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Monitor className="w-3.5 h-3.5" />
@@ -1276,17 +1276,17 @@ export const AdminBannersTab: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#F5F5F7] p-3 sm:p-4 overflow-hidden">
+          <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3 sm:p-4 overflow-hidden">
             {previewMode === 'mobile' ? (
-              <div className="max-w-[360px] mx-auto rounded-[28px] border-[5px] border-[#111114] bg-white p-3 shadow-lg">
-                <div className="w-16 h-1.5 bg-neutral-200 rounded-full mx-auto mb-2" />
+              <div className="max-w-[360px] mx-auto rounded-[28px] border-[5px] border-[#111114] dark:border-[var(--border-strong)] bg-white dark:bg-[var(--bg-primary)] p-3 shadow-lg">
+                <div className="w-16 h-1.5 bg-neutral-200 dark:bg-neutral-700 rounded-full mx-auto mb-2" />
                 <OfferBannerCarousel
                   previewBanners={[livePreviewBanner]}
                   forceViewport="mobile"
                 />
               </div>
             ) : (
-              <div className="w-full rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
+              <div className="w-full rounded-2xl border border-[var(--border-color)] bg-white dark:bg-[var(--bg-primary)] p-4 shadow-sm dark:shadow-none">
                 <OfferBannerCarousel
                   previewBanners={[livePreviewBanner]}
                   forceViewport="desktop"
@@ -1295,10 +1295,10 @@ export const AdminBannersTab: React.FC = () => {
             )}
           </div>
 
-          <div className="text-[11px] text-neutral-500 flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="text-[11px] text-[var(--text-secondary)] flex flex-wrap items-center justify-between gap-2 pt-1">
             <span>
               {isAr ? 'الحالة:' : 'Status:'}{' '}
-              <strong className={draft.active ? 'text-emerald-600' : 'text-red-700'}>
+              <strong className={draft.active ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}>
                 {draft.active
                   ? isAr
                     ? 'نشط ويظهر للعملاء'
@@ -1310,7 +1310,7 @@ export const AdminBannersTab: React.FC = () => {
             </span>
             <span>
               {isAr ? 'القسم:' : 'Category:'}{' '}
-              <strong className="text-[#111114]">
+              <strong className="text-[var(--text-primary)]">
                 {draft.categoryId === 'all'
                   ? isAr
                     ? 'كل الأقسام'
@@ -1323,13 +1323,13 @@ export const AdminBannersTab: React.FC = () => {
       </div>
 
       {/* Saved Banners Management List */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-xs space-y-4">
+      <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="font-display font-extrabold text-base sm:text-lg text-[#111114]">
+            <h3 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)]">
               {isAr ? `قائمة البانرات (${filteredBanners.length})` : `All Banners (${filteredBanners.length})`}
             </h3>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-[var(--text-secondary)]">
               {isAr
                 ? 'رتّب البانرات أو فعّلها/أوقفها أو عدّلها أو احذفها.'
                 : 'Reorder, toggle active status, edit, or delete banners.'}
@@ -1340,7 +1340,7 @@ export const AdminBannersTab: React.FC = () => {
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
             aria-label={isAr ? 'تصفية حسب القسم' : 'Filter by category'}
-            className="h-10 px-4 rounded-full bg-[#F5F5F7] border border-neutral-200 text-xs font-bold text-[#111114] focus:outline-none cursor-pointer"
+            className="h-10 px-4 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] focus:outline-none cursor-pointer"
           >
             <option value="ALL_FILTER">{isAr ? 'عرض كل البانرات' : 'Show All Banners'}</option>
             <option value="all">{isAr ? 'بانرات كل الأقسام فقط' : 'Global Banners Only'}</option>
@@ -1353,11 +1353,11 @@ export const AdminBannersTab: React.FC = () => {
         </div>
 
         {filteredBanners.length === 0 ? (
-          <div className="rounded-2xl bg-[#F5F5F7] p-8 text-center space-y-2">
-            <p className="font-display font-bold text-sm text-[#111114]">
+          <div className="rounded-2xl bg-[var(--bg-secondary)] p-8 text-center space-y-2">
+            <p className="font-display font-bold text-sm text-[var(--text-primary)]">
               {isAr ? 'لا توجد بانرات في هذا القسم حالياً.' : 'No banners in this category yet.'}
             </p>
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-[var(--text-secondary)]">
               {isAr
                 ? 'أضف بانراً جديداً من النموذج أعلاه أو أضف البانرات التجريبية.'
                 : 'Create a new banner above or generate demo banners.'}
@@ -1392,11 +1392,11 @@ export const AdminBannersTab: React.FC = () => {
               return (
                 <div
                   key={b.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-neutral-100 hover:border-neutral-300 bg-[#FAFAFB] transition-colors"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-[var(--border-color)] hover:border-[var(--border-strong)] bg-[var(--bg-secondary)] transition-colors"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div
-                      className="w-3 h-12 rounded-full shrink-0 border border-neutral-200"
+                      className="w-3 h-12 rounded-full shrink-0 border border-[var(--border-color)]"
                       style={{ backgroundColor: b.bgColor || '#FEB401' }}
                     />
                     <BannerRowThumbnail
@@ -1405,25 +1405,25 @@ export const AdminBannersTab: React.FC = () => {
                     />
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full bg-[#121211] text-white text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-[10px] font-bold">
                           #{b.sortOrder ?? idx + 1}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--brand-primary)]/25 text-[#121211] text-[10px] font-bold">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--brand-primary)]/25 text-[var(--text-primary)] text-[10px] font-bold">
                           {catLabel}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-semibold">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[10px] font-semibold">
                           {destLabel}
                         </span>
                         {b.isDemo && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
                             {isAr ? 'تجريبي' : 'Demo'}
                           </span>
                         )}
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             b.active
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-neutral-200 text-neutral-500'
+                              ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'
                           }`}
                         >
                           {b.active
@@ -1435,10 +1435,10 @@ export const AdminBannersTab: React.FC = () => {
                             : 'Paused'}
                         </span>
                       </div>
-                      <h4 className="font-display font-bold text-sm text-[#111114] truncate">
+                      <h4 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                         {isAr ? b.titleAr : b.titleEn}
                       </h4>
-                      <p className="text-xs text-neutral-500 truncate">
+                      <p className="text-xs text-[var(--text-secondary)] truncate">
                         {isAr ? b.subtitleAr : b.subtitleEn}
                         {(b.startDate || b.endDate) &&
                           ` · ${b.startDate || '...'} → ${b.endDate || '...'}`}
@@ -1453,7 +1453,7 @@ export const AdminBannersTab: React.FC = () => {
                       disabled={reordering || idx === 0}
                       onClick={() => handleMoveBanner(idx, -1)}
                       title={isAr ? 'تحريك لأعلى' : 'Move up'}
-                      className="w-8 h-8 rounded-xl bg-white border border-neutral-200 hover:border-[#111114] flex items-center justify-center text-[#111114] disabled:opacity-35 cursor-pointer"
+                      className="w-8 h-8 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--border-strong)] flex items-center justify-center text-[var(--text-primary)] disabled:opacity-35 cursor-pointer"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
@@ -1462,7 +1462,7 @@ export const AdminBannersTab: React.FC = () => {
                       disabled={reordering || idx === filteredBanners.length - 1}
                       onClick={() => handleMoveBanner(idx, 1)}
                       title={isAr ? 'تحريك لأسفل' : 'Move down'}
-                      className="w-8 h-8 rounded-xl bg-white border border-neutral-200 hover:border-[#111114] flex items-center justify-center text-[#111114] disabled:opacity-35 cursor-pointer"
+                      className="w-8 h-8 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--border-strong)] flex items-center justify-center text-[var(--text-primary)] disabled:opacity-35 cursor-pointer"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
@@ -1470,7 +1470,7 @@ export const AdminBannersTab: React.FC = () => {
                       type="button"
                       onClick={() => handleToggleActive(b)}
                       title={b.active ? (isAr ? 'إيقاف' : 'Pause') : isAr ? 'تفعيل' : 'Activate'}
-                      className="px-3 h-8 rounded-xl bg-white border border-neutral-200 hover:border-[#111114] text-xs font-bold text-[#111114] inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3 h-8 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer"
                     >
                       {b.active ? (
                         <EyeOff className="w-3.5 h-3.5" />
@@ -1482,7 +1482,7 @@ export const AdminBannersTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleEditBanner(b)}
-                      className="px-3 h-8 rounded-xl bg-[#111114] hover:bg-neutral-800 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3 h-8 rounded-xl bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>{isAr ? 'تعديل' : 'Edit'}</span>
@@ -1490,7 +1490,7 @@ export const AdminBannersTab: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(b)}
-                      className="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-600 text-red-700 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-8 h-8 rounded-xl bg-red-50 dark:bg-red-500/15 hover:bg-red-600 text-red-700 dark:text-red-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                       aria-label={isAr ? 'حذف البانر' : 'Delete banner'}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1513,14 +1513,14 @@ export const AdminBannersTab: React.FC = () => {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4"
+            className="max-w-md w-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <h3 className="font-display font-extrabold text-base text-[#111114]">
+                <h3 className="font-display font-extrabold text-base text-[var(--text-primary)]">
                   {isAr ? 'تأكيد حذف البانر' : 'Confirm Banner Deletion'}
                 </h3>
-                <p className="text-xs text-neutral-600 leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   {isAr
                     ? `هل أنت متأكد من حذف البانر "${deleteTarget.titleAr || deleteTarget.titleEn}" نهائياً؟`
                     : `Are you sure you want to permanently delete "${deleteTarget.titleEn || deleteTarget.titleAr}"?`}
@@ -1530,7 +1530,7 @@ export const AdminBannersTab: React.FC = () => {
                 type="button"
                 disabled={deletingOne}
                 onClick={() => setDeleteTarget(null)}
-                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1540,7 +1540,7 @@ export const AdminBannersTab: React.FC = () => {
                 type="button"
                 disabled={deletingOne}
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
@@ -1573,14 +1573,14 @@ export const AdminBannersTab: React.FC = () => {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4"
+            className="max-w-md w-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
-                <h3 className="font-display font-extrabold text-base text-[#111114]">
+                <h3 className="font-display font-extrabold text-base text-[var(--text-primary)]">
                   {isAr ? 'حذف البانرات التجريبية فقط' : 'Delete Demo Banners Only'}
                 </h3>
-                <p className="text-xs text-neutral-600 leading-relaxed">
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   {isAr
                     ? `سيتم حذف ${demoBannersCount} بانر تجريبي فقط، ولن تتأثر أي بانرات أضفتها بنفسك.`
                     : `This will remove ${demoBannersCount} demo banners only. Your custom banners remain untouched.`}
@@ -1590,7 +1590,7 @@ export const AdminBannersTab: React.FC = () => {
                 type="button"
                 disabled={deletingDemo}
                 onClick={() => setConfirmDeleteDemo(false)}
-                className="w-8 h-8 rounded-full bg-[#F5F5F7] flex items-center justify-center text-[#111114] cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1600,7 +1600,7 @@ export const AdminBannersTab: React.FC = () => {
                 type="button"
                 disabled={deletingDemo}
                 onClick={() => setConfirmDeleteDemo(false)}
-                className="px-4 py-2 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer"
+                className="px-4 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>

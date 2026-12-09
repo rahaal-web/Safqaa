@@ -159,10 +159,10 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display font-bold text-xl text-[#111114]">
+          <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
             {isAr ? 'التقييمات والتعليقات' : 'Product Reviews & Ratings'}
           </h2>
-          <p className="text-xs text-neutral-500 mt-0.5">
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
             {isAr
               ? 'مراجعة تقييمات وتعليقات العملاء على المنتجات: الموافقة، الإخفاء، الرد، أو الحذف.'
               : 'Moderate customer product reviews: approve, hide, reply, or delete.'}
@@ -172,7 +172,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
         <button
           type="button"
           onClick={() => void onRefreshReviews()}
-          className="px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#F5F5F7] cursor-pointer"
+          className="px-4 py-2 rounded-full border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--bg-secondary)] cursor-pointer transition-colors"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>{isAr ? 'تحديث' : 'Refresh'}</span>
@@ -205,7 +205,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
               className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                 statusFilter === tab.id
                   ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
-                  : 'bg-[#F5F5F7] text-neutral-700 hover:bg-neutral-200'
+                  : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               {tab.label}
@@ -214,7 +214,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-neutral-400 absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
@@ -224,13 +224,13 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                 ? 'بحث بالمنتج، العميل، أو التعليق...'
                 : 'Search product, customer, or comment...'
             }
-            className="w-full h-10 ps-10 pe-4 rounded-full bg-[#F5F5F7] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+            className="w-full h-10 ps-10 pe-4 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
           />
         </div>
       </div>
 
       {filteredReviews.length === 0 ? (
-        <div className="bg-[#F5F5F7] rounded-3xl p-10 text-center text-sm text-neutral-500">
+        <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-3xl p-10 text-center text-sm text-[var(--text-secondary)]">
           {isAr ? 'لا توجد تقييمات مطابقة حالياً.' : 'No matching reviews found.'}
         </div>
       ) : (
@@ -245,11 +245,11 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
             return (
               <div
                 key={review.id}
-                className="bg-white rounded-3xl p-5 border border-neutral-100 shadow-xs space-y-3.5"
+                className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-3.5"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="w-16 h-14 rounded-2xl bg-[#F5F5F7] overflow-hidden shrink-0">
+                    <div className="w-16 h-14 rounded-2xl bg-[var(--bg-secondary)] overflow-hidden shrink-0">
                       <SneakerImage
                         src={productImage}
                         alt={productName}
@@ -258,16 +258,16 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                     </div>
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-display font-bold text-sm sm:text-base text-[#111114] truncate">
+                        <h3 className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)] truncate">
                           {productName}
                         </h3>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                             review.status === 'approved'
-                              ? 'bg-emerald-50 text-emerald-700'
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                               : review.status === 'hidden'
-                              ? 'bg-neutral-200 text-neutral-700'
-                              : 'bg-amber-50 text-amber-700'
+                              ? 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
+                              : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
                           }`}
                         >
                           {review.status === 'approved'
@@ -284,8 +284,8 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap text-xs text-neutral-500">
-                        <span className="font-semibold text-[#111114]">
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-[var(--text-secondary)]">
+                        <span className="font-semibold text-[var(--text-primary)]">
                           {review.customerName}
                         </span>
                         {review.orderNumber ? (
@@ -293,7 +293,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                             · {review.orderNumber}
                           </span>
                         ) : (
-                          <span className="text-[11px] text-neutral-400">
+                          <span className="text-[11px] text-[var(--text-muted)]">
                             · {isAr ? 'تقييم عام' : 'General review'}
                           </span>
                         )}
@@ -309,11 +309,11 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                             className={`w-4 h-4 ${
                               star <= review.rating
                                 ? 'text-amber-400 fill-amber-400'
-                                : 'text-neutral-200'
+                                : 'text-neutral-300 dark:text-neutral-700'
                             }`}
                           />
                         ))}
-                        <span className="text-xs font-bold text-[#111114] ms-1 tabular-nums">
+                        <span className="text-xs font-bold text-[var(--text-primary)] ms-1 tabular-nums">
                           {review.rating}/5
                         </span>
                       </div>
@@ -338,7 +338,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleModerateStatus(review, 'hidden')}
-                        className="px-3.5 py-1.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-neutral-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-1.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                       >
                         <EyeOff className="w-3.5 h-3.5" />
                         <span>{isAr ? 'إخفاء' : 'Hide'}</span>
@@ -356,7 +356,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                           setReplyDraft(review.adminReply || '');
                         }
                       }}
-                      className="px-3.5 py-1.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-1.5 rounded-full bg-blue-50 dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-blue-700 dark:text-blue-300 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
                       <MessageSquareReply className="w-3.5 h-3.5" />
                       <span>
@@ -374,7 +374,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => setDeleteTarget(review)}
-                      className="px-3.5 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-1.5 rounded-full bg-red-50 dark:bg-red-500/15 hover:bg-red-100 dark:hover:bg-red-500/25 text-red-700 dark:text-red-300 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{isAr ? 'حذف' : 'Delete'}</span>
@@ -382,23 +382,23 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                   </div>
                 </div>
 
-                <p className="text-xs sm:text-sm text-[#111114] bg-[#F5F5F7] rounded-2xl p-3.5 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--text-primary)] bg-[var(--bg-secondary)] rounded-2xl p-3.5 leading-relaxed">
                   {review.comment}
                 </p>
 
                 {review.adminReply && !isReplying && (
-                  <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/70 p-3.5 space-y-1">
-                    <span className="text-[11px] font-bold text-emerald-800 block">
+                  <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/25 p-3.5 space-y-1">
+                    <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 block">
                       {isAr ? 'رد الإدارة:' : 'Store Reply:'}
                     </span>
-                    <p className="text-xs sm:text-sm text-emerald-950 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-emerald-950 dark:text-emerald-100 leading-relaxed">
                       {review.adminReply}
                     </p>
                   </div>
                 )}
 
                 {isReplying && (
-                  <div className="rounded-2xl bg-[#FAFAFB] border border-neutral-200 p-3.5 space-y-2.5">
+                  <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3.5 space-y-2.5">
                     <textarea
                       rows={2}
                       value={replyDraft}
@@ -408,7 +408,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                           ? 'اكتب رد الإدارة على تقييم العميل...'
                           : 'Write store reply to customer review...'
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-neutral-200 text-xs sm:text-sm"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm"
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -417,7 +417,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                           setReplyingId(null);
                           setReplyDraft('');
                         }}
-                        className="px-4 py-1.5 rounded-full bg-white border border-neutral-200 text-xs font-semibold cursor-pointer"
+                        className="px-4 py-1.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                       >
                         {isAr ? 'إلغاء' : 'Cancel'}
                       </button>
@@ -425,7 +425,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleSaveReply(review)}
-                        className="px-4 py-1.5 rounded-full bg-[#111114] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        className="px-4 py-1.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
                         {busy
                           ? '...'
@@ -454,20 +454,20 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-neutral-100 space-y-4"
+            className="max-w-md w-full bg-[var(--bg-card)] rounded-3xl p-6 shadow-2xl border border-[var(--border-color)] space-y-4"
           >
-            <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-red-50 dark:bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center">
               <Trash2 className="w-5 h-5" />
             </div>
             <div className="space-y-1">
-              <h3 className="font-display font-bold text-lg text-[#111114]">
+              <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
                 {isAr ? 'تأكيد حذف التقييم' : 'Confirm Review Deletion'}
               </h3>
-              <p className="text-xs text-neutral-500">
+              <p className="text-xs text-[var(--text-secondary)]">
                 {deleteTarget.customerName} · {deleteTarget.productName || deleteTarget.productId}
               </p>
             </div>
-            <p className="text-xs sm:text-sm text-neutral-600 bg-[#F5F5F7] rounded-2xl p-3 line-clamp-3">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] bg-[var(--bg-secondary)] rounded-2xl p-3 line-clamp-3">
               &ldquo;{deleteTarget.comment}&rdquo;
             </p>
             <div className="flex items-center justify-end gap-2.5 pt-1">
@@ -475,7 +475,7 @@ export const AdminReviewsTab: React.FC<AdminReviewsTabProps> = ({
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="px-5 py-2.5 rounded-full bg-[#F5F5F7] hover:bg-neutral-200 text-xs font-bold text-[#111114] cursor-pointer disabled:opacity-50"
+                className="px-5 py-2.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
