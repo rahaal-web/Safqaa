@@ -118,7 +118,7 @@ import {
   getDefaultFieldsForProductType,
   resolveCategoryFields,
 } from '../utils/categoryFields';
-import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
+import { CATEGORY_ICON_OPTIONS } from '../utils/categoryIcons';
 import {
   DEFAULT_CURRENCY_CODE,
   DEFAULT_CURRENCY_SYMBOL,
@@ -132,6 +132,7 @@ import {
 } from '../utils/locations';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
+import { CategoryIconLoadStatus, CategoryIconVisual } from './CategoryIconVisual';
 import { StatusLabel } from './OrdersPage';
 import { PlacePolygonDrawerModal } from './PlacePolygonDrawerModal';
 import { ProductDeleteConfirmModal } from './ProductDeleteConfirmModal';
@@ -561,6 +562,10 @@ export const AdminDashboard: React.FC = () => {
   const [cActive, setCActive] = useState(true);
   const [cShowOnHome, setCShowOnHome] = useState(true);
   const [savingCat, setSavingCat] = useState(false);
+  const [uploadingCatIcon, setUploadingCatIcon] = useState(false);
+  const [uploadingCatBanner, setUploadingCatBanner] = useState(false);
+  const [catIconStatus, setCatIconStatus] = useState<CategoryIconLoadStatus>('empty');
+  const [catBannerFailed, setCatBannerFailed] = useState(false);
   const [seedingTaxonomy, setSeedingTaxonomy] = useState(false);
 
   // -------------------------------------------------------------------------
@@ -732,6 +737,11 @@ export const AdminDashboard: React.FC = () => {
   const resolvedPreviewFavicon = useResolvedAssetUrl(faviconUrl);
   const resolvedPreviewArFont = useResolvedAssetUrl(arabicFontUrl);
   const resolvedPreviewEnFont = useResolvedAssetUrl(englishFontUrl);
+  const resolvedCatBannerPreview = useResolvedAssetUrl(cBannerUrl);
+
+  useEffect(() => {
+    setCatBannerFailed(false);
+  }, [resolvedCatBannerPreview]);
 
   const loadAdminRecords = useCallback(async () => {
     if (!isAdmin) return;
@@ -1524,9 +1534,153 @@ export const AdminDashboard: React.FC = () => {
     setNewFieldRequired(false);
   };
 
+  const convertDataImageToFile = async (dataUrl: string, baseName: string): Promise<File> => {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const ext = blob.type.split('/')[1]?.split('+')[0]?.replace(/[^a-z0-9]/gi, '') || 'png';
+    return new File([blob], `${baseName}.${ext}`, { type: blob.type || 'image/png' });
+  };
+
+  const handleCategoryAssetUrlChange = async (
+    rawVal: string,
+    target: 'icon' | 'banner'
+  ) => {
+    const setter = target === 'icon' ? setCIconUrl : setCBannerUrl;
+    const setUploading = target === 'icon' ? setUploadingCatIcon : setUploadingCatBanner;
+    const trimmed = rawVal.trim();
+    if (trimmed.startsWith('data:image/')) {
+      setUploading(true);
+      try {
+        const file = await convertDataImageToFile(
+          trimmed,
+          target === 'icon' ? 'category-icon' : 'category-banner'
+        );
+        const uploadedUrl = await uploadStoreAsset(file, 'categories');
+        setter(uploadedUrl);
+        showToast(
+          isAr ? 'تم تحويل الصورة ورفعها بنجاح.' : 'Image uploaded successfully.',
+          'success'
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        showToast(
+          msg ||
+            (isAr
+              ? 'تعذر رفع الصورة المنسوخة. جرّب رفع الملف مباشرة من جهازك.'
+              : 'Failed to upload pasted image. Try uploading the file from your device.'),
+          'error'
+        );
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
+    setter(rawVal);
+  };
+
+  const handleUploadCategoryAssetFile = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: 'icon' | 'banner'
+  ) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    const setter = target === 'icon' ? setCIconUrl : setCBannerUrl;
+    const setUploading = target === 'icon' ? setUploadingCatIcon : setUploadingCatBanner;
+    setUploading(true);
+    try {
+      const url = await uploadStoreAsset(f, 'categories');
+      setter(url);
+      showToast(
+        target === 'icon'
+          ? isAr
+            ? 'تم رفع الأيقونة بنجاح. اضغط تحديث/حفظ القسم لتأكيد التغيير.'
+            : 'Icon uploaded. Click Save/Update Category to apply.'
+          : isAr
+          ? 'تم رفع صورة القسم بنجاح.'
+          : 'Category image uploaded.',
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      showToast(
+        msg ||
+          (isAr
+            ? 'تعذر رفع الصورة. تأكد من حجم الصورة وصلاحية الحساب.'
+            : 'Failed to upload image. Check file size and permissions.'),
+        'error'
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cNameEn.trim() || !cNameAr.trim()) return;
+    if (uploadingCatIcon || uploadingCatBanner) {
+      showToast(
+        isAr ? 'جاري رفع الصورة، انتظر لحظة قبل الحفظ.' : 'Image upload in progress, please wait.',
+        'info'
+      );
+      return;
+    }
+
+    let finalIconUrl = cIconUrl.trim();
+    let finalBannerUrl = cBannerUrl.trim();
+
+    if (finalIconUrl.startsWith('data:image/')) {
+      setSavingCat(true);
+      try {
+        const file = await convertDataImageToFile(finalIconUrl, 'category-icon');
+        finalIconUrl = await uploadStoreAsset(file, 'categories');
+        setCIconUrl(finalIconUrl);
+      } catch {
+        setSavingCat(false);
+        showToast(
+          isAr ? 'تعذر رفع الأيقونة، جرّب اختيار الملف من جهازك.' : 'Failed to upload icon.',
+          'error'
+        );
+        return;
+      }
+    }
+
+    if (finalBannerUrl.startsWith('data:image/')) {
+      setSavingCat(true);
+      try {
+        const file = await convertDataImageToFile(finalBannerUrl, 'category-banner');
+        finalBannerUrl = await uploadStoreAsset(file, 'categories');
+        setCBannerUrl(finalBannerUrl);
+      } catch {
+        setSavingCat(false);
+        showToast(
+          isAr ? 'تعذر رفع صورة القسم، جرّب اختيار الملف من جهازك.' : 'Failed to upload image.',
+          'error'
+        );
+        return;
+      }
+    }
+
+    if (finalIconUrl.length > 1000) {
+      showToast(
+        isAr
+          ? 'رابط الأيقونة المخصصة أطول من 1000 حرف. استخدم رابطاً أقصر أو ارفع الصورة من جهازك.'
+          : 'Custom icon URL exceeds 1000 characters. Use a shorter URL or upload the image.',
+        'error'
+      );
+      return;
+    }
+
+    if (finalBannerUrl.length > 1000) {
+      showToast(
+        isAr
+          ? 'رابط صورة القسم أطول من 1000 حرف. استخدم رابطاً أقصر أو ارفع الصورة من جهازك.'
+          : 'Category image URL exceeds 1000 characters. Use a shorter URL or upload the image.',
+        'error'
+      );
+      return;
+    }
+
     setSavingCat(true);
     const isNew = !editingCatId;
     const id =
@@ -1547,8 +1701,8 @@ export const AdminDashboard: React.FC = () => {
           descriptionEn: cDescEn.trim(),
           descriptionAr: cDescAr.trim(),
           iconName: cIconName,
-          iconUrl: cIconUrl.trim(),
-          bannerImage: cBannerUrl.trim(),
+          iconUrl: finalIconUrl,
+          bannerImage: finalBannerUrl,
           accentColor: cAccent,
           productType: cProdType,
           fieldSchema: cFieldSchema,
@@ -1572,8 +1726,12 @@ export const AdminDashboard: React.FC = () => {
       setShowCatForm(false);
       window.scrollTo(0, 0);
       showToast(isAr ? 'تم حفظ القسم وحقوله بنجاح.' : 'Category & fields saved.', 'success');
-    } catch {
-      showToast(isAr ? 'تعذر حفظ القسم.' : 'Failed to save category.', 'error');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      showToast(
+        msg || (isAr ? 'تعذر حفظ القسم.' : 'Failed to save category.'),
+        'error'
+      );
     } finally {
       setSavingCat(false);
     }
@@ -4146,54 +4304,188 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Custom Icon Upload & Banner Upload */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="flex items-center gap-2">
-                  <label className="px-3.5 py-2.5 rounded-xl bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer shrink-0">
-                    <Upload className="w-3.5 h-3.5 inline me-1.5" />
-                    <span>{isAr ? 'أيقونة مخصصة' : 'Custom Icon'}</span>
+                {/* Custom Icon Card */}
+                <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                      {isAr ? 'أيقونة مخصصة (صورة أو رابط)' : 'Custom Icon (Upload or URL)'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {cIconUrl.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setCIconUrl('')}
+                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-red-400 text-[11px] font-bold text-red-600 dark:text-red-400 cursor-pointer"
+                        >
+                          {isAr ? 'إزالة' : 'Remove'}
+                        </button>
+                      )}
+                      <label
+                        className={`px-3 py-1.5 rounded-xl bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-xs font-semibold shrink-0 inline-flex items-center gap-1.5 ${
+                          uploadingCatIcon ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+                        }`}
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>
+                          {uploadingCatIcon
+                            ? isAr
+                              ? 'جاري الرفع...'
+                              : 'Uploading...'
+                            : isAr
+                            ? 'رفع من جهازي'
+                            : 'Upload'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingCatIcon}
+                          className="hidden"
+                          onChange={(e) => void handleUploadCategoryAssetFile(e, 'icon')}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className="w-11 h-11 rounded-xl border border-[var(--border-color)] flex items-center justify-center shrink-0 overflow-hidden"
+                      style={{ backgroundColor: `${cAccent || DEFAULT_PRIMARY_COLOR}18` }}
+                    >
+                      <CategoryIconVisual
+                        iconUrl={cIconUrl}
+                        iconName={cIconName}
+                        alt={cNameAr || cNameEn}
+                        imgClassName="w-8 h-8 object-contain rounded-lg"
+                        fallbackClassName="w-5 h-5"
+                        fallbackStyle={{ color: cAccent || DEFAULT_PRIMARY_COLOR }}
+                        onStatusChange={setCatIconStatus}
+                      />
+                    </div>
                     <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const url = await uploadStoreAsset(f, 'categories');
-                        setCIconUrl(url);
-                      }}
+                      type="text"
+                      dir="ltr"
+                      value={cIconUrl}
+                      onChange={(e) => void handleCategoryAssetUrlChange(e.target.value, 'icon')}
+                      placeholder={
+                        isAr
+                          ? 'https://... الصق رابط أيقونة مباشر أو ارفع صورة'
+                          : 'https://... paste direct image URL or upload'
+                      }
+                      className="flex-1 px-3 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                     />
-                  </label>
-                  <input
-                    type="text"
-                    value={cIconUrl}
-                    onChange={(e) => setCIconUrl(e.target.value)}
-                    placeholder={isAr ? 'رابط أيقونة مخصصة...' : 'Custom icon URL...'}
-                    className="flex-1 px-3 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
-                  />
+                  </div>
+
+                  {cIconUrl.trim().length > 1000 && !cIconUrl.trim().startsWith('data:image/') ? (
+                    <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                      {isAr
+                        ? 'الرابط أطول من 1000 حرف. استخدم رابطاً أقصر أو ارفع الصورة من جهازك.'
+                        : 'URL exceeds 1000 chars. Use a shorter link or upload from device.'}
+                    </p>
+                  ) : cIconUrl.trim() && catIconStatus === 'error' ? (
+                    <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      {isAr
+                        ? 'تعذر تحميل الصورة من هذا الرابط. تأكد أنه رابط صورة مباشر (png/jpg/webp/svg) وليس صفحة ويب، أو ارفع الصورة من جهازك.'
+                        : 'Could not load image from this URL. Make sure it is a direct image link or upload from your device.'}
+                    </p>
+                  ) : cIconUrl.trim() && catIconStatus === 'loaded' ? (
+                    <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      {isAr
+                        ? 'الأيقونة المخصصة جاهزة وستظهر بدلاً من الأيقونة الافتراضية.'
+                        : 'Custom icon ready — overrides the default icon across the store.'}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {isAr
+                        ? 'ارفع صورة PNG/WebP/SVG من جهازك أو الصق رابط صورة مباشر لاستبدال الأيقونة الافتراضية.'
+                        : 'Upload PNG/WebP/SVG or paste a direct image URL to override the default icon.'}
+                    </p>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="px-3.5 py-2.5 rounded-xl bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer shrink-0">
-                    <Upload className="w-3.5 h-3.5 inline me-1.5" />
-                    <span>{isAr ? 'صورة القسم' : 'Category Image'}</span>
+                {/* Category Image Card */}
+                <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                      {isAr ? 'صورة القسم (خلفية/غلاف)' : 'Category Image (Cover)'}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {cBannerUrl.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setCBannerUrl('')}
+                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-red-400 text-[11px] font-bold text-red-600 dark:text-red-400 cursor-pointer"
+                        >
+                          {isAr ? 'إزالة' : 'Remove'}
+                        </button>
+                      )}
+                      <label
+                        className={`px-3 py-1.5 rounded-xl bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] text-xs font-semibold shrink-0 inline-flex items-center gap-1.5 ${
+                          uploadingCatBanner ? 'opacity-60 cursor-wait' : 'cursor-pointer'
+                        }`}
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>
+                          {uploadingCatBanner
+                            ? isAr
+                              ? 'جاري الرفع...'
+                              : 'Uploading...'
+                            : isAr
+                            ? 'رفع صورة'
+                            : 'Upload'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingCatBanner}
+                          className="hidden"
+                          onChange={(e) => void handleUploadCategoryAssetFile(e, 'banner')}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-11 h-11 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] flex items-center justify-center shrink-0 overflow-hidden">
+                      {resolvedCatBannerPreview && !catBannerFailed ? (
+                        <img
+                          src={resolvedCatBannerPreview}
+                          alt={cNameAr || cNameEn}
+                          className="w-full h-full object-cover"
+                          onError={() => setCatBannerFailed(true)}
+                        />
+                      ) : (
+                        <ImagePlus className="w-5 h-5 text-[var(--text-muted)]" />
+                      )}
+                    </div>
                     <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const url = await uploadStoreAsset(f, 'categories');
-                        setCBannerUrl(url);
-                      }}
+                      type="text"
+                      dir="ltr"
+                      value={cBannerUrl}
+                      onChange={(e) => void handleCategoryAssetUrlChange(e.target.value, 'banner')}
+                      placeholder={isAr ? 'https://... رابط صورة القسم...' : 'https://... category image URL...'}
+                      className="flex-1 px-3 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
                     />
-                  </label>
-                  <input
-                    type="text"
-                    value={cBannerUrl}
-                    onChange={(e) => setCBannerUrl(e.target.value)}
-                    placeholder={isAr ? 'رابط صورة القسم...' : 'Category image URL...'}
-                    className="flex-1 px-3 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
-                  />
+                  </div>
+
+                  {cBannerUrl.trim().length > 1000 && !cBannerUrl.trim().startsWith('data:image/') ? (
+                    <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                      {isAr
+                        ? 'الرابط أطول من 1000 حرف. استخدم رابطاً أقصر أو ارفع الصورة من جهازك.'
+                        : 'URL exceeds 1000 chars. Use a shorter link or upload from device.'}
+                    </p>
+                  ) : cBannerUrl.trim() && catBannerFailed ? (
+                    <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      {isAr
+                        ? 'تعذر تحميل صورة القسم من هذا الرابط.'
+                        : 'Could not load category image from this URL.'}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {isAr
+                        ? 'تُستخدم كغلاف للقسم في حال عدم وجود أيقونة مخصصة.'
+                        : 'Used as category tile cover when no custom icon is set.'}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -4220,8 +4512,8 @@ export const AdminDashboard: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={savingCat}
-                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
+                disabled={savingCat || uploadingCatIcon || uploadingCatBanner}
+                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer disabled:opacity-60"
               >
                 {savingCat
                   ? t.auth.pleaseWait
@@ -4248,12 +4540,19 @@ export const AdminDashboard: React.FC = () => {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden"
                       style={{ backgroundColor: `${cat.accentColor || DEFAULT_PRIMARY_COLOR}18` }}
                     >
-                      {renderCategoryIcon(cat.iconName, 'w-5 h-5', {
-                        color: cat.accentColor || DEFAULT_PRIMARY_COLOR,
-                      })}
+                      <CategoryIconVisual
+                        iconUrl={cat.iconUrl}
+                        iconName={cat.iconName}
+                        alt={isAr ? cat.nameAr : cat.nameEn}
+                        imgClassName="w-8 h-8 object-contain rounded-lg"
+                        fallbackClassName="w-5 h-5"
+                        fallbackStyle={{
+                          color: cat.accentColor || DEFAULT_PRIMARY_COLOR,
+                        }}
+                      />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">

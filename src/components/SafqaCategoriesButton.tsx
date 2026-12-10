@@ -10,10 +10,9 @@ import {
   X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { CategoriesButtonStyle, Category } from '../types/store';
 import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
-import { renderCategoryIcon } from '../utils/categoryIcons';
+import { CategoryIconVisual } from './CategoryIconVisual';
 
 interface SafqaCategoriesButtonProps {
   variant?: 'header' | 'bar' | 'preview';
@@ -28,21 +27,20 @@ interface SafqaCategoriesButtonProps {
 }
 
 const CategoryMenuThumb: React.FC<{ cat: Category }> = ({ cat }) => {
-  const resolved = useResolvedAssetUrl(cat.iconUrl);
-  if (resolved) {
-    return (
-      <img
-        src={resolved}
-        alt={cat.nameEn}
-        className="w-5 h-5 object-contain shrink-0"
-      />
-    );
-  }
   const fallbackAccent =
     cat.accentColor && cat.accentColor.toUpperCase() !== '#DF1B33'
       ? cat.accentColor
       : 'var(--text-primary)';
-  return <>{renderCategoryIcon(cat.iconName, 'w-4 h-4', { color: fallbackAccent })}</>;
+  return (
+    <CategoryIconVisual
+      iconUrl={cat.iconUrl}
+      iconName={cat.iconName}
+      alt={cat.nameEn}
+      imgClassName="w-6 h-6 object-contain rounded-md shrink-0"
+      fallbackClassName="w-4 h-4"
+      fallbackStyle={{ color: fallbackAccent }}
+    />
+  );
 };
 
 export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({

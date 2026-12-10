@@ -19,7 +19,8 @@ import {
   getResponsiveProductGridClass,
   isCategoryHeaderDark,
 } from '../utils/categoryDesign';
-import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
+import { CATEGORY_ICON_OPTIONS } from '../utils/categoryIcons';
+import { CategoryIconVisual } from './CategoryIconVisual';
 import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
@@ -91,27 +92,20 @@ const CategoryCardVisual: React.FC<{ cat: Category; forceLightIcon?: boolean }> 
   cat,
   forceLightIcon = false,
 }) => {
-  const resolvedIconUrl = useResolvedAssetUrl(cat.iconUrl);
-  if (resolvedIconUrl) {
-    return (
-      <img
-        src={resolvedIconUrl}
-        alt={cat.nameEn}
-        className="w-6 h-6 object-contain shrink-0"
-      />
-    );
-  }
   const iconColor = forceLightIcon
     ? '#FFFFFF'
     : isBrandAccentHex(cat.accentColor)
     ? 'var(--brand-on-primary)'
     : cat.accentColor;
   return (
-    <>
-      {renderCategoryIcon(cat.iconName, 'w-5 h-5', {
-        color: iconColor,
-      })}
-    </>
+    <CategoryIconVisual
+      iconUrl={cat.iconUrl}
+      iconName={cat.iconName}
+      alt={cat.nameEn}
+      imgClassName="w-7 h-7 object-contain rounded-md shrink-0"
+      fallbackClassName="w-5 h-5"
+      fallbackStyle={{ color: iconColor }}
+    />
   );
 };
 
@@ -453,16 +447,12 @@ export const HomePage: React.FC = () => {
                             : 'border border-black/[0.06] dark:border-white/[0.10]'
                         }`}
                       >
-                        {cat.iconUrl ? (
-                          <img
-                            src={cat.iconUrl}
-                            alt=""
-                            aria-hidden="true"
-                            className="w-7 h-7 object-contain"
-                          />
-                        ) : (
-                          renderCategoryIcon(iconName, `w-6 h-6 ${tint.icon}`)
-                        )}
+                        <CategoryIconVisual
+                          iconUrl={cat.iconUrl}
+                          iconName={iconName}
+                          imgClassName="w-10 h-10 object-contain rounded-xl"
+                          fallbackClassName={`w-6 h-6 ${tint.icon}`}
+                        />
 
                         {count > 0 && (
                           <span

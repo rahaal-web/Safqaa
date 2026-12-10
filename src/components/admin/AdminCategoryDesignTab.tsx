@@ -28,7 +28,7 @@ import {
   getPresetConfig,
   isCategoryHeaderDark,
 } from '../../utils/categoryDesign';
-import { renderCategoryIcon } from '../../utils/categoryIcons';
+import { CategoryIconVisual } from '../CategoryIconVisual';
 import { SafqaCategoriesButton } from '../SafqaCategoriesButton';
 
 export const AdminCategoryDesignTab: React.FC = () => {
@@ -466,7 +466,13 @@ export const AdminCategoryDesignTab: React.FC = () => {
                 />
               )}
               <div className="relative z-10 flex items-center gap-2.5">
-                {renderCategoryIcon(selectedCat.iconName, 'w-5 h-5')}
+                <CategoryIconVisual
+                  iconUrl={selectedCat.iconUrl}
+                  iconName={selectedCat.iconName}
+                  alt={isAr ? selectedCat.nameAr : selectedCat.nameEn}
+                  imgClassName="w-6 h-6 object-contain rounded-md shrink-0"
+                  fallbackClassName="w-5 h-5"
+                />
                 <span className="font-display font-bold text-sm">
                   {isAr ? selectedCat.nameAr : selectedCat.nameEn}
                 </span>

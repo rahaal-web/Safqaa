@@ -13,10 +13,32 @@ const CategoryTileVisual: React.FC<{ cat: Category; defaultPrimary: string }> = 
   defaultPrimary,
 }) => {
   const resolvedIcon = useResolvedAssetUrl(cat.iconUrl);
+  const [iconFailed, setIconFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setIconFailed(false);
+  }, [resolvedIcon]);
+
   const accent =
     cat.accentColor && cat.accentColor.toUpperCase() !== '#DF1B33'
       ? cat.accentColor
       : defaultPrimary;
+
+  if (resolvedIcon && !iconFailed) {
+    return (
+      <div
+        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden"
+        style={{ backgroundColor: `${accent}20` }}
+      >
+        <img
+          src={resolvedIcon}
+          alt={cat.nameEn}
+          className="w-7 h-7 object-contain rounded-lg"
+          onError={() => setIconFailed(true)}
+        />
+      </div>
+    );
+  }
 
   if (cat.bannerImage) {
     return (
@@ -26,17 +48,6 @@ const CategoryTileVisual: React.FC<{ cat: Category; defaultPrimary: string }> = 
           alt={cat.nameEn}
           className="w-full h-full object-cover"
         />
-      </div>
-    );
-  }
-
-  if (resolvedIcon) {
-    return (
-      <div
-        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
-        style={{ backgroundColor: `${accent}20` }}
-      >
-        <img src={resolvedIcon} alt={cat.nameEn} className="w-6 h-6 object-contain" />
       </div>
     );
   }
