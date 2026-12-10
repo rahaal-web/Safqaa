@@ -440,7 +440,11 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
 
   const withinZone = useMemo(() => {
     const dist = haversineDistanceKm(lat, lng, country.centerLat, country.centerLng);
-    return dist <= Math.max(10, country.deliveryRadiusKm || 500);
+    const radius =
+      typeof country.deliveryRadiusKm === 'number' && Number.isFinite(country.deliveryRadiusKm)
+        ? Math.max(0, country.deliveryRadiusKm)
+        : 500;
+    return dist <= radius;
   }, [country.centerLat, country.centerLng, country.deliveryRadiusKm, lat, lng]);
 
   const onChangeRef = useRef(onChange);

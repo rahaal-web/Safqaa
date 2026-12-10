@@ -1745,6 +1745,7 @@ export async function saveCountryAdmin(
   try {
     const parsedLat = Number(country.centerLat);
     const parsedLng = Number(country.centerLng);
+    const parsedRadius = Number(country.deliveryRadiusKm);
     const rawDial = clampString(country.dialCode, 10);
     const normalizedDial =
       rawDial && rawDial !== '+'
@@ -1770,7 +1771,10 @@ export async function saveCountryAdmin(
       minOrderAmount: Math.min(10000000, Math.max(0, Number(country.minOrderAmount) || 0)),
       centerLat: Math.min(90, Math.max(-90, Number.isFinite(parsedLat) ? parsedLat : 30.0444)),
       centerLng: Math.min(180, Math.max(-180, Number.isFinite(parsedLng) ? parsedLng : 31.2357)),
-      deliveryRadiusKm: Math.min(25000, Math.max(1, Number(country.deliveryRadiusKm) || 150)),
+      deliveryRadiusKm:
+        Number.isFinite(parsedRadius) && parsedRadius >= 0
+          ? Math.min(100000, parsedRadius)
+          : 150,
       deliveryZones: (country.deliveryZones || [])
         .slice(0, 100)
         .map((z) => clampString(z, 4000))

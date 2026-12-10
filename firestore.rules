@@ -407,7 +407,7 @@ service cloud.firestore {
         && data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 10000000
         && data.centerLat is number && data.centerLat >= -90 && data.centerLat <= 90
         && data.centerLng is number && data.centerLng >= -180 && data.centerLng <= 180
-        && data.deliveryRadiusKm is number && data.deliveryRadiusKm >= 1 && data.deliveryRadiusKm <= 25000
+        && data.deliveryRadiusKm is number && data.deliveryRadiusKm >= 0 && data.deliveryRadiusKm <= 100000
         && (!('deliveryZones' in data) || (data.deliveryZones is list && data.deliveryZones.size() <= 100))
         && data.allowRegistration is bool
         && data.allowOrders is bool

@@ -1753,6 +1753,7 @@ export const AdminDashboard: React.FC = () => {
 
     const parsedLat = Number(ctLat);
     const parsedLng = Number(ctLng);
+    const parsedRadius = Number(ctRadiusKm);
 
     try {
       await saveCountryAdmin(
@@ -1770,7 +1771,10 @@ export const AdminDashboard: React.FC = () => {
           minOrderAmount: Math.max(0, Number(ctMinOrder) || 0),
           centerLat: Number.isFinite(parsedLat) ? parsedLat : 30.0444,
           centerLng: Number.isFinite(parsedLng) ? parsedLng : 31.2357,
-          deliveryRadiusKm: Math.max(1, Number(ctRadiusKm) || 150),
+          deliveryRadiusKm:
+            ctRadiusKm.trim() !== '' && Number.isFinite(parsedRadius) && parsedRadius >= 0
+              ? parsedRadius
+              : 150,
           deliveryZones: serializedPlaces,
           allowRegistration: ctAllowReg,
           allowOrders: ctAllowOrders,
@@ -5339,7 +5343,8 @@ export const AdminDashboard: React.FC = () => {
                 />
                 <input
                   type="number"
-                  min={10}
+                  min={0}
+                  step="any"
                   value={ctRadiusKm}
                   onChange={(e) => setCtRadiusKm(e.target.value)}
                   placeholder={isAr ? 'نطاق التغطية (كم)' : 'Delivery Radius (km)'}
