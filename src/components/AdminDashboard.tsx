@@ -2180,8 +2180,8 @@ export const AdminDashboard: React.FC = () => {
               </h2>
               <div className="divide-y divide-[var(--border-color)]">
                 {products.slice(0, 6).map((p) => (
-                  <div key={p.id} className="py-2.5 flex items-center justify-between text-sm">
-                    <div className="min-w-0">
+                  <div key={p.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+                    <div className="flex-1 min-w-0">
                       <p className="font-semibold text-[var(--text-primary)] truncate">{p.name}</p>
                       <p className="text-xs text-[var(--text-secondary)]">
                         {getCategoryLabel(p.categoryId || p.category)} ·{' '}
@@ -6969,7 +6969,7 @@ export const AdminDashboard: React.FC = () => {
                         key={`${selectedOrder.id}-item-${item.productId}-${idx}`}
                         className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
                           <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-[var(--bg-secondary)] overflow-hidden shrink-0 border border-[var(--border-color)]">
                             <SneakerImage
                               src={item.image}
@@ -6978,8 +6978,8 @@ export const AdminDashboard: React.FC = () => {
                             />
                           </div>
 
-                          <div className="space-y-1.5 min-w-0">
-                            <p className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)]">
+                          <div className="space-y-1.5 min-w-0 flex-1">
+                            <p className="font-display font-bold text-sm sm:text-base leading-snug text-[var(--text-primary)] line-clamp-2 break-words">
                               {item.name}
                             </p>
                             {catalogProduct?.sku && (

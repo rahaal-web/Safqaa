@@ -99,9 +99,9 @@ export const WishlistPage: React.FC = () => {
               <div
                 key={product.id}
                 onClick={() => navigate('product', { productId: product.id })}
-                className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-[var(--shadow-card)] flex items-center gap-4 sm:gap-6 cursor-pointer hover:border-[var(--border-strong)] transition-all"
+                className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-[var(--shadow-card)] flex items-center gap-3.5 sm:gap-6 cursor-pointer hover:border-[var(--border-strong)] transition-all overflow-hidden"
               >
-                <div className="w-24 h-20 sm:w-32 sm:h-24 rounded-2xl bg-[var(--bg-elevated)] overflow-hidden shrink-0">
+                <div className="w-20 h-20 sm:w-32 sm:h-24 rounded-2xl bg-[var(--bg-elevated)] overflow-hidden shrink-0">
                   <SneakerImage
                     src={product.images[0] || ''}
                     alt={product.name}
@@ -110,9 +110,9 @@ export const WishlistPage: React.FC = () => {
                 </div>
 
                 <div className="flex-1 min-w-0 space-y-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] truncate">
+                  <div className="flex items-start justify-between gap-2 sm:gap-3 min-w-0">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-display font-bold text-sm sm:text-base leading-snug text-[var(--text-primary)] line-clamp-2 break-words">
                         {product.name}
                       </h3>
                       {meaningfulColors.length > 0 && (

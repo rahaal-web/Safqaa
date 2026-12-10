@@ -140,12 +140,12 @@ export const CartPage: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, x: isRtl ? 40 : -40, scale: 0.95 }}
                     transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-                    className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-[var(--shadow-card)] flex items-center gap-4"
+                    className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-[var(--shadow-card)] flex items-start sm:items-center gap-3.5 sm:gap-4 overflow-hidden"
                   >
                     <button
                       type="button"
                       onClick={() => navigate('product', { productId: item.productId })}
-                      className="w-24 h-20 sm:w-28 sm:h-24 rounded-2xl bg-[var(--bg-elevated)] overflow-hidden shrink-0 cursor-pointer"
+                      className="w-20 h-20 sm:w-28 sm:h-24 rounded-2xl bg-[var(--bg-elevated)] overflow-hidden shrink-0 cursor-pointer"
                     >
                       <SneakerImage
                         src={item.image}
@@ -154,19 +154,19 @@ export const CartPage: React.FC = () => {
                       />
                     </button>
 
-                    <div className="flex-1 min-w-0 space-y-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
+                        <div className="flex-1 min-w-0">
                           <button
                             type="button"
                             onClick={() => navigate('product', { productId: item.productId })}
-                            className="font-display font-bold text-base text-[var(--text-primary)] truncate block hover:underline cursor-pointer text-start"
+                            className="w-full max-w-full font-display font-bold text-sm sm:text-base leading-snug text-[var(--text-primary)] line-clamp-2 break-words block hover:underline cursor-pointer text-start"
                           >
                             {item.name}
                           </button>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)] mt-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-secondary)] mt-1 min-w-0">
                             {variant.showSize && (
-                              <span>
+                              <span className="truncate max-w-full">
                                 {t.cart.size}: {variant.sizeText}
                               </span>
                             )}
@@ -174,18 +174,18 @@ export const CartPage: React.FC = () => {
                               <span aria-hidden="true">|</span>
                             )}
                             {variant.showColor && (
-                              <span className="inline-flex items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
                                 <span
                                   className="w-2.5 h-2.5 rounded-full border border-black/15 dark:border-white/25 inline-block shrink-0"
                                   style={{ backgroundColor: variant.colorHex }}
                                 />
-                                <span>{variant.colorName}</span>
+                                <span className="truncate">{variant.colorName}</span>
                               </span>
                             )}
                             {(variant.showSize || variant.showColor) && (
                               <span aria-hidden="true">·</span>
                             )}
-                            <span className="tabular-nums text-[var(--text-muted)]">
+                            <span className="tabular-nums text-[var(--text-muted)] shrink-0">
                               {formatPrice(item.price)}
                             </span>
                           </div>

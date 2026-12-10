@@ -1436,9 +1436,9 @@ export const ProductDetailsPage: React.FC = () => {
                 key={sim.id}
                 type="button"
                 onClick={() => handleOpenSimilarProduct(sim)}
-                className="group w-[176px] sm:w-[224px] shrink-0 snap-start bg-white dark:bg-[#1D1D26] rounded-[18px] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_6px_20px_-8px_rgba(17,17,17,0.08)] dark:shadow-none p-3 text-start flex flex-col justify-between gap-2.5 hover:border-[#0b7f73]/50 transition-all duration-150 cursor-pointer"
+                className="group w-[176px] sm:w-[224px] shrink-0 snap-start bg-white dark:bg-[#1D1D26] rounded-[18px] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_6px_20px_-8px_rgba(17,17,17,0.08)] dark:shadow-none p-3 text-start flex flex-col justify-between gap-2.5 overflow-hidden hover:border-[#0b7f73]/50 transition-all duration-150 cursor-pointer"
               >
-                <div className="space-y-2.5 w-full">
+                <div className="space-y-2.5 w-full min-w-0">
                   <div className="relative w-full aspect-[4/3] rounded-[12px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden">
                     <SneakerImage
                       src={sim.images[0] || ''}
@@ -1452,11 +1452,11 @@ export const ProductDetailsPage: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     <span className="block text-[11px] font-semibold text-[#52525B] dark:text-[#A1A1AA] truncate">
                       {getCategoryLabel(sim.categoryId || sim.category)}
                     </span>
-                    <h3 className="font-bold text-xs sm:text-sm text-[#111111] dark:text-[#EDEDED] line-clamp-2 leading-snug">
+                    <h3 className="font-bold text-xs sm:text-sm text-[#111111] dark:text-[#EDEDED] line-clamp-2 break-words leading-snug">
                       {sim.name}
                     </h3>
                   </div>
@@ -1595,7 +1595,7 @@ export const ProductDetailsPage: React.FC = () => {
         <div className="-mt-[20px] relative z-10 rounded-t-[24px] bg-white dark:bg-[#1D1D26] px-4 pt-6 pb-6 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] dark:shadow-none space-y-4">
           {renderBadges()}
 
-          <h1 className="text-[24px] font-bold leading-[1.3] text-[#111111] dark:text-[#EDEDED] [text-wrap:balance]">
+          <h1 className="text-[22px] sm:text-[24px] font-bold leading-[1.35] text-[#111111] dark:text-[#EDEDED] break-words [text-wrap:balance]">
             {product.name}
           </h1>
 
@@ -1657,7 +1657,7 @@ export const ProductDetailsPage: React.FC = () => {
         {/* Mobile Sticky Bottom Bar (shown when in-card Add to Bag scrolls out of view) */}
         {!isMobileCtaVisible && (
           <div className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-white/95 dark:bg-[#1D1D26]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.1] px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
-            <div className="flex flex-col min-w-0">
+            <div className="flex flex-col flex-1 min-w-0">
               <span className="text-[11px] font-semibold text-[#52525B] dark:text-[#A1A1AA] truncate">
                 {product.name}
               </span>
@@ -1792,10 +1792,10 @@ export const ProductDetailsPage: React.FC = () => {
             </div>
 
             {/* Column 2: Details */}
-            <div className="col-span-6 flex flex-col gap-4">
+            <div className="col-span-6 min-w-0 flex flex-col gap-4">
               {renderBadges()}
 
-              <h1 className="text-[34px] font-bold leading-[1.25] text-[#111111] dark:text-[#EDEDED] [text-wrap:balance]">
+              <h1 className="text-[28px] lg:text-[34px] font-bold leading-[1.28] text-[#111111] dark:text-[#EDEDED] break-words [text-wrap:balance]">
                 {product.name}
               </h1>
 

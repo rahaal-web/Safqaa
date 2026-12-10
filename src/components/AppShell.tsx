@@ -798,8 +798,8 @@ const CartToastBanner: React.FC<{
               <p className="text-[11px] font-semibold text-emerald-400 truncate">
                 {cartToast.message}
               </p>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="font-display font-bold text-xs sm:text-sm text-white truncate">
+              <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                <span className="flex-1 min-w-0 font-display font-bold text-xs sm:text-sm text-white truncate">
                   {cartToast.productName}
                 </span>
                 <span className="text-xs font-extrabold text-white/80 tabular-nums shrink-0">

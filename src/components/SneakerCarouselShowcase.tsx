@@ -226,11 +226,11 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
               </motion.div>
 
               {/* Upper-Left Title & Price + Upper-Right Wishlist */}
-              <div className="relative z-10 p-5 pb-2 flex items-start justify-between gap-2">
-                <div className="min-w-0 text-start">
+              <div className="relative z-10 p-5 pb-2 flex items-start justify-between gap-2 min-w-0">
+                <div className="flex-1 min-w-0 text-start">
                   <motion.h3
                     layoutId={cardTitleLayoutId}
-                    className={`font-display font-extrabold text-xl sm:text-2xl tracking-tight leading-tight truncate ${
+                    className={`font-display font-extrabold text-lg sm:text-xl tracking-tight leading-snug line-clamp-2 break-words ${
                       isLightCard ? 'text-[#121211]' : 'text-white'
                     }`}
                   >

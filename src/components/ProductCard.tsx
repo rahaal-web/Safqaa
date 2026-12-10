@@ -68,7 +68,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           })
         }
         whileTap={{ scale: 0.992 }}
-        className="group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-shadow duration-200 cursor-pointer flex items-center gap-3.5 sm:gap-5"
+        className="group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-shadow duration-200 cursor-pointer flex items-center gap-3.5 sm:gap-5 overflow-hidden"
       >
         {/* Thumbnail */}
         <motion.div
@@ -97,10 +97,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Details */}
         <div className="flex-1 min-w-0 space-y-1">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start justify-between gap-2 min-w-0">
             <motion.h3
               layoutId={`${originId}-title-${product.id}`}
-              className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)] line-clamp-2 group-hover:underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 transition-colors"
+              className="flex-1 min-w-0 font-display font-bold text-sm sm:text-base leading-snug text-[var(--text-primary)] line-clamp-2 break-words group-hover:underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 transition-colors"
             >
               {product.name}
             </motion.h3>
@@ -198,18 +198,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       whileHover={{ y: -3 }}
       whileTap={{ scale: 0.985 }}
       transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-      className={`group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-shadow duration-200 cursor-pointer flex flex-col justify-between ${
+      className={`group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-shadow duration-200 cursor-pointer flex flex-col justify-between overflow-hidden ${
         dense ? 'p-2.5 sm:p-3.5' : 'p-3.5 sm:p-5'
       }`}
     >
       {/* Top Row: Name + Heart */}
-      <div>
-        <div className="flex items-start justify-between gap-1.5">
-          <div className="min-w-0">
+      <div className="min-w-0">
+        <div className="flex items-start justify-between gap-1.5 min-w-0">
+          <div className="flex-1 min-w-0">
             <motion.h3
               layoutId={`${originId}-title-${product.id}`}
-              className={`font-display font-bold text-[var(--text-primary)] truncate ${
-                dense ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
+              className={`font-display font-bold text-[var(--text-primary)] leading-snug ${
+                dense ? 'text-xs sm:text-sm truncate' : 'text-sm sm:text-base line-clamp-2 break-words'
               }`}
             >
               {product.name}

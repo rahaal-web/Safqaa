@@ -77,7 +77,7 @@ export const ProductDeleteConfirmModal: React.FC<ProductDeleteConfirmModalProps>
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)] line-clamp-2">
+            <p className="font-display font-bold text-sm sm:text-base leading-snug text-[var(--text-primary)] line-clamp-2 break-words">
               {product.name}
             </p>
             <p className="text-xs text-[var(--text-muted)] truncate tabular-nums">

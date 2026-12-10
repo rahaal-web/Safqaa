@@ -1008,7 +1008,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
               return (
                 <div
                   key={item.id}
-                  className="flex items-center gap-3 p-2.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]"
+                  className="flex items-center gap-3 p-2.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden"
                 >
                   <div className="w-12 h-10 rounded-xl bg-[var(--bg-elevated)] overflow-hidden shrink-0">
                     <SneakerImage
@@ -1018,7 +1018,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                     />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-display font-bold text-xs text-[var(--text-primary)] truncate">
+                    <p className="font-display font-bold text-xs leading-snug text-[var(--text-primary)] line-clamp-2 break-words">
                       {item.name}
                     </p>
                     <p className="text-[11px] text-[var(--text-muted)] truncate tabular-nums">

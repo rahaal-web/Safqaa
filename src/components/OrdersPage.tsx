@@ -338,11 +338,11 @@ export const OrdersPage: React.FC = () => {
                                   layoutOrigin: 'orders',
                                 })
                               }
-                              className="font-semibold text-sm text-[var(--text-primary)] hover:underline truncate block text-start cursor-pointer"
+                              className="w-full max-w-full font-semibold text-sm leading-snug text-[var(--text-primary)] hover:underline line-clamp-2 break-words block text-start cursor-pointer"
                             >
                               {item.name}
                             </button>
-                            <p className="text-xs text-[var(--text-muted)]">{meta}</p>
+                            <p className="text-xs text-[var(--text-muted)] truncate">{meta}</p>
                           </div>
                           <div className="flex flex-col items-end gap-1.5 shrink-0">
                             <span className="font-bold text-sm text-[var(--text-primary)] tabular-nums">
