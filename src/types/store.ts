@@ -252,12 +252,21 @@ export type BannerDestinationType = 'category' | 'product' | 'offer' | 'url';
 
 export type BannerType = 'designed' | 'full_image';
 
+export type BannerHeightMode = 'compact' | 'medium' | 'tall' | 'auto';
+
+export type BannerImageFit = 'cover' | 'contain' | 'fill';
+
 export interface Banner {
   id: string;
   categoryId: string;
   bannerType?: BannerType;
   imageUrl: string;
   fullImageUrl?: string;
+  bannerHeight?: BannerHeightMode;
+  imageFit?: BannerImageFit;
+  imageScale?: number;
+  imagePosX?: number;
+  imagePosY?: number;
   showText?: boolean;
   showCta?: boolean;
   badgeAr: string;

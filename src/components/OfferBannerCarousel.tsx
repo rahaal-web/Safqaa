@@ -70,6 +70,24 @@ const BannerSlideCard: React.FC<{
   const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
   const showText = banner.showText !== false;
   const showCta = banner.showCta !== false;
+  const bannerHeight = banner.bannerHeight || 'medium';
+  const imageFit = banner.imageFit || (bannerType === 'full_image' ? 'cover' : 'contain');
+  const fullScale =
+    typeof banner.imageScale === 'number' && Number.isFinite(banner.imageScale)
+      ? Math.min(200, Math.max(50, banner.imageScale))
+      : 100;
+  const designedScale =
+    typeof banner.imageScale === 'number' && Number.isFinite(banner.imageScale)
+      ? Math.min(200, Math.max(50, banner.imageScale))
+      : 106;
+  const imagePosX =
+    typeof banner.imagePosX === 'number' && Number.isFinite(banner.imagePosX)
+      ? Math.min(100, Math.max(0, banner.imagePosX))
+      : 50;
+  const imagePosY =
+    typeof banner.imagePosY === 'number' && Number.isFinite(banner.imagePosY)
+      ? Math.min(100, Math.max(0, banner.imagePosY))
+      : 50;
 
   const resolvedCutout = useBannerCutoutUrl(
     bannerType === 'designed' ? banner.imageUrl : undefined
@@ -225,29 +243,71 @@ const BannerSlideCard: React.FC<{
   if (bannerType === 'full_image') {
     const isDarkText = isDarkHex(textColor);
     const scrimDirection = isRtl ? 'bg-gradient-to-l' : 'bg-gradient-to-r';
+    const isAutoNaturalHeight =
+      bannerHeight === 'auto' &&
+      Boolean(resolvedFullImage) &&
+      !resolvedFullImage.startsWith('safqa-visual://');
+
+    const fullHeightClass = isAutoNaturalHeight
+      ? ''
+      : bannerHeight === 'compact'
+      ? isForcedMobile
+        ? 'h-[136px]'
+        : 'h-[140px] sm:h-[176px] lg:h-[196px]'
+      : bannerHeight === 'tall'
+      ? isForcedMobile
+        ? 'h-[212px]'
+        : 'h-[216px] sm:h-[280px] lg:h-[330px]'
+      : isForcedMobile
+      ? 'h-[168px]'
+      : 'h-[172px] sm:h-[214px] lg:h-[240px]';
+
+    const fullFitClass =
+      imageFit === 'contain'
+        ? 'object-contain'
+        : imageFit === 'fill'
+        ? 'object-fill'
+        : 'object-cover';
+
+    const fullImageStyle: React.CSSProperties = {
+      objectPosition: isAutoNaturalHeight ? undefined : `${imagePosX}% ${imagePosY}%`,
+      transform: fullScale !== 100 ? `scale(${fullScale / 100})` : undefined,
+      transformOrigin: `${imagePosX}% ${imagePosY}%`,
+    };
+
+    const usesBackdropColor = imageFit === 'contain' || fullScale < 100;
 
     const fullCard = (
       <div
-        className={`relative overflow-hidden rounded-[26px] sm:rounded-[30px] shadow-[0_12px_34px_-12px_rgba(17,17,20,0.16)] bg-[var(--bg-secondary)] ${
-          isForcedMobile
-            ? 'h-[168px]'
-            : 'h-[172px] sm:h-[214px] lg:h-[234px]'
-        }`}
-        style={{ color: textColor }}
+        className={`relative overflow-hidden rounded-[26px] sm:rounded-[30px] shadow-[0_12px_34px_-12px_rgba(17,17,20,0.16)] bg-[var(--bg-secondary)] ${fullHeightClass}`}
+        style={{
+          color: textColor,
+          backgroundColor: usesBackdropColor ? bgColor : undefined,
+        }}
       >
         {resolvedFullImage ? (
           resolvedFullImage.startsWith('safqa-visual://') ? (
             <SneakerImage
               src={resolvedFullImage}
               alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
-              className="absolute inset-0 w-full h-full object-cover"
+              className={`absolute inset-0 w-full h-full ${fullFitClass}`}
+              style={fullImageStyle}
+            />
+          ) : isAutoNaturalHeight ? (
+            <img
+              src={resolvedFullImage}
+              alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
+              loading="eager"
+              className="relative w-full h-auto block"
+              style={fullImageStyle}
             />
           ) : (
             <img
               src={resolvedFullImage}
               alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
               loading="eager"
-              className="absolute inset-0 w-full h-full object-cover"
+              className={`absolute inset-0 w-full h-full ${fullFitClass}`}
+              style={fullImageStyle}
             />
           )
         ) : (
@@ -272,9 +332,9 @@ const BannerSlideCard: React.FC<{
 
         {hasOverlayUi && (
           <div
-            className={`relative z-10 h-full flex ${
-              showText ? 'items-center' : 'items-end'
-            } ${
+            className={`${
+              isAutoNaturalHeight ? 'absolute inset-0' : 'relative h-full'
+            } z-10 flex ${showText ? 'items-center' : 'items-end'} ${
               isForcedMobile ? 'px-4 py-4' : 'px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7'
             }`}
           >
@@ -292,6 +352,58 @@ const BannerSlideCard: React.FC<{
       </div>
     );
   }
+
+  const designedMinHeightClass =
+    bannerHeight === 'compact'
+      ? isForcedMobile
+        ? 'min-h-[140px]'
+        : 'min-h-[144px] sm:min-h-[176px] lg:min-h-[196px]'
+      : bannerHeight === 'tall'
+      ? isForcedMobile
+        ? 'min-h-[212px]'
+        : 'min-h-[216px] sm:min-h-[270px] lg:min-h-[320px]'
+      : isForcedMobile
+      ? 'min-h-[168px]'
+      : 'min-h-[172px] sm:min-h-[214px] lg:min-h-[234px]';
+
+  const cutoutOverlayBoxClass =
+    bannerHeight === 'compact'
+      ? isForcedMobile
+        ? 'h-[124px] -mt-5 -mb-3'
+        : 'h-[128px] sm:h-[174px] lg:h-[196px] -mt-5 sm:-mt-8 -mb-3 sm:-mb-5'
+      : bannerHeight === 'tall'
+      ? isForcedMobile
+        ? 'h-[192px] -mt-8 -mb-4'
+        : 'h-[196px] sm:h-[264px] lg:h-[312px] -mt-8 sm:-mt-12 -mb-4 sm:-mb-7'
+      : isForcedMobile
+      ? 'h-[152px] -mt-7 -mb-4'
+      : 'h-[156px] sm:h-[214px] lg:h-[244px] -mt-7 sm:-mt-11 -mb-4 sm:-mb-6';
+
+  const cutoutStandaloneBoxClass =
+    bannerHeight === 'compact'
+      ? isForcedMobile
+        ? 'h-[136px] w-[200px] -mt-5 -mb-3'
+        : 'h-[140px] w-[210px] sm:h-[184px] sm:w-[290px] lg:h-[208px] lg:w-[340px] -mt-5 sm:-mt-8 -mb-3 sm:-mb-5'
+      : bannerHeight === 'tall'
+      ? isForcedMobile
+        ? 'h-[204px] w-[260px] -mt-8 -mb-4'
+        : 'h-[208px] w-[270px] sm:h-[272px] sm:w-[380px] lg:h-[316px] lg:w-[460px] -mt-8 sm:-mt-12 -mb-4 sm:-mb-7'
+      : isForcedMobile
+      ? 'h-[164px] w-[220px] -mt-7 -mb-4'
+      : 'h-[168px] w-[230px] sm:h-[224px] sm:w-[320px] lg:h-[252px] lg:w-[380px] -mt-7 sm:-mt-11 -mb-4 sm:-mb-6';
+
+  const cutoutFitClass =
+    imageFit === 'cover'
+      ? 'object-cover'
+      : imageFit === 'fill'
+      ? 'object-fill'
+      : 'object-contain object-bottom';
+
+  const cutoutStyle: React.CSSProperties = {
+    objectPosition: `${imagePosX}% ${imagePosY}%`,
+    transform: `scale(${designedScale / 100})`,
+    transformOrigin: `${imagePosX}% ${imagePosY}%`,
+  };
 
   const designedCard = (
     <div
@@ -350,8 +462,8 @@ const BannerSlideCard: React.FC<{
         <div
           className={`relative z-10 grid items-center ${
             isForcedMobile
-              ? 'grid-cols-[1.22fr_0.9fr] gap-2 px-4 py-4 min-h-[168px]'
-              : 'grid-cols-[1.22fr_0.88fr] sm:grid-cols-[1.25fr_0.9fr] gap-2 sm:gap-6 px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7 min-h-[172px] sm:min-h-[214px] lg:min-h-[234px]'
+              ? `grid-cols-[1.22fr_0.9fr] gap-2 px-4 py-4 ${designedMinHeightClass}`
+              : `grid-cols-[1.22fr_0.88fr] sm:grid-cols-[1.25fr_0.9fr] gap-2 sm:gap-6 px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7 ${designedMinHeightClass}`
           }`}
         >
           {/* Copy & CTA */}
@@ -359,24 +471,22 @@ const BannerSlideCard: React.FC<{
 
           {/* Transparent Cutout Visual protruding smoothly beyond card edges */}
           <div
-            className={`relative flex items-end justify-center pointer-events-none select-none ${
-              isForcedMobile
-                ? 'h-[152px] -mt-7 -mb-4'
-                : 'h-[156px] sm:h-[214px] lg:h-[244px] -mt-7 sm:-mt-11 -mb-4 sm:-mb-6'
-            }`}
+            className={`relative flex items-end justify-center pointer-events-none select-none ${cutoutOverlayBoxClass}`}
           >
             {resolvedCutout.startsWith('safqa-visual://') ? (
               <SneakerImage
                 src={resolvedCutout}
                 alt={titleText}
-                className="w-full h-full object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]"
+                className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
+                style={cutoutStyle}
               />
             ) : resolvedCutout ? (
               <img
                 src={resolvedCutout}
                 alt={titleText}
                 loading="eager"
-                className="w-full h-full object-contain object-bottom drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)] scale-[1.06]"
+                className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
+                style={cutoutStyle}
               />
             ) : null}
           </div>
@@ -385,29 +495,27 @@ const BannerSlideCard: React.FC<{
         <div
           className={`relative z-10 flex items-end justify-center ${
             isForcedMobile
-              ? 'px-4 py-4 min-h-[168px]'
-              : 'px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7 min-h-[172px] sm:min-h-[214px] lg:min-h-[234px]'
+              ? `px-4 py-4 ${designedMinHeightClass}`
+              : `px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7 ${designedMinHeightClass}`
           }`}
         >
           <div
-            className={`relative flex items-end justify-center pointer-events-none select-none ${
-              isForcedMobile
-                ? 'h-[164px] w-[220px] -mt-7 -mb-4'
-                : 'h-[168px] w-[230px] sm:h-[224px] sm:w-[320px] lg:h-[252px] lg:w-[380px] -mt-7 sm:-mt-11 -mb-4 sm:-mb-6'
-            }`}
+            className={`relative flex items-end justify-center pointer-events-none select-none ${cutoutStandaloneBoxClass}`}
           >
             {resolvedCutout.startsWith('safqa-visual://') ? (
               <SneakerImage
                 src={resolvedCutout}
                 alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
-                className="w-full h-full object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]"
+                className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
+                style={cutoutStyle}
               />
             ) : resolvedCutout ? (
               <img
                 src={resolvedCutout}
                 alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
                 loading="eager"
-                className="w-full h-full object-contain object-bottom drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)] scale-[1.06]"
+                className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
+                style={cutoutStyle}
               />
             ) : null}
           </div>

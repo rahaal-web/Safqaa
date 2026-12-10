@@ -2049,6 +2049,32 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
   const cleanSortOrder = Number.isFinite(rawSort)
     ? Math.min(10000, Math.max(0, Math.floor(rawSort)))
     : 1;
+  const cleanBannerHeight =
+    banner.bannerHeight === 'compact' ||
+    banner.bannerHeight === 'tall' ||
+    banner.bannerHeight === 'auto'
+      ? banner.bannerHeight
+      : 'medium';
+  const cleanImageFit =
+    banner.imageFit === 'cover' ||
+    banner.imageFit === 'contain' ||
+    banner.imageFit === 'fill'
+      ? banner.imageFit
+      : bannerType === 'full_image'
+      ? 'cover'
+      : 'contain';
+  const rawScale = Number(banner.imageScale ?? 100);
+  const cleanImageScale = Number.isFinite(rawScale)
+    ? Math.min(200, Math.max(50, Math.round(rawScale)))
+    : 100;
+  const rawPosX = Number(banner.imagePosX ?? 50);
+  const cleanImagePosX = Number.isFinite(rawPosX)
+    ? Math.min(100, Math.max(0, Math.round(rawPosX)))
+    : 50;
+  const rawPosY = Number(banner.imagePosY ?? 50);
+  const cleanImagePosY = Number.isFinite(rawPosY)
+    ? Math.min(100, Math.max(0, Math.round(rawPosY)))
+    : 50;
 
   const cleanData: Record<string, unknown> = {
     id: safeId,
@@ -2056,6 +2082,11 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
     bannerType,
     imageUrl: cleanImageUrl,
     fullImageUrl: cleanFullImageUrl,
+    bannerHeight: cleanBannerHeight,
+    imageFit: cleanImageFit,
+    imageScale: cleanImageScale,
+    imagePosX: cleanImagePosX,
+    imagePosY: cleanImagePosY,
     showText,
     showCta,
     badgeAr: clampString(banner.badgeAr || '', 60),

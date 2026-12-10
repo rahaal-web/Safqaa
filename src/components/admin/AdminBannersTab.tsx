@@ -12,9 +12,12 @@ import {
   ImagePlus,
   Layers,
   Link2,
+  Maximize2,
   Monitor,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Ruler,
   Smartphone,
   Sparkles,
   Trash2,
@@ -34,7 +37,13 @@ import {
   uploadBannerImage,
   uploadFullBannerImage,
 } from '../../services/firestoreService';
-import { Banner, BannerDestinationType, BannerType } from '../../types/store';
+import {
+  Banner,
+  BannerDestinationType,
+  BannerHeightMode,
+  BannerImageFit,
+  BannerType,
+} from '../../types/store';
 import {
   RECOMMENDED_BANNER_SIZE_LABEL_AR,
   RECOMMENDED_BANNER_SIZE_LABEL_EN,
@@ -51,6 +60,11 @@ interface BannerDraft {
   bannerType: BannerType;
   imageUrl: string;
   fullImageUrl: string;
+  bannerHeight: BannerHeightMode;
+  imageFit: BannerImageFit;
+  imageScale: number;
+  imagePosX: number;
+  imagePosY: number;
   showText: boolean;
   showCta: boolean;
   badgeAr: string;
@@ -109,6 +123,11 @@ function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
     bannerType: 'designed',
     imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
     fullImageUrl: '',
+    bannerHeight: 'medium',
+    imageFit: 'contain',
+    imageScale: 100,
+    imagePosX: 50,
+    imagePosY: 50,
     showText: true,
     showCta: true,
     badgeAr: 'عرض محدود',
@@ -135,7 +154,8 @@ const BannerRowThumbnail: React.FC<{
   imageUrl: string;
   title: string;
   bannerType?: BannerType;
-}> = ({ imageUrl, title, bannerType = 'designed' }) => {
+  onImageLoaded?: (dims: { width: number; height: number } | null) => void;
+}> = ({ imageUrl, title, bannerType = 'designed', onImageLoaded }) => {
   const isFullImage = bannerType === 'full_image';
   const resolvedCutout = useBannerCutoutUrl(isFullImage ? undefined : imageUrl);
   const resolvedFull = useResolvedAssetUrl(isFullImage ? imageUrl : undefined);
@@ -168,6 +188,17 @@ const BannerRowThumbnail: React.FC<{
       <img
         src={resolved}
         alt={title}
+        onLoad={(e) => {
+          if (onImageLoaded) {
+            const img = e.currentTarget;
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+              onImageLoaded({ width: img.naturalWidth, height: img.naturalHeight });
+            } else {
+              onImageLoaded(null);
+            }
+          }
+        }}
+        onError={() => onImageLoaded?.(null)}
         className={`w-full h-full ${isFullImage ? 'object-cover' : 'object-contain'}`}
       />
     </div>
@@ -210,6 +241,10 @@ export const AdminBannersTab: React.FC = () => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [cropNotice, setCropNotice] = useState<string>('');
+  const [actualImageDims, setActualImageDims] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [savingBanner, setSavingBanner] = useState(false);
 
   useHistoryOverlay('admin-banner-editor', viewMode === 'editor', () => {
@@ -252,6 +287,11 @@ export const AdminBannersTab: React.FC = () => {
       bannerType: draft.bannerType,
       imageUrl: draft.imageUrl || '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
       fullImageUrl: draft.fullImageUrl || '',
+      bannerHeight: draft.bannerHeight,
+      imageFit: draft.imageFit,
+      imageScale: draft.imageScale,
+      imagePosX: draft.imagePosX,
+      imagePosY: draft.imagePosY,
       showText: draft.showText,
       showCta: draft.showCta,
       badgeAr: draft.badgeAr,
@@ -401,6 +441,7 @@ export const AdminBannersTab: React.FC = () => {
 
   const handleBannerTypeChange = (nextType: BannerType) => {
     setCropNotice('');
+    setActualImageDims(null);
     setDraft((prev) => {
       let nextTextColor = prev.textColor;
       if (
@@ -410,17 +451,43 @@ export const AdminBannersTab: React.FC = () => {
       ) {
         nextTextColor = '#FFFFFF';
       }
+      const nextFit: BannerImageFit =
+        nextType === 'full_image'
+          ? prev.bannerType === 'designed' && prev.imageFit === 'contain'
+            ? 'cover'
+            : prev.imageFit
+          : prev.bannerType === 'full_image' && prev.imageFit === 'cover'
+          ? 'contain'
+          : prev.imageFit;
+      const nextHeight: BannerHeightMode =
+        nextType === 'designed' && prev.bannerHeight === 'auto'
+          ? 'medium'
+          : prev.bannerHeight;
       return {
         ...prev,
         bannerType: nextType,
+        bannerHeight: nextHeight,
+        imageFit: nextFit,
         textColor: nextTextColor,
       };
     });
   };
 
+  const handleResetImageSizing = () => {
+    setDraft((prev) => ({
+      ...prev,
+      bannerHeight: 'medium',
+      imageFit: prev.bannerType === 'full_image' ? 'cover' : 'contain',
+      imageScale: 100,
+      imagePosX: 50,
+      imagePosY: 50,
+    }));
+  };
+
   const handleStartNewBanner = () => {
     setEditingBannerId(null);
     setCropNotice('');
+    setActualImageDims(null);
     setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
     setViewMode('editor');
     window.scrollTo(0, 0);
@@ -429,12 +496,20 @@ export const AdminBannersTab: React.FC = () => {
   const handleEditBanner = (b: Banner) => {
     setEditingBannerId(b.id);
     setCropNotice('');
+    setActualImageDims(null);
+    const resolvedType: BannerType = b.bannerType === 'full_image' ? 'full_image' : 'designed';
     setDraft({
       id: b.id,
       categoryId: b.categoryId || 'all',
-      bannerType: b.bannerType === 'full_image' ? 'full_image' : 'designed',
+      bannerType: resolvedType,
       imageUrl: b.imageUrl || '',
       fullImageUrl: b.fullImageUrl || '',
+      bannerHeight: b.bannerHeight || 'medium',
+      imageFit: b.imageFit || (resolvedType === 'full_image' ? 'cover' : 'contain'),
+      imageScale:
+        typeof b.imageScale === 'number' && Number.isFinite(b.imageScale) ? b.imageScale : 100,
+      imagePosX: typeof b.imagePosX === 'number' && Number.isFinite(b.imagePosX) ? b.imagePosX : 50,
+      imagePosY: typeof b.imagePosY === 'number' && Number.isFinite(b.imagePosY) ? b.imagePosY : 50,
       showText: b.showText !== false,
       showCta: b.showCta !== false,
       badgeAr: b.badgeAr || '',
@@ -462,6 +537,7 @@ export const AdminBannersTab: React.FC = () => {
   const handleBackToList = () => {
     setEditingBannerId(null);
     setCropNotice('');
+    setActualImageDims(null);
     setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
     setViewMode('list');
     window.scrollTo(0, 0);
@@ -529,6 +605,11 @@ export const AdminBannersTab: React.FC = () => {
           bannerType: draft.bannerType,
           imageUrl: draft.imageUrl.trim(),
           fullImageUrl: draft.fullImageUrl.trim(),
+          bannerHeight: draft.bannerHeight,
+          imageFit: draft.imageFit,
+          imageScale: draft.imageScale,
+          imagePosX: draft.imagePosX,
+          imagePosY: draft.imagePosY,
           showText: draft.showText,
           showCta: draft.showCta,
           badgeAr: draft.badgeAr.trim(),
@@ -1016,15 +1097,56 @@ export const AdminBannersTab: React.FC = () => {
                   imageUrl={draft.imageUrl}
                   title={draft.titleAr || draft.titleEn}
                   bannerType="designed"
+                  onImageLoaded={setActualImageDims}
                 />
                 <input
                   type="text"
                   dir="ltr"
                   value={draft.imageUrl}
-                  onChange={(e) => setDraft((p) => ({ ...p, imageUrl: e.target.value }))}
+                  onChange={(e) => {
+                    setActualImageDims(null);
+                    setDraft((p) => ({ ...p, imageUrl: e.target.value }));
+                  }}
                   placeholder="https://... or /src/assets/..."
                   className="flex-1 h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
+              </div>
+
+              {/* Recommended Dimensions Box for Designed Mode */}
+              <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--text-primary)]">
+                    <Ruler className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                    <span>
+                      {isAr ? 'أنسب مقاسات لصورة البانر:' : 'Best Image Dimensions:'}
+                    </span>
+                  </span>
+                  {actualImageDims && (
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                      {isAr
+                        ? `مقاس الصورة الحالي: ${actualImageDims.width}×${actualImageDims.height} بكسل`
+                        : `Current image: ${actualImageDims.width}×${actualImageDims.height} px`}
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                  <div className="rounded-lg bg-[var(--bg-secondary)] px-2.5 py-1.5">
+                    <strong className="text-[var(--text-primary)]">
+                      {isAr ? 'المقاس المثالي (مربع 1:1):' : 'Ideal Size (1:1 Square):'}
+                    </strong>{' '}
+                    <span dir="ltr" className="font-mono font-bold text-[var(--text-primary)]">
+                      800×800 px
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-[var(--bg-secondary)] px-2.5 py-1.5">
+                    <strong className="text-[var(--text-primary)]">
+                      {isAr ? 'الحد الأدنى الموصى به:' : 'Minimum Recommended:'}
+                    </strong>{' '}
+                    <span dir="ltr" className="font-mono font-bold text-[var(--text-primary)]">
+                      500×500 px (PNG/WebP)
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           ) : (
@@ -1079,18 +1201,312 @@ export const AdminBannersTab: React.FC = () => {
                   imageUrl={draft.fullImageUrl}
                   title={draft.titleAr || draft.titleEn || (isAr ? 'بانر كامل' : 'Full Banner')}
                   bannerType="full_image"
+                  onImageLoaded={setActualImageDims}
                 />
                 <input
                   type="text"
                   dir="ltr"
                   value={draft.fullImageUrl}
-                  onChange={(e) => setDraft((p) => ({ ...p, fullImageUrl: e.target.value }))}
+                  onChange={(e) => {
+                    setActualImageDims(null);
+                    setDraft((p) => ({ ...p, fullImageUrl: e.target.value }));
+                  }}
                   placeholder="https://... or firestore-asset://..."
                   className="flex-1 h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
               </div>
+
+              {/* Recommended Banner Dimensions Guide for Full Banner Mode */}
+              <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--text-primary)]">
+                    <Ruler className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                    <span>
+                      {isAr ? 'أنسب مقاسات للبانر الكامل:' : 'Best Full Banner Dimensions:'}
+                    </span>
+                  </span>
+                  {actualImageDims && (
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                      {isAr
+                        ? `مقاس الصورة الحالي: ${actualImageDims.width}×${actualImageDims.height} بكسل`
+                        : `Current image: ${actualImageDims.width}×${actualImageDims.height} px`}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                  <div className="rounded-lg bg-[var(--bg-secondary)] px-2.5 py-1.5">
+                    <span className="block font-bold text-[var(--text-primary)]">
+                      {isAr ? 'المقاس المتوازن (موصى به):' : 'Balanced (Recommended):'}
+                    </span>
+                    <span dir="ltr" className="font-mono font-bold text-[var(--text-primary)]">
+                      1200×400 px
+                    </span>{' '}
+                    <span>(3:1)</span>
+                  </div>
+                  <div className="rounded-lg bg-[var(--bg-secondary)] px-2.5 py-1.5">
+                    <span className="block font-bold text-[var(--text-primary)]">
+                      {isAr ? 'كمبيوتر عريض:' : 'Wide Desktop:'}
+                    </span>
+                    <span dir="ltr" className="font-mono font-bold text-[var(--text-primary)]">
+                      1400×320 px
+                    </span>{' '}
+                    <span>(4.4:1)</span>
+                  </div>
+                  <div className="rounded-lg bg-[var(--bg-secondary)] px-2.5 py-1.5">
+                    <span className="block font-bold text-[var(--text-primary)]">
+                      {isAr ? 'موبايل مثالي:' : 'Mobile Ideal:'}
+                    </span>
+                    <span dir="ltr" className="font-mono font-bold text-[var(--text-primary)]">
+                      900×420 px
+                    </span>{' '}
+                    <span>(2.1:1)</span>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                  {isAr
+                    ? '💡 لو الصورة فيها كتابة على الأطراف وتُقص، اختر من الأسفل «كاملة بدون قص» أو ارتفاع «مقاس الصورة الأصلي».'
+                    : '💡 Tip: If edge text in your image gets cropped, select "Fit Full (No Crop)" or "Original Image Height" below.'}
+                </p>
+              </div>
             </div>
           )}
+
+          {/* Banner & Image Size / Fit / Position Controls */}
+          <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3.5 border border-[var(--border-color)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Maximize2 className="w-4 h-4 text-[var(--brand-primary)]" />
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                  {isAr
+                    ? 'التحكم في حجم وموضع الصورة والبانر'
+                    : 'Banner & Image Size Controls'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetImageSizing}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[11px] font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>{isAr ? 'إعادة ضبط' : 'Reset'}</span>
+              </button>
+            </div>
+
+            {/* Banner Height Selector */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-bold text-[var(--text-primary)] block">
+                {isAr ? 'ارتفاع إطار البانر' : 'Banner Frame Height'}
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(
+                  [
+                    { id: 'compact', ar: 'مضغوط (صغير)', en: 'Compact' },
+                    { id: 'medium', ar: 'متوسط (افتراضي)', en: 'Medium (Default)' },
+                    { id: 'tall', ar: 'كبير (عريض)', en: 'Tall' },
+                    ...(draft.bannerType === 'full_image'
+                      ? [{ id: 'auto', ar: 'مقاس الصورة الأصلي', en: 'Original Ratio' }]
+                      : []),
+                  ] as Array<{ id: BannerHeightMode; ar: string; en: string }>
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDraft((p) => ({ ...p, bannerHeight: opt.id }))}
+                    className={`px-3 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
+                      draft.bannerHeight === opt.id
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--text-primary)]'
+                        : 'border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    {isAr ? opt.ar : opt.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Image Fit Selector (shown unless full_image + auto natural ratio) */}
+            {!(draft.bannerType === 'full_image' && draft.bannerHeight === 'auto') && (
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-bold text-[var(--text-primary)] block">
+                  {isAr ? 'طريقة عرض الصورة داخل البانر' : 'Image Fit Inside Banner'}
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        id: 'contain',
+                        ar: 'كاملة بدون قص',
+                        en: 'Fit Full (No Crop)',
+                      },
+                      {
+                        id: 'cover',
+                        ar: 'ملء الإطار',
+                        en: 'Fill Frame (Cover)',
+                      },
+                      {
+                        id: 'fill',
+                        ar: 'تمديد للمطابقة',
+                        en: 'Stretch to Fit',
+                      },
+                    ] as Array<{ id: BannerImageFit; ar: string; en: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setDraft((p) => ({ ...p, imageFit: opt.id }))}
+                      className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${
+                        draft.imageFit === opt.id
+                          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--text-primary)]'
+                          : 'border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      {isAr ? opt.ar : opt.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Image Scale (Zoom) & Focal Position */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-[var(--text-primary)]">
+                    {isAr ? 'حجم / تكبير الصورة' : 'Image Scale / Zoom'}
+                  </span>
+                  <span dir="ltr" className="font-mono font-extrabold text-[var(--text-primary)]">
+                    {draft.imageScale}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={50}
+                  max={200}
+                  step={5}
+                  value={draft.imageScale}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, imageScale: Number(e.target.value) || 100 }))
+                  }
+                  aria-label={isAr ? 'حجم الصورة' : 'Image Scale'}
+                  className="w-full accent-[var(--brand-primary)] cursor-pointer"
+                />
+                <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                  <span>50%</span>
+                  <button
+                    type="button"
+                    onClick={() => setDraft((p) => ({ ...p, imageScale: 100 }))}
+                    className="font-bold text-[var(--text-primary)] hover:underline cursor-pointer"
+                  >
+                    100%
+                  </button>
+                  <span>200%</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-[var(--text-primary)]">
+                    {isAr ? 'الموضع الأفقي' : 'Horizontal Position'}
+                  </span>
+                  <span dir="ltr" className="font-mono font-extrabold text-[var(--text-primary)]">
+                    {draft.imagePosX}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={draft.imagePosX}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, imagePosX: Number(e.target.value) || 0 }))
+                  }
+                  aria-label={isAr ? 'الموضع الأفقي للصورة' : 'Horizontal Position'}
+                  className="w-full accent-[var(--brand-primary)] cursor-pointer"
+                />
+                <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                  <span>{isAr ? 'يسار' : 'Left'}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDraft((p) => ({ ...p, imagePosX: 50 }))}
+                    className="font-bold text-[var(--text-primary)] hover:underline cursor-pointer"
+                  >
+                    {isAr ? 'وسط' : 'Center'}
+                  </button>
+                  <span>{isAr ? 'يمين' : 'Right'}</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-[var(--text-primary)]">
+                    {isAr ? 'الموضع الرأسي' : 'Vertical Position'}
+                  </span>
+                  <span dir="ltr" className="font-mono font-extrabold text-[var(--text-primary)]">
+                    {draft.imagePosY}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={draft.imagePosY}
+                  onChange={(e) =>
+                    setDraft((p) => ({ ...p, imagePosY: Number(e.target.value) || 0 }))
+                  }
+                  aria-label={isAr ? 'الموضع الرأسي للصورة' : 'Vertical Position'}
+                  className="w-full accent-[var(--brand-primary)] cursor-pointer"
+                />
+                <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                  <span>{isAr ? 'أعلى' : 'Top'}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDraft((p) => ({ ...p, imagePosY: 50 }))}
+                    className="font-bold text-[var(--text-primary)] hover:underline cursor-pointer"
+                  >
+                    {isAr ? 'وسط' : 'Center'}
+                  </button>
+                  <span>{isAr ? 'أسفل' : 'Bottom'}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Background color around contained/scaled-down full banner image */}
+            {draft.bannerType === 'full_image' &&
+              (draft.imageFit === 'contain' || draft.imageScale < 100) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-color)]">
+                  <span className="text-[11px] font-bold text-[var(--text-primary)]">
+                    {isAr ? 'لون خلفية الفراغات حول الصورة:' : 'Backdrop Color Around Image:'}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {['#121211', '#FFFFFF', '#FEB401'].map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => setDraft((p) => ({ ...p, bgColor: hex }))}
+                        className={`w-6 h-6 rounded-full border cursor-pointer ${
+                          draft.bgColor.toUpperCase() === hex
+                            ? 'ring-2 ring-[var(--brand-primary)] border-[var(--text-primary)]'
+                            : 'border-[var(--border-strong)]'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                        aria-label={hex}
+                      />
+                    ))}
+                    <input
+                      type="color"
+                      value={draft.bgColor}
+                      onChange={(e) => setDraft((p) => ({ ...p, bgColor: e.target.value }))}
+                      aria-label={isAr ? 'لون مخصص للخلفية' : 'Custom backdrop color'}
+                      className="w-7 h-7 rounded-lg cursor-pointer border-0 bg-transparent"
+                    />
+                  </div>
+                </div>
+              )}
+          </div>
 
           {/* Category Assignment + Sort Order */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

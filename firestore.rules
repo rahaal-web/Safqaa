@@ -511,7 +511,9 @@ service cloud.firestore {
     function isValidBanner(data) {
       let keySet = data.keys().toSet();
       let allowedKeys = [
-        'id', 'categoryId', 'bannerType', 'imageUrl', 'fullImageUrl', 'showText', 'showCta',
+        'id', 'categoryId', 'bannerType', 'imageUrl', 'fullImageUrl',
+        'bannerHeight', 'imageFit', 'imageScale', 'imagePosX', 'imagePosY',
+        'showText', 'showCta',
         'badgeAr', 'badgeEn', 'titleAr', 'titleEn',
         'subtitleAr', 'subtitleEn', 'ctaAr', 'ctaEn',
         'bgColor', 'textColor',
@@ -531,6 +533,11 @@ service cloud.firestore {
         && (!('bannerType' in data) || data.bannerType in ['designed', 'full_image'])
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000))
         && (!('fullImageUrl' in data) || (data.fullImageUrl is string && data.fullImageUrl.size() <= 1000))
+        && (!('bannerHeight' in data) || data.bannerHeight in ['compact', 'medium', 'tall', 'auto'])
+        && (!('imageFit' in data) || data.imageFit in ['cover', 'contain', 'fill'])
+        && (!('imageScale' in data) || (data.imageScale is number && data.imageScale >= 50 && data.imageScale <= 200))
+        && (!('imagePosX' in data) || (data.imagePosX is number && data.imagePosX >= 0 && data.imagePosX <= 100))
+        && (!('imagePosY' in data) || (data.imagePosY is number && data.imagePosY >= 0 && data.imagePosY <= 100))
         && (!('showText' in data) || data.showText is bool)
         && (!('showCta' in data) || data.showCta is bool)
         && (
