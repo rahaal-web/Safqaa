@@ -88,75 +88,24 @@ export const CollectionsPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-7">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1.5">
-          <button
-            type="button"
-            onClick={goBack}
-            className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <BackIcon className="w-3.5 h-3.5" />
-            <span>{t.product.back}</span>
-          </button>
-          <div className="flex items-baseline gap-3">
-            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)]">
-              {selectedCategory === 'All'
-                ? categoriesTitle
-                : getCategoryLabel(selectedCategory)}
-            </h1>
-            <span className="text-xs sm:text-sm text-[var(--text-muted)] tabular-nums">
-              {filteredProducts.length} {t.collections.available}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-          {/* Customer Display Mode Switcher */}
-          <div className="inline-flex items-center bg-[var(--bg-elevated)] rounded-full p-1 border border-[var(--border-color)]">
-            <button
-              type="button"
-              onClick={() => setProductDisplayMode('list')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                productDisplayMode === 'list'
-                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <LayoutList className="w-3.5 h-3.5" />
-              <span>{t.collections.listView}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setProductDisplayMode('grid')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                productDisplayMode === 'grid'
-                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>{t.collections.gridView}</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <ArrowUpDown className="w-4 h-4 text-[var(--text-muted)]" />
-            <select
-              value={collectionsSort}
-              onChange={(e) =>
-                setCollectionsSort(
-                  e.target.value as 'featured' | 'price-asc' | 'price-desc' | 'popular'
-                )
-              }
-              aria-label="Sort products"
-              className="text-xs sm:text-sm font-medium bg-[var(--bg-elevated)] border border-[var(--border-color)] rounded-full px-4 py-2 text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)] cursor-pointer"
-            >
-              <option value="featured">{t.collections.featured}</option>
-              <option value="popular">{t.collections.popular}</option>
-              <option value="price-asc">{t.collections.priceAsc}</option>
-              <option value="price-desc">{t.collections.priceDesc}</option>
-            </select>
-          </div>
+      <div className="space-y-1.5">
+        <button
+          type="button"
+          onClick={goBack}
+          className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <BackIcon className="w-3.5 h-3.5" />
+          <span>{t.product.back}</span>
+        </button>
+        <div className="flex items-baseline gap-3">
+          <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)]">
+            {selectedCategory === 'All'
+              ? categoriesTitle
+              : getCategoryLabel(selectedCategory)}
+          </h1>
+          <span className="text-xs sm:text-sm text-[var(--text-muted)] tabular-nums">
+            {filteredProducts.length} {t.collections.available}
+          </span>
         </div>
       </div>
 
@@ -265,13 +214,59 @@ export const CollectionsPage: React.FC = () => {
           />
 
           <div className="space-y-3 pt-1">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <h2 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] tabular-nums">
                 {filteredProducts.length} {isRtl ? 'نتيجة' : 'Results'}
               </h2>
-              <span className="text-xs text-[var(--text-muted)]">
-                {productDisplayMode === 'list' ? t.collections.listView : t.collections.gridView}
-              </span>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Customer Display Mode Switcher */}
+                <div className="inline-flex items-center bg-[var(--bg-elevated)] rounded-full p-1 border border-[var(--border-color)]">
+                  <button
+                    type="button"
+                    onClick={() => setProductDisplayMode('list')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                      productDisplayMode === 'list'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <LayoutList className="w-3.5 h-3.5" />
+                    <span>{t.collections.listView}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProductDisplayMode('grid')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                      productDisplayMode === 'grid'
+                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <span>{t.collections.gridView}</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <ArrowUpDown className="w-4 h-4 text-[var(--text-muted)]" />
+                  <select
+                    value={collectionsSort}
+                    onChange={(e) =>
+                      setCollectionsSort(
+                        e.target.value as 'featured' | 'price-asc' | 'price-desc' | 'popular'
+                      )
+                    }
+                    aria-label="Sort products"
+                    className="text-xs sm:text-sm font-medium bg-[var(--bg-elevated)] border border-[var(--border-color)] rounded-full px-4 py-2 text-[var(--text-primary)] focus:outline-none focus:border-[var(--brand-primary)] cursor-pointer"
+                  >
+                    <option value="featured">{t.collections.featured}</option>
+                    <option value="popular">{t.collections.popular}</option>
+                    <option value="price-asc">{t.collections.priceAsc}</option>
+                    <option value="price-desc">{t.collections.priceDesc}</option>
+                  </select>
+                </div>
+              </div>
             </div>
 
             <div className={gridClass}>
