@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -235,6 +236,7 @@ export const HomePage: React.FC = () => {
     isRtl,
   } = useStore();
 
+  const prefersReducedMotion = useReducedMotion();
   const [publishing, setPublishing] = useState(false);
   const [homeQuery, setHomeQuery] = useState('');
   const mobileCategoriesScrollRef = useRef<HTMLDivElement | null>(null);
@@ -480,31 +482,95 @@ export const HomePage: React.FC = () => {
                 })}
               </div>
 
-              {mobileCatScrollState.canLeft && (
-                <button
-                  type="button"
-                  onClick={() => scrollMobileCategories('left')}
-                  aria-label={isRtl ? 'التمرير لليسار' : 'Scroll categories left'}
-                  className="absolute left-0.5 top-[16px] z-10 w-8 h-11 flex items-center justify-center cursor-pointer group"
-                >
-                  <span className="w-6 h-6 rounded-full bg-[var(--bg-card)]/90 backdrop-blur-xs border border-[var(--border-color)] shadow-sm flex items-center justify-center text-[var(--text-primary)] group-hover:border-[#0b7f73] group-active:scale-90 transition-all">
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </span>
-                </button>
-              )}
+              <AnimatePresence>
+                {mobileCatScrollState.canLeft && (
+                  <motion.button
+                    key="mob-cat-arrow-left"
+                    type="button"
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    transition={{ duration: 0.2, ease: 'easeOut' }}
+                    whileTap={{ scale: 0.88 }}
+                    onClick={() => scrollMobileCategories('left')}
+                    aria-label={isRtl ? 'التمرير لليسار' : 'Scroll categories left'}
+                    className="absolute left-0.5 top-[16px] z-10 w-8 h-11 flex items-center justify-center cursor-pointer group"
+                  >
+                    <motion.span
+                      animate={
+                        prefersReducedMotion
+                          ? undefined
+                          : {
+                              boxShadow: [
+                                '0 2px 10px rgba(11,127,115,0.12)',
+                                '0 4px 14px rgba(11,127,115,0.26)',
+                                '0 2px 10px rgba(11,127,115,0.12)',
+                              ],
+                            }
+                      }
+                      transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                      className="w-7 h-7 rounded-full bg-[var(--bg-card)]/92 backdrop-blur-md border border-[#0b7f73]/25 dark:border-[#2dd4bf]/30 flex items-center justify-center text-[#0b7f73] dark:text-[#2dd4bf] group-hover:border-[#0b7f73] dark:group-hover:border-[#2dd4bf] transition-colors"
+                    >
+                      <motion.span
+                        animate={prefersReducedMotion ? undefined : { x: [0, -2.5, 0] }}
+                        transition={{
+                          duration: 1.8,
+                          repeat: Infinity,
+                          repeatDelay: 0.6,
+                          ease: 'easeInOut',
+                        }}
+                        className="inline-flex items-center justify-center"
+                      >
+                        <ChevronLeft className="w-4 h-4 stroke-[2.25]" />
+                      </motion.span>
+                    </motion.span>
+                  </motion.button>
+                )}
 
-              {mobileCatScrollState.canRight && (
-                <button
-                  type="button"
-                  onClick={() => scrollMobileCategories('right')}
-                  aria-label={isRtl ? 'التمرير لليمين' : 'Scroll categories right'}
-                  className="absolute right-0.5 top-[16px] z-10 w-8 h-11 flex items-center justify-center cursor-pointer group"
-                >
-                  <span className="w-6 h-6 rounded-full bg-[var(--bg-card)]/90 backdrop-blur-xs border border-[var(--border-color)] shadow-sm flex items-center justify-center text-[var(--text-primary)] group-hover:border-[#0b7f73] group-active:scale-90 transition-all">
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </button>
-              )}
+                {mobileCatScrollState.canRight && (
+                  <motion.button
+                    key="mob-cat-arrow-right"
+                    type="button"
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.8 }}
+                    transition={{ duration: 0.2, ease: 'easeOut' }}
+                    whileTap={{ scale: 0.88 }}
+                    onClick={() => scrollMobileCategories('right')}
+                    aria-label={isRtl ? 'التمرير لليمين' : 'Scroll categories right'}
+                    className="absolute right-0.5 top-[16px] z-10 w-8 h-11 flex items-center justify-center cursor-pointer group"
+                  >
+                    <motion.span
+                      animate={
+                        prefersReducedMotion
+                          ? undefined
+                          : {
+                              boxShadow: [
+                                '0 2px 10px rgba(11,127,115,0.12)',
+                                '0 4px 14px rgba(11,127,115,0.26)',
+                                '0 2px 10px rgba(11,127,115,0.12)',
+                              ],
+                            }
+                      }
+                      transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                      className="w-7 h-7 rounded-full bg-[var(--bg-card)]/92 backdrop-blur-md border border-[#0b7f73]/25 dark:border-[#2dd4bf]/30 flex items-center justify-center text-[#0b7f73] dark:text-[#2dd4bf] group-hover:border-[#0b7f73] dark:group-hover:border-[#2dd4bf] transition-colors"
+                    >
+                      <motion.span
+                        animate={prefersReducedMotion ? undefined : { x: [0, 2.5, 0] }}
+                        transition={{
+                          duration: 1.8,
+                          repeat: Infinity,
+                          repeatDelay: 0.6,
+                          ease: 'easeInOut',
+                        }}
+                        className="inline-flex items-center justify-center"
+                      >
+                        <ChevronRight className="w-4 h-4 stroke-[2.25]" />
+                      </motion.span>
+                    </motion.span>
+                  </motion.button>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* Desktop Category Grid */}
