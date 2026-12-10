@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, CheckCircle2, Globe, MapPin } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, CheckCircle2, MapPin } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Address } from '../types/store';
+import {
+  DEFAULT_LOCAL_DIAL_CODE,
+  parseGovernoratePlaces,
+} from '../utils/locations';
 import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
 
 interface LocationSelectorPageProps {
@@ -41,34 +45,34 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
   const [picked, setPicked] = useState<PickedLocationData | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const zonesForCountry = (selectedCountry.deliveryZones || [])
-    .map((z) => z.trim())
-    .filter(Boolean);
+  const placesForGov = useMemo(
+    () => parseGovernoratePlaces(selectedCountry.deliveryZones),
+    [selectedCountry.deliveryZones]
+  );
+
+  const activePlace = useMemo(() => {
+    if (placesForGov.length === 0) return '';
+    if (selectedZone && placesForGov.includes(selectedZone)) {
+      return selectedZone;
+    }
+    return placesForGov[0] || '';
+  }, [placesForGov, selectedZone]);
 
   const handleSave = async () => {
     if (!picked) return;
-    if (!picked.withinZone) {
-      showToast(t.checkout.outsideZoneWarning, 'error');
-      return;
-    }
-    if (!picked.street.trim() || !picked.city.trim()) {
-      showToast(
-        isRtl ? 'يرجى تحديد الشارع والمدينة على الخريطة.' : 'Please specify street and city.',
-        'error'
-      );
-      return;
-    }
+    const resolvedCity = picked.city.trim() || activePlace || (isRtl ? selectedCountry.nameAr : selectedCountry.nameEn);
+    const resolvedStreet = picked.street.trim() || resolvedCity;
 
     const newAddr: Address = {
       id: `addr-${Date.now()}`,
       label: label.trim() || (isRtl ? 'المنزل' : 'Home'),
       fullName: fullName.trim() || userProfile?.displayName || 'Customer',
-      phone: phone.trim() || selectedCountry.dialCode,
-      street: picked.street.trim(),
+      phone: phone.trim() || DEFAULT_LOCAL_DIAL_CODE,
+      street: resolvedStreet,
       building: picked.building.trim(),
       apartment: picked.apartment.trim(),
       landmark: picked.landmark.trim(),
-      city: picked.city.trim(),
+      city: resolvedCity,
       postalCode: picked.postalCode.trim(),
       country: picked.country,
       countryCode: picked.countryCode,
@@ -91,7 +95,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
           .map((a) => ({ ...a, isDefault: false }));
         await saveProfileChanges({
           countryCode: selectedCountry.code,
-          countryName: selectedCountry.nameEn,
+          countryName: isRtl ? selectedCountry.nameAr : selectedCountry.nameEn,
           selectedZone: selectedZone || picked.city.trim(),
           addresses: [newAddr, ...rest],
         });
@@ -124,10 +128,10 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
         </span>
       </div>
 
-      {/* Country Selector */}
+      {/* Governorate -> Place Selector */}
       <section className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs space-y-4">
         <div className="flex items-center gap-2">
-          <Globe className="w-5 h-5 text-[var(--brand-primary)]" />
+          <MapPin className="w-5 h-5 text-[var(--brand-primary)]" />
           <h1 className="font-display font-bold text-lg text-[var(--text-primary)]">
             {t.auth.chooseCountryTitle}
           </h1>
@@ -135,15 +139,12 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
           {activeCountries.map((c) => {
             const active = c.code === selectedCountry.code;
+            const cPlaces = parseGovernoratePlaces(c.deliveryZones);
             return (
               <button
                 key={c.id}
                 type="button"
-                onClick={() => {
-                  const firstZone =
-                    (c.deliveryZones || []).map((z) => z.trim()).filter(Boolean)[0] || '';
-                  void selectRegion(c.code, firstZone);
-                }}
+                onClick={() => void selectRegion(c.code, cPlaces[0] || '')}
                 className={`p-3.5 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-2 ${
                   active
                     ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
@@ -151,14 +152,17 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="text-2xl leading-none">{c.flag}</span>
+                  <span className="w-9 h-9 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4 text-[var(--brand-primary)]" />
+                  </span>
                   <div className="min-w-0">
                     <p className="font-bold text-sm text-[var(--text-primary)] truncate">
                       {isRtl ? c.nameAr : c.nameEn}
                     </p>
                     <p className="text-[11px] text-[var(--text-muted)]">
-                      {c.currencySymbol} ·{' '}
-                      {isRtl ? `شحن ${c.shippingFee}` : `Ship ${c.shippingFee}`}
+                      {isRtl
+                        ? `${cPlaces.length} بلد · شحن ${formatPrice(c.shippingFee)}`
+                        : `${cPlaces.length} places · Ship ${formatPrice(c.shippingFee)}`}
                     </p>
                   </div>
                 </div>
@@ -168,27 +172,28 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
           })}
         </div>
 
-        {zonesForCountry.length > 0 && (
-          <div className="space-y-2.5 pt-2 border-t border-[var(--border-color)]">
+        {/* Place (البلد) Selector */}
+        {placesForGov.length > 0 && (
+          <div className="space-y-2.5 pt-3 border-t border-[var(--border-color)]">
             <span className="text-xs font-bold text-[var(--text-primary)] block">
               {t.auth.selectZoneLabel}
             </span>
             <div className="flex flex-wrap gap-2">
-              {zonesForCountry.map((zone) => {
-                const active = selectedZone === zone;
+              {placesForGov.map((place) => {
+                const active = activePlace === place;
                 return (
                   <button
-                    key={zone}
+                    key={place}
                     type="button"
-                    onClick={() => void selectRegion(selectedCountry.code, zone)}
-                    className={`px-4 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    onClick={() => void selectRegion(selectedCountry.code, place)}
+                    className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                       active
-                        ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-transparent'
+                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] border-transparent shadow-xs'
                         : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                     }`}
                   >
-                    <span>{zone}</span>
-                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[var(--brand-primary)] dark:text-[#121211]" />}
+                    <span>{place}</span>
+                    {active && <CheckCircle2 className="w-3.5 h-3.5" />}
                   </button>
                 );
               })}
@@ -241,7 +246,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
             type="tel"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder={`${selectedCountry.dialCode} ...`}
+            placeholder={isRtl ? 'رقم الهاتف (مثال: 010xxxxxxxx)' : 'Phone (e.g. 010xxxxxxxx)'}
             className="px-4 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>
@@ -263,7 +268,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
         <div className="flex justify-end gap-3 pt-2">
           <button
             type="button"
-            disabled={saving || (picked ? !picked.withinZone : false)}
+            disabled={saving || !picked}
             onClick={() => void handleSave()}
             className="px-7 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
           >

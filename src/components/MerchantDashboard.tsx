@@ -1422,8 +1422,7 @@ export const MerchantDashboard: React.FC = () => {
                           <p className="text-[11px] text-[var(--text-secondary)]">{meta}</p>
                         </div>
                         <span className="font-bold text-xs sm:text-sm text-[var(--text-primary)] tabular-nums">
-                          {mo.currencySymbol ? `${mo.currencySymbol} ` : ''}
-                          {item.price * item.quantity}
+                          {formatPrice(item.price * item.quantity)}
                         </span>
                       </div>
                     );
@@ -1435,7 +1434,7 @@ export const MerchantDashboard: React.FC = () => {
                     {isRtl ? 'إجمالي منتجاتك في الطلب' : 'Your items subtotal'}
                   </span>
                   <span className="font-display font-extrabold text-[var(--text-primary)] tabular-nums">
-                    {mo.currencySymbol ? `${mo.currencySymbol} ${mo.subtotal}` : formatPrice(mo.subtotal)}
+                    {formatPrice(mo.subtotal)}
                   </span>
                 </div>
               </div>

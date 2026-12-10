@@ -189,7 +189,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               title={t.nav.selectLocation}
             >
               <MapPin className="w-3.5 h-3.5 text-[var(--text-primary)]" />
-              <span>{selectedCountry.flag}</span>
               <span className="max-w-[180px] truncate">
                 {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
                 {selectedZone ? ` · ${selectedZone}` : ''}
@@ -469,7 +468,6 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   <span>{t.nav.deliverTo}</span>
                 </span>
                 <span className="truncate max-w-[140px]">
-                  {selectedCountry.flag}{' '}
                   {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
                   {selectedZone ? ` · ${selectedZone}` : ''}
                 </span>

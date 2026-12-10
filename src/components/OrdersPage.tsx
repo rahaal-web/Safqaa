@@ -230,8 +230,7 @@ export const OrdersPage: React.FC = () => {
             const isAwaitingConfirm = order.status === 'AwaitingConfirmation';
             const stepIdx = isAwaitingConfirm ? 0 : TRACKING_STEPS.indexOf(order.status);
             const isCancelled = order.status === 'Cancelled';
-            const formatOrderAmt = (amt: number) =>
-              order.currencySymbol ? `${order.currencySymbol} ${amt}` : formatPrice(amt);
+            const formatOrderAmt = (amt: number) => formatPrice(amt);
 
             return (
               <article

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowDown,
@@ -66,6 +66,7 @@ import {
   fetchAllReviewsAdmin,
   fetchAllUsersAdmin,
   fetchSupportTicketsAdmin,
+  migrateLegacyCountriesToGovernoratesAdmin,
   saveCategoryAdmin,
   saveCountryAdmin,
   saveOfferAdmin,
@@ -115,6 +116,16 @@ import {
   resolveCategoryFields,
 } from '../utils/categoryFields';
 import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
+import {
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_CURRENCY_SYMBOL,
+  DEFAULT_LOCAL_DIAL_CODE,
+  generateGovernorateCode,
+  isLegacyCountrySeedDoc,
+  isLegacyForeignSeedDoc,
+  parseGovernoratePlaces,
+  serializeGovernoratePlaces,
+} from '../utils/locations';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { StatusLabel } from './OrdersPage';
@@ -556,29 +567,35 @@ export const AdminDashboard: React.FC = () => {
   const [savingOffer, setSavingOffer] = useState(false);
 
   // -------------------------------------------------------------------------
-  // Country Editor State
+  // Governorate / City / Village Editor State
   // -------------------------------------------------------------------------
   const [editingCountryId, setEditingCountryId] = useState<string | null>(null);
   const [showCountryForm, setShowCountryForm] = useState(false);
-  const [ctCode, setCtCode] = useState('EG');
+  const [ctCode, setCtCode] = useState('');
   const [ctNameEn, setCtNameEn] = useState('');
   const [ctNameAr, setCtNameAr] = useState('');
-  const [ctFlag, setCtFlag] = useState('🇪🇬');
-  const [ctDialCode, setCtDialCode] = useState('+20');
-  const [ctCurrCode, setCtCurrCode] = useState('EGP');
-  const [ctCurrSymbol, setCtCurrSymbol] = useState('EGP');
-  const [ctShippingFee, setCtShippingFee] = useState('25');
-  const [ctFreeThreshold, setCtFreeThreshold] = useState('350');
-  const [ctMinOrder, setCtMinOrder] = useState('20');
+  const [ctShippingFee, setCtShippingFee] = useState('45');
+  const [ctFreeThreshold, setCtFreeThreshold] = useState('1200');
+  const [ctMinOrder, setCtMinOrder] = useState('100');
   const [ctLat, setCtLat] = useState('30.0444');
   const [ctLng, setCtLng] = useState('31.2357');
-  const [ctRadiusKm, setCtRadiusKm] = useState('500');
-  const [ctZonesText, setCtZonesText] = useState('Cairo, Giza, Alexandria');
+  const [ctRadiusKm, setCtRadiusKm] = useState('150');
+  const [ctPlaces, setCtPlaces] = useState<string[]>(['']);
+  const placeInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const pendingFocusPlaceIdxRef = useRef<number | null>(null);
+  useEffect(() => {
+    const idx = pendingFocusPlaceIdxRef.current;
+    if (idx !== null && placeInputRefs.current[idx]) {
+      placeInputRefs.current[idx]?.focus();
+      pendingFocusPlaceIdxRef.current = null;
+    }
+  }, [ctPlaces.length]);
   const [ctAllowReg, setCtAllowReg] = useState(true);
   const [ctAllowOrders, setCtAllowOrders] = useState(true);
   const [ctActive, setCtActive] = useState(true);
   const [ctSortOrder, setCtSortOrder] = useState('1');
   const [savingCountry, setSavingCountry] = useState(false);
+  const [migratingLegacyCountries, setMigratingLegacyCountries] = useState(false);
 
   // -------------------------------------------------------------------------
   // Orders & RBAC User Permission Editor State
@@ -1622,24 +1639,21 @@ export const AdminDashboard: React.FC = () => {
   };
 
   // -------------------------------------------------------------------------
-  // Country Handlers
+  // Governorate Handlers
   // -------------------------------------------------------------------------
   const openNewCountryForm = () => {
     setEditingCountryId(null);
     setCtCode('');
     setCtNameEn('');
     setCtNameAr('');
-    setCtFlag('🌍');
-    setCtDialCode('+');
-    setCtCurrCode('USD');
-    setCtCurrSymbol('$');
-    setCtShippingFee('20');
-    setCtFreeThreshold('300');
-    setCtMinOrder('20');
+    setCtShippingFee('45');
+    setCtFreeThreshold('1200');
+    setCtMinOrder('100');
     setCtLat('30.0444');
     setCtLng('31.2357');
-    setCtRadiusKm('400');
-    setCtZonesText('');
+    setCtRadiusKm('150');
+    setCtPlaces(['']);
+    pendingFocusPlaceIdxRef.current = null;
     setCtAllowReg(true);
     setCtAllowOrders(true);
     setCtActive(true);
@@ -1652,17 +1666,15 @@ export const AdminDashboard: React.FC = () => {
     setCtCode(c.code);
     setCtNameEn(c.nameEn);
     setCtNameAr(c.nameAr);
-    setCtFlag(c.flag);
-    setCtDialCode(c.dialCode);
-    setCtCurrCode(c.currencyCode);
-    setCtCurrSymbol(c.currencySymbol);
     setCtShippingFee(String(c.shippingFee));
     setCtFreeThreshold(String(c.freeShippingThreshold));
     setCtMinOrder(String(c.minOrderAmount));
     setCtLat(String(c.centerLat));
     setCtLng(String(c.centerLng));
     setCtRadiusKm(String(c.deliveryRadiusKm));
-    setCtZonesText((c.deliveryZones || []).join(', '));
+    const parsedPlaces = parseGovernoratePlaces(c.deliveryZones);
+    setCtPlaces(parsedPlaces.length > 0 ? parsedPlaces : ['']);
+    pendingFocusPlaceIdxRef.current = null;
     setCtAllowReg(c.allowRegistration);
     setCtAllowOrders(c.allowOrders);
     setCtActive(c.active);
@@ -1670,38 +1682,41 @@ export const AdminDashboard: React.FC = () => {
     setShowCountryForm(true);
   };
 
+  const handleAddPlaceRow = () => {
+    setCtPlaces((prev) => {
+      const nextIdx = prev.length;
+      pendingFocusPlaceIdxRef.current = nextIdx;
+      return [...prev, ''];
+    });
+  };
+
   const handleSaveCountry = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanCode = ctCode.trim().toUpperCase();
-    const cleanNameEn = ctNameEn.trim();
     const cleanNameAr = ctNameAr.trim();
+    const cleanNameEn = ctNameEn.trim() || cleanNameAr;
 
-    if (!cleanCode || !cleanNameEn || !cleanNameAr) {
+    if (!cleanNameAr) {
       showToast(
-        isAr
-          ? 'يرجى إدخال رمز الدولة والاسم بالعربية والإنجليزية.'
-          : 'Please enter country ISO code and both Arabic & English names.',
+        isAr ? 'يرجى إدخال اسم المحافظة.' : 'Please enter the governorate name.',
         'error'
       );
       return;
     }
 
-    if (!/^[A-Z0-9]{2,5}$/.test(cleanCode)) {
-      showToast(
-        isAr
-          ? 'رمز الدولة (ISO) يجب أن يكون من 2 إلى 5 أحرف إنجليزية مثل EG أو SA أو JO.'
-          : 'Country ISO code must be 2–5 Latin letters/digits (e.g., EG, SA, JO).',
-        'error'
+    const cleanCode =
+      ctCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) ||
+      generateGovernorateCode(
+        cleanNameEn,
+        countries.filter((c) => c.id !== editingCountryId).map((c) => c.code)
       );
-      return;
-    }
 
-    const cleanDial = ctDialCode.trim();
-    if (!cleanDial || cleanDial === '+') {
+    const serializedPlaces = serializeGovernoratePlaces(ctPlaces);
+
+    if (serializedPlaces.length === 0) {
       showToast(
         isAr
-          ? 'يرجى إدخال كود الهاتف الدولي مثل +20 أو +966.'
-          : 'Please enter the international dial code (e.g., +20 or +966).',
+          ? 'يرجى إضافة بلد واحدة على الأقل داخل المحافظة.'
+          : 'Please add at least one town/place inside this governorate.',
         'error'
       );
       return;
@@ -1709,7 +1724,7 @@ export const AdminDashboard: React.FC = () => {
 
     setSavingCountry(true);
     const isNew = !editingCountryId;
-    const baseId = `country-${cleanCode.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
+    const baseId = `gov-${cleanCode.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`;
     const id =
       editingCountryId ||
       (countries.some((c) => c.id === baseId)
@@ -1723,23 +1738,20 @@ export const AdminDashboard: React.FC = () => {
       await saveCountryAdmin(
         {
           id,
-          code: cleanCode,
+          code: cleanCode.length >= 2 ? cleanCode : `G${cleanCode}`,
           nameEn: cleanNameEn,
           nameAr: cleanNameAr,
-          flag: ctFlag.trim() || '🌍',
-          dialCode: cleanDial.startsWith('+') ? cleanDial : `+${cleanDial}`,
-          currencyCode: ctCurrCode.trim().toUpperCase() || 'USD',
-          currencySymbol: ctCurrSymbol.trim() || '$',
+          flag: '📍',
+          dialCode: DEFAULT_LOCAL_DIAL_CODE,
+          currencyCode: DEFAULT_CURRENCY_CODE,
+          currencySymbol: DEFAULT_CURRENCY_SYMBOL,
           shippingFee: Math.max(0, Number(ctShippingFee) || 0),
           freeShippingThreshold: Math.max(0, Number(ctFreeThreshold) || 0),
           minOrderAmount: Math.max(0, Number(ctMinOrder) || 0),
           centerLat: Number.isFinite(parsedLat) ? parsedLat : 30.0444,
           centerLng: Number.isFinite(parsedLng) ? parsedLng : 31.2357,
-          deliveryRadiusKm: Math.max(1, Number(ctRadiusKm) || 400),
-          deliveryZones: ctZonesText
-            .split(',')
-            .map((z) => z.trim())
-            .filter(Boolean),
+          deliveryRadiusKm: Math.max(1, Number(ctRadiusKm) || 150),
+          deliveryZones: serializedPlaces,
           allowRegistration: ctAllowReg,
           allowOrders: ctAllowOrders,
           active: ctActive,
@@ -1749,19 +1761,24 @@ export const AdminDashboard: React.FC = () => {
       );
       await refreshCatalog();
       setShowCountryForm(false);
-      showToast(isAr ? 'تم حفظ إعدادات الدولة.' : 'Country settings saved.', 'success');
+      showToast(
+        isAr ? 'تم حفظ المحافظة والبلاد بنجاح.' : 'Governorate & places saved.',
+        'success'
+      );
     } catch (err) {
-      console.error('Save country error:', err);
+      console.error('Save governorate error:', err);
       const rawMsg = err instanceof Error ? err.message : '';
-      const isPerm = rawMsg.includes('Missing or insufficient permissions') || rawMsg.includes('permission-denied');
+      const isPerm =
+        rawMsg.includes('Missing or insufficient permissions') ||
+        rawMsg.includes('permission-denied');
       showToast(
         isPerm
           ? isAr
-            ? 'تعذر حفظ الدولة بسبب صلاحيات قاعدة البيانات أو عدم تطابق الحقول. تأكد من إدخال كافة الحقول بشكل صحيح.'
-            : 'Permission or validation error while saving country. Verify your admin access and field values.'
+            ? 'تعذر الحفظ بسبب صلاحيات قاعدة البيانات أو عدم تطابق الحقول.'
+            : 'Permission or validation error while saving governorate.'
           : isAr
-          ? 'تعذر حفظ الدولة. يرجى مراجعة البيانات والمحاولة مرة أخرى.'
-          : 'Failed to save country. Please check the fields and try again.',
+          ? 'تعذر حفظ المحافظة. يرجى مراجعة البيانات والمحاولة مرة أخرى.'
+          : 'Failed to save governorate. Please check the fields and try again.',
         'error'
       );
     } finally {
@@ -1832,13 +1849,8 @@ export const AdminDashboard: React.FC = () => {
   }, [selectedOrderId]);
 
   const formatOrderMoney = useCallback(
-    (ord: Order, amount: number) => {
-      if (ord.currencySymbol) {
-        return `${ord.currencySymbol} ${Number(amount || 0).toLocaleString(isAr ? 'ar-EG' : 'en-US')}`;
-      }
-      return formatPrice(amount);
-    },
-    [formatPrice, isAr]
+    (_ord: Order, amount: number) => formatPrice(amount),
+    [formatPrice]
   );
 
   const formatOrderTimestamp = useCallback(
@@ -4955,37 +4967,95 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 7: COUNTRIES & SHIPPING */}
+      {/* TAB 7: GOVERNORATES, CITIES, VILLAGES & SHIPPING */}
       {tab === 'countries' && (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
-              {isAr ? 'الدول ومناطق التوصيل والعملات' : 'Countries, Currencies & Delivery Zones'}
-            </h2>
+            <div>
+              <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
+                {isAr ? 'المحافظات والبلاد والشحن' : 'Governorates, Places & Shipping'}
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                {isAr
+                  ? 'أضف المحافظات واضغط + لإضافة البلاد التابعة لكل محافظة ليختار المستخدم بلده ثم مكانه على الخريطة.'
+                  : 'Configure governorates and add towns/places with + for customer registration.'}
+              </p>
+            </div>
             <button
               type="button"
               onClick={openNewCountryForm}
               className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>{isAr ? 'إضافة دولة جديدة' : 'Add Country'}</span>
+              <span>{isAr ? 'إضافة محافظة جديدة' : 'Add Governorate'}</span>
             </button>
           </div>
+
+          {countries.some((c) => isLegacyCountrySeedDoc(c)) && (
+            <div className="rounded-3xl p-4 sm:p-5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="font-bold text-sm text-amber-900 dark:text-amber-200">
+                  {isAr
+                    ? 'توجد بيانات دول قديمة في قاعدة البيانات'
+                    : 'Legacy country entries detected in database'}
+                </p>
+                <p className="text-xs text-amber-800 dark:text-amber-300">
+                  {isAr
+                    ? 'يمكنك حذف الدول القديمة (مصر/السعودية/الإمارات/الكويت/أمريكا) واستبدالها بالمحافظات والمدن والقرى بضغطة واحدة.'
+                    : 'Replace old country records with pre-configured Governorates, Cities, and Villages in one click.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={migratingLegacyCountries}
+                onClick={async () => {
+                  setMigratingLegacyCountries(true);
+                  try {
+                    const legacyIds = countries
+                      .filter((c) => isLegacyCountrySeedDoc(c))
+                      .map((c) => c.id);
+                    await migrateLegacyCountriesToGovernoratesAdmin(legacyIds);
+                    await refreshCatalog();
+                    showToast(
+                      isAr
+                        ? 'تم استبدال الدول القديمة بالمحافظات والمدن والقرى بنجاح.'
+                        : 'Migrated to Governorates, Cities & Villages.',
+                      'success'
+                    );
+                  } catch {
+                    showToast(
+                      isAr ? 'تعذر تحديث البيانات.' : 'Migration failed.',
+                      'error'
+                    );
+                  } finally {
+                    setMigratingLegacyCountries(false);
+                  }
+                }}
+                className="px-4 py-2.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                {migratingLegacyCountries
+                  ? t.auth.pleaseWait
+                  : isAr
+                  ? 'حذف الدول القديمة وتفعيل المحافظات'
+                  : 'Migrate to Governorates'}
+              </button>
+            </div>
+          )}
 
           {showCountryForm && (
             <form
               onSubmit={handleSaveCountry}
-              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-4 border border-[var(--border-color)]"
+              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-5 border border-[var(--border-color)]"
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
                   {editingCountryId
                     ? isAr
-                      ? 'تعديل إعدادات الدولة'
-                      : 'Edit Country'
+                      ? 'تعديل المحافظة والمدن والقرى'
+                      : 'Edit Governorate'
                     : isAr
-                    ? 'إضافة دولة جديدة'
-                    : 'Add Country'}
+                    ? 'إضافة محافظة جديدة'
+                    : 'Add Governorate'}
                 </h3>
                 <button
                   type="button"
@@ -4996,85 +5066,122 @@ export const AdminDashboard: React.FC = () => {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <input
-                  type="text"
-                  required
-                  value={ctCode}
-                  onChange={(e) => setCtCode(e.target.value)}
-                  placeholder="ISO (EG, SA)"
-                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm uppercase font-mono"
-                />
-                <input
-                  type="text"
-                  required
-                  value={ctFlag}
-                  onChange={(e) => setCtFlag(e.target.value)}
-                  placeholder="Flag (🇪🇬)"
-                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  value={ctNameEn}
-                  onChange={(e) => setCtNameEn(e.target.value)}
-                  placeholder={isAr ? 'الاسم بالإنجليزية' : 'Name (EN)'}
-                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  dir="rtl"
-                  value={ctNameAr}
-                  onChange={(e) => setCtNameAr(e.target.value)}
-                  placeholder={isAr ? 'الاسم بالعربية' : 'Name (AR)'}
-                  className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                    {isAr ? 'اسم المحافظة *' : 'Governorate Name (AR) *'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    dir="rtl"
+                    value={ctNameAr}
+                    onChange={(e) => setCtNameAr(e.target.value)}
+                    placeholder={isAr ? 'مثال: الدقهلية، الشرقية، الجيزة...' : 'Arabic Name'}
+                    className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                    {isAr ? 'الاسم بالإنجليزية (اختياري)' : 'Governorate Name (EN)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={ctNameEn}
+                    onChange={(e) => setCtNameEn(e.target.value)}
+                    placeholder="Dakahlia (optional)"
+                    className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <div>
-                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
-                    {isAr ? 'كود الهاتف' : 'Dial Code'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={ctDialCode}
-                    onChange={(e) => setCtDialCode(e.target.value)}
-                    placeholder="+20"
-                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono"
-                  />
+              {/* Multi-Place + Row Editor */}
+              <div className="space-y-3 bg-[var(--bg-card)] rounded-2xl p-4 border border-[var(--border-color)]">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-sm text-[var(--text-primary)]">
+                      {isAr ? 'البلاد داخل المحافظة' : 'Towns / Places in Governorate'}
+                    </h4>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {isAr
+                        ? 'اكتب اسم البلد، واضغط زر + لإضافة بلد جديدة في سطر جديد وهكذا.'
+                        : 'Type a place name and press + to add another place row.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddPlaceRow}
+                    aria-label={isAr ? 'إضافة بلد' : 'Add place'}
+                    className="w-9 h-9 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0 cursor-pointer hover:opacity-90 transition-opacity shadow-xs"
+                  >
+                    <Plus className="w-5 h-5" />
+                  </button>
                 </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
-                    {isAr ? 'كود العملة' : 'Currency Code'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={ctCurrCode}
-                    onChange={(e) => setCtCurrCode(e.target.value)}
-                    placeholder="EGP"
-                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs uppercase"
-                  />
+
+                <div className="space-y-2.5">
+                  {ctPlaces.map((placeVal, pIdx) => (
+                    <div key={pIdx} className="flex items-center gap-2">
+                      <span className="w-7 h-7 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-secondary)] flex items-center justify-center shrink-0 tabular-nums">
+                        {pIdx + 1}
+                      </span>
+                      <input
+                        ref={(el) => {
+                          placeInputRefs.current[pIdx] = el;
+                        }}
+                        type="text"
+                        dir="rtl"
+                        value={placeVal}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCtPlaces((prev) =>
+                            prev.map((item, idx) => (idx === pIdx ? val : item))
+                          );
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddPlaceRow();
+                          }
+                        }}
+                        placeholder={
+                          isAr
+                            ? 'اكتب اسم البلد (مثال: كفر شكر، كفر تصفا...)'
+                            : 'Type place name...'
+                        }
+                        className="flex-1 px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (ctPlaces.length <= 1) {
+                            setCtPlaces(['']);
+                            return;
+                          }
+                          setCtPlaces((prev) => prev.filter((_, idx) => idx !== pIdx));
+                        }}
+                        className="p-2 rounded-xl hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-500 cursor-pointer shrink-0"
+                        aria-label={isAr ? 'حذف البلد' : 'Remove place'}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddPlaceRow}
+                  className="w-full py-2.5 rounded-xl border border-dashed border-[var(--brand-primary)]/60 bg-[var(--brand-primary-soft)]/50 hover:bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-4 h-4 text-[var(--brand-primary)]" />
+                  <span>{isAr ? 'إضافة بلد جديدة (+)' : 'Add Another Place (+)'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
-                    {isAr ? 'رمز العملة' : 'Currency Symbol'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={ctCurrSymbol}
-                    onChange={(e) => setCtCurrSymbol(e.target.value)}
-                    placeholder="EGP / $"
-                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
-                    {isAr ? 'سعر الشحن' : 'Shipping Fee'}
+                    {isAr ? 'سعر الشحن (ج.م)' : 'Shipping Fee'}
                   </label>
                   <input
                     type="number"
@@ -5108,9 +5215,21 @@ export const AdminDashboard: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs tabular-nums"
                   />
                 </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                    {isAr ? 'الترتيب' : 'Sort Order'}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={ctSortOrder}
+                    onChange={(e) => setCtSortOrder(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs tabular-nums"
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
                   type="number"
                   step="any"
@@ -5135,27 +5254,7 @@ export const AdminDashboard: React.FC = () => {
                   placeholder={isAr ? 'نطاق التغطية (كم)' : 'Delivery Radius (km)'}
                   className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
                 />
-                <input
-                  type="number"
-                  min={0}
-                  value={ctSortOrder}
-                  onChange={(e) => setCtSortOrder(e.target.value)}
-                  placeholder={isAr ? 'الترتيب' : 'Sort Order'}
-                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
-                />
               </div>
-
-              <input
-                type="text"
-                value={ctZonesText}
-                onChange={(e) => setCtZonesText(e.target.value)}
-                placeholder={
-                  isAr
-                    ? 'مناطق التوصيل / المدن المدعومة (مفصولة بفاصلة)'
-                    : 'Supported Cities / Delivery Zones (comma-separated)'
-                }
-                className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
-              />
 
               <div className="flex flex-wrap gap-5 text-xs font-semibold text-[var(--text-primary)]">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -5165,7 +5264,7 @@ export const AdminDashboard: React.FC = () => {
                     onChange={(e) => setCtActive(e.target.checked)}
                     className="accent-[var(--brand-primary)]"
                   />
-                  <span>{isAr ? 'دولة مفعّلة' : 'Active Country'}</span>
+                  <span>{isAr ? 'محافظة مفعّلة' : 'Active Governorate'}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -5192,105 +5291,132 @@ export const AdminDashboard: React.FC = () => {
                 disabled={savingCountry}
                 className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer"
               >
-                {savingCountry ? t.auth.pleaseWait : isAr ? 'حفظ الدولة' : 'Save Country'}
+                {savingCountry ? t.auth.pleaseWait : isAr ? 'حفظ المحافظة' : 'Save Governorate'}
               </button>
             </form>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {countries.map((c) => (
-              <div
-                key={c.id}
-                className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-2xl">{c.flag}</span>
-                    <div>
-                      <h3 className="font-display font-bold text-sm text-[var(--text-primary)]">
-                        {isAr ? c.nameAr : c.nameEn} ({c.code})
-                      </h3>
-                      <p className="text-[11px] text-[var(--text-secondary)]">
-                        {c.dialCode} · {c.currencySymbol} ({c.currencyCode})
-                      </p>
+            {countries.map((c) => {
+              const places = parseGovernoratePlaces(c.deliveryZones);
+              return (
+                <div
+                  key={c.id}
+                  className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-10 h-10 rounded-full bg-[var(--brand-primary)]/15 text-[var(--brand-ink)] flex items-center justify-center shrink-0">
+                        <MapPin className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
+                          {isAr ? c.nameAr : c.nameEn}
+                        </h3>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          {isAr ? `${places.length} بلد` : `${places.length} places`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditCountryForm(c)}
+                        className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer"
+                        aria-label="Edit governorate"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await deleteCountryAdmin(c.id);
+                            await refreshCatalog();
+                            showToast(isAr ? 'تم حذف المحافظة.' : 'Governorate deleted.', 'info');
+                          } catch {
+                            showToast(
+                              isAr ? 'تعذر حذف المحافظة.' : 'Failed to delete governorate.',
+                              'error'
+                            );
+                          }
+                        }}
+                        className="p-2 rounded-full hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-500 cursor-pointer"
+                        aria-label="Delete governorate"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEditCountryForm(c)}
-                      className="p-2 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer"
-                      aria-label="Edit country"
+
+                  {places.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 bg-[var(--bg-elevated)] rounded-2xl p-3">
+                      {places.slice(0, 6).map((place) => (
+                        <span
+                          key={place}
+                          className="px-2.5 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-primary)]"
+                        >
+                          {place}
+                        </span>
+                      ))}
+                      {places.length > 6 && (
+                        <span className="px-2.5 py-1 rounded-full bg-[var(--bg-secondary)] text-[11px] font-bold text-[var(--text-muted)]">
+                          +{places.length - 6}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-3 space-y-1">
+                    <p>
+                      {isAr ? 'الشحن:' : 'Shipping:'}{' '}
+                      <strong className="text-[var(--text-primary)]">
+                        {formatPrice(c.shippingFee)}
+                      </strong>{' '}
+                      · {isAr ? 'مجاني فوق' : 'Free ≥'}{' '}
+                      <strong className="text-[var(--text-primary)]">
+                        {formatPrice(c.freeShippingThreshold)}
+                      </strong>
+                    </p>
+                    <p>
+                      {isAr ? 'الحد الأدنى:' : 'Min order:'}{' '}
+                      <strong className="text-[var(--text-primary)]">
+                        {formatPrice(c.minOrderAmount)}
+                      </strong>{' '}
+                      · {isAr ? 'نطاق التغطية:' : 'Radius:'}{' '}
+                      <strong className="text-[var(--text-primary)]">{c.deliveryRadiusKm} km</strong>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    <span
+                      className={`px-2 py-0.5 rounded-md ${
+                        c.active
+                          ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-[var(--bg-secondary)] text-[var(--text-muted)]'
+                      }`}
                     >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await deleteCountryAdmin(c.id);
-                          await refreshCatalog();
-                          showToast(isAr ? 'تم حذف الدولة.' : 'Country deleted.', 'info');
-                        } catch {
-                          showToast(
-                            isAr ? 'تعذر حذف الدولة.' : 'Failed to delete country.',
-                            'error'
-                          );
-                        }
-                      }}
-                      className="p-2 rounded-full hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-500 cursor-pointer"
-                      aria-label="Delete country"
+                      {c.active ? (isAr ? 'مفعلة' : 'Active') : isAr ? 'معطلة' : 'Inactive'}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md ${
+                        c.allowOrders
+                          ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                          : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      }`}
                     >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      {c.allowOrders
+                        ? isAr
+                          ? 'تستقبل طلبات'
+                          : 'Orders Open'
+                        : isAr
+                        ? 'الطلبات متوقفة'
+                        : 'Orders Paused'}
+                    </span>
                   </div>
                 </div>
-
-                <div className="text-xs text-[var(--text-secondary)] bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-2xl p-3 space-y-1">
-                  <p>
-                    {isAr ? 'الشحن:' : 'Shipping:'}{' '}
-                    <strong className="text-[var(--text-primary)]">
-                      {c.currencySymbol} {c.shippingFee}
-                    </strong>{' '}
-                    · {isAr ? 'مجاني فوق' : 'Free ≥'}{' '}
-                    <strong className="text-[var(--text-primary)]">{c.freeShippingThreshold}</strong>
-                  </p>
-                  <p>
-                    {isAr ? 'الحد الأدنى:' : 'Min order:'}{' '}
-                    <strong className="text-[var(--text-primary)]">{c.minOrderAmount}</strong> ·{' '}
-                    {isAr ? 'نطاق التغطية:' : 'Radius:'}{' '}
-                    <strong className="text-[var(--text-primary)]">{c.deliveryRadiusKm} km</strong>
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                  <span
-                    className={`px-2 py-0.5 rounded-md ${
-                      c.active
-                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-[var(--bg-secondary)] text-[var(--text-muted)]'
-                    }`}
-                  >
-                    {c.active ? (isAr ? 'مفعلة' : 'Active') : isAr ? 'معطلة' : 'Inactive'}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded-md ${
-                      c.allowOrders
-                        ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300'
-                        : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    }`}
-                  >
-                    {c.allowOrders
-                      ? isAr
-                        ? 'تستقبل طلبات'
-                        : 'Orders Open'
-                      : isAr
-                      ? 'الطلبات متوقفة'
-                      : 'Orders Paused'}
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -6431,18 +6557,20 @@ export const AdminDashboard: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 <div>
                   <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
-                    {isAr ? 'الدولة الافتراضية' : 'Default Country'}
+                    {isAr ? 'المحافظة الافتراضية' : 'Default Governorate'}
                   </label>
                   <select
                     value={defaultCountryInput}
                     onChange={(e) => setDefaultCountryInput(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs font-semibold"
                   >
-                    {countries.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.flag} {c.code}
-                      </option>
-                    ))}
+                    {countries
+                      .filter((c) => !isLegacyForeignSeedDoc(c))
+                      .map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {isAr ? c.nameAr : c.nameEn}
+                        </option>
+                      ))}
                   </select>
                 </div>
                 <div>

@@ -543,7 +543,6 @@ export const HomePage: React.FC = () => {
               </span>
               <span className="text-[var(--text-muted)] hidden lg:inline">{t.nav.deliverTo}:</span>
               <span className="truncate max-w-[140px]">
-                {selectedCountry.flag}{' '}
                 {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
                 {defaultAddr?.city ? ` · ${defaultAddr.city}` : ''}
               </span>

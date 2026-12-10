@@ -44,6 +44,11 @@ import {
   writeCachedStoreConfig,
 } from '../utils/brandTheme';
 import {
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_CURRENCY_SYMBOL,
+  DEFAULT_LOCAL_DIAL_CODE,
+} from '../utils/locations';
+import {
   Address,
   AdminGrant,
   AdminPermissionKey,
@@ -1743,17 +1748,17 @@ export async function saveCountryAdmin(
         ? rawDial.startsWith('+')
           ? rawDial
           : `+${rawDial}`
-        : '+20';
+        : DEFAULT_LOCAL_DIAL_CODE;
 
     const cleanData = {
       id: country.id,
       code: clampString(country.code.toUpperCase(), 5),
       nameEn: clampString(country.nameEn, 80),
       nameAr: clampString(country.nameAr, 80),
-      flag: clampString(country.flag || '🌍', 16) || '🌍',
+      flag: clampString(country.flag || '📍', 16) || '📍',
       dialCode: clampString(normalizedDial, 10),
-      currencyCode: clampString(country.currencyCode.toUpperCase(), 10),
-      currencySymbol: clampString(country.currencySymbol, 16) || 'ج.م',
+      currencyCode: clampString((country.currencyCode || DEFAULT_CURRENCY_CODE).toUpperCase(), 10),
+      currencySymbol: clampString(country.currencySymbol || DEFAULT_CURRENCY_SYMBOL, 16) || DEFAULT_CURRENCY_SYMBOL,
       shippingFee: Math.min(100000, Math.max(0, Number(country.shippingFee) || 0)),
       freeShippingThreshold: Math.min(
         10000000,
@@ -1762,10 +1767,10 @@ export async function saveCountryAdmin(
       minOrderAmount: Math.min(10000000, Math.max(0, Number(country.minOrderAmount) || 0)),
       centerLat: Math.min(90, Math.max(-90, Number.isFinite(parsedLat) ? parsedLat : 30.0444)),
       centerLng: Math.min(180, Math.max(-180, Number.isFinite(parsedLng) ? parsedLng : 31.2357)),
-      deliveryRadiusKm: Math.min(25000, Math.max(1, Number(country.deliveryRadiusKm) || 400)),
+      deliveryRadiusKm: Math.min(25000, Math.max(1, Number(country.deliveryRadiusKm) || 150)),
       deliveryZones: (country.deliveryZones || [])
         .slice(0, 100)
-        .map((z) => clampString(z, 60))
+        .map((z) => clampString(z, 4000))
         .filter(Boolean),
       allowRegistration: Boolean(country.allowRegistration),
       allowOrders: Boolean(country.allowOrders),
@@ -1801,6 +1806,27 @@ export async function deleteCountryAdmin(countryId: string): Promise<void> {
     await deleteDoc(doc(db, 'countries', countryId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function migrateLegacyCountriesToGovernoratesAdmin(
+  legacyIdsToDelete: string[]
+): Promise<void> {
+  const batch = writeBatch(db);
+  for (const id of legacyIdsToDelete) {
+    batch.delete(doc(db, 'countries', id));
+  }
+  for (const gov of LAUNCH_COUNTRIES) {
+    batch.set(doc(db, 'countries', gov.id), {
+      ...gov,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'countries');
   }
 }
 

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { CountrySetting } from '../types/store';
+import { getAllVillageZonesForGovernorate } from '../utils/locations';
 
 export interface PickedLocationData {
   street: string;
@@ -178,7 +179,7 @@ const MapContent: React.FC<{
         const res = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
           input: trimmed,
           sessionToken: sessionTokenRef.current,
-          includedRegionCodes: [country.code.toLowerCase()],
+          includedRegionCodes: ['eg'],
           language: lang,
         });
         if (cancelled) return;
@@ -227,7 +228,7 @@ const MapContent: React.FC<{
         );
         onPinUpdateRef.current(loc.lat(), loc.lng(), {
           street: parsed.street || place.displayName || label,
-          city: parsed.city || country.deliveryZones?.[0] || '',
+          city: parsed.city || getAllVillageZonesForGovernorate(country)[0] || '',
           postalCode: parsed.postalCode,
         });
       }
@@ -383,29 +384,34 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
   const { lang, t, isRtl } = useStore();
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
 
+  const villageZones = useMemo(
+    () => getAllVillageZonesForGovernorate(country),
+    [country]
+  );
+
   const [lat, setLat] = useState<number>(initialLat ?? country.centerLat);
   const [lng, setLng] = useState<number>(initialLng ?? country.centerLng);
   const [street, setStreet] = useState(initialStreet);
   const [building, setBuilding] = useState(initialBuilding);
   const [apartment, setApartment] = useState(initialApartment);
   const [landmark, setLandmark] = useState(initialLandmark);
-  const [city, setCity] = useState(initialCity || country.deliveryZones?.[0] || '');
+  const [city, setCity] = useState(initialCity || villageZones[0] || '');
   const [postalCode, setPostalCode] = useState(initialPostalCode);
 
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsConsentOpen, setGpsConsentOpen] = useState(false);
 
-  // Recenter when selected country changes
+  // Recenter when selected governorate changes
   const prevCountryCodeRef = useRef(country.code);
   useEffect(() => {
     if (prevCountryCodeRef.current !== country.code) {
       prevCountryCodeRef.current = country.code;
       setLat(country.centerLat);
       setLng(country.centerLng);
-      setCity(country.deliveryZones?.[0] || '');
+      setCity(villageZones[0] || '');
     }
-  }, [country.centerLat, country.centerLng, country.code, country.deliveryZones]);
+  }, [country.centerLat, country.centerLng, country.code, villageZones]);
 
   const withinZone = useMemo(() => {
     const dist = haversineDistanceKm(lat, lng, country.centerLat, country.centerLng);
@@ -564,7 +570,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
 
       {/* Google Map SDK vs Graceful Manual Fallback */}
       {canRenderInteractiveMap ? (
-        <APIProvider apiKey={apiKey!} language={lang} region={country.code}>
+        <APIProvider apiKey={apiKey!} language={lang} region="EG">
           <MapContent
             country={country}
             lat={lat}
@@ -585,10 +591,10 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
         </span>
       </div>
 
-      {/* Delivery Zones Quick Select Chips */}
-      {country.deliveryZones && country.deliveryZones.length > 0 && (
+      {/* Cities & Villages Quick Select Chips */}
+      {villageZones.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {country.deliveryZones.map((zone) => (
+          {villageZones.map((zone) => (
             <button
               key={zone}
               type="button"
@@ -652,7 +658,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
         <input
           type="text"
           readOnly
-          value={`${country.flag} ${isRtl ? country.nameAr : country.nameEn}`}
+          value={isRtl ? country.nameAr : country.nameEn}
           className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-secondary)] opacity-80 text-sm font-medium"
         />
       </div>

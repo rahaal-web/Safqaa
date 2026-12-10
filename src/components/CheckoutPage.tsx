@@ -26,6 +26,7 @@ import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { uploadReceiptImage } from '../services/firestoreService';
 import { Order, PaymentMethodConfig } from '../types/store';
 import { formatCartItemVariantParts } from '../utils/categoryFields';
+import { getAllVillageZonesForGovernorate } from '../utils/locations';
 import {
   buildWhatsAppUrl,
   formatCartWhatsAppMessage,
@@ -66,6 +67,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     storeConfig,
     activeCountries,
     selectCountry,
+    selectRegion,
     formatPrice,
     effectiveShippingFee,
     effectiveFreeShippingThreshold,
@@ -114,8 +116,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   const [building, setBuilding] = useState(defaultAddr?.building || '');
   const [apartment, setApartment] = useState(defaultAddr?.apartment || '');
   const [landmark, setLandmark] = useState(defaultAddr?.landmark || '');
+  const villageZonesForGov = useMemo(
+    () => getAllVillageZonesForGovernorate(selectedCountry),
+    [selectedCountry]
+  );
+
   const [city, setCity] = useState(
-    defaultAddr?.city || selectedZone || selectedCountry.deliveryZones?.[0] || ''
+    defaultAddr?.city || selectedZone || villageZonesForGov[0] || ''
   );
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || '');
   const [countryName, setCountryName] = useState(
@@ -238,8 +245,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             <div className="flex justify-between border-t border-[var(--border-color)] pt-2">
               <span className="font-bold text-[var(--text-primary)]">{t.checkout.totalPaid}</span>
               <span className="font-extrabold text-[var(--text-primary)] tabular-nums">
-                {confirmedOrder.currencySymbol || selectedCountry.currencySymbol}{' '}
-                {confirmedOrder.total}
+                {formatPrice(confirmedOrder.total)}
               </span>
             </div>
           </div>
@@ -531,25 +537,45 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           <span>{t.product.back}</span>
         </button>
 
-        <select
-          value={selectedCountry.code}
-          onChange={(e) => {
-            const next = activeCountries.find((c) => c.code === e.target.value);
-            if (next) {
-              void selectCountry(next.code);
-              setCountryName(isRtl ? next.nameAr : next.nameEn);
-              setCity(next.deliveryZones?.[0] || '');
-            }
-          }}
-          aria-label={t.checkout.country}
-          className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-        >
-          {activeCountries.map((c) => (
-            <option key={c.id} value={c.code}>
-              {c.flag} {isRtl ? c.nameAr : c.nameEn} ({c.currencySymbol})
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedCountry.code}
+            onChange={(e) => {
+              const next = activeCountries.find((c) => c.code === e.target.value);
+              if (next) {
+                void selectCountry(next.code);
+                setCountryName(isRtl ? next.nameAr : next.nameEn);
+                setCity(getAllVillageZonesForGovernorate(next)[0] || '');
+              }
+            }}
+            aria-label={t.checkout.country}
+            className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            {activeCountries.map((c) => (
+              <option key={c.id} value={c.code}>
+                {isRtl ? c.nameAr : c.nameEn}
+              </option>
+            ))}
+          </select>
+
+          {villageZonesForGov.length > 0 && (
+            <select
+              value={selectedZone && villageZonesForGov.includes(selectedZone) ? selectedZone : villageZonesForGov[0]}
+              onChange={(e) => {
+                void selectRegion(selectedCountry.code, e.target.value);
+                setCity(e.target.value);
+              }}
+              aria-label={t.profile.region}
+              className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer max-w-[190px] truncate"
+            >
+              {villageZonesForGov.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

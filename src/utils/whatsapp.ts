@@ -85,8 +85,8 @@ export function formatProductWhatsAppMessage(params: {
       showColor ? `• اللون: ${color.name}` : '',
       `• الكمية: ${quantity}`,
       `• السعر: ${formattedPrice}`,
-      `• الدولة: ${country.flag} ${country.nameAr}`,
-      zone ? `• المنطقة: ${zone}` : '',
+      `• المحافظة: ${country.nameAr}`,
+      zone ? `• المدينة / القرية: ${zone}` : '',
       customerName ? `• الاسم: ${customerName}` : '',
       customerPhone ? `• الهاتف: ${customerPhone}` : '',
       addressSummary ? `• العنوان: ${addressSummary}` : '',
@@ -103,8 +103,8 @@ export function formatProductWhatsAppMessage(params: {
     showColor ? `• Color: ${color.name}` : '',
     `• Quantity: ${quantity}`,
     `• Price: ${formattedPrice}`,
-    `• Country: ${country.flag} ${country.nameEn}`,
-    zone ? `• Region / Zone: ${zone}` : '',
+    `• Governorate: ${country.nameEn}`,
+    zone ? `• City / Village: ${zone}` : '',
     customerName ? `• Customer: ${customerName}` : '',
     customerPhone ? `• Phone: ${customerPhone}` : '',
     addressSummary ? `• Address: ${addressSummary}` : '',
@@ -186,7 +186,7 @@ export function formatCartWhatsAppMessage(params: {
       discount > 0 ? `• الخصم (${promoCode || ''}): -${formatPrice(discount)}` : '',
       `• الشحن: ${shippingFee === 0 ? 'مجاني' : formatPrice(shippingFee)}`,
       `• الإجمالي: ${formatPrice(total)}`,
-      `• الدولة والمنطقة: ${country.flag} ${country.nameAr}${zone ? ` - ${zone}` : ''}`,
+      `• المحافظة والقرية: ${country.nameAr}${zone ? ` - ${zone}` : ''}`,
       customerName ? `• الاسم: ${customerName}` : '',
       customerPhone ? `• الهاتف: ${customerPhone}` : '',
       addrParts ? `• العنوان: ${addrParts}` : '',
@@ -205,7 +205,7 @@ export function formatCartWhatsAppMessage(params: {
     discount > 0 ? `• Discount (${promoCode || ''}): -${formatPrice(discount)}` : '',
     `• Shipping: ${shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}`,
     `• Total: ${formatPrice(total)}`,
-    `• Country & Region: ${country.flag} ${country.nameEn}${zone ? ` - ${zone}` : ''}`,
+    `• Governorate & Village: ${country.nameEn}${zone ? ` - ${zone}` : ''}`,
     customerName ? `• Customer: ${customerName}` : '',
     customerPhone ? `• Phone: ${customerPhone}` : '',
     addrParts ? `• Address: ${addrParts}` : '',
@@ -222,7 +222,7 @@ export function formatConfirmedOrderWhatsAppMessage(params: {
   zone?: string;
 }): string {
   const { isRtl, brandName, order, zone } = params;
-  const symbol = order.currencySymbol || '$';
+  const symbol = isRtl ? 'ج.م' : 'EGP';
   const itemsText = order.items
     .map((item, idx) => {
       const v = formatCartItemVariantParts(item, isRtl);
@@ -243,11 +243,11 @@ export function formatConfirmedOrderWhatsAppMessage(params: {
       `• رقم الطلب: ${order.orderNumber}`,
       `• العميل: ${order.customerName}`,
       order.customerPhone ? `• الهاتف: ${order.customerPhone}` : '',
-      zone ? `• المنطقة: ${zone}` : '',
+      zone ? `• المدينة / القرية: ${zone}` : '',
       `• العنوان: ${order.shippingAddress.street}, ${order.shippingAddress.city}, ${order.shippingAddress.country}`,
       mapPin ? `• الخريطة: ${mapPin}` : '',
       `• الدفع: ${order.paymentSummary}`,
-      `• الإجمالي: ${symbol} ${order.total}`,
+      `• الإجمالي: ${order.total} ${symbol}`,
       '',
       itemsText,
     ]
@@ -260,11 +260,11 @@ export function formatConfirmedOrderWhatsAppMessage(params: {
     `• Order #: ${order.orderNumber}`,
     `• Customer: ${order.customerName}`,
     order.customerPhone ? `• Phone: ${order.customerPhone}` : '',
-    zone ? `• Region / Zone: ${zone}` : '',
+    zone ? `• City / Village: ${zone}` : '',
     `• Address: ${order.shippingAddress.street}, ${order.shippingAddress.city}, ${order.shippingAddress.country}`,
     mapPin ? `• Maps Pin: ${mapPin}` : '',
     `• Payment: ${order.paymentSummary}`,
-    `• Total: ${symbol} ${order.total}`,
+    `• Total: ${order.total} ${symbol}`,
     '',
     itemsText,
   ]

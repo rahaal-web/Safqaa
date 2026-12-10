@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Building2,
   Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
-  Globe,
   Lock,
   LogOut,
   Mail,
@@ -21,6 +21,10 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
 import { Address } from '../types/store';
+import {
+  DEFAULT_LOCAL_DIAL_CODE,
+  parseGovernoratePlaces,
+} from '../utils/locations';
 import { BrandLogo } from './BrandLogo';
 import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
 
@@ -106,43 +110,29 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     }
   }, [authError]);
 
-  // Phone + Password state
-  const regCountries = activeCountries.filter((c) => c.allowRegistration);
-  const dialCountryOptions =
-    mode === 'login'
-      ? activeCountries
-      : regCountries.length > 0
-      ? regCountries
-      : activeCountries;
-  const [dialCountryCode, setDialCountryCode] = useState(
-    dialCountryOptions[0]?.code || selectedCountry.code
-  );
-  const dialCountry =
-    dialCountryOptions.find((c) => c.code === dialCountryCode) ||
-    dialCountryOptions[0] ||
-    selectedCountry;
   const [phoneInput, setPhoneInput] = useState('');
 
-  // Country & Mandatory Region selection state
+  // Governorate -> Place (البلد) -> Map selection state
   const [draftCountryCode, setDraftCountryCode] = useState(
     () => userProfile?.countryCode || activeCountries[0]?.code || selectedCountry.code
   );
-  const draftCountry =
+  const draftGov =
     activeCountries.find((c) => c.code === draftCountryCode) ||
     activeCountries[0] ||
     selectedCountry;
-  const availableZones = useMemo(
-    () => (draftCountry.deliveryZones || []).map((z) => z.trim()).filter(Boolean),
-    [draftCountry.deliveryZones]
-  );
-  const [zoneQuery, setZoneQuery] = useState('');
-  const [draftZone, setDraftZone] = useState(() => {
-    const saved = (userProfile?.selectedZone || selectedZone || '').trim();
-    return availableZones.includes(saved) ? saved : '';
-  });
-  const [savingRegion, setSavingRegion] = useState(false);
 
-  // Optional Map Pin State
+  const govPlaces = useMemo(
+    () => parseGovernoratePlaces(draftGov.deliveryZones),
+    [draftGov.deliveryZones]
+  );
+
+  const [zoneQuery, setZoneQuery] = useState('');
+  const [draftPlace, setDraftPlace] = useState(() => {
+    const saved = (userProfile?.selectedZone || selectedZone || '').trim();
+    return govPlaces.includes(saved) ? saved : '';
+  });
+
+  // Map Pin State (Step 3 of 3)
   const [addrLabel, setAddrLabel] = useState('Home');
   const [pickedLocation, setPickedLocation] = useState<PickedLocationData | null>(null);
   const [savingLocation, setSavingLocation] = useState(false);
@@ -169,10 +159,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
             ? userProfile.countryCode
             : activeCountries[0]?.code || selectedCountry.code;
         setDraftCountryCode(preferredCode);
-        const countryObj = activeCountries.find((c) => c.code === preferredCode);
-        const zones = (countryObj?.deliveryZones || []).map((z) => z.trim()).filter(Boolean);
-        const savedZone = (userProfile?.selectedZone || selectedZone || '').trim();
-        setDraftZone(zones.includes(savedZone) ? savedZone : '');
+        const govObj = activeCountries.find((c) => c.code === preferredCode);
+        const places = parseGovernoratePlaces(govObj?.deliveryZones);
+        const saved = (userProfile?.selectedZone || '').trim();
+        setDraftPlace(places.includes(saved) ? saved : '');
         setNavDirection(1);
         setStage('country');
       }
@@ -188,44 +178,45 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     needsRegionSelection,
     profileReady,
     selectedCountry.code,
-    selectedZone,
     stage,
     user,
     userProfile?.countryCode,
     userProfile?.selectedZone,
   ]);
 
-  const filteredZones = useMemo(() => {
+  const filteredPlaces = useMemo(() => {
     const q = zoneQuery.trim().toLowerCase();
-    if (!q) return availableZones;
-    return availableZones.filter((z) => z.toLowerCase().includes(q));
-  }, [availableZones, zoneQuery]);
+    if (!q) return govPlaces;
+    return govPlaces.filter((p) => p.toLowerCase().includes(q));
+  }, [govPlaces, zoneQuery]);
 
-  // Step progress mapping (4 clean visual stages)
+  const isLocationPhase = stage === 'country' || stage === 'region' || stage === 'location';
+
+  // Step progress mapping:
+  // Account creation: 1-2 of 5 (or during location phase, clearly 1-3 of 3 location steps)
   const { currentStepNum, totalSteps, currentStepTitle } = useMemo(() => {
     switch (stage) {
       case 'method':
-        return { currentStepNum: 1, totalSteps: 4, currentStepTitle: t.auth.stepAccount };
+        return { currentStepNum: 1, totalSteps: 5, currentStepTitle: t.auth.stepAccount };
       case 'phone_number':
       case 'email_address':
-        return { currentStepNum: 2, totalSteps: 4, currentStepTitle: t.auth.stepDetails };
       case 'phone_password':
       case 'email_password':
-        return { currentStepNum: 2, totalSteps: 4, currentStepTitle: t.auth.stepDetails };
+        return { currentStepNum: 2, totalSteps: 5, currentStepTitle: t.auth.stepDetails };
       case 'country':
-        return { currentStepNum: 3, totalSteps: 4, currentStepTitle: t.auth.stepCountry };
+        return { currentStepNum: 1, totalSteps: 3, currentStepTitle: t.auth.stepCountry };
       case 'region':
-        return { currentStepNum: 4, totalSteps: 4, currentStepTitle: t.auth.stepRegion };
+        return { currentStepNum: 2, totalSteps: 3, currentStepTitle: t.auth.stepRegion };
       case 'location':
-        return { currentStepNum: 4, totalSteps: 4, currentStepTitle: t.auth.stepLocation };
+        return { currentStepNum: 3, totalSteps: 3, currentStepTitle: t.auth.stepLocation };
     }
   }, [stage, t.auth]);
 
   const progressPct =
     stage === 'phone_password' || stage === 'email_password'
-      ? 55
-      : stage === 'region'
-      ? 92
+      ? 36
+      : isLocationPhase
+      ? Math.round((currentStepNum / 3) * 100)
       : Math.round((currentStepNum / totalSteps) * 100);
 
   const handleBackStep = () => {
@@ -245,7 +236,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         goStage('country', -1);
         break;
       case 'location':
-        goStage(availableZones.length > 0 ? 'region' : 'country', -1);
+        goStage(govPlaces.length > 0 ? 'region' : 'country', -1);
         break;
       case 'country':
       case 'method':
@@ -277,7 +268,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         setErrorMsg(t.auth.phoneInvalid);
         return;
       }
-      const res = await signInWithPhonePassword(dialCountry.dialCode, phoneInput, password);
+      const res = await signInWithPhonePassword(DEFAULT_LOCAL_DIAL_CODE, phoneInput, password);
       if (!res.ok && res.error) setErrorMsg(res.error);
     } else {
       const trimmed = email.trim();
@@ -293,14 +284,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   const handlePhoneNumberNext = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (mode === 'register' && !dialCountry.allowRegistration) {
-      setErrorMsg(
-        isRtl
-          ? 'التسجيل غير متاح حالياً في هذه الدولة.'
-          : 'Registration is currently unavailable in this country.'
-      );
-      return;
-    }
     const digits = phoneInput.replace(/[^\d]/g, '');
     if (digits.length < 7) {
       setErrorMsg(t.auth.phoneInvalid);
@@ -313,10 +296,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     e.preventDefault();
     setErrorMsg(null);
     if (mode === 'login') {
-      const res = await signInWithPhonePassword(dialCountry.dialCode, phoneInput, password);
+      const res = await signInWithPhonePassword(DEFAULT_LOCAL_DIAL_CODE, phoneInput, password);
       if (!res.ok && res.error) setErrorMsg(res.error);
     } else {
-      const res = await signUpWithPhonePassword(name, dialCountry.dialCode, phoneInput, password);
+      const res = await signUpWithPhonePassword(name, DEFAULT_LOCAL_DIAL_CODE, phoneInput, password);
       if (!res.ok && res.error) setErrorMsg(res.error);
     }
   };
@@ -344,59 +327,33 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     }
   };
 
-  const handleSelectCountry = (code: string) => {
+  const handleSelectGov = (code: string) => {
     setDraftCountryCode(code);
     setZoneQuery('');
-    const nextCountry = activeCountries.find((c) => c.code === code);
-    const nextZones = (nextCountry?.deliveryZones || []).map((z) => z.trim()).filter(Boolean);
-    setDraftZone(nextZones.includes(draftZone) ? draftZone : '');
-    if (nextZones.length > 0) {
+    setDraftPlace('');
+    const nextGov = activeCountries.find((c) => c.code === code);
+    const nextPlaces = parseGovernoratePlaces(nextGov?.deliveryZones);
+    if (nextPlaces.length > 0) {
       goStage('region', 1);
+    } else {
+      goStage('location', 1);
     }
   };
 
-  const canConfirmRegion = availableZones.length === 0 || Boolean(draftZone);
-
-  const handleConfirmRegion = async (goToMap: boolean) => {
-    if (!canConfirmRegion) {
-      showToast(t.auth.selectZoneRequired, 'error');
-      return;
-    }
-    setSavingRegion(true);
-    try {
-      await selectRegion(draftCountry.code, draftZone);
-      if (goToMap) {
-        goStage('location', 1);
-      } else {
-        showToast(
-          isRtl
-            ? `تم اختيار ${draftCountry.nameAr}${draftZone ? ` - ${draftZone}` : ''}`
-            : `Region set to ${draftCountry.nameEn}${draftZone ? ` · ${draftZone}` : ''}`,
-          'success'
-        );
-        navigate('home', { replace: true });
-      }
-    } finally {
-      setSavingRegion(false);
-    }
+  const handleSelectPlace = (place: string) => {
+    setDraftPlace(place);
+    goStage('location', 1);
   };
 
   const handleFinishLocation = async () => {
-    if (!pickedLocation) {
-      navigate('home', { replace: true });
-      return;
-    }
-    if (!pickedLocation.withinZone) {
-      showToast(t.checkout.outsideZoneWarning, 'error');
-      return;
-    }
-    if (!pickedLocation.street.trim() || !(pickedLocation.city.trim() || draftZone)) {
-      showToast(
-        isRtl ? 'يرجى تحديد الشارع والمنطقة على الخريطة.' : 'Please select street and area.',
-        'error'
-      );
-      return;
-    }
+    const resolvedPlace =
+      draftPlace ||
+      pickedLocation?.city?.trim() ||
+      (isRtl ? draftGov.nameAr : draftGov.nameEn);
+    const resolvedStreet =
+      pickedLocation?.street?.trim() ||
+      resolvedPlace ||
+      (isRtl ? 'موقع محدد على الخريطة' : 'Pinned Map Location');
 
     setSavingLocation(true);
     try {
@@ -404,25 +361,30 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         id: `addr-${Date.now()}`,
         label: addrLabel,
         fullName: userProfile?.displayName || user?.displayName || name || 'Safqah Member',
-        phone: userProfile?.phone || user?.phoneNumber || phoneInput || selectedCountry.dialCode,
-        street: pickedLocation.street.trim(),
-        building: pickedLocation.building.trim(),
-        apartment: pickedLocation.apartment.trim(),
-        landmark: pickedLocation.landmark.trim(),
-        city: pickedLocation.city.trim() || draftZone,
-        postalCode: pickedLocation.postalCode.trim(),
-        country: pickedLocation.country,
-        countryCode: pickedLocation.countryCode,
-        lat: pickedLocation.lat,
-        lng: pickedLocation.lng,
+        phone: userProfile?.phone || user?.phoneNumber || phoneInput || DEFAULT_LOCAL_DIAL_CODE,
+        street: resolvedStreet,
+        building: pickedLocation?.building?.trim() || '',
+        apartment: pickedLocation?.apartment?.trim() || '',
+        landmark: pickedLocation?.landmark?.trim() || '',
+        city: resolvedPlace,
+        postalCode: pickedLocation?.postalCode?.trim() || '',
+        country: isRtl ? draftGov.nameAr : draftGov.nameEn,
+        countryCode: draftGov.code,
+        lat: pickedLocation?.lat ?? draftGov.centerLat,
+        lng: pickedLocation?.lng ?? draftGov.centerLng,
         isDefault: true,
       };
+      await selectRegion(draftGov.code, resolvedPlace);
       await saveProfileChanges({
-        countryCode: draftCountry.code,
-        countryName: draftCountry.nameEn,
-        selectedZone: draftZone,
+        countryCode: draftGov.code,
+        countryName: draftGov.nameAr || draftGov.nameEn,
+        selectedZone: resolvedPlace,
         addresses: [newAddr],
       });
+      showToast(
+        isRtl ? 'تم تحديد موقعك وإتمام التسجيل بنجاح!' : 'Location saved & registration complete!',
+        'success'
+      );
       navigate('home', { replace: true });
     } finally {
       setSavingLocation(false);
@@ -431,12 +393,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
   const slideOffset = (isRtl ? -1 : 1) * navDirection * 24;
 
-  const milestones = [
-    { num: 1, title: t.auth.stepAccount },
-    { num: 2, title: t.auth.stepDetails },
-    { num: 3, title: t.auth.stepCountry },
-    { num: 4, title: t.auth.stepRegion },
-  ];
+  const milestones = isLocationPhase
+    ? [
+        { num: 1, title: t.auth.stepCountry },
+        { num: 2, title: t.auth.stepRegion },
+        { num: 3, title: t.auth.stepLocation },
+      ]
+    : [
+        { num: 1, title: t.auth.stepAccount },
+        { num: 2, title: t.auth.stepDetails },
+        { num: 3, title: t.auth.stepCountry },
+        { num: 4, title: t.auth.stepRegion },
+        { num: 5, title: t.auth.stepLocation },
+      ];
 
   const isSingleStepLogin = mode === 'login' && stage === 'method';
 
@@ -479,8 +448,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         return t.auth.selectZoneRequired;
       case 'location':
         return isRtl
-          ? 'حدد موقعك على الخريطة لتوصيل أسرع وأدق.'
-          : 'Pin your address on the map for faster delivery.';
+          ? 'حدد مكانك على الخريطة واضغط إتمام التسجيل.'
+          : 'Pin your location on the map and complete registration.';
     }
   })();
 
@@ -713,19 +682,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         )}
 
                         {loginChannel === 'phone' ? (
-                          <div className="flex gap-2">
-                            <select
-                              value={dialCountry.code}
-                              onChange={(e) => setDialCountryCode(e.target.value)}
-                              aria-label="Country code"
-                              className="h-12 px-3.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-                            >
-                              {dialCountryOptions.map((c) => (
-                                <option key={c.id} value={c.code}>
-                                  {c.flag} {c.dialCode}
-                                </option>
-                              ))}
-                            </select>
+                          <div className="relative">
+                            <Phone className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                             <input
                               type="tel"
                               inputMode="tel"
@@ -734,7 +692,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               value={phoneInput}
                               onChange={(e) => setPhoneInput(e.target.value)}
                               placeholder={t.auth.phonePlaceholder}
-                              className="flex-1 min-w-0 h-12 px-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                              className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                             />
                           </div>
                         ) : (
@@ -955,19 +913,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       </div>
                     )}
 
-                    <div className="flex gap-2">
-                      <select
-                        value={dialCountry.code}
-                        onChange={(e) => setDialCountryCode(e.target.value)}
-                        aria-label="Country code"
-                        className="h-12 px-3.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-                      >
-                        {dialCountryOptions.map((c) => (
-                          <option key={c.id} value={c.code}>
-                            {c.flag} {c.dialCode}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="relative">
+                      <Phone className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                       <input
                         type="tel"
                         inputMode="tel"
@@ -977,7 +924,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         value={phoneInput}
                         onChange={(e) => setPhoneInput(e.target.value)}
                         placeholder={t.auth.phonePlaceholder}
-                        className="flex-1 min-w-0 h-12 px-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        className="w-full h-12 ps-11 pe-5 rounded-full bg-[var(--bg-input)] border border-[var(--border-color)] text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
                       />
                     </div>
 
@@ -1019,7 +966,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                   >
                     <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
                       <span dir="ltr" className="font-bold text-[var(--text-primary)]">
-                        {dialCountry.flag} {dialCountry.dialCode} {phoneInput}
+                        {phoneInput}
                       </span>
                       <button
                         type="button"
@@ -1260,29 +1207,27 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                   </motion.form>
                 )}
 
-                {/* STAGE 3A: Select Country Only */}
+                {/* STAGE 1 OF 3 (LOCATION): Select Governorate */}
                 {stage === 'country' && (
                   <motion.div
-                    key="stage-country"
+                    key="stage-gov"
                     initial={{ opacity: 0, x: slideOffset }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -slideOffset }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold">
-                      <Globe className="w-3.5 h-3.5" />
-                      <span>{t.auth.stepCountry}</span>
-                    </div>
+                    <LocationThreeStepPills activeStep={1} isRtl={isRtl} />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {activeCountries.map((c) => {
-                        const active = c.code === draftCountry.code;
+                        const active = c.code === draftGov.code;
+                        const placesCount = parseGovernoratePlaces(c.deliveryZones).length;
                         return (
                           <button
                             key={c.id}
                             type="button"
-                            onClick={() => handleSelectCountry(c.code)}
+                            onClick={() => handleSelectGov(c.code)}
                             className={`min-h-[64px] p-4 rounded-2xl border text-start transition-all cursor-pointer flex items-center justify-between gap-3 active:scale-[0.99] ${
                               active
                                 ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
@@ -1290,13 +1235,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             }`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
-                              <span className="text-3xl leading-none shrink-0">{c.flag}</span>
+                              <span className="w-10 h-10 rounded-full bg-[var(--brand-primary)]/15 text-[var(--brand-ink)] flex items-center justify-center shrink-0">
+                                <Building2 className="w-5 h-5" />
+                              </span>
                               <div className="min-w-0">
                                 <p className="font-bold text-sm text-[var(--text-primary)] truncate">
                                   {isRtl ? c.nameAr : c.nameEn}
                                 </p>
                                 <p className="text-xs text-[var(--text-secondary)] truncate">
-                                  {c.dialCode} · {c.currencyCode} ({c.currencySymbol})
+                                  {isRtl
+                                    ? `${placesCount} بلد متاحة`
+                                    : `${placesCount} places available`}
                                 </p>
                               </div>
                             </div>
@@ -1306,43 +1255,33 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       })}
                     </div>
 
-                    {availableZones.length > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => goStage('region', 1)}
-                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <span>{t.auth.nextStep}</span>
-                        <ForwardIcon className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={savingRegion}
-                        onClick={() => void handleConfirmRegion(false)}
-                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <span>{savingRegion ? t.auth.pleaseWait : t.auth.enterWithRegion}</span>
-                        <ForwardIcon className="w-4 h-4" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => goStage(govPlaces.length > 0 ? 'region' : 'location', 1)}
+                      className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <span>{t.auth.nextStep}</span>
+                      <ForwardIcon className="w-4 h-4" />
+                    </button>
                   </motion.div>
                 )}
 
-                {/* STAGE 3B: Select Delivery Region Only */}
+                {/* STAGE 2 OF 3 (LOCATION): Select Town / Place (البلد) */}
                 {stage === 'region' && (
                   <motion.div
-                    key="stage-region"
+                    key="stage-place"
                     initial={{ opacity: 0, x: slideOffset }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -slideOffset }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
+                    <LocationThreeStepPills activeStep={2} isRtl={isRtl} />
+
                     <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-                      <span className="font-bold text-[var(--text-primary)]">
-                        {draftCountry.flag}{' '}
-                        {isRtl ? draftCountry.nameAr : draftCountry.nameEn}
+                      <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                        <span>{isRtl ? draftGov.nameAr : draftGov.nameEn}</span>
                       </span>
                       <button
                         type="button"
@@ -1353,7 +1292,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       </button>
                     </div>
 
-                    {availableZones.length > 6 && (
+                    {govPlaces.length > 6 && (
                       <div className="relative">
                         <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-4 pointer-events-none" />
                         <input
@@ -1366,28 +1305,30 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       </div>
                     )}
 
-                    {filteredZones.length === 0 ? (
+                    {filteredPlaces.length === 0 ? (
                       <p className="py-6 text-center text-sm text-[var(--text-muted)]">
                         {t.auth.noZonesMatch}
                       </p>
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pe-1">
-                        {filteredZones.map((zone) => {
-                          const active = draftZone === zone;
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[320px] overflow-y-auto pe-1">
+                        {filteredPlaces.map((place) => {
+                          const active = draftPlace === place;
                           return (
                             <button
-                              key={zone}
+                              key={place}
                               type="button"
-                              onClick={() => setDraftZone(zone)}
-                              className={`min-h-[48px] px-4 py-3 rounded-2xl border text-sm font-bold text-start transition-all cursor-pointer flex items-center justify-between gap-2 active:scale-[0.99] ${
+                              onClick={() => handleSelectPlace(place)}
+                              className={`min-h-[52px] px-4 py-3 rounded-2xl border text-sm font-bold text-start transition-all cursor-pointer flex items-center justify-between gap-2 active:scale-[0.99] ${
                                 active
                                   ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--btn-ink-bg)] shadow-xs'
                                   : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                               }`}
                             >
-                              <span className="truncate">{zone}</span>
-                              {active && (
+                              <span className="truncate">{place}</span>
+                              {active ? (
                                 <CheckCircle2 className="w-4 h-4 text-[var(--brand-primary)] dark:text-[#121211] shrink-0" />
+                              ) : (
+                                <ChevronForward className="w-4 h-4 shrink-0 opacity-60" />
                               )}
                             </button>
                           );
@@ -1395,31 +1336,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       </div>
                     )}
 
-                    <div className="space-y-2.5 pt-2">
+                    {draftPlace && (
                       <button
                         type="button"
-                        disabled={!canConfirmRegion || savingRegion}
-                        onClick={() => void handleConfirmRegion(false)}
-                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
+                        onClick={() => goStage('location', 1)}
+                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
-                        <span>{savingRegion ? t.auth.pleaseWait : t.auth.enterWithRegion}</span>
+                        <span>{t.auth.continueToMap}</span>
                         <ForwardIcon className="w-4 h-4" />
                       </button>
-
-                      <button
-                        type="button"
-                        disabled={!canConfirmRegion || savingRegion}
-                        onClick={() => void handleConfirmRegion(true)}
-                        className="w-full min-h-[44px] rounded-full border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-40"
-                      >
-                        <MapPin className="w-4 h-4 text-[var(--brand-primary)]" />
-                        <span>{t.auth.continueToMap}</span>
-                      </button>
-                    </div>
+                    )}
                   </motion.div>
                 )}
 
-                {/* STAGE 4: Optional Delivery Map Pin */}
+                {/* STAGE 3 OF 3 (LOCATION): Pick Location on Map & Complete Registration */}
                 {stage === 'location' && (
                   <motion.div
                     key="stage-location"
@@ -1429,58 +1359,61 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
+                    <LocationThreeStepPills activeStep={3} isRtl={isRtl} />
+
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold">
                         <MapPin className="w-3.5 h-3.5" />
                         <span>
-                          {draftCountry.flag}{' '}
-                          {isRtl ? draftCountry.nameAr : draftCountry.nameEn}
-                          {draftZone ? ` · ${draftZone}` : ''}
+                          {isRtl ? draftGov.nameAr : draftGov.nameEn}
+                          {draftPlace ? ` · ${draftPlace}` : ''}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
-                        {['Home', 'Work', 'Other'].map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => setAddrLabel(preset)}
-                            className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
-                              addrLabel === preset
-                                ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
-                                : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
-                            }`}
-                          >
-                            {preset}
-                          </button>
-                        ))}
-                      </div>
+                      {govPlaces.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => goStage('region', -1)}
+                          className="text-xs font-bold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 cursor-pointer"
+                        >
+                          {isRtl ? 'تغيير البلد' : 'Change place'}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {['Home', 'Work', 'Other'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setAddrLabel(preset)}
+                          className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                            addrLabel === preset
+                              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                              : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
                     </div>
 
                     <LocationMapPicker
-                      country={draftCountry}
-                      initialCity={draftZone}
+                      country={draftGov}
+                      initialCity={draftPlace}
                       onChange={setPickedLocation}
                       quotaExceeded={quotaExceeded}
                     />
 
-                    <div className="space-y-2.5 pt-2">
+                    <div className="pt-2">
                       <button
                         type="button"
-                        disabled={savingLocation || (pickedLocation ? !pickedLocation.withinZone : false)}
+                        disabled={savingLocation}
                         onClick={() => void handleFinishLocation()}
-                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold cursor-pointer disabled:opacity-50"
-                      >
-                        {savingLocation ? t.auth.pleaseWait : t.auth.saveLocationFinish}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => navigate('home', { replace: true })}
-                        className="w-full min-h-[44px] text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer flex items-center justify-center gap-1.5"
+                        className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                       >
                         <ShieldCheck className="w-4 h-4" />
-                        <span>{t.auth.skipLocation}</span>
+                        <span>{savingLocation ? t.auth.pleaseWait : t.auth.saveLocationFinish}</span>
                       </button>
                     </div>
                   </motion.div>
@@ -1490,6 +1423,39 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
           </div>
         </div>
       </div>
+    </div>
+  );
+};
+
+const LocationThreeStepPills: React.FC<{ activeStep: 1 | 2 | 3; isRtl: boolean }> = ({
+  activeStep,
+  isRtl,
+}) => {
+  const steps = [
+    { num: 1, label: isRtl ? '١. المحافظة' : '1. Governorate' },
+    { num: 2, label: isRtl ? '٢. البلد' : '2. Town / Village' },
+    { num: 3, label: isRtl ? '٣. الخريطة' : '3. Map Pin' },
+  ];
+  return (
+    <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+      {steps.map((s) => {
+        const done = activeStep > s.num;
+        const current = activeStep === s.num;
+        return (
+          <div
+            key={s.num}
+            className={`py-2 px-2 rounded-xl text-center text-[11px] font-bold transition-colors truncate ${
+              current
+                ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
+                : done
+                ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {s.label}
+          </div>
+        );
+      })}
     </div>
   );
 };

@@ -80,6 +80,14 @@ import {
 } from '../utils/brandTheme';
 import { NO_COLOR_SENTINEL, NO_SIZE_SENTINEL } from '../utils/categoryFields';
 import {
+  DEFAULT_CURRENCY_SYMBOL,
+  DEFAULT_LOCAL_DIAL_CODE,
+  getAllVillageZonesForGovernorate,
+  isLegacyCountrySeedDoc,
+  isLegacyForeignSeedDoc,
+  isZoneValidInGovernorate,
+} from '../utils/locations';
+import {
   isSyntheticPhoneEmail,
   SYNTHETIC_PHONE_EMAIL_DOMAIN,
 } from '../utils/whatsapp';
@@ -384,10 +392,10 @@ const DEFAULT_CONFIG: StoreConfig = {
   primaryColor: DEFAULT_PRIMARY_COLOR,
   contactEmail: 'support@safqah.store',
   contactPhone: '+20 100 000 0000',
-  contactAddress: 'Cairo · Riyadh · Dubai',
+  contactAddress: 'القاهرة · الجيزة · الدقهلية',
   socialLinks: {},
   homeSections: DEFAULT_HOME_SECTIONS,
-  defaultCountryCode: 'EG',
+  defaultCountryCode: 'CA',
   arabicFontName: 'Cairo',
   arabicFontUrl: '',
   englishFontName: 'Outfit',
@@ -484,8 +492,14 @@ function buildPhoneCredentials(dialCode: string, rawPhone: string): {
   syntheticEmail: string;
   digits: string;
 } {
-  const digits = rawPhone.replace(/[^\d]/g, '').replace(/^0+/, '');
-  const dialDigits = dialCode.replace(/[^\d]/g, '');
+  let digits = rawPhone.replace(/[^\d]/g, '');
+  const dialDigits = (dialCode || DEFAULT_LOCAL_DIAL_CODE).replace(/[^\d]/g, '') || '20';
+  if (digits.startsWith(`00${dialDigits}`)) {
+    digits = digits.slice(2 + dialDigits.length);
+  } else if (digits.startsWith(dialDigits) && digits.length >= 11) {
+    digits = digits.slice(dialDigits.length);
+  }
+  digits = digits.replace(/^0+/, '');
   const fullPhone = `+${dialDigits}${digits}`;
   const syntheticEmail = `phone_${dialDigits}_${digits}${SYNTHETIC_PHONE_EMAIL_DOMAIN}`;
   return { fullPhone, syntheticEmail, digits };
@@ -695,9 +709,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [selectedCountryCode, setSelectedCountryCode] = useState<string>(() => {
     try {
-      return localStorage.getItem(COUNTRY_STORAGE_KEY) || 'EG';
+      return localStorage.getItem(COUNTRY_STORAGE_KEY) || 'CA';
     } catch {
-      return 'EG';
+      return 'CA';
     }
   });
   const [selectedZone, setSelectedZone] = useState<string>(() => {
@@ -1624,40 +1638,38 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [categories]
   );
 
-  // Countries & Pricing Helpers
-  const activeCountries = useMemo(
-    () => countries.filter((c) => c.active).sort((a, b) => a.sortOrder - b.sortOrder),
-    [countries]
-  );
+  // Governorates, Cities, Villages & Unified Pricing Helpers
+  const activeCountries = useMemo(() => {
+    const usesOnlyLegacyCountrySeeds =
+      countries.length > 0 && countries.every((c) => isLegacyCountrySeedDoc(c));
+    const source = usesOnlyLegacyCountrySeeds ? LAUNCH_COUNTRIES : countries;
+    return source
+      .filter((c) => c.active && !isLegacyForeignSeedDoc(c))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [countries]);
 
   const selectedCountry = useMemo(() => {
-    const byCode =
-      activeCountries.find((c) => c.code === selectedCountryCode) ||
-      countries.find((c) => c.code === selectedCountryCode);
+    const byCode = activeCountries.find((c) => c.code === selectedCountryCode);
     if (byCode) return byCode;
     return (
       activeCountries.find((c) => c.code === storeConfig.defaultCountryCode) ||
       activeCountries[0] ||
-      countries[0] ||
       DEFAULT_COUNTRY_FALLBACK
     );
-  }, [activeCountries, countries, selectedCountryCode, storeConfig.defaultCountryCode]);
+  }, [activeCountries, selectedCountryCode, storeConfig.defaultCountryCode]);
 
   const needsRegionSelection = useMemo(() => {
     if (!authReady || !profileReady || !user) return false;
     if (!userProfile) return true;
     const profCode = (userProfile.countryCode || '').trim().toUpperCase();
-    const matchedCountry = activeCountries.find((c) => c.code === profCode);
-    if (!matchedCountry) return true;
-    const zones = (matchedCountry.deliveryZones || []).map((z) => z.trim()).filter(Boolean);
-    if (zones.length > 0) {
-      const activeZone = (userProfile.selectedZone || selectedZone || '').trim();
-      if (!activeZone || !zones.includes(activeZone)) {
-        return true;
-      }
-    }
-    return false;
-  }, [activeCountries, authReady, profileReady, selectedZone, user, userProfile]);
+    const matchedGov = activeCountries.find((c) => c.code === profCode);
+    if (!matchedGov) return true;
+    const activeZone = (userProfile.selectedZone || '').trim();
+    const hasPlaces = getAllVillageZonesForGovernorate(matchedGov).length > 0;
+    if (hasPlaces && !activeZone) return true;
+    if (!hasPlaces && !(userProfile.addresses && userProfile.addresses.length > 0)) return true;
+    return !isZoneValidInGovernorate(matchedGov, activeZone);
+  }, [activeCountries, authReady, profileReady, user, userProfile]);
 
   const enterAsGuest = useCallback(() => {
     setGuestMode(true);
@@ -1716,11 +1728,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const selectRegion = useCallback(
     async (countryCode: string, zone: string) => {
       const upper = countryCode.toUpperCase();
-      const target = countries.find((c) => c.code === upper);
-      const validZones = (target?.deliveryZones || []).map((z) => z.trim()).filter(Boolean);
+      const target =
+        activeCountries.find((c) => c.code === upper) ||
+        countries.find((c) => c.code === upper);
+      const validZones = target ? getAllVillageZonesForGovernorate(target) : [];
+      const trimmedZone = zone.trim();
       const cleanZone =
-        zone.trim() && (validZones.length === 0 || validZones.includes(zone.trim()))
-          ? zone.trim()
+        trimmedZone && (validZones.length === 0 || (target && isZoneValidInGovernorate(target, trimmedZone)))
+          ? trimmedZone.slice(0, 80)
           : validZones[0] || '';
 
       setSelectedCountryCode(upper);
@@ -1734,10 +1749,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       if (user && isAccountVerified(user) && target) {
         try {
+          const displayGovName = target.nameAr || target.nameEn;
           if (userProfile) {
             await updateUserProfile(user.uid, {
               countryCode: target.code,
-              countryName: target.nameEn,
+              countryName: displayGovName,
               selectedZone: cleanZone,
             });
             setUserProfile((prev) =>
@@ -1745,7 +1761,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 ? {
                     ...prev,
                     countryCode: target.code,
-                    countryName: target.nameEn,
+                    countryName: displayGovName,
                     selectedZone: cleanZone,
                   }
                 : prev
@@ -1758,47 +1774,52 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               email: cleanEmail,
               phone: user.phoneNumber || '',
               countryCode: target.code,
-              countryName: target.nameEn,
+              countryName: displayGovName,
               selectedZone: cleanZone,
               photoURL: user.photoURL || '',
             });
             setUserProfile({
               ...created,
               countryCode: target.code,
-              countryName: target.nameEn,
+              countryName: displayGovName,
               selectedZone: cleanZone,
             });
           }
         } catch (err) {
           console.error('Failed saving selected region:', err);
           showToast(
-            isRtl ? 'تعذر حفظ المنطقة المختارة.' : 'Could not save selected region.',
+            isRtl ? 'تعذر حفظ المحافظة والقرية المختارة.' : 'Could not save selected area.',
             'error'
           );
           throw err;
         }
       }
     },
-    [countries, isRtl, showToast, user, userProfile]
+    [activeCountries, countries, isRtl, showToast, user, userProfile]
   );
 
   const selectCountry = useCallback(
     async (countryCode: string) => {
       const upper = countryCode.toUpperCase();
-      const target = countries.find((c) => c.code === upper);
-      const validZones = (target?.deliveryZones || []).map((z) => z.trim()).filter(Boolean);
-      const nextZone = validZones.includes(selectedZone) ? selectedZone : validZones[0] || '';
+      const target =
+        activeCountries.find((c) => c.code === upper) ||
+        countries.find((c) => c.code === upper);
+      const validZones = target ? getAllVillageZonesForGovernorate(target) : [];
+      const nextZone =
+        target && isZoneValidInGovernorate(target, selectedZone)
+          ? selectedZone
+          : validZones[0] || '';
       await selectRegion(upper, nextZone);
     },
-    [countries, selectRegion, selectedZone]
+    [activeCountries, countries, selectRegion, selectedZone]
   );
 
   const formatPrice = useCallback(
     (amount: number) => {
-      const symbol = selectedCountry?.currencySymbol || 'ج.م';
+      const symbol = isRtl ? DEFAULT_CURRENCY_SYMBOL : 'EGP';
       return `${symbol} ${Number(amount || 0).toLocaleString(isRtl ? 'ar-EG' : 'en-US')}`;
     },
-    [isRtl, selectedCountry?.currencySymbol]
+    [isRtl]
   );
 
   const effectiveShippingFee = selectedCountry?.shippingFee ?? storeConfig.shippingFee;
@@ -2713,7 +2734,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (selectedCountry && (!selectedCountry.active || !selectedCountry.allowOrders)) {
         throw new Error(
           isRtl
-            ? `استقبال الطلبات متوقف حالياً في ${selectedCountry.nameAr}.`
+            ? `استقبال الطلبات متوقف حالياً في محافظة ${selectedCountry.nameAr}.`
             : `Orders are currently paused for ${selectedCountry.nameEn}.`
         );
       }
@@ -2750,7 +2771,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         customerPhone:
           params.shippingAddress.phone || userProfile?.phone || user.phoneNumber || '',
         countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
-        currencySymbol: selectedCountry?.currencySymbol || 'ج.م',
+        currencySymbol: isRtl ? DEFAULT_CURRENCY_SYMBOL : 'EGP',
         shippingAddress: params.shippingAddress,
         paymentMethod: params.paymentMethod,
         paymentMethodId: params.paymentMethodId || params.paymentMethod,
