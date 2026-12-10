@@ -13,13 +13,8 @@ const dispatchGmpQuotaEvent = () => {
 
 const originalConsoleError = console.error;
 console.error = (...args: unknown[]) => {
-  if (
-    args.some(
-      (arg) =>
-        typeof arg === 'string' &&
-        (arg.includes('OverQuotaMapError') || arg.includes('QuotaExceededError'))
-    )
-  ) {
+  const msg = args.map((a) => String(a)).join(' ');
+  if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
     dispatchGmpQuotaEvent();
   }
   originalConsoleError.apply(console, args);

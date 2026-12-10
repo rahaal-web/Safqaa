@@ -122,6 +122,21 @@ function parseAddressComponents(
   return { street, city, postalCode, countryCode };
 }
 
+function checkAndDispatchQuotaError(err: unknown): boolean {
+  const text = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  if (
+    text.includes('RESOURCE_EXHAUSTED') ||
+    text.includes('OVER_QUERY_LIMIT') ||
+    text.includes('QuotaExceeded') ||
+    text.includes('OverQuota') ||
+    text.includes('429')
+  ) {
+    window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    return true;
+  }
+  return false;
+}
+
 const MapContent: React.FC<{
   country: CountrySetting;
   lat: number;
@@ -187,6 +202,7 @@ const MapContent: React.FC<{
         setShowDropdown(true);
       } catch (err) {
         if (cancelled) return;
+        checkAndDispatchQuotaError(err);
         setSuggestions([]);
         setSearchError(
           err instanceof Error ? err.message : 'Unable to fetch address suggestions.'
@@ -233,6 +249,7 @@ const MapContent: React.FC<{
         });
       }
     } catch (err) {
+      checkAndDispatchQuotaError(err);
       setSearchError(err instanceof Error ? err.message : 'Failed to load place details.');
     }
   };
@@ -267,7 +284,8 @@ const MapContent: React.FC<{
           });
           return;
         }
-      } catch {
+      } catch (err) {
+        checkAndDispatchQuotaError(err);
         // Silent coordinate fallback if no nearby place result
       }
       onPinUpdateRef.current(nextLat, nextLng);
