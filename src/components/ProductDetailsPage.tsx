@@ -1,18 +1,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  Banknote,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Heart,
   MessageCircle,
   MessageSquareReply,
+  Minus,
+  PackageX,
+  Plus,
+  RefreshCw,
+  RotateCcw,
   ShoppingBag,
   Star,
+  Truck,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
@@ -20,7 +26,7 @@ import {
   fetchUserProductReviews,
   submitProductReview,
 } from '../services/firestoreService';
-import { ProductReview } from '../types/store';
+import { Product, ProductReview } from '../types/store';
 import {
   getDefaultCartVariant,
   getMeaningfulProductColors,
@@ -29,38 +35,48 @@ import {
   resolveCategoryFields,
   resolveCategoryForProduct,
 } from '../utils/categoryFields';
-import { getContrastTextColor } from '../utils/brandTheme';
-import { getProductCardTheme } from '../utils/sneakerCutout';
 import { buildWhatsAppUrl, formatProductWhatsAppMessage } from '../utils/whatsapp';
 import { SneakerImage } from './SneakerImage';
+
+type DetailTab = 'description' | 'reviews' | 'shipping';
 
 export const ProductDetailsPage: React.FC = () => {
   const {
     products,
     categories,
     selectedProductId,
-    layoutOrigin,
     wishlistIds,
     toggleWishlist,
     addToCart,
     getCategoryLabel,
-    formatPrice,
+    productMatchesCategory,
     navigate,
     goBack,
+    selectDepartment,
     cartCount,
     selectedCountry,
     selectedZone,
+    effectiveShippingFee,
+    effectiveFreeShippingThreshold,
     storeConfig,
     user,
     userProfile,
     orders,
     showToast,
+    catalogLoading,
+    catalogError,
+    refreshCatalog,
     t,
     isRtl,
-    theme,
   } = useStore();
 
-  const product = products.find((p) => p.id === selectedProductId) || products[0];
+  const product = useMemo(
+    () =>
+      selectedProductId
+        ? products.find((p) => p.id === selectedProductId)
+        : products[0],
+    [products, selectedProductId]
+  );
 
   const category = useMemo(
     () => (product ? resolveCategoryForProduct(product, categories) : undefined),
@@ -88,9 +104,12 @@ export const ProductDetailsPage: React.FC = () => {
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState(defaultVariant.size);
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
-  const [expandedDesc, setExpandedDesc] = useState(false);
+  const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
   const [addedSuccess, setAddedSuccess] = useState(false);
+  const [activeTab, setActiveTab] = useState<DetailTab>('description');
+  const [zoomOrigin, setZoomOrigin] = useState<string | undefined>(undefined);
+  const [isMobileCtaVisible, setIsMobileCtaVisible] = useState(true);
 
   const [approvedReviews, setApprovedReviews] = useState<ProductReview[]>([]);
   const [myReviews, setMyReviews] = useState<ProductReview[]>([]);
@@ -98,18 +117,27 @@ export const ProductDetailsPage: React.FC = () => {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
-  const reviewsSectionRef = useRef<HTMLElement | null>(null);
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const tabsSectionRef = useRef<HTMLElement | null>(null);
   const commentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const mobileAddCtaRef = useRef<HTMLButtonElement | null>(null);
+  const similarCarouselRef = useRef<HTMLDivElement | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!product) return;
     setSelectedImageIdx(0);
     setSelectedSize(defaultVariant.size);
     setSelectedColorIdx(0);
-    setExpandedDesc(false);
+    setQuantity(1);
     setAddedSuccess(false);
+    setActiveTab('description');
     setReviewRating(5);
     setReviewComment('');
+    setIsMobileCtaVisible(true);
+    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [defaultVariant.size, product?.id]);
 
   useEffect(() => {
@@ -133,22 +161,298 @@ export const ProductDetailsPage: React.FC = () => {
     };
   }, [product?.id, user?.uid]);
 
-  const productIndex = useMemo(
-    () => Math.max(0, products.findIndex((p) => p.id === product?.id)),
-    [product?.id, products]
-  );
+  useEffect(() => {
+    const target = mobileAddCtaRef.current;
+    const rootEl = scrollContainerRef.current;
+    if (!target || !product || catalogLoading) return;
 
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setIsMobileCtaVisible(entry.isIntersecting);
+        }
+      },
+      {
+        root: rootEl,
+        threshold: 0.1,
+      }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [product?.id, catalogLoading]);
+
+  const formatWesternPrice = (amount: number): string => {
+    const formatted = Number(amount || 0).toLocaleString('en-US');
+    return isRtl ? `${formatted} ج.م` : `${formatted} EGP`;
+  };
+
+  const formatWesternNumber = (val: number): string => Number(val || 0).toLocaleString('en-US');
+
+  const cairoFontStyle: React.CSSProperties = {
+    fontFamily: "'Cairo', 'Outfit', system-ui, sans-serif",
+  };
+
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
+  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqah';
+
+  const displayedSizes = useMemo(() => {
+    return [...meaningfulSizes].sort((a, b) => {
+      const na = parseFloat(a);
+      const nb = parseFloat(b);
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+      return a.localeCompare(b);
+    });
+  }, [meaningfulSizes]);
+
+  const galleryItems = useMemo(() => {
+    if (!product) return [];
+    const imgs = product.images.filter(Boolean);
+    if (imgs.length === 0) return [{ idx: 0, src: '', colorIdx: 0 }];
+    return imgs.map((src, idx) => ({
+      idx,
+      src,
+      colorIdx: meaningfulColors.length > 0 ? idx % meaningfulColors.length : 0,
+    }));
+  }, [meaningfulColors.length, product]);
+
+  const desktopThumbnails = useMemo(() => {
+    if (galleryItems.length === 0) return [];
+    if (galleryItems.length >= 4) return galleryItems.slice(0, 4);
+    if (meaningfulColors.length > galleryItems.length) {
+      const padded = [...galleryItems];
+      while (padded.length < Math.min(4, meaningfulColors.length)) {
+        const nextIdx = padded.length;
+        padded.push({
+          idx: nextIdx,
+          src: galleryItems[nextIdx % galleryItems.length].src,
+          colorIdx: nextIdx % meaningfulColors.length,
+        });
+      }
+      return padded;
+    }
+    return galleryItems;
+  }, [galleryItems, meaningfulColors.length]);
+
+  const deliveredOrdersForProduct = useMemo(() => {
+    if (!product) return [];
+    return orders.filter(
+      (o) =>
+        o.status === 'Delivered' &&
+        o.items.some((item) => item.productId === product.id)
+    );
+  }, [orders, product]);
+
+  const eligibleOrderForReview = useMemo(() => {
+    if (!product) return null;
+    return (
+      deliveredOrdersForProduct.find(
+        (o) => !myReviews.some((r) => r.orderId === o.id && r.productId === product.id)
+      ) || null
+    );
+  }, [deliveredOrdersForProduct, myReviews, product]);
+
+  const reviewStats = useMemo(() => {
+    const counts: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (const r of approvedReviews) {
+      const clamped = Math.min(5, Math.max(1, Math.round(r.rating))) as 1 | 2 | 3 | 4 | 5;
+      counts[clamped] += 1;
+    }
+    if (approvedReviews.length === 0) {
+      const fallbackAvg =
+        product && typeof product.rating === 'number' && product.rating > 0
+          ? Math.round(product.rating * 10) / 10
+          : 0;
+      return { avg: fallbackAvg, count: 0, counts };
+    }
+    const sum = approvedReviews.reduce((acc, r) => acc + r.rating, 0);
+    return {
+      avg: Math.round((sum / approvedReviews.length) * 10) / 10,
+      count: approvedReviews.length,
+      counts,
+    };
+  }, [approvedReviews, product]);
+
+  const similarProducts = useMemo(() => {
+    if (!product) return [];
+    const catKey = product.categoryId || product.category;
+    const sameCategory = products.filter(
+      (p) => p.id !== product.id && productMatchesCategory(p, catKey)
+    );
+    if (sameCategory.length >= 4) return sameCategory.slice(0, 10);
+    const others = products.filter(
+      (p) => p.id !== product.id && !sameCategory.some((s) => s.id === p.id)
+    );
+    return [...sameCategory, ...others].slice(0, 10);
+  }, [product, productMatchesCategory, products]);
+
+  // Skeleton Loading State
+  if (catalogLoading && !product) {
+    return (
+      <div
+        ref={scrollContainerRef}
+        style={cairoFontStyle}
+        className="fixed inset-0 md:top-[76px] z-50 bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto"
+        aria-busy="true"
+        aria-label={isRtl ? 'جاري تحميل المنتج' : 'Loading product'}
+      >
+        {/* Mobile Skeleton */}
+        <div className="md:hidden">
+          <div className="h-14 px-4 bg-white dark:bg-[#1D1D26] border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+            <div className="w-11 h-11 rounded-full bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+            <div className="w-20 h-5 rounded-lg bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+            <div className="w-11 h-11 rounded-full bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+          </div>
+          <div className="w-full aspect-[4/3] bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+          <div className="-mt-5 relative z-10 rounded-t-[24px] bg-white dark:bg-[#1D1D26] px-4 pt-6 pb-8 space-y-4">
+            <div className="flex gap-2">
+              <div className="w-20 h-6 rounded-xl bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+              <div className="w-14 h-6 rounded-xl bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+            </div>
+            <div className="w-3/4 h-7 rounded-xl bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+            <div className="w-1/2 h-5 rounded-lg bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+            <div className="w-40 h-9 rounded-xl bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+            <div className="space-y-2">
+              <div className="w-full h-4 rounded bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+              <div className="w-5/6 h-4 rounded bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+            </div>
+            <div className="flex gap-2">
+              {[1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  className="flex-1 h-[46px] rounded-xl bg-neutral-200 dark:bg-neutral-700 animate-pulse"
+                />
+              ))}
+            </div>
+            <div className="w-full h-[52px] rounded-2xl bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+            <div className="w-full h-[50px] rounded-2xl bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
+          </div>
+        </div>
+
+        {/* Desktop Skeleton */}
+        <div className="hidden md:block max-w-[1200px] mx-auto px-6 py-8 space-y-6">
+          <div className="w-64 h-5 rounded-lg bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+          <div className="bg-white dark:bg-[#1D1D26] rounded-[24px] p-8 grid grid-cols-12 gap-10">
+            <div className="col-span-6 space-y-4">
+              <div className="w-full aspect-square rounded-[20px] bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+              <div className="grid grid-cols-4 gap-3">
+                {[1, 2, 3, 4].map((n) => (
+                  <div
+                    key={n}
+                    className="aspect-square rounded-[14px] bg-neutral-200 dark:bg-neutral-800 animate-pulse"
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="col-span-6 space-y-5">
+              <div className="flex gap-2">
+                <div className="w-24 h-7 rounded-xl bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+                <div className="w-16 h-7 rounded-xl bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+              </div>
+              <div className="w-4/5 h-10 rounded-xl bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+              <div className="w-56 h-6 rounded-lg bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+              <div className="w-44 h-10 rounded-xl bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+              <div className="space-y-2">
+                <div className="w-full h-4 rounded bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+                <div className="w-11/12 h-4 rounded bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+                <div className="w-3/4 h-4 rounded bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+              </div>
+              <div className="flex gap-2 pt-2">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <div
+                    key={n}
+                    className="w-16 h-11 rounded-xl bg-neutral-200 dark:bg-neutral-800 animate-pulse"
+                  />
+                ))}
+              </div>
+              <div className="flex gap-3 pt-2">
+                <div className="flex-1 h-14 rounded-2xl bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+                <div className="w-14 h-14 rounded-full bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+              </div>
+              <div className="w-full h-[52px] rounded-2xl bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Empty / Error State
   if (!product) {
     return (
-      <div className="fixed inset-0 z-50 bg-[var(--bg-primary)] flex flex-col items-center justify-center p-6 text-center space-y-4">
-        <p className="font-display font-bold text-xl text-[var(--text-primary)]">{t.product.notFound}</p>
-        <button
-          type="button"
-          onClick={() => navigate('collections')}
-          className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer transition-colors"
-        >
-          {t.product.backToCollections}
-        </button>
+      <div
+        ref={scrollContainerRef}
+        style={cairoFontStyle}
+        className="fixed inset-0 md:top-[76px] z-50 bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto flex flex-col"
+      >
+        <div className="md:hidden h-14 px-3 bg-white dark:bg-[#1D1D26] border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label={t.product.back}
+            className="w-11 h-11 rounded-full flex items-center justify-center text-[#111111] dark:text-[#EDEDED] cursor-pointer"
+          >
+            <BackIcon className="w-5 h-5" />
+          </button>
+          <span className="font-bold text-base text-[#111111] dark:text-[#EDEDED]">{brandName}</span>
+          <button
+            type="button"
+            onClick={() => navigate('cart')}
+            aria-label={t.nav.cart}
+            className="relative w-11 h-11 rounded-full flex items-center justify-center text-[#111111] dark:text-[#EDEDED] cursor-pointer"
+          >
+            <ShoppingBag className="w-5 h-5" />
+            {cartCount > 0 && (
+              <span className="absolute top-1.5 end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ffb400] text-[#111111] text-[10px] font-extrabold flex items-center justify-center tabular-nums">
+                {formatWesternNumber(cartCount)}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white dark:bg-[#1D1D26] rounded-[24px] p-8 text-center shadow-[0_12px_36px_-10px_rgba(17,17,17,0.08)] dark:border dark:border-white/10 space-y-4">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#e6f4f2] dark:bg-[#0b7f73]/20 text-[#0b7f73] dark:text-[#2dd4bf] flex items-center justify-center">
+              <PackageX className="w-8 h-8" />
+            </div>
+            <h1 className="font-bold text-xl text-[#111111] dark:text-[#EDEDED]">
+              {catalogError
+                ? isRtl
+                  ? 'تعذر تحميل بيانات المنتج'
+                  : 'Unable to load product'
+                : t.product.notFound}
+            </h1>
+            <p className="text-sm leading-[1.8] text-[#52525B] dark:text-[#A1A1AA]">
+              {catalogError
+                ? isRtl
+                  ? 'حدث خطأ أثناء الاتصال بالمتجر. يمكنك المحاولة مرة أخرى أو تصفح الأقسام.'
+                  : 'Something went wrong while loading this product. Try again or browse categories.'
+                : isRtl
+                ? 'قد يكون هذا المنتج قد نُقل أو لم يعد متوفراً حالياً في المتجر.'
+                : 'This product may have been removed or is currently unavailable.'}
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              {catalogError && (
+                <button
+                  type="button"
+                  onClick={() => void refreshCatalog()}
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-[14px] bg-[#0b7f73] hover:bg-[#096b61] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>{isRtl ? 'إعادة المحاولة' : 'Retry'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('collections')}
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-[14px] bg-[#ffb400] hover:bg-[#e5a200] text-[#111111] text-sm font-bold transition-colors duration-150 cursor-pointer"
+              >
+                {t.product.backToCollections}
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -171,74 +475,37 @@ export const ProductDetailsPage: React.FC = () => {
     ? colorFieldDef?.labelAr || 'اللون'
     : colorFieldDef?.labelEn || t.product.color;
 
-  const displayedSizes = useMemo(() => {
-    return [...meaningfulSizes].sort((a, b) => {
-      const na = parseFloat(a);
-      const nb = parseFloat(b);
-      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
-      return a.localeCompare(b);
-    });
-  }, [meaningfulSizes]);
-
-  const styleThumbnails = useMemo(() => {
-    const imgs = product.images.length > 0 ? product.images : [''];
-    const count = hasColors ? Math.max(imgs.length, meaningfulColors.length) : imgs.length;
-    return Array.from({ length: count }).map((_, idx) => ({
-      idx,
-      image: imgs[idx % imgs.length],
-      colorIdx: hasColors ? idx % meaningfulColors.length : 0,
-      color: hasColors ? meaningfulColors[idx % meaningfulColors.length] : undefined,
-    }));
-  }, [hasColors, meaningfulColors, product.images]);
-
-  const activeTheme = getProductCardTheme(
-    product,
-    productIndex,
-    selectedColorIdx === 0 && selectedImageIdx === 0
-      ? undefined
-      : hasColors
-      ? activeColor?.hex
-      : undefined
-  );
-  const isLightHero = getContrastTextColor(activeTheme.bg) === '#121211';
-  const priceColor = isLightHero
-    ? 'var(--text-primary)'
-    : theme === 'dark' && getContrastTextColor(activeTheme.accent) === '#FFFFFF'
-    ? 'var(--text-primary)'
-    : activeTheme.accent;
-
-  const handleSelectThumbnail = (thumb: { idx: number; colorIdx: number }) => {
-    setSelectedImageIdx(thumb.idx % Math.max(1, product.images.length));
-    if (hasColors) {
-      setSelectedColorIdx(thumb.colorIdx);
-    }
-  };
-
   const resolvedCartSize = hasSizes
     ? meaningfulSizes.includes(selectedSize)
       ? selectedSize
       : meaningfulSizes[0]
     : defaultVariant.size;
 
-  const handleAddToBag = async () => {
-    if (adding || product.stock <= 0) return;
-    setAdding(true);
-    try {
-      await addToCart(product, resolvedCartSize, activeColor, 1);
-      setAddedSuccess(true);
-      setTimeout(() => setAddedSuccess(false), 1600);
-    } finally {
-      setAdding(false);
-    }
-  };
+  const categoryLabel = getCategoryLabel(product.categoryId || product.category);
+  const categoryNavId = category?.id || product.categoryId || product.category;
+  const discountPct =
+    product.compareAtPrice && product.compareAtPrice > product.price
+      ? Math.round(((product.compareAtPrice - product.price) / product.compareAtPrice) * 100)
+      : 0;
 
-  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
-  const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqah';
+  const maxOrderQty = Math.max(1, product.stock || 1);
+  const clampedQty = Math.min(Math.max(1, quantity), maxOrderQty);
+
+  const safeImageIdx =
+    galleryItems.length > 0 ? selectedImageIdx % galleryItems.length : 0;
+  const activeImgSrc = galleryItems[safeImageIdx]?.src || product.images[0] || '';
+
+  const pageUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}?p=product&id=${encodeURIComponent(product.id)}`
+      : '';
+
   const defaultAddr =
     userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
   const addressSummary = defaultAddr
     ? [defaultAddr.street, defaultAddr.city, defaultAddr.country].filter(Boolean).join(', ')
     : '';
+
   const whatsappUrl = buildWhatsAppUrl(
     storeConfig,
     formatProductWhatsAppMessage({
@@ -247,61 +514,50 @@ export const ProductDetailsPage: React.FC = () => {
       product,
       size: resolvedCartSize,
       color: activeColor,
-      quantity: 1,
-      formattedPrice: formatPrice(product.price),
+      quantity: clampedQty,
+      formattedPrice: formatWesternPrice(product.price * clampedQty),
       country: selectedCountry,
       zone: selectedZone,
       customerName: userProfile?.displayName || user?.displayName || '',
       customerPhone: userProfile?.phone || user?.phoneNumber || defaultAddr?.phone || '',
       addressSummary,
+      pageUrl,
     })
   );
 
   const specRows = getVisibleSpecsForProduct(product, category, isRtl);
+  const shortDescription = product.subtitle?.trim() || product.description?.trim() || '';
 
-  const origin = layoutOrigin || 'carousel';
-  const activeImgSrc = product.images[selectedImageIdx] || product.images[0] || '';
-
-  const deliveredOrdersForProduct = useMemo(
-    () =>
-      orders.filter(
-        (o) =>
-          o.status === 'Delivered' &&
-          o.items.some((item) => item.productId === product.id)
-      ),
-    [orders, product.id]
-  );
-
-  const eligibleOrderForReview = useMemo(
-    () =>
-      deliveredOrdersForProduct.find(
-        (o) => !myReviews.some((r) => r.orderId === o.id && r.productId === product.id)
-      ) || null,
-    [deliveredOrdersForProduct, myReviews, product.id]
-  );
-
-  const reviewStats = useMemo(() => {
-    if (approvedReviews.length === 0) {
-      const fallbackAvg =
-        typeof product.rating === 'number' && product.rating > 0
-          ? Math.round(product.rating * 10) / 10
-          : 0;
-      return { avg: fallbackAvg, count: 0 };
+  const handleSelectThumbnail = (idx: number, colorIdx?: number) => {
+    const imageCount = Math.max(1, galleryItems.length);
+    setSelectedImageIdx(idx % imageCount);
+    if (hasColors && typeof colorIdx === 'number') {
+      setSelectedColorIdx(colorIdx % meaningfulColors.length);
     }
-    const sum = approvedReviews.reduce((acc, r) => acc + r.rating, 0);
-    return {
-      avg: Math.round((sum / approvedReviews.length) * 10) / 10,
-      count: approvedReviews.length,
-    };
-  }, [approvedReviews, product.rating]);
+  };
 
-  const scrollToReviews = (focusInput = false) => {
-    reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (focusInput && user) {
-      setTimeout(() => {
-        commentTextareaRef.current?.focus();
-      }, 360);
+  const handleAddToBag = async () => {
+    if (adding || product.stock <= 0) return;
+    setAdding(true);
+    try {
+      await addToCart(product, resolvedCartSize, activeColor, clampedQty);
+      setAddedSuccess(true);
+      setTimeout(() => setAddedSuccess(false), 1600);
+    } finally {
+      setAdding(false);
     }
+  };
+
+  const handleOpenReviewsTab = (focusInput = false) => {
+    setActiveTab('reviews');
+    setTimeout(() => {
+      tabsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (focusInput && user) {
+        setTimeout(() => {
+          commentTextareaRef.current?.focus();
+        }, 320);
+      }
+    }, 40);
   };
 
   const handleSubmitProductReview = async (e: React.FormEvent) => {
@@ -363,742 +619,1272 @@ export const ProductDetailsPage: React.FC = () => {
       if (!Number.isNaN(parsed.getTime())) d = parsed;
     }
     if (!d) return '';
-    return d.toLocaleDateString(isRtl ? 'ar-EG' : 'en-US', {
+    return d.toLocaleDateString(isRtl ? 'ar-EG-u-nu-latn' : 'en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
     });
   };
 
-  return (
-    <motion.div
-      initial={{ opacity: 0.99 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.24 }}
-      className="fixed inset-0 z-50 bg-[var(--bg-primary)] overflow-y-auto"
-    >
-      <div className="min-h-screen w-full max-w-5xl mx-auto md:py-6 md:px-6 flex flex-col">
-        <div className="flex-1 bg-[var(--bg-card)] md:rounded-[36px] md:shadow-2xl dark:md:shadow-none md:border md:border-[var(--border-color)] overflow-hidden flex flex-col lg:grid lg:grid-cols-12">
-          {/* Colorful Curved Hero Section (Morphs from Card Background) */}
-          <div className="relative lg:col-span-6 min-h-[340px] sm:min-h-[400px] lg:min-h-[580px] flex flex-col justify-between overflow-visible pb-6">
-            {/* Shared-Element Morphing Curved Background */}
-            <motion.div
-              layoutId={`${origin}-bg-${product.id}`}
-              animate={{ background: activeTheme.bgGradient }}
-              transition={{
-                type: 'spring',
-                stiffness: 300,
-                damping: 28,
-                mass: 0.85,
-              }}
-              style={{
-                borderBottomLeftRadius: '54% 34%',
-                borderBottomRightRadius: '54% 34%',
-              }}
-              className="absolute inset-x-0 top-0 h-[85%] lg:h-full lg:rounded-b-none lg:rounded-e-[44px] shadow-[0_18px_40px_-14px_rgba(0,0,0,0.18)] overflow-hidden"
-            >
-              <div
-                className="absolute -top-20 -end-16 w-60 h-60 rounded-full bg-white/10 pointer-events-none"
-                aria-hidden="true"
-              />
-            </motion.div>
+  const handleGalleryMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+    setZoomOrigin(`${xPct.toFixed(1)}% ${yPct.toFixed(1)}%`);
+  };
 
-            {/* Top Hero Navigation Bar (Back Left, Heart + Bag Right) */}
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24, delay: 0.06 }}
-              className="relative z-20 flex items-center justify-between px-5 pt-5 sm:px-7 sm:pt-7"
-            >
-              <motion.button
+  const handleGalleryTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+    touchStartYRef.current = e.touches[0]?.clientY ?? null;
+  };
+
+  const handleGalleryTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (touchStartXRef.current === null || touchStartYRef.current === null || galleryItems.length <= 1) {
+      touchStartXRef.current = null;
+      touchStartYRef.current = null;
+      return;
+    }
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const endY = e.changedTouches[0]?.clientY ?? touchStartYRef.current;
+    const dx = endX - touchStartXRef.current;
+    const dy = endY - touchStartYRef.current;
+    touchStartXRef.current = null;
+    touchStartYRef.current = null;
+
+    if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return;
+    const step = isRtl ? (dx > 0 ? 1 : -1) : dx < 0 ? 1 : -1;
+    setSelectedImageIdx((prev) => (prev + step + galleryItems.length) % galleryItems.length);
+  };
+
+  const scrollSimilarCarousel = (dir: 'prev' | 'next') => {
+    const el = similarCarouselRef.current;
+    if (!el) return;
+    const offset = 280;
+    const signedOffset = isRtl
+      ? dir === 'next'
+        ? -offset
+        : offset
+      : dir === 'next'
+      ? offset
+      : -offset;
+    el.scrollBy({ left: signedOffset, behavior: 'smooth' });
+  };
+
+  const handleOpenSimilarProduct = (sim: Product) => {
+    navigate('product', {
+      productId: sim.id,
+      layoutOrigin: 'similar',
+    });
+  };
+
+  const unavailableSizesSet = new Set<string>(
+    ((product as Product & { unavailableSizes?: string[] }).unavailableSizes || []).map((s) =>
+      String(s).trim()
+    )
+  );
+
+  const renderBadges = () => (
+    <div className="flex items-center flex-wrap gap-2">
+      <button
+        type="button"
+        onClick={() => selectDepartment(categoryNavId, { navigateTo: 'collections' })}
+        className="inline-flex items-center px-3 py-1 rounded-[12px] bg-[#e6f4f2] dark:bg-[#0b7f73]/25 text-[#09655b] dark:text-[#5eead4] text-xs font-bold hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+      >
+        {categoryLabel}
+      </button>
+      {product.stock > 0 ? (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-[12px] bg-[#111111] dark:bg-[#252531] text-white dark:text-[#EDEDED] border border-transparent dark:border-white/15 text-xs font-bold">
+          {isRtl ? 'جديد' : 'New'}
+        </span>
+      ) : (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-[12px] bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-xs font-bold">
+          {isRtl ? 'نفذت الكمية' : 'Out of Stock'}
+        </span>
+      )}
+    </div>
+  );
+
+  const renderRatingRow = () => (
+    <div className="flex items-center flex-wrap gap-2.5">
+      <div className="flex items-center gap-0.5" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Star
+            key={n}
+            className={`w-4 h-4 ${
+              n <= Math.round(reviewStats.avg)
+                ? 'fill-[#ffb400] text-[#ffb400]'
+                : 'text-neutral-300 dark:text-neutral-600'
+            }`}
+          />
+        ))}
+      </div>
+      <span className="text-sm font-bold text-[#111111] dark:text-[#EDEDED] tabular-nums">
+        {reviewStats.avg > 0 ? reviewStats.avg.toFixed(1) : '0.0'}
+      </span>
+      {reviewStats.count > 0 && (
+        <span className="text-xs font-medium text-[#52525B] dark:text-[#A1A1AA] tabular-nums">
+          ({formatWesternNumber(reviewStats.count)})
+        </span>
+      )}
+      <span className="text-[#D4D4D8] dark:text-white/20" aria-hidden="true">
+        ·
+      </span>
+      <button
+        type="button"
+        onClick={() => handleOpenReviewsTab(true)}
+        className="text-xs sm:text-sm font-bold text-[#0b7f73] dark:text-[#2dd4bf] hover:underline underline-offset-4 cursor-pointer min-h-[44px] inline-flex items-center"
+      >
+        {isRtl ? 'أضف تقييمك' : 'Add your review'}
+      </button>
+    </div>
+  );
+
+  const renderPriceBlock = (size: 'desktop' | 'mobile') => (
+    <div className="flex items-center flex-wrap gap-3">
+      <span
+        className={`font-extrabold leading-none text-[#0b7f73] dark:text-[#2dd4bf] tabular-nums ${
+          size === 'desktop' ? 'text-[36px]' : 'text-[28px]'
+        }`}
+      >
+        {formatWesternPrice(product.price)}
+      </span>
+      {product.compareAtPrice && product.compareAtPrice > product.price && (
+        <span className="text-base sm:text-lg text-[#71717A] dark:text-[#848494] line-through tabular-nums">
+          {formatWesternPrice(product.compareAtPrice)}
+        </span>
+      )}
+      {discountPct > 0 && (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-[12px] bg-[#e6f4f2] dark:bg-[#0b7f73]/25 text-[#09655b] dark:text-[#5eead4] text-xs font-extrabold tabular-nums">
+          {isRtl ? `خصم ${formatWesternNumber(discountPct)}%` : `${formatWesternNumber(discountPct)}% OFF`}
+        </span>
+      )}
+    </div>
+  );
+
+  const renderColorSelector = () => {
+    if (!hasColors) return null;
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-xs sm:text-sm">
+          <span className="font-bold text-[#111111] dark:text-[#EDEDED]">{colorSectionLabel}</span>
+          <span className="font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+            {activeColor?.name}
+          </span>
+        </div>
+        <div className="flex items-center flex-wrap gap-2">
+          {meaningfulColors.map((col, idx) => {
+            const isSelected = idx === selectedColorIdx;
+            return (
+              <button
+                key={`${col.name}-${idx}`}
                 type="button"
-                onClick={goBack}
-                whileTap={{ scale: 0.88 }}
-                aria-label={t.product.back}
-                className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                  isLightHero
-                    ? 'bg-black/10 text-[#121211] hover:bg-black/20'
-                    : 'bg-white/20 text-white hover:bg-white/30'
+                onClick={() => {
+                  setSelectedColorIdx(idx);
+                  if (galleryItems.length > 1) {
+                    setSelectedImageIdx(idx % galleryItems.length);
+                  }
+                }}
+                aria-label={`${colorSectionLabel}: ${col.name}`}
+                aria-pressed={isSelected}
+                className={`min-w-[44px] h-[44px] px-2.5 rounded-[12px] border flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer ${
+                  isSelected
+                    ? 'border-2 border-[#0b7f73] dark:border-[#2dd4bf] bg-[#e6f4f2]/60 dark:bg-[#0b7f73]/20'
+                    : 'border-black/15 dark:border-white/15 bg-white dark:bg-[#252531] hover:border-[#0b7f73]/60'
                 }`}
               >
-                <BackIcon className="w-5 h-5" />
-              </motion.button>
+                <span
+                  className="w-5 h-5 rounded-full border border-black/15 dark:border-white/25 shrink-0"
+                  style={{ backgroundColor: col.hex }}
+                />
+                <span className="text-xs font-semibold text-[#111111] dark:text-[#EDEDED] whitespace-nowrap">
+                  {col.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
-              <div className="flex items-center gap-2.5">
-                <motion.button
-                  type="button"
-                  onClick={() => navigate('cart')}
-                  whileTap={{ scale: 0.9 }}
-                  aria-label={t.nav.cart}
-                  className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    isLightHero
-                      ? 'bg-black/10 text-[#121211] hover:bg-black/20'
-                      : 'bg-white/20 text-white hover:bg-white/30'
-                  }`}
-                >
-                  <ShoppingBag className="w-5 h-5" />
-                  {cartCount > 0 && (
-                    <motion.span
-                      key={cartCount}
-                      initial={{ scale: 0.5 }}
-                      animate={{ scale: 1 }}
-                      transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-                      className="absolute -top-1 -end-1 min-w-[19px] h-[19px] px-1 rounded-full bg-[#121211] text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
-                    >
-                      {cartCount}
-                    </motion.span>
-                  )}
-                </motion.button>
+  const renderSizeSelector = (variant: 'desktop' | 'mobile') => {
+    if (!hasSizes) return null;
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-xs sm:text-sm">
+          <span className="font-bold text-[#111111] dark:text-[#EDEDED]">{sizeSectionLabel}</span>
+          <span className="font-semibold text-[#52525B] dark:text-[#A1A1AA] tabular-nums">
+            {resolvedCartSize}
+          </span>
+        </div>
+        <div
+          className={
+            variant === 'mobile'
+              ? 'flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5'
+              : 'flex flex-wrap items-center gap-2.5'
+          }
+        >
+          {displayedSizes.map((sz) => {
+            const isAvailable = product.stock > 0 && !unavailableSizesSet.has(sz.trim());
+            const isSelected = isAvailable && resolvedCartSize === sz;
+            return (
+              <button
+                key={sz}
+                type="button"
+                disabled={!isAvailable}
+                onClick={() => isAvailable && setSelectedSize(sz)}
+                aria-pressed={isSelected}
+                aria-label={`${sizeSectionLabel} ${sz}${
+                  !isAvailable ? (isRtl ? ' غير متوفر' : ' unavailable') : ''
+                }`}
+                className={`rounded-[12px] text-sm font-bold tabular-nums flex items-center justify-center transition-colors duration-150 ${
+                  variant === 'mobile'
+                    ? 'flex-1 min-w-[54px] h-[46px] px-3'
+                    : 'min-w-[56px] h-[44px] px-4'
+                } ${
+                  !isAvailable
+                    ? 'border border-dashed border-neutral-300 dark:border-neutral-600 bg-neutral-100 dark:bg-[#252531]/50 text-neutral-400 dark:text-neutral-500 line-through cursor-not-allowed'
+                    : isSelected
+                    ? 'bg-[#111111] text-white border-2 border-[#111111] dark:border-[#ffb400] cursor-pointer'
+                    : 'bg-white dark:bg-[#252531] text-[#111111] dark:text-[#EDEDED] border border-black/15 dark:border-white/15 hover:border-[#0b7f73] cursor-pointer'
+                }`}
+              >
+                {sz}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
-                <motion.button
-                  type="button"
-                  onClick={() => void toggleWishlist(product.id)}
-                  whileTap={{ scale: 0.84 }}
-                  aria-label="Toggle favorite"
-                  className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    isLightHero
-                      ? 'bg-black/10 text-[#121211] hover:bg-black/20'
-                      : 'bg-white/20 text-white hover:bg-white/30'
-                  }`}
-                >
-                  <motion.div
-                    animate={isWishlisted ? { scale: [1, 1.25, 1] } : { scale: 1 }}
-                    transition={{ duration: 0.25 }}
+  const renderQuantitySelector = () => (
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center gap-3">
+        <span className="text-xs sm:text-sm font-bold text-[#111111] dark:text-[#EDEDED]">
+          {isRtl ? 'الكمية' : 'Quantity'}
+        </span>
+        <div className="inline-flex items-center rounded-[14px] border border-black/15 dark:border-white/15 bg-[#f4f7f6] dark:bg-[#252531] p-0.5">
+          <button
+            type="button"
+            disabled={clampedQty <= 1 || product.stock <= 0}
+            onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+            aria-label={isRtl ? 'إنقاص الكمية' : 'Decrease quantity'}
+            className="w-11 h-11 rounded-[12px] flex items-center justify-center text-[#111111] dark:text-[#EDEDED] hover:bg-white dark:hover:bg-[#1D1D26] disabled:opacity-40 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+          <span
+            aria-live="polite"
+            className="min-w-[36px] text-center text-sm font-extrabold text-[#111111] dark:text-[#EDEDED] tabular-nums"
+          >
+            {formatWesternNumber(clampedQty)}
+          </span>
+          <button
+            type="button"
+            disabled={clampedQty >= maxOrderQty || product.stock <= 0}
+            onClick={() => setQuantity((q) => Math.min(maxOrderQty, q + 1))}
+            aria-label={isRtl ? 'زيادة الكمية' : 'Increase quantity'}
+            className="w-11 h-11 rounded-[12px] flex items-center justify-center text-[#111111] dark:text-[#EDEDED] hover:bg-white dark:hover:bg-[#1D1D26] disabled:opacity-40 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      <span className="text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA] tabular-nums">
+        {product.stock > 0
+          ? isRtl
+            ? `متوفر ${formatWesternNumber(product.stock)} قطعة`
+            : `${formatWesternNumber(product.stock)} in stock`
+          : t.product.soldOut}
+      </span>
+    </div>
+  );
+
+  const renderAddToBagContent = () => {
+    if (addedSuccess) {
+      return (
+        <>
+          <Check className="w-5 h-5 stroke-[2.5]" />
+          <span>{isRtl ? 'تمت الإضافة للحقيبة' : 'Added to Bag'}</span>
+        </>
+      );
+    }
+    return (
+      <>
+        <ShoppingBag className="w-5 h-5" />
+        <span>
+          {product.stock <= 0
+            ? t.product.outOfStockBtn
+            : adding
+            ? t.product.adding
+            : isRtl
+            ? 'أضف إلى الحقيبة'
+            : 'Add to Bag'}
+        </span>
+      </>
+    );
+  };
+
+  const renderTrustStrip = () => (
+    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-black/[0.08] dark:border-white/[0.08]">
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 text-center sm:text-start py-1">
+        <span className="w-8 h-8 rounded-full bg-[#e6f4f2] dark:bg-[#0b7f73]/20 text-[#0b7f73] dark:text-[#2dd4bf] flex items-center justify-center shrink-0">
+          <Truck className="w-4 h-4" />
+        </span>
+        <span className="text-[11px] sm:text-xs font-bold text-[#111111] dark:text-[#EDEDED] leading-tight">
+          {isRtl ? 'توصيل سريع' : 'Fast delivery'}
+        </span>
+      </div>
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 text-center sm:text-start py-1">
+        <span className="w-8 h-8 rounded-full bg-[#e6f4f2] dark:bg-[#0b7f73]/20 text-[#0b7f73] dark:text-[#2dd4bf] flex items-center justify-center shrink-0">
+          <Banknote className="w-4 h-4" />
+        </span>
+        <span className="text-[11px] sm:text-xs font-bold text-[#111111] dark:text-[#EDEDED] leading-tight">
+          {isRtl ? 'الدفع عند الاستلام' : 'Cash on delivery'}
+        </span>
+      </div>
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 text-center sm:text-start py-1">
+        <span className="w-8 h-8 rounded-full bg-[#e6f4f2] dark:bg-[#0b7f73]/20 text-[#0b7f73] dark:text-[#2dd4bf] flex items-center justify-center shrink-0">
+          <RotateCcw className="w-4 h-4" />
+        </span>
+        <span className="text-[11px] sm:text-xs font-bold text-[#111111] dark:text-[#EDEDED] leading-tight">
+          {isRtl ? 'استرجاع سهل' : 'Easy returns'}
+        </span>
+      </div>
+    </div>
+  );
+
+  const renderTabsSection = () => (
+    <section
+      ref={tabsSectionRef}
+      id="product-details-tabs"
+      className="bg-white dark:bg-[#1D1D26] rounded-[20px] md:rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_10px_30px_-10px_rgba(17,17,17,0.06)] dark:shadow-none overflow-hidden"
+    >
+      {/* Tab List */}
+      <div
+        role="tablist"
+        aria-label={isRtl ? 'تفاصيل المنتج' : 'Product information'}
+        className="flex items-center border-b border-black/[0.08] dark:border-white/[0.08] px-3 sm:px-6 overflow-x-auto no-scrollbar"
+      >
+        {(
+          [
+            {
+              id: 'description' as const,
+              label: isRtl ? 'الوصف' : 'Description',
+            },
+            {
+              id: 'reviews' as const,
+              label: isRtl
+                ? `التقييمات (${formatWesternNumber(reviewStats.count)})`
+                : `Reviews (${formatWesternNumber(reviewStats.count)})`,
+            },
+            {
+              id: 'shipping' as const,
+              label: isRtl ? 'الشحن والاسترجاع' : 'Shipping & Returns',
+            },
+          ] as const
+        ).map((tab) => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setActiveTab(tab.id)}
+              className={`min-h-[48px] px-4 sm:px-5 text-sm font-bold whitespace-nowrap shrink-0 border-b-2 transition-colors duration-150 cursor-pointer ${
+                isSelected
+                  ? 'border-[#0b7f73] dark:border-[#2dd4bf] text-[#0b7f73] dark:text-[#2dd4bf]'
+                  : 'border-transparent text-[#52525B] dark:text-[#A1A1AA] hover:text-[#111111] dark:hover:text-[#EDEDED]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Tab Panels */}
+      <div className="p-4 sm:p-6 lg:p-8" role="tabpanel">
+        {activeTab === 'description' && (
+          <div className="space-y-6">
+            {product.description ? (
+              <p className="text-sm sm:text-[15px] leading-[1.8] text-[#3f3f46] dark:text-[#D4D4D8] whitespace-pre-line">
+                {product.description}
+              </p>
+            ) : (
+              <p className="text-sm leading-[1.8] text-[#52525B] dark:text-[#A1A1AA]">
+                {isRtl
+                  ? 'منتج أصلي متاح عبر سوق صفقة بتغليف آمن وجودة مضمونة.'
+                  : 'Original product available on Safqah with secure packaging and verified quality.'}
+              </p>
+            )}
+
+            {(specRows.length > 0 || product.brand || product.sku) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+                {product.brand && (
+                  <div className="rounded-[14px] bg-[#f4f7f6] dark:bg-[#252531] px-4 py-3 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                      {t.product.brand}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-[#111111] dark:text-[#EDEDED]">
+                      {product.brand}
+                    </span>
+                  </div>
+                )}
+                {product.sku && (
+                  <div className="rounded-[14px] bg-[#f4f7f6] dark:bg-[#252531] px-4 py-3 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                      {t.product.sku}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-[#111111] dark:text-[#EDEDED] tabular-nums">
+                      {product.sku}
+                    </span>
+                  </div>
+                )}
+                {specRows.map((row) => (
+                  <div
+                    key={row.id}
+                    className="rounded-[14px] bg-[#f4f7f6] dark:bg-[#252531] px-4 py-3 flex items-center justify-between gap-2"
                   >
-                    <Heart
-                      className={`w-5 h-5 ${
-                        isWishlisted
-                          ? isLightHero
-                            ? 'fill-[#121211] text-[#121211]'
-                            : 'fill-white text-white'
-                          : isLightHero
-                          ? 'text-[#121211]'
-                          : 'text-white'
+                    <span className="text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                      {row.label}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold text-[#111111] dark:text-[#EDEDED]">
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'reviews' && (
+          <div className="space-y-6">
+            {/* Average Rating & Breakdown Bars */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center rounded-[18px] bg-[#f4f7f6] dark:bg-[#252531] p-4 sm:p-6">
+              <div className="md:col-span-4 flex flex-col items-center md:items-start text-center md:text-start gap-1.5">
+                <span className="text-4xl font-extrabold text-[#111111] dark:text-[#EDEDED] tabular-nums">
+                  {reviewStats.count > 0 ? reviewStats.avg.toFixed(1) : '0.0'}
+                </span>
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star
+                      key={n}
+                      className={`w-4 h-4 ${
+                        n <= Math.round(reviewStats.avg)
+                          ? 'fill-[#ffb400] text-[#ffb400]'
+                          : 'text-neutral-300 dark:text-neutral-600'
                       }`}
                     />
-                  </motion.div>
-                </motion.button>
-              </div>
-            </motion.div>
-
-            {/* Centered Studio Sneaker Frame with Shared-Element Morph */}
-            <div className="relative z-20 flex-1 flex items-center justify-center px-6 pt-3 pb-1">
-              <motion.div
-                layoutId={`${origin}-img-${product.id}`}
-                transition={{
-                  type: 'spring',
-                  stiffness: 300,
-                  damping: 28,
-                  mass: 0.85,
-                }}
-                className="relative w-full max-w-[350px] sm:max-w-[390px] aspect-[4/3] rounded-[26px] bg-[var(--bg-secondary)] overflow-hidden shadow-[0_22px_42px_rgba(0,0,0,0.24)] ring-4 ring-white/35 dark:ring-white/10"
-              >
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={`${activeImgSrc}-${selectedColorIdx}`}
-                    initial={{ opacity: 0.4, scale: 0.96 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0.4, scale: 0.98 }}
-                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                    className="w-full h-full"
-                  >
-                    <SneakerImage
-                      src={activeImgSrc}
-                      alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
-                      fallbackLabel={product.name}
-                      className="w-full h-full object-cover select-none"
-                    />
-                  </motion.div>
-                </AnimatePresence>
-
-                <button
-                  type="button"
-                  onClick={() => scrollToReviews(true)}
-                  className="absolute bottom-3 start-3 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 dark:bg-[var(--bg-elevated)]/95 backdrop-blur-xs shadow-md border border-black/5 dark:border-white/10 text-xs font-bold text-[var(--text-primary)] hover:scale-[1.03] transition-transform cursor-pointer"
-                >
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  {reviewStats.avg > 0 ? (
-                    <span className="tabular-nums">
-                      {reviewStats.avg.toFixed(1)}
-                      {reviewStats.count > 0 ? ` (${reviewStats.count})` : ''}
-                    </span>
-                  ) : (
-                    <span>{isRtl ? 'قيّم المنتج' : 'Rate'}</span>
-                  )}
-                </button>
-              </motion.div>
-            </div>
-          </div>
-
-          {/* White Product Details Section Revealing Smoothly From Bottom */}
-          <motion.div
-            initial={{ opacity: 0, y: 52 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 40 }}
-            transition={{
-              type: 'spring',
-              stiffness: 220,
-              damping: 26,
-              delay: 0.06,
-            }}
-            className="lg:col-span-6 px-5 sm:px-8 pb-8 pt-1 lg:pt-8 flex flex-col justify-between gap-6"
-          >
-            <div className="space-y-5">
-              {/* Product Name + Colored Price */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span>
-                      {getCategoryLabel(product.categoryId || product.category)}
-                      {product.brand ? ` · ${product.brand}` : ''}
-                    </span>
-                    {product.isDemo && (
-                      <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-[10px] font-bold">
-                        {isRtl ? 'منتج تجريبي' : 'Demo'}
-                      </span>
-                    )}
-                  </div>
-                  <span className="tabular-nums">
-                    {product.stock > 0
-                      ? `${product.stock} ${t.product.inStock}`
-                      : t.product.soldOut}
-                  </span>
+                  ))}
                 </div>
+                <span className="text-xs font-semibold text-[#52525B] dark:text-[#A1A1AA] tabular-nums">
+                  {isRtl
+                    ? `بناءً على ${formatWesternNumber(reviewStats.count)} تقييم`
+                    : `Based on ${formatWesternNumber(reviewStats.count)} ${
+                        reviewStats.count === 1 ? 'review' : 'reviews'
+                      }`}
+                </span>
+              </div>
 
-                <motion.h1
-                  layoutId={`${origin}-title-${product.id}`}
-                  transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-                  className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight"
+              <div className="md:col-span-8 space-y-2">
+                {([5, 4, 3, 2, 1] as const).map((starLevel) => {
+                  const count = reviewStats.counts[starLevel];
+                  const pct =
+                    reviewStats.count > 0 ? Math.round((count / reviewStats.count) * 100) : 0;
+                  return (
+                    <div key={starLevel} className="flex items-center gap-3 text-xs">
+                      <span className="w-10 font-bold text-[#111111] dark:text-[#EDEDED] tabular-nums shrink-0 flex items-center gap-1">
+                        <span>{formatWesternNumber(starLevel)}</span>
+                        <Star className="w-3.5 h-3.5 fill-[#ffb400] text-[#ffb400]" />
+                      </span>
+                      <div className="flex-1 h-2.5 rounded-full bg-black/[0.08] dark:bg-white/10 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#ffb400] transition-all duration-200"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="w-12 text-end font-semibold text-[#52525B] dark:text-[#A1A1AA] tabular-nums shrink-0">
+                        {formatWesternNumber(pct)}%
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Pending / Hidden user review preview */}
+            {myReviews
+              .filter((r) => r.status !== 'approved')
+              .map((r) => (
+                <div
+                  key={r.id}
+                  className="rounded-[16px] bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 p-4 space-y-1.5"
                 >
-                  {product.name}
-                </motion.h1>
-
-                {/* Prominent Top Rating Bar */}
-                <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => scrollToReviews(false)}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50/90 dark:bg-amber-500/10 hover:bg-amber-100/80 dark:hover:bg-amber-500/20 border border-amber-200/80 dark:border-amber-500/25 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
                       {[1, 2, 3, 4, 5].map((n) => (
                         <Star
                           key={n}
                           className={`w-3.5 h-3.5 ${
-                            n <= Math.round(reviewStats.avg)
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-amber-200 dark:text-amber-500/30'
+                            n <= r.rating
+                              ? 'fill-[#ffb400] text-[#ffb400]'
+                              : 'text-neutral-300 dark:text-neutral-600'
                           }`}
                         />
                       ))}
                     </div>
-                    {reviewStats.avg > 0 ? (
-                      <span className="text-xs font-extrabold text-amber-900 dark:text-amber-200 tabular-nums">
-                        {reviewStats.avg.toFixed(1)}
-                        {reviewStats.count > 0 && (
-                          <span className="font-semibold text-amber-700 dark:text-amber-300 ms-1">
-                            ({reviewStats.count} {isRtl ? 'تقييم' : reviewStats.count === 1 ? 'review' : 'reviews'})
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                      <Clock className="w-3 h-3" />
+                      {r.status === 'hidden'
+                        ? isRtl
+                          ? 'تم إخفاء تقييمك'
+                          : 'Hidden by admin'
+                        : isRtl
+                        ? 'تقييمك بانتظار موافقة الإدارة'
+                        : 'Your review is pending approval'}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#111111] dark:text-[#EDEDED]">
+                    {r.comment}
+                  </p>
+                </div>
+              ))}
+
+            {/* Add Review Form or Sign-In Prompt */}
+            {user ? (
+              <form
+                onSubmit={handleSubmitProductReview}
+                className="rounded-[18px] bg-[#f4f7f6] dark:bg-[#252531] p-4 sm:p-5 space-y-3 border border-black/[0.06] dark:border-white/[0.08]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold text-sm text-[#111111] dark:text-[#EDEDED]">
+                    {isRtl ? 'أضف تقييمك للمنتج' : 'Add Your Review'}
+                  </p>
+                  {eligibleOrderForReview && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#09655b] dark:text-[#5eead4] bg-[#e6f4f2] dark:bg-[#0b7f73]/25 px-2.5 py-0.5 rounded-full">
+                      <CheckCircle2 className="w-3 h-3" />
+                      {isRtl ? 'شراء مؤكد:' : 'Verified order:'} {eligibleOrderForReview.orderNumber}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      aria-label={`${formatWesternNumber(star)} ${isRtl ? 'نجوم' : 'stars'}`}
+                      className="w-11 h-11 rounded-[12px] hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                    >
+                      <Star
+                        className={`w-6 h-6 ${
+                          star <= reviewRating
+                            ? 'fill-[#ffb400] text-[#ffb400]'
+                            : 'text-neutral-300 dark:text-neutral-600'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                  <span className="text-xs font-bold text-[#111111] dark:text-[#EDEDED] ms-2 tabular-nums">
+                    {formatWesternNumber(reviewRating)}/5
+                  </span>
+                </div>
+
+                <textarea
+                  ref={commentTextareaRef}
+                  rows={3}
+                  required
+                  maxLength={1000}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder={
+                    isRtl
+                      ? 'اكتب تعليقك ورأيك في المنتج...'
+                      : 'Share your thoughts and review about this product...'
+                  }
+                  className="w-full px-4 py-3 rounded-[14px] bg-white dark:bg-[#1D1D26] border border-black/10 dark:border-white/15 text-sm text-[#111111] dark:text-[#EDEDED] placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#0b7f73]"
+                />
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="min-h-[44px] px-6 py-2.5 rounded-[14px] bg-[#ffb400] hover:bg-[#e5a200] text-[#111111] text-sm font-bold transition-colors duration-150 cursor-pointer disabled:opacity-60"
+                  >
+                    {submittingReview
+                      ? isRtl
+                        ? 'جاري الإرسال...'
+                        : 'Submitting...'
+                      : isRtl
+                      ? 'إرسال التقييم'
+                      : 'Submit Review'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="rounded-[18px] bg-[#f4f7f6] dark:bg-[#252531] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border border-black/[0.06] dark:border-white/[0.08]">
+                <div className="space-y-0.5">
+                  <p className="font-bold text-sm text-[#111111] dark:text-[#EDEDED]">
+                    {isRtl ? 'أضف تقييمك للمنتج' : 'Rate & Review This Product'}
+                  </p>
+                  <p className="text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                    {isRtl
+                      ? 'سجّل الدخول بحسابك لإضافة تقييم (1–5 نجوم) وكتابة تعليقك.'
+                      : 'Sign in to leave a 1–5 star rating and share your review.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('auth')}
+                  className="min-h-[44px] px-5 py-2.5 rounded-[14px] bg-[#111111] hover:bg-[#262624] dark:bg-[#ffb400] dark:hover:bg-[#e5a200] text-white dark:text-[#111111] text-xs font-bold transition-colors duration-150 cursor-pointer"
+                >
+                  {isRtl ? 'تسجيل الدخول للتقييم' : 'Sign In to Review'}
+                </button>
+              </div>
+            )}
+
+            {/* Approved Review Cards */}
+            {loadingReviews ? (
+              <div className="space-y-3">
+                {[1, 2].map((n) => (
+                  <div
+                    key={n}
+                    className="h-24 rounded-[16px] bg-[#f4f7f6] dark:bg-[#252531] animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : approvedReviews.length === 0 ? (
+              <div className="rounded-[16px] border border-dashed border-black/15 dark:border-white/15 p-6 text-center text-xs sm:text-sm text-[#52525B] dark:text-[#A1A1AA]">
+                {isRtl
+                  ? 'لا توجد تقييمات منشورة لهذا المنتج بعد. كن أول من يقيّمه!'
+                  : 'No published reviews for this product yet. Be the first to review!'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {approvedReviews.map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="rounded-[16px] border border-black/[0.08] dark:border-white/[0.08] bg-[#f4f7f6] dark:bg-[#252531] p-4 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-[#111111] dark:text-[#EDEDED]">
+                          {rev.customerName}
+                        </span>
+                        {rev.orderId && rev.orderId !== 'general' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#e6f4f2] dark:bg-[#0b7f73]/25 text-[#09655b] dark:text-[#5eead4] text-[10px] font-bold">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {isRtl ? 'شراء مؤكد' : 'Verified Purchase'}
                           </span>
                         )}
-                      </span>
-                    ) : (
-                      <span className="text-xs font-bold text-amber-800 dark:text-amber-300">
-                        {isRtl ? 'بدون تقييمات بعد' : 'No ratings yet'}
+                      </div>
+                      {formatReviewDate(rev.createdAt) && (
+                        <span className="text-[11px] text-[#71717A] dark:text-[#848494] tabular-nums">
+                          {formatReviewDate(rev.createdAt)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-0.5" aria-label={`${rev.rating} / 5`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star
+                          key={n}
+                          className={`w-3.5 h-3.5 ${
+                            n <= rev.rating
+                              ? 'fill-[#ffb400] text-[#ffb400]'
+                              : 'text-neutral-300 dark:text-neutral-600'
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-[#3f3f46] dark:text-[#D4D4D8] leading-[1.75]">
+                      {rev.comment}
+                    </p>
+
+                    {rev.adminReply && (
+                      <div className="rounded-[12px] bg-white dark:bg-[#1D1D26] border border-black/[0.06] dark:border-white/[0.08] p-3 flex items-start gap-2 text-xs">
+                        <MessageSquareReply className="w-4 h-4 text-[#0b7f73] dark:text-[#2dd4bf] shrink-0 mt-0.5" />
+                        <div className="space-y-0.5">
+                          <span className="font-bold text-[#111111] dark:text-[#EDEDED] block">
+                            {isRtl ? 'رد إدارة المتجر' : 'Store Reply'}
+                          </span>
+                          <p className="text-[#52525B] dark:text-[#A1A1AA] leading-relaxed">
+                            {rev.adminReply}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'shipping' && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-[16px] bg-[#f4f7f6] dark:bg-[#252531] p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-[#0b7f73] dark:text-[#2dd4bf] font-bold text-sm">
+                <Truck className="w-4 h-4" />
+                <span>{isRtl ? 'معلومات التوصيل' : 'Delivery Coverage'}</span>
+              </div>
+              <p className="text-xs sm:text-sm leading-[1.8] text-[#3f3f46] dark:text-[#D4D4D8]">
+                {isRtl
+                  ? `التوصيل إلى ${selectedCountry.nameAr}${
+                      selectedZone ? ` (${selectedZone})` : ''
+                    } خلال 1 إلى 3 أيام عمل. رسوم الشحن: ${
+                      effectiveShippingFee === 0
+                        ? 'مجاني'
+                        : formatWesternPrice(effectiveShippingFee)
+                    }.`
+                  : `Delivery to ${selectedCountry.nameEn}${
+                      selectedZone ? ` (${selectedZone})` : ''
+                    } within 1–3 business days. Shipping fee: ${
+                      effectiveShippingFee === 0
+                        ? 'Free'
+                        : formatWesternPrice(effectiveShippingFee)
+                    }.`}
+              </p>
+              {effectiveFreeShippingThreshold > 0 && (
+                <p className="text-xs font-bold text-[#0b7f73] dark:text-[#2dd4bf] tabular-nums">
+                  {isRtl
+                    ? `شحن مجاني للطلبات فوق ${formatWesternPrice(effectiveFreeShippingThreshold)}`
+                    : `Free shipping on orders above ${formatWesternPrice(
+                        effectiveFreeShippingThreshold
+                      )}`}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-[16px] bg-[#f4f7f6] dark:bg-[#252531] p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-[#0b7f73] dark:text-[#2dd4bf] font-bold text-sm">
+                <Banknote className="w-4 h-4" />
+                <span>{isRtl ? 'الدفع عند الاستلام' : 'Cash on Delivery'}</span>
+              </div>
+              <p className="text-xs sm:text-sm leading-[1.8] text-[#3f3f46] dark:text-[#D4D4D8]">
+                {isRtl
+                  ? 'يمكنك فحص الشحنة والدفع نقداً عند الاستلام أو باستخدام طرق الدفع المتاحة عند إتمام الطلب.'
+                  : 'Pay cash upon delivery after verifying your shipment, or use any enabled checkout method.'}
+              </p>
+            </div>
+
+            <div className="rounded-[16px] bg-[#f4f7f6] dark:bg-[#252531] p-4 space-y-1.5">
+              <div className="flex items-center gap-2 text-[#0b7f73] dark:text-[#2dd4bf] font-bold text-sm">
+                <RotateCcw className="w-4 h-4" />
+                <span>{isRtl ? 'سياسة الاسترجاع والاستبدال' : 'Returns & Exchanges'}</span>
+              </div>
+              <p className="text-xs sm:text-sm leading-[1.8] text-[#3f3f46] dark:text-[#D4D4D8]">
+                {isRtl
+                  ? 'استرجاع أو استبدال سهل خلال 14 يوماً من تاريخ الاستلام بشرط بقاء المنتج بحالته الأصلية وتغليفه.'
+                  : 'Hassle-free returns or exchanges within 14 days of delivery, provided the item is unused and in original packaging.'}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+
+  const renderSimilarProducts = () => {
+    if (similarProducts.length === 0) return null;
+    const PrevIcon = isRtl ? ChevronRight : ChevronLeft;
+    const NextIcon = isRtl ? ChevronLeft : ChevronRight;
+    return (
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-bold text-lg sm:text-xl text-[#111111] dark:text-[#EDEDED]">
+            {isRtl ? 'منتجات مشابهة' : 'Similar Products'}
+          </h2>
+          <div className="hidden md:flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => scrollSimilarCarousel('prev')}
+              aria-label={isRtl ? 'السابق' : 'Previous similar products'}
+              className="w-11 h-11 rounded-full bg-white dark:bg-[#1D1D26] border border-black/10 dark:border-white/15 hover:border-[#0b7f73] text-[#111111] dark:text-[#EDEDED] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+            >
+              <PrevIcon className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollSimilarCarousel('next')}
+              aria-label={isRtl ? 'التالي' : 'Next similar products'}
+              className="w-11 h-11 rounded-full bg-white dark:bg-[#1D1D26] border border-black/10 dark:border-white/15 hover:border-[#0b7f73] text-[#111111] dark:text-[#EDEDED] flex items-center justify-center transition-colors duration-150 cursor-pointer"
+            >
+              <NextIcon className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={similarCarouselRef}
+          className="flex items-stretch gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar"
+        >
+          {similarProducts.map((sim) => {
+            const simDiscount =
+              sim.compareAtPrice && sim.compareAtPrice > sim.price
+                ? Math.round(((sim.compareAtPrice - sim.price) / sim.compareAtPrice) * 100)
+                : 0;
+            return (
+              <button
+                key={sim.id}
+                type="button"
+                onClick={() => handleOpenSimilarProduct(sim)}
+                className="group w-[176px] sm:w-[224px] shrink-0 snap-start bg-white dark:bg-[#1D1D26] rounded-[18px] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_6px_20px_-8px_rgba(17,17,17,0.08)] dark:shadow-none p-3 text-start flex flex-col justify-between gap-2.5 hover:border-[#0b7f73]/50 transition-all duration-150 cursor-pointer"
+              >
+                <div className="space-y-2.5 w-full">
+                  <div className="relative w-full aspect-[4/3] rounded-[12px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden">
+                    <SneakerImage
+                      src={sim.images[0] || ''}
+                      alt={sim.name}
+                      fallbackLabel={sim.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                    />
+                    {simDiscount > 0 && (
+                      <span className="absolute top-2 start-2 px-2 py-0.5 rounded-[8px] bg-[#0b7f73] text-white text-[10px] font-bold tabular-nums">
+                        -{formatWesternNumber(simDiscount)}%
                       </span>
                     )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollToReviews(true)}
-                    className="text-xs font-bold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 hover:opacity-80 cursor-pointer"
-                  >
-                    {isRtl ? 'أضف تقييمك ←' : 'Write a review →'}
-                  </button>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="block text-[11px] font-semibold text-[#52525B] dark:text-[#A1A1AA] truncate">
+                      {getCategoryLabel(sim.categoryId || sim.category)}
+                    </span>
+                    <h3 className="font-bold text-xs sm:text-sm text-[#111111] dark:text-[#EDEDED] line-clamp-2 leading-snug">
+                      {sim.name}
+                    </h3>
+                  </div>
                 </div>
 
-                <div className="flex items-baseline gap-3 pt-1">
-                  <motion.span
-                    layoutId={`${origin}-price-${product.id}`}
-                    style={{ color: priceColor }}
-                    transition={{ type: 'spring', stiffness: 220, damping: 26 }}
-                    className="font-display font-extrabold text-2xl tabular-nums"
-                  >
-                    {formatPrice(product.price)}
-                  </motion.span>
-                  {product.compareAtPrice && product.compareAtPrice > product.price && (
-                    <span className="text-sm text-[var(--text-muted)] line-through tabular-nums">
-                      {formatPrice(product.compareAtPrice)}
+                <div className="flex items-baseline gap-2 flex-wrap pt-1 w-full">
+                  <span className="font-extrabold text-sm sm:text-base text-[#0b7f73] dark:text-[#2dd4bf] tabular-nums">
+                    {formatWesternPrice(sim.price)}
+                  </span>
+                  {sim.compareAtPrice && sim.compareAtPrice > sim.price && (
+                    <span className="text-[11px] text-[#71717A] dark:text-[#848494] line-through tabular-nums">
+                      {formatWesternPrice(sim.compareAtPrice)}
                     </span>
                   )}
                 </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <div
+      ref={scrollContainerRef}
+      style={cairoFontStyle}
+      className="fixed inset-0 md:top-[76px] z-50 bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto text-[#111111] dark:text-[#EDEDED]"
+    >
+      {/* ===================== MOBILE VIEW (< 768px) ===================== */}
+      <div className="md:hidden min-h-full flex flex-col">
+        {/* Mobile Top Bar */}
+        <header className="sticky top-0 z-30 h-14 px-3 bg-white/95 dark:bg-[#1D1D26]/95 backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label={t.product.back}
+            className="w-11 h-11 rounded-full flex items-center justify-center text-[#111111] dark:text-[#EDEDED] hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 cursor-pointer"
+          >
+            <BackIcon className="w-5 h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className="min-h-[44px] px-3 flex items-center justify-center font-extrabold text-lg text-[#111111] dark:text-[#EDEDED] cursor-pointer"
+          >
+            {brandName}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('cart')}
+            aria-label={t.nav.cart}
+            className="relative w-11 h-11 rounded-full flex items-center justify-center text-[#111111] dark:text-[#EDEDED] hover:bg-black/5 dark:hover:bg-white/10 transition-colors duration-150 cursor-pointer"
+          >
+            <ShoppingBag className="w-5 h-5" />
+            {cartCount > 0 && (
+              <span className="absolute top-1.5 end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ffb400] text-[#111111] text-[10px] font-extrabold flex items-center justify-center tabular-nums">
+                {formatWesternNumber(cartCount)}
+              </span>
+            )}
+          </button>
+        </header>
+
+        {/* Mobile Full-Width Swipeable Gallery */}
+        <div
+          onTouchStart={handleGalleryTouchStart}
+          onTouchEnd={handleGalleryTouchEnd}
+          className="relative w-full aspect-[4/3] min-h-[300px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden select-none"
+        >
+          <SneakerImage
+            src={activeImgSrc}
+            alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
+            fallbackLabel={product.name}
+            className="w-full h-full object-cover transition-opacity duration-200"
+          />
+
+          {/* Floating Round White Heart Button */}
+          <button
+            type="button"
+            onClick={() => void toggleWishlist(product.id)}
+            aria-label={
+              isWishlisted
+                ? isRtl
+                  ? 'إزالة من المفضلة'
+                  : 'Remove from wishlist'
+                : isRtl
+                ? 'إضافة إلى المفضلة'
+                : 'Add to wishlist'
+            }
+            aria-pressed={isWishlisted}
+            className="absolute top-3 end-3 z-20 w-[44px] h-[44px] rounded-full bg-white dark:bg-[#1D1D26] shadow-[0_4px_14px_rgba(0,0,0,0.16)] flex items-center justify-center transition-transform duration-150 active:scale-95 cursor-pointer"
+          >
+            <Heart
+              className={`w-5 h-5 transition-colors duration-150 ${
+                isWishlisted
+                  ? 'fill-[#ef4444] text-[#ef4444]'
+                  : 'text-[#111111] dark:text-[#EDEDED]'
+              }`}
+            />
+          </button>
+
+          {/* Dots Indicator */}
+          {galleryItems.length > 1 && (
+            <div className="absolute bottom-7 inset-x-0 z-20 flex items-center justify-center gap-0.5">
+              {galleryItems.map((item, idx) => {
+                const isActive = idx === safeImageIdx;
+                return (
+                  <button
+                    key={`mob-dot-${item.idx}`}
+                    type="button"
+                    onClick={() => handleSelectThumbnail(idx, item.colorIdx)}
+                    aria-label={
+                      isRtl
+                        ? `عرض الصورة ${formatWesternNumber(idx + 1)}`
+                        : `View image ${formatWesternNumber(idx + 1)}`
+                    }
+                    className="h-11 px-1.5 flex items-center justify-center cursor-pointer"
+                  >
+                    <span
+                      className={`h-2 rounded-full transition-all duration-150 ${
+                        isActive
+                          ? 'w-5 bg-[#0b7f73]'
+                          : 'w-2 bg-white/80 dark:bg-white/40 shadow-xs'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Overlapping Details Card (-20px, 24px rounded top corners) */}
+        <div className="-mt-[20px] relative z-10 rounded-t-[24px] bg-white dark:bg-[#1D1D26] px-4 pt-6 pb-6 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] dark:shadow-none space-y-4">
+          {renderBadges()}
+
+          <h1 className="text-[24px] font-bold leading-[1.3] text-[#111111] dark:text-[#EDEDED] [text-wrap:balance]">
+            {product.name}
+          </h1>
+
+          {renderRatingRow()}
+
+          {renderPriceBlock('mobile')}
+
+          {shortDescription && (
+            <p className="text-sm leading-[1.8] text-[#4b5563] dark:text-[#A1A1AA]">
+              {shortDescription}
+            </p>
+          )}
+
+          {renderColorSelector()}
+
+          {renderSizeSelector('mobile')}
+
+          {renderQuantitySelector()}
+
+          {/* Primary Yellow CTA (observed by IntersectionObserver) */}
+          <button
+            ref={mobileAddCtaRef}
+            type="button"
+            disabled={product.stock <= 0 || adding}
+            onClick={() => void handleAddToBag()}
+            className={`w-full h-[52px] rounded-[14px] font-bold text-[15px] flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer ${
+              product.stock <= 0
+                ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500 cursor-not-allowed'
+                : addedSuccess
+                ? 'bg-[#0b7f73] text-white'
+                : 'bg-[#ffb400] hover:bg-[#e5a200] text-[#111111]'
+            }`}
+          >
+            {renderAddToBagContent()}
+          </button>
+
+          {/* Green Solid WhatsApp CTA */}
+          {whatsappUrl && product.stock > 0 && (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-[50px] rounded-[14px] bg-[#1a7f4b] hover:bg-[#15693d] text-white font-bold text-[15px] flex items-center justify-center gap-2 transition-colors duration-150"
+            >
+              <MessageCircle className="w-5 h-5" />
+              <span>{isRtl ? 'اطلب عبر واتساب' : 'Order via WhatsApp'}</span>
+            </a>
+          )}
+
+          {renderTrustStrip()}
+        </div>
+
+        {/* Mobile Tabs + Similar Products */}
+        <div className="px-4 mt-4 space-y-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+          {renderTabsSection()}
+          {renderSimilarProducts()}
+        </div>
+
+        {/* Mobile Sticky Bottom Bar (shown when in-card Add to Bag scrolls out of view) */}
+        {!isMobileCtaVisible && (
+          <div className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-white/95 dark:bg-[#1D1D26]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.1] px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+            <div className="flex flex-col min-w-0">
+              <span className="text-[11px] font-semibold text-[#52525B] dark:text-[#A1A1AA] truncate">
+                {product.name}
+              </span>
+              <span className="text-lg font-extrabold text-[#0b7f73] dark:text-[#2dd4bf] tabular-nums leading-tight">
+                {formatWesternPrice(product.price)}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              disabled={product.stock <= 0 || adding}
+              onClick={() => void handleAddToBag()}
+              className={`h-[44px] px-5 rounded-[12px] font-bold text-sm flex items-center justify-center gap-2 shrink-0 transition-colors duration-150 cursor-pointer ${
+                product.stock <= 0
+                  ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500 cursor-not-allowed'
+                  : addedSuccess
+                  ? 'bg-[#0b7f73] text-white'
+                  : 'bg-[#ffb400] hover:bg-[#e5a200] text-[#111111]'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>
+                {product.stock <= 0
+                  ? t.product.outOfStockBtn
+                  : addedSuccess
+                  ? isRtl
+                    ? 'تمت الإضافة'
+                    : 'Added'
+                  : isRtl
+                  ? 'أضف إلى الحقيبة'
+                  : 'Add to Bag'}
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ===================== DESKTOP VIEW (>= 768px) ===================== */}
+      <div className="hidden md:block max-w-[1200px] mx-auto px-6 py-6 lg:py-8 space-y-6">
+        {/* Breadcrumb: Home / Category / Subcategory */}
+        <nav
+          aria-label={isRtl ? 'مسار التنقل' : 'Breadcrumb'}
+          className="flex items-center flex-wrap gap-2 text-xs sm:text-sm font-semibold text-[#52525B] dark:text-[#A1A1AA]"
+        >
+          <button
+            type="button"
+            onClick={() => navigate('home')}
+            className="hover:text-[#0b7f73] dark:hover:text-[#2dd4bf] transition-colors duration-150 cursor-pointer py-1"
+          >
+            {isRtl ? 'الرئيسية' : 'Home'}
+          </button>
+          <span aria-hidden="true">/</span>
+          <button
+            type="button"
+            onClick={() => selectDepartment(categoryNavId, { navigateTo: 'collections' })}
+            className="hover:text-[#0b7f73] dark:hover:text-[#2dd4bf] transition-colors duration-150 cursor-pointer py-1"
+          >
+            {categoryLabel}
+          </button>
+          {product.subcategory && (
+            <>
+              <span aria-hidden="true">/</span>
+              <button
+                type="button"
+                onClick={() =>
+                  selectDepartment(categoryNavId, {
+                    navigateTo: 'collections',
+                    subcategory: product.subcategory,
+                  })
+                }
+                className="text-[#111111] dark:text-[#EDEDED] hover:text-[#0b7f73] dark:hover:text-[#2dd4bf] transition-colors duration-150 cursor-pointer py-1"
+              >
+                {product.subcategory}
+              </button>
+            </>
+          )}
+        </nav>
+
+        {/* Main Two-Column Rounded White Card */}
+        <section className="bg-white dark:bg-[#1D1D26] rounded-[24px] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_12px_36px_-10px_rgba(17,17,17,0.08)] dark:shadow-none p-6 lg:p-8">
+          <div className="grid grid-cols-12 gap-8 lg:gap-10 items-start">
+            {/* Column 1: Gallery + 4 Thumbnails */}
+            <div className="col-span-6 space-y-3.5">
+              <div
+                onMouseMove={handleGalleryMouseMove}
+                onMouseLeave={() => setZoomOrigin(undefined)}
+                className="group relative w-full aspect-square max-h-[520px] rounded-[20px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden cursor-zoom-in"
+              >
+                <SneakerImage
+                  src={activeImgSrc}
+                  alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
+                  fallbackLabel={product.name}
+                  style={zoomOrigin ? { transformOrigin: zoomOrigin } : undefined}
+                  className="w-full h-full object-cover transition-transform duration-200 ease-out group-hover:scale-110"
+                />
               </div>
 
-              {/* Description with MORE toggle for long descriptions */}
-              {product.description && (
-                <div className="space-y-2">
-                  <div className="flex items-end justify-between gap-3">
-                    <p
-                      className={`text-sm text-[var(--text-secondary)] leading-relaxed flex-1 ${
-                        expandedDesc ? '' : 'line-clamp-2'
-                      }`}
-                    >
-                      {product.description}
-                    </p>
-                    {product.description.length > 90 && (
+              {desktopThumbnails.length > 0 && (
+                <div className="grid grid-cols-4 gap-3">
+                  {desktopThumbnails.map((thumb, idx) => {
+                    const isColorPadded = hasColors && galleryItems.length < desktopThumbnails.length;
+                    const isSelected = isColorPadded
+                      ? selectedColorIdx === thumb.colorIdx
+                      : safeImageIdx === thumb.idx;
+                    return (
                       <button
+                        key={`desk-thumb-${thumb.idx}-${idx}`}
                         type="button"
-                        onClick={() => setExpandedDesc((v) => !v)}
-                        className="inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--text-primary)] hover:opacity-75 shrink-0 pb-0.5 cursor-pointer"
+                        onClick={() => handleSelectThumbnail(thumb.idx, thumb.colorIdx)}
+                        aria-label={
+                          isRtl
+                            ? `عرض الصورة ${formatWesternNumber(idx + 1)}`
+                            : `View thumbnail ${formatWesternNumber(idx + 1)}`
+                        }
+                        aria-pressed={isSelected}
+                        className={`aspect-square rounded-[14px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden border-2 transition-all duration-150 cursor-pointer ${
+                          isSelected
+                            ? 'border-[#0b7f73] dark:border-[#2dd4bf] ring-2 ring-[#0b7f73]/20'
+                            : 'border-transparent hover:border-black/15 dark:hover:border-white/20 opacity-80 hover:opacity-100'
+                        }`}
                       >
-                        <span>
-                          {expandedDesc
-                            ? isRtl
-                              ? 'أقل'
-                              : 'LESS'
-                            : isRtl
-                            ? 'المزيد'
-                            : 'MORE'}
-                        </span>
-                        {expandedDesc ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
+                        <SneakerImage
+                          src={thumb.src}
+                          alt={`${product.name} ${formatWesternNumber(idx + 1)}`}
+                          className="w-full h-full object-cover"
+                        />
                       </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Category-Specific Specifications (Always Visible) */}
-              {specRows.length > 0 && (
-                <div className="grid grid-cols-2 gap-2">
-                  {specRows.map((row) => (
-                    <div
-                      key={row.id}
-                      className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-3 py-2 flex flex-col gap-0.5"
-                    >
-                      <span className="text-[10px] font-semibold text-[var(--text-muted)]">
-                        {row.label}
-                      </span>
-                      <span className="text-xs font-bold text-[var(--text-primary)] truncate">
-                        {row.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Gallery / Color Thumbnails (only shown when >1 image or category has colors) */}
-              {(styleThumbnails.length > 1 || hasColors) && (
-                <div className="space-y-2">
-                  {!hasSizes && hasColors && (
-                    <div className="flex items-center justify-between">
-                      <span className="font-display font-bold text-sm text-[var(--text-primary)]">
-                        {colorSectionLabel}
-                      </span>
-                      <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                        {activeColor?.name}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-3 overflow-x-auto pb-1 no-scrollbar">
-                    {styleThumbnails.map((thumb) => {
-                      const isSelected =
-                        selectedImageIdx === thumb.idx % Math.max(1, product.images.length) &&
-                        (!hasColors || selectedColorIdx === thumb.colorIdx);
-                      const thumbTheme = getProductCardTheme(
-                        product,
-                        productIndex,
-                        thumb.idx === 0 && thumb.colorIdx === 0 ? undefined : thumb.color?.hex
-                      );
-                      return (
-                        <motion.button
-                          key={`${thumb.idx}-${thumb.colorIdx}`}
-                          type="button"
-                          whileTap={{ scale: 0.94 }}
-                          onClick={() => handleSelectThumbnail(thumb)}
-                          aria-label={
-                            thumb.color?.name
-                              ? `Select ${thumb.color.name} thumbnail`
-                              : `View image ${thumb.idx + 1}`
-                          }
-                          style={{
-                            borderColor: isSelected ? thumbTheme.accent : 'transparent',
-                          }}
-                          className={`relative w-[76px] h-[57px] rounded-2xl bg-[var(--bg-secondary)] overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                            isSelected ? 'shadow-sm scale-[1.03]' : 'opacity-75 hover:opacity-100'
-                          }`}
-                        >
-                          <SneakerImage
-                            src={thumb.image}
-                            alt={`${product.name} ${thumb.color?.name || ''}`}
-                            className="w-full h-full object-cover"
-                          />
-                          {hasColors && thumb.color && (
-                            <span
-                              className="absolute bottom-1 end-1 w-2.5 h-2.5 rounded-full border border-white dark:border-[var(--bg-card)] shadow-xs"
-                              style={{ backgroundColor: thumb.color.hex }}
-                            />
-                          )}
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Size Selector Grid (ONLY shown when category/product actually uses sizes) */}
-              {hasSizes && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-display font-bold text-sm text-[var(--text-primary)]">
-                      {sizeSectionLabel}
-                    </span>
-                    <span className="text-xs font-semibold text-[var(--text-muted)]">
-                      {resolvedCartSize}
-                      {hasColors ? ` · ${activeColor?.name}` : ''}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-5 gap-2">
-                    {displayedSizes.map((sz) => {
-                      const isAvailable = product.stock > 0;
-                      const isSelected = resolvedCartSize === sz;
-                      return (
-                        <motion.button
-                          key={sz}
-                          type="button"
-                          disabled={!isAvailable}
-                          onClick={() => isAvailable && setSelectedSize(sz)}
-                          whileTap={isAvailable ? { scale: 0.94 } : undefined}
-                          className={`relative h-11 rounded-xl text-xs sm:text-sm font-bold tabular-nums flex items-center justify-center transition-colors ${
-                            !isAvailable
-                              ? 'border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-muted)] opacity-50 cursor-not-allowed'
-                              : isSelected
-                              ? 'text-[var(--text-primary)] cursor-pointer'
-                              : 'border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer'
-                          }`}
-                        >
-                          {isSelected && (
-                            <motion.span
-                              layoutId="pdp-active-size-border"
-                              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                              className="absolute inset-0 rounded-xl border-2 border-[var(--text-primary)] bg-[var(--bg-secondary)]/80 pointer-events-none"
-                            />
-                          )}
-                          <span className="relative z-10">{sz}</span>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
 
-            {/* Bottom Action Bar: Full-Width Dark Add to Bag + Optional WhatsApp */}
-            <div className="pt-2 space-y-2.5">
-              <motion.button
-                type="button"
-                disabled={product.stock <= 0 || adding}
-                onClick={() => void handleAddToBag()}
-                whileTap={product.stock > 0 ? { scale: 0.97 } : undefined}
-                transition={{ type: 'spring', stiffness: 460, damping: 24 }}
-                className={`w-full h-14 rounded-full font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-lg dark:shadow-none transition-colors cursor-pointer ${
-                  product.stock <= 0
-                    ? 'bg-[var(--bg-secondary)] text-[var(--text-muted)] cursor-not-allowed shadow-none'
-                    : addedSuccess
-                    ? 'bg-emerald-600 text-white shadow-emerald-600/25'
-                    : 'bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] shadow-black/15'
-                }`}
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  {addedSuccess ? (
-                    <motion.span
-                      key="added"
-                      initial={{ scale: 0.7, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0.8, opacity: 0 }}
-                      transition={{ type: 'spring', stiffness: 460, damping: 22 }}
-                      className="flex items-center gap-2"
-                    >
-                      <Check className="w-5 h-5 stroke-[2.5]" />
-                      <span>{isRtl ? 'تمت الإضافة للسلة' : 'Added to Bag'}</span>
-                    </motion.span>
-                  ) : (
-                    <motion.span
-                      key="add"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="flex items-center gap-2"
-                    >
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>
-                        {product.stock <= 0
-                          ? t.product.outOfStockBtn
-                          : adding
-                          ? t.product.adding
-                          : isRtl
-                          ? 'أضف إلى الحقيبة'
-                          : 'Add to Bag'}
-                      </span>
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </motion.button>
+            {/* Column 2: Details */}
+            <div className="col-span-6 flex flex-col gap-4">
+              {renderBadges()}
 
+              <h1 className="text-[34px] font-bold leading-[1.25] text-[#111111] dark:text-[#EDEDED] [text-wrap:balance]">
+                {product.name}
+              </h1>
+
+              {renderRatingRow()}
+
+              {renderPriceBlock('desktop')}
+
+              {shortDescription && (
+                <p className="text-[15px] leading-[1.8] text-[#4b5563] dark:text-[#A1A1AA]">
+                  {shortDescription}
+                </p>
+              )}
+
+              {renderColorSelector()}
+
+              {renderSizeSelector('desktop')}
+
+              {renderQuantitySelector()}
+
+              {/* Buttons Row: Yellow Add to Bag (56px, full width) + Round Heart Button */}
+              <div className="flex items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={product.stock <= 0 || adding}
+                  onClick={() => void handleAddToBag()}
+                  className={`flex-1 h-[56px] rounded-[16px] font-bold text-base flex items-center justify-center gap-2 transition-colors duration-150 cursor-pointer ${
+                    product.stock <= 0
+                      ? 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500 cursor-not-allowed'
+                      : addedSuccess
+                      ? 'bg-[#0b7f73] text-white'
+                      : 'bg-[#ffb400] hover:bg-[#e5a200] text-[#111111]'
+                  }`}
+                >
+                  {renderAddToBagContent()}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void toggleWishlist(product.id)}
+                  aria-label={
+                    isWishlisted
+                      ? isRtl
+                        ? 'إزالة من المفضلة'
+                        : 'Remove from wishlist'
+                      : isRtl
+                      ? 'إضافة إلى المفضلة'
+                      : 'Add to wishlist'
+                  }
+                  aria-pressed={isWishlisted}
+                  className={`w-[56px] h-[56px] rounded-full border flex items-center justify-center shrink-0 transition-colors duration-150 cursor-pointer ${
+                    isWishlisted
+                      ? 'border-[#ef4444]/40 bg-red-50 dark:bg-red-500/15'
+                      : 'border-black/15 dark:border-white/15 bg-white dark:bg-[#252531] hover:border-[#0b7f73]'
+                  }`}
+                >
+                  <Heart
+                    className={`w-6 h-6 transition-colors duration-150 ${
+                      isWishlisted
+                        ? 'fill-[#ef4444] text-[#ef4444]'
+                        : 'text-[#111111] dark:text-[#EDEDED]'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Green Solid WhatsApp Button (52px) */}
               {whatsappUrl && product.stock > 0 && (
                 <a
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full h-11 rounded-2xl bg-[#25D366]/10 hover:bg-[#25D366]/20 text-[#15803D] dark:text-[#4ADE80] font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
+                  className="w-full h-[52px] rounded-[16px] bg-[#1a7f4b] hover:bg-[#15693d] text-white font-bold text-[15px] flex items-center justify-center gap-2 transition-colors duration-150"
                 >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>{t.whatsapp.orderProduct}</span>
+                  <MessageCircle className="w-5 h-5" />
+                  <span>{isRtl ? 'اطلب عبر واتساب' : 'Order via WhatsApp'}</span>
                 </a>
               )}
-            </div>
-          </motion.div>
-        </div>
 
-        {/* Customer Ratings & Reviews Section */}
-        <section
-          id="product-reviews-section"
-          ref={reviewsSectionRef}
-          className="mt-6 bg-[var(--bg-card)] md:rounded-[32px] border-t md:border border-[var(--border-color)] md:shadow-sm dark:md:shadow-none px-5 sm:px-8 py-6 sm:py-8 space-y-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <h2 className="font-display font-extrabold text-lg sm:text-xl text-[var(--text-primary)]">
-                {isRtl ? 'تقييمات وآراء العملاء' : 'Customer Ratings & Reviews'}
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {isRtl
-                  ? 'يمكن لأي عميل تقييم المنتج من 1 إلى 5 نجوم وكتابة تعليقه.'
-                  : 'Anyone can rate this product from 1 to 5 stars and share a comment.'}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] px-4 py-2.5 rounded-2xl">
-              <div className="flex items-center gap-0.5">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Star
-                    key={n}
-                    className={`w-4 h-4 ${
-                      n <= Math.round(reviewStats.avg)
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-neutral-300 dark:text-neutral-600'
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className="font-display font-extrabold text-base text-[var(--text-primary)] tabular-nums">
-                {reviewStats.count > 0 ? reviewStats.avg.toFixed(1) : '—'}
-              </span>
-              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                ({reviewStats.count} {isRtl ? 'تقييم' : reviewStats.count === 1 ? 'review' : 'reviews'})
-              </span>
+              {renderTrustStrip()}
             </div>
           </div>
-
-          {/* Pending / Hidden user review preview */}
-          {myReviews
-            .filter((r) => r.status !== 'approved')
-            .map((r) => (
-              <div
-                key={r.id}
-                className="rounded-2xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 p-4 space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Star
-                        key={n}
-                        className={`w-3.5 h-3.5 ${
-                          n <= r.rating ? 'fill-amber-400 text-amber-400' : 'text-neutral-300 dark:text-neutral-600'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                    <Clock className="w-3 h-3" />
-                    {r.status === 'hidden'
-                      ? isRtl
-                        ? 'تم إخفاء تقييمك'
-                        : 'Hidden by admin'
-                      : isRtl
-                      ? 'تقييمك بانتظار موافقة الإدارة'
-                      : 'Your review is pending approval'}
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--text-primary)]">{r.comment}</p>
-              </div>
-            ))}
-
-          {/* Open Review Form for Any Signed-In User (or Sign-In Prompt for Guests) */}
-          {user ? (
-            <form
-              onSubmit={handleSubmitProductReview}
-              className="rounded-2xl bg-[var(--bg-secondary)] p-4 sm:p-5 space-y-3 border border-[var(--border-color)]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-display font-bold text-sm text-[var(--text-primary)]">
-                  {isRtl ? 'أضف تقييمك للمنتج' : 'Write Your Review'}
-                </p>
-                {eligibleOrderForReview && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/25 px-2.5 py-0.5 rounded-full">
-                    <CheckCircle2 className="w-3 h-3" />
-                    {isRtl ? 'شراء مؤكد:' : 'Verified order:'} {eligibleOrderForReview.orderNumber}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setReviewRating(star)}
-                    className="p-1 rounded-lg hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-                    aria-label={`${star} stars`}
-                  >
-                    <Star
-                      className={`w-6 h-6 ${
-                        star <= reviewRating
-                          ? 'fill-amber-400 text-amber-400'
-                          : 'text-neutral-300 dark:text-neutral-600'
-                      }`}
-                    />
-                  </button>
-                ))}
-                <span className="text-xs font-bold text-[var(--text-primary)] ms-2 tabular-nums">
-                  {reviewRating}/5
-                </span>
-              </div>
-
-              <textarea
-                ref={commentTextareaRef}
-                rows={3}
-                required
-                maxLength={1000}
-                value={reviewComment}
-                onChange={(e) => setReviewComment(e.target.value)}
-                placeholder={
-                  isRtl
-                    ? 'اكتب تعليقك ورأيك في المنتج...'
-                    : 'Share your thoughts and review about this product...'
-                }
-                className="w-full px-4 py-3 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-              />
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={submittingReview}
-                  className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  {submittingReview
-                    ? isRtl
-                      ? 'جاري الإرسال...'
-                      : 'Submitting...'
-                    : isRtl
-                    ? 'إرسال التقييم'
-                    : 'Submit Review'}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border border-[var(--border-color)]">
-              <div className="space-y-0.5">
-                <p className="font-display font-bold text-sm text-[var(--text-primary)]">
-                  {isRtl ? 'أضف تقييمك للمنتج' : 'Rate & Review This Product'}
-                </p>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {isRtl
-                    ? 'سجّل الدخول بحسابك لإضافة تقييم (1–5 نجوم) وكتابة تعليقك فوراً.'
-                    : 'Sign in to leave a 1–5 star rating and comment on this product.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate('auth')}
-                className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold transition-colors cursor-pointer"
-              >
-                {isRtl ? 'تسجيل الدخول للتقييم' : 'Sign In to Review'}
-              </button>
-            </div>
-          )}
-
-          {/* Approved Reviews List */}
-          {loadingReviews ? (
-            <div className="space-y-3">
-              {[1, 2].map((n) => (
-                <div key={n} className="h-20 rounded-2xl bg-[var(--bg-secondary)] animate-pulse" />
-              ))}
-            </div>
-          ) : approvedReviews.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[var(--border-color)] p-6 text-center text-xs sm:text-sm text-[var(--text-secondary)]">
-              {isRtl ? 'لا توجد تقييمات منشورة لهذا المنتج بعد.' : 'No published reviews for this product yet.'}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {approvedReviews.map((rev) => (
-                <article
-                  key={rev.id}
-                  className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 space-y-2"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-sm text-[var(--text-primary)]">{rev.customerName}</span>
-                      {rev.orderId && rev.orderId !== 'general' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
-                          <CheckCircle2 className="w-3 h-3" />
-                          {isRtl ? 'شراء مؤكد' : 'Verified Purchase'}
-                        </span>
-                      )}
-                      <div className="flex items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <Star
-                            key={n}
-                            className={`w-3.5 h-3.5 ${
-                              n <= rev.rating
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'text-neutral-300 dark:text-neutral-600'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    {formatReviewDate(rev.createdAt) && (
-                      <span className="text-[11px] text-[var(--text-muted)]">
-                        {formatReviewDate(rev.createdAt)}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                    {rev.comment}
-                  </p>
-                  {rev.adminReply && (
-                    <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 flex items-start gap-2 text-xs">
-                      <MessageSquareReply className="w-4 h-4 text-[var(--text-primary)] shrink-0 mt-0.5" />
-                      <div className="space-y-0.5">
-                        <span className="font-bold text-[var(--text-primary)] block">
-                          {isRtl ? 'رد الإدارة' : 'Store Reply'}
-                        </span>
-                        <p className="text-[var(--text-secondary)] leading-relaxed">{rev.adminReply}</p>
-                      </div>
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
         </section>
+
+        {/* Below Card: Tabs */}
+        {renderTabsSection()}
+
+        {/* Bottom: Similar Products Carousel */}
+        {renderSimilarProducts()}
       </div>
-    </motion.div>
+    </div>
   );
 };

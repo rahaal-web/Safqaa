@@ -57,6 +57,7 @@ export function formatProductWhatsAppMessage(params: {
   customerName?: string;
   customerPhone?: string;
   addressSummary?: string;
+  pageUrl?: string;
 }): string {
   const {
     isRtl,
@@ -71,6 +72,7 @@ export function formatProductWhatsAppMessage(params: {
     customerName,
     customerPhone,
     addressSummary,
+    pageUrl,
   } = params;
 
   const showSize = !isHiddenOptionValue(size);
@@ -90,6 +92,7 @@ export function formatProductWhatsAppMessage(params: {
       customerName ? `• الاسم: ${customerName}` : '',
       customerPhone ? `• الهاتف: ${customerPhone}` : '',
       addressSummary ? `• العنوان: ${addressSummary}` : '',
+      pageUrl ? `• رابط المنتج: ${pageUrl}` : '',
     ]
       .filter(Boolean)
       .join('\n');
@@ -108,6 +111,7 @@ export function formatProductWhatsAppMessage(params: {
     customerName ? `• Customer: ${customerName}` : '',
     customerPhone ? `• Phone: ${customerPhone}` : '',
     addressSummary ? `• Address: ${addressSummary}` : '',
+    pageUrl ? `• Product Link: ${pageUrl}` : '',
   ]
     .filter(Boolean)
     .join('\n');
