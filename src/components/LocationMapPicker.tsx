@@ -60,6 +60,8 @@ interface LocationMapPickerProps {
   onGpsCaptured?: (coords: { lat: number; lng: number }) => void;
   onUserInteract?: () => void;
   quotaExceeded?: boolean;
+  hideAddressFields?: boolean;
+  hideZoneChips?: boolean;
 }
 
 export function haversineDistanceKm(
@@ -506,6 +508,8 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
   onGpsCaptured,
   onUserInteract,
   quotaExceeded = false,
+  hideAddressFields = false,
+  hideZoneChips = false,
 }) => {
   const { lang, t, isRtl } = useStore();
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
@@ -842,7 +846,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
       </div>
 
       {/* Cities & Villages Quick Select Chips */}
-      {villageZones.length > 0 && (
+      {!hideZoneChips && villageZones.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {villageZones.map((zone) => (
             <button
@@ -862,56 +866,58 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
       )}
 
       {/* Detailed Address Fields */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <input
-          type="text"
-          value={street}
-          onChange={(e) => setStreet(e.target.value)}
-          placeholder={t.checkout.street}
-          className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-        />
-        <input
-          type="text"
-          value={building}
-          onChange={(e) => setBuilding(e.target.value)}
-          placeholder={t.checkout.building}
-          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-        />
-        <input
-          type="text"
-          value={apartment}
-          onChange={(e) => setApartment(e.target.value)}
-          placeholder={t.checkout.apartment}
-          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-        />
-        <input
-          type="text"
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-          placeholder={t.checkout.city}
-          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-        />
-        <input
-          type="text"
-          value={landmark}
-          onChange={(e) => setLandmark(e.target.value)}
-          placeholder={t.checkout.landmark}
-          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-        />
-        <input
-          type="text"
-          value={postalCode}
-          onChange={(e) => setPostalCode(e.target.value)}
-          placeholder={t.checkout.postalCode}
-          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-        />
-        <input
-          type="text"
-          readOnly
-          value={isRtl ? country.nameAr : country.nameEn}
-          className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-secondary)] opacity-80 text-sm font-medium"
-        />
-      </div>
+      {!hideAddressFields && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="text"
+            value={street}
+            onChange={(e) => setStreet(e.target.value)}
+            placeholder={t.checkout.street}
+            className="sm:col-span-2 px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          />
+          <input
+            type="text"
+            value={building}
+            onChange={(e) => setBuilding(e.target.value)}
+            placeholder={t.checkout.building}
+            className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          />
+          <input
+            type="text"
+            value={apartment}
+            onChange={(e) => setApartment(e.target.value)}
+            placeholder={t.checkout.apartment}
+            className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          />
+          <input
+            type="text"
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            placeholder={t.checkout.city}
+            className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          />
+          <input
+            type="text"
+            value={landmark}
+            onChange={(e) => setLandmark(e.target.value)}
+            placeholder={t.checkout.landmark}
+            className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          />
+          <input
+            type="text"
+            value={postalCode}
+            onChange={(e) => setPostalCode(e.target.value)}
+            placeholder={t.checkout.postalCode}
+            className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+          />
+          <input
+            type="text"
+            readOnly
+            value={isRtl ? country.nameAr : country.nameEn}
+            className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-secondary)] opacity-80 text-sm font-medium"
+          />
+        </div>
+      )}
     </div>
   );
 };

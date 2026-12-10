@@ -207,6 +207,7 @@ export function formatCartWhatsAppMessage(params: {
       customerName ? `• الاسم: ${customerName}` : '',
       customerPhone ? `• الهاتف: ${customerPhone}` : '',
       addrParts ? `• العنوان: ${addrParts}` : '',
+      address?.landmark ? `• أقرب علامة مميزة: ${address.landmark}` : '',
       mapPin ? `• رابط الموقع: ${mapPin}` : '',
     ]
       .filter((l, i, arr) => l !== '' || (arr[i - 1] !== '' && i > 0))
@@ -226,6 +227,7 @@ export function formatCartWhatsAppMessage(params: {
     customerName ? `• Customer: ${customerName}` : '',
     customerPhone ? `• Phone: ${customerPhone}` : '',
     addrParts ? `• Address: ${addrParts}` : '',
+    address?.landmark ? `• Nearest Landmark: ${address.landmark}` : '',
     mapPin ? `• Google Maps Pin: ${mapPin}` : '',
   ]
     .filter((l, i, arr) => l !== '' || (arr[i - 1] !== '' && i > 0))

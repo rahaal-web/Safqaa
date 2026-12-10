@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Banknote,
-  BookmarkCheck,
   Building2,
   Check,
   CheckCircle2,
@@ -13,28 +12,34 @@ import {
   Copy,
   CreditCard,
   ImagePlus,
+  Lock,
   MapPin,
   MessageCircle,
-  Navigation,
   Smartphone,
   Tag,
   Trash2,
   Upload,
   Wallet,
+  X,
 } from 'lucide-react';
 import { DEFAULT_PAYMENT_METHODS } from '../data/catalogSeed';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { uploadReceiptImage } from '../services/firestoreService';
-import { Address, Order, PaymentMethodConfig } from '../types/store';
+import { Address, CountrySetting, Order, PaymentMethodConfig } from '../types/store';
 import { formatCartItemVariantParts } from '../utils/categoryFields';
-import { getAllVillageZonesForGovernorate } from '../utils/locations';
+import {
+  getAllVillageZonesForGovernorate,
+  isPointInPolygonRing,
+  resolveZonePolygon,
+} from '../utils/locations';
 import {
   buildWhatsAppUrl,
   formatCartWhatsAppMessage,
   formatConfirmedOrderWhatsAppMessage,
 } from '../utils/whatsapp';
 import {
+  haversineDistanceKm,
   LocationMapPicker,
   PickedLocationData,
   StaticOrderMapPreview,
@@ -43,6 +48,70 @@ import { SneakerImage } from './SneakerImage';
 
 interface CheckoutPageProps {
   quotaExceeded?: boolean;
+}
+
+type CheckoutFieldKey =
+  | 'fullName'
+  | 'phone'
+  | 'location'
+  | 'street'
+  | 'building'
+  | 'landmark'
+  | 'paymentReceipt';
+
+const EGYPT_PHONE_REGEX = /^(010|011|012|015)\d{8}$/;
+
+function normalizeEgyptianPhoneInput(raw: string): string {
+  const western = raw
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  const cleaned = western.replace(/[\s\-()]/g, '');
+  if (/^\+?20(1[0125]\d{8})$/.test(cleaned)) {
+    return `0${cleaned.replace(/^\+?20/, '')}`;
+  }
+  if (/^0020(1[0125]\d{8})$/.test(cleaned)) {
+    return `0${cleaned.slice(4)}`;
+  }
+  return cleaned;
+}
+
+function prefillEgyptianPhone(raw?: string | null): string {
+  if (!raw) return '';
+  const normalized = normalizeEgyptianPhoneInput(raw.trim());
+  if (EGYPT_PHONE_REGEX.test(normalized)) {
+    return normalized;
+  }
+  if (!normalized || normalized === '+20' || normalized === '20' || normalized === '0020') {
+    return '';
+  }
+  return raw.trim();
+}
+
+function hasValidCoordinates(lat?: number, lng?: number): boolean {
+  return (
+    typeof lat === 'number' &&
+    Number.isFinite(lat) &&
+    typeof lng === 'number' &&
+    Number.isFinite(lng)
+  );
+}
+
+function checkCoordinatesInZone(
+  lat: number,
+  lng: number,
+  country: CountrySetting,
+  place: string
+): boolean {
+  const poly = resolveZonePolygon(country, place);
+  if (poly.length >= 3) {
+    return isPointInPolygonRing(lat, lng, poly);
+  }
+  const dist = haversineDistanceKm(lat, lng, country.centerLat, country.centerLng);
+  const radius =
+    typeof country.deliveryRadiusKm === 'number' && Number.isFinite(country.deliveryRadiusKm)
+      ? Math.max(0, country.deliveryRadiusKm)
+      : 500;
+  return dist <= radius;
 }
 
 function renderPaymentMethodIcon(iconName: string, className = 'w-4 h-4') {
@@ -92,23 +161,15 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   const accountDefaultAddr = useMemo(() => {
     if (!userProfile?.addresses || userProfile.addresses.length === 0) return undefined;
     return (
-      userProfile.addresses.find(
-        (a) => a.isDefault && typeof a.lat === 'number' && typeof a.lng === 'number'
-      ) ||
-      userProfile.addresses.find(
-        (a) => typeof a.lat === 'number' && typeof a.lng === 'number'
-      ) ||
+      userProfile.addresses.find((a) => a.isDefault && hasValidCoordinates(a.lat, a.lng)) ||
+      userProfile.addresses.find((a) => hasValidCoordinates(a.lat, a.lng)) ||
       userProfile.addresses.find((a) => a.isDefault) ||
       userProfile.addresses[0]
     );
   }, [userProfile?.addresses]);
 
   const hasAccountSavedLocation = Boolean(
-    accountDefaultAddr &&
-      typeof accountDefaultAddr.lat === 'number' &&
-      Number.isFinite(accountDefaultAddr.lat) &&
-      typeof accountDefaultAddr.lng === 'number' &&
-      Number.isFinite(accountDefaultAddr.lng)
+    accountDefaultAddr && hasValidCoordinates(accountDefaultAddr.lat, accountDefaultAddr.lng)
   );
 
   const defaultAddr = accountDefaultAddr;
@@ -126,88 +187,111 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     [selectedCountry]
   );
 
-  const [editingAddress, setEditingAddress] = useState(!hasAccountSavedLocation);
+  const lockedCountryName = isRtl ? selectedCountry.nameAr : selectedCountry.nameEn;
+  const lockedCity = useMemo(() => {
+    if (selectedZone && villageZonesForGov.includes(selectedZone)) {
+      return selectedZone;
+    }
+    return villageZonesForGov[0] || selectedZone || lockedCountryName;
+  }, [lockedCountryName, selectedZone, villageZonesForGov]);
+
   const [addressLabel, setAddressLabel] = useState(defaultAddr?.label || 'Home');
+  const [selectedSavedAddrId, setSelectedSavedAddrId] = useState<string | null>(
+    defaultAddr?.id || null
+  );
   const [fullName, setFullName] = useState(
     defaultAddr?.fullName || userProfile?.displayName || user?.displayName || ''
   );
   const [phone, setPhone] = useState(
-    defaultAddr?.phone || userProfile?.phone || user?.phoneNumber || ''
+    prefillEgyptianPhone(defaultAddr?.phone || userProfile?.phone || user?.phoneNumber || '')
   );
   const [street, setStreet] = useState(defaultAddr?.street || '');
   const [building, setBuilding] = useState(defaultAddr?.building || '');
   const [apartment, setApartment] = useState(defaultAddr?.apartment || '');
   const [landmark, setLandmark] = useState(defaultAddr?.landmark || '');
-  const [city, setCity] = useState(
-    defaultAddr?.city || selectedZone || villageZonesForGov[0] || ''
-  );
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || '');
-  const [countryName, setCountryName] = useState(
-    defaultAddr?.country || (isRtl ? selectedCountry.nameAr : selectedCountry.nameEn)
+  const [lat, setLat] = useState<number | undefined>(
+    hasValidCoordinates(defaultAddr?.lat, defaultAddr?.lng) ? defaultAddr?.lat : undefined
   );
-  const [lat, setLat] = useState<number | undefined>(defaultAddr?.lat);
-  const [lng, setLng] = useState<number | undefined>(defaultAddr?.lng);
+  const [lng, setLng] = useState<number | undefined>(
+    hasValidCoordinates(defaultAddr?.lat, defaultAddr?.lng) ? defaultAddr?.lng : undefined
+  );
   const [withinZone, setWithinZone] = useState(hasAccountSavedLocation);
-  const [hasConfirmedLocation, setHasConfirmedLocation] = useState(hasAccountSavedLocation);
-  const [hasInteractedWithMap, setHasInteractedWithMap] = useState(false);
-  const [isOneTimeOverride, setIsOneTimeOverride] = useState(false);
-  const [savingLocationChoice, setSavingLocationChoice] = useState<'primary' | 'once' | null>(null);
 
-  const [draftLabel, setDraftLabel] = useState(defaultAddr?.label || 'Home');
-  const [draftFullName, setDraftFullName] = useState(
-    defaultAddr?.fullName || userProfile?.displayName || user?.displayName || ''
-  );
-  const [draftPhone, setDraftPhone] = useState(
-    defaultAddr?.phone || userProfile?.phone || user?.phoneNumber || ''
-  );
-  const [draftLocation, setDraftLocation] = useState<PickedLocationData | null>(null);
+  const [mapModalOpen, setMapModalOpen] = useState(false);
+  const [modalPickedLocation, setModalPickedLocation] = useState<PickedLocationData | null>(null);
 
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<CheckoutFieldKey, string>>>({});
+  const [locationShakeCount, setLocationShakeCount] = useState(0);
+
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const locationBoxRef = useRef<HTMLDivElement>(null);
+  const streetRef = useRef<HTMLInputElement>(null);
+  const buildingRef = useRef<HTMLInputElement>(null);
+  const landmarkRef = useRef<HTMLInputElement>(null);
+  const receiptSectionRef = useRef<HTMLDivElement>(null);
+
+  const hasUserEditedRef = useRef(false);
   const syncedAddrIdRef = useRef<string | null>(defaultAddr?.id || null);
+  const confirmedPinZoneKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!hasValidCoordinates(lat, lng) || lat === undefined || lng === undefined) {
+      setWithinZone(false);
+      return;
+    }
+    const zoneKey = `${selectedCountry.code}::${lockedCity}`;
+    if (confirmedPinZoneKeyRef.current === zoneKey) {
+      return;
+    }
+    setWithinZone(checkCoordinatesInZone(lat, lng, selectedCountry, lockedCity));
+  }, [lat, lng, lockedCity, selectedCountry]);
+
+  const applyAddressFields = (addr: Address) => {
+    confirmedPinZoneKeyRef.current = null;
+    setSelectedSavedAddrId(addr.id);
+    setAddressLabel(addr.label || 'Home');
+    setFullName(addr.fullName || userProfile?.displayName || user?.displayName || '');
+    setPhone(
+      prefillEgyptianPhone(addr.phone || userProfile?.phone || user?.phoneNumber || '')
+    );
+    setStreet(addr.street || '');
+    setBuilding(addr.building || '');
+    setApartment(addr.apartment || '');
+    setLandmark(addr.landmark || '');
+    setPostalCode(addr.postalCode || '');
+    if (hasValidCoordinates(addr.lat, addr.lng)) {
+      setLat(addr.lat);
+      setLng(addr.lng);
+      setWithinZone(
+        checkCoordinatesInZone(addr.lat!, addr.lng!, selectedCountry, addr.city || lockedCity)
+      );
+    } else {
+      setLat(undefined);
+      setLng(undefined);
+      setWithinZone(false);
+    }
+    setFieldErrors({});
+  };
+
   useEffect(() => {
     if (!accountDefaultAddr) return;
-    if (isOneTimeOverride) return;
-    if (syncedAddrIdRef.current === accountDefaultAddr.id && hasConfirmedLocation) return;
+    if (hasUserEditedRef.current) return;
+    if (syncedAddrIdRef.current === accountDefaultAddr.id) return;
     syncedAddrIdRef.current = accountDefaultAddr.id;
-    setAddressLabel(accountDefaultAddr.label || 'Home');
-    setFullName(
-      accountDefaultAddr.fullName || userProfile?.displayName || user?.displayName || ''
-    );
-    setPhone(accountDefaultAddr.phone || userProfile?.phone || user?.phoneNumber || '');
-    setStreet(accountDefaultAddr.street || '');
-    setBuilding(accountDefaultAddr.building || '');
-    setApartment(accountDefaultAddr.apartment || '');
-    setLandmark(accountDefaultAddr.landmark || '');
-    setCity(accountDefaultAddr.city || selectedZone || villageZonesForGov[0] || '');
-    setPostalCode(accountDefaultAddr.postalCode || '');
-    setCountryName(
-      accountDefaultAddr.country || (isRtl ? selectedCountry.nameAr : selectedCountry.nameEn)
-    );
-    if (
-      typeof accountDefaultAddr.lat === 'number' &&
-      Number.isFinite(accountDefaultAddr.lat) &&
-      typeof accountDefaultAddr.lng === 'number' &&
-      Number.isFinite(accountDefaultAddr.lng)
-    ) {
-      setLat(accountDefaultAddr.lat);
-      setLng(accountDefaultAddr.lng);
-      setWithinZone(true);
-      setHasConfirmedLocation(true);
-      setEditingAddress(false);
+    applyAddressFields(accountDefaultAddr);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountDefaultAddr]);
+
+  const handleSelectSavedAddress = (addr: Address) => {
+    hasUserEditedRef.current = true;
+    syncedAddrIdRef.current = addr.id;
+    applyAddressFields(addr);
+    if (addr.countryCode && activeCountries.some((c) => c.code === addr.countryCode)) {
+      void selectRegion(addr.countryCode, addr.city || '');
     }
-  }, [
-    accountDefaultAddr,
-    hasConfirmedLocation,
-    isOneTimeOverride,
-    isRtl,
-    selectedCountry.nameAr,
-    selectedCountry.nameEn,
-    selectedZone,
-    user?.displayName,
-    user?.phoneNumber,
-    userProfile?.displayName,
-    userProfile?.phone,
-    villageZonesForGov,
-  ]);
+  };
 
   const [selectedMethodId, setSelectedMethodId] = useState<string>(() => {
     const pref = userProfile?.preferredPayment;
@@ -449,123 +533,51 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     );
   };
 
-  const handleMapPicked = (data: PickedLocationData) => {
-    setDraftLocation(data);
-    if (!hasAccountSavedLocation) {
-      setStreet(data.street);
-      setBuilding(data.building);
-      setApartment(data.apartment);
-      setLandmark(data.landmark);
-      setCity(data.city);
-      setPostalCode(data.postalCode);
-      setCountryName(data.country);
-      setLat(data.lat);
-      setLng(data.lng);
-      setWithinZone(data.withinZone);
-    }
+  const clearFieldError = (key: CheckoutFieldKey) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
   };
 
-  const openChangeLocation = () => {
-    setDraftLabel(addressLabel || 'Home');
-    setDraftFullName(fullName || userProfile?.displayName || user?.displayName || '');
-    setDraftPhone(phone || userProfile?.phone || user?.phoneNumber || '');
-    setDraftLocation(null);
-    setHasInteractedWithMap(false);
-    setEditingAddress(true);
+  const openMapModal = () => {
+    setModalPickedLocation(null);
+    setMapModalOpen(true);
   };
 
-  const applyDraftLocationChoice = async (mode: 'primary' | 'once') => {
-    const chosen = draftLocation;
-    if (!chosen || typeof chosen.lat !== 'number' || typeof chosen.lng !== 'number') {
-      const msg = isRtl
-        ? 'يرجى تحديد موقعك على الخريطة أو عبر GPS أولاً.'
-        : 'Please pin your location on the map or via GPS first.';
-      setErrorMsg(msg);
-      showToast(msg, 'error');
+  const handleConfirmMapModal = () => {
+    if (!modalPickedLocation || !hasValidCoordinates(modalPickedLocation.lat, modalPickedLocation.lng)) {
+      showToast(
+        isRtl
+          ? 'يرجى تحديد موقعك على الخريطة أو عبر GPS أولاً.'
+          : 'Please pin your location on the map or via GPS first.',
+        'error'
+      );
       return;
     }
-    if (!chosen.withinZone) {
-      setErrorMsg(t.checkout.outsideZoneWarning);
+    if (!modalPickedLocation.withinZone) {
       showToast(t.checkout.outsideZoneWarning, 'error');
       return;
     }
-    const cleanName = (draftFullName || fullName || userProfile?.displayName || user?.displayName || '').trim();
-    const cleanPhone = (draftPhone || phone || userProfile?.phone || user?.phoneNumber || '').trim();
-    const cleanCity = (chosen.city || city || selectedZone || villageZonesForGov[0] || '').trim();
-    const cleanStreet = (chosen.street || cleanCity || (isRtl ? 'موقع محدد على الخريطة' : 'Pinned Location')).trim();
 
-    if (!cleanName || !cleanPhone || !cleanCity) {
-      const msg = isRtl
-        ? 'يرجى استكمال الاسم ورقم الهاتف والبلد قبل حفظ الموقع.'
-        : 'Please complete your name, phone, and city before confirming location.';
-      setErrorMsg(msg);
-      showToast(msg, 'error');
-      return;
-    }
-
-    setErrorMsg(null);
-
-    if (mode === 'primary' && userProfile) {
-      setSavingLocationChoice('primary');
-      try {
-        const newPrimary: Address = {
-          id: `addr-${Date.now()}`,
-          label: draftLabel || 'Home',
-          fullName: cleanName,
-          phone: cleanPhone,
-          street: cleanStreet,
-          building: chosen.building.trim(),
-          apartment: chosen.apartment.trim(),
-          landmark: chosen.landmark.trim(),
-          city: cleanCity,
-          postalCode: chosen.postalCode.trim(),
-          country: chosen.country || (isRtl ? selectedCountry.nameAr : selectedCountry.nameEn),
-          countryCode: selectedCountry.code,
-          lat: Number(chosen.lat.toFixed(6)),
-          lng: Number(chosen.lng.toFixed(6)),
-          isDefault: true,
-        };
-        const existingOthers = (userProfile.addresses || [])
-          .filter((a) => typeof a.lat === 'number' && typeof a.lng === 'number')
-          .map((a) => ({ ...a, isDefault: false }));
-        const nextAddresses = [newPrimary, ...existingOthers].slice(0, 10);
-
-        await saveProfileChanges({
-          countryCode: selectedCountry.code,
-          countryName: selectedCountry.nameAr || selectedCountry.nameEn,
-          selectedZone: cleanCity,
-          addresses: nextAddresses,
-        });
-        if (villageZonesForGov.includes(cleanCity)) {
-          await selectRegion(selectedCountry.code, cleanCity);
-        }
-        syncedAddrIdRef.current = newPrimary.id;
-      } finally {
-        setSavingLocationChoice(null);
-      }
-    } else if (mode === 'once') {
-      showToast(
-        isRtl ? 'تم اعتماد هذا الموقع للطلب الحالي فقط.' : 'Location applied for this order only.',
-        'info'
-      );
-    }
-
-    setAddressLabel(draftLabel || 'Home');
-    setFullName(cleanName);
-    setPhone(cleanPhone);
-    setStreet(cleanStreet);
-    setBuilding(chosen.building.trim());
-    setApartment(chosen.apartment.trim());
-    setLandmark(chosen.landmark.trim());
-    setCity(cleanCity);
-    setPostalCode(chosen.postalCode.trim());
-    setCountryName(chosen.country || (isRtl ? selectedCountry.nameAr : selectedCountry.nameEn));
-    setLat(Number(chosen.lat.toFixed(6)));
-    setLng(Number(chosen.lng.toFixed(6)));
+    hasUserEditedRef.current = true;
+    confirmedPinZoneKeyRef.current = `${selectedCountry.code}::${lockedCity}`;
+    setLat(Number(modalPickedLocation.lat.toFixed(6)));
+    setLng(Number(modalPickedLocation.lng.toFixed(6)));
     setWithinZone(true);
-    setHasConfirmedLocation(true);
-    setIsOneTimeOverride(mode === 'once');
-    setEditingAddress(false);
+
+    if (!street.trim() && modalPickedLocation.street.trim()) {
+      setStreet(modalPickedLocation.street.trim());
+      clearFieldError('street');
+    }
+    if (!postalCode.trim() && modalPickedLocation.postalCode.trim()) {
+      setPostalCode(modalPickedLocation.postalCode.trim());
+    }
+    clearFieldError('location');
+    setErrorMsg(null);
+    setMapModalOpen(false);
   };
 
   const handleUploadReceiptFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -575,6 +587,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     try {
       const url = await uploadReceiptImage(file, (pct) => setReceiptUploadPct(pct));
       setPaymentReceiptUrl(url);
+      clearFieldError('paymentReceipt');
       setErrorMsg(null);
       showToast(isRtl ? 'تم رفع صورة الإيصال بنجاح.' : 'Receipt uploaded successfully.', 'success');
     } catch {
@@ -599,14 +612,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     }
   };
 
-  const effectiveWithinZone = editingAddress
-    ? draftLocation
-      ? draftLocation.withinZone
-      : withinZone
-    : withinZone;
+  const locationSelected = hasValidCoordinates(lat, lng);
+  const effectiveWithinZone = locationSelected ? withinZone : true;
 
-  const validateBeforeOrder = (): boolean => {
+  const validateCheckoutForm = ({ requireReceipt }: { requireReceipt: boolean }): boolean => {
     setErrorMsg(null);
+
     if (countryOrdersDisabled) {
       setErrorMsg(t.checkout.countryDisabled);
       showToast(t.checkout.countryDisabled, 'error');
@@ -618,102 +629,107 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
       showToast(msg, 'error');
       return false;
     }
-    if (editingAddress && hasConfirmedLocation) {
-      const msg = isRtl
-        ? 'اختر أولاً: "حفظه كعنواني الأساسي" أو "للطلب ده بس" لتأكيد الموقع الجديد.'
-        : 'Please choose "Save as primary address" or "For this order only" first.';
-      setErrorMsg(msg);
-      showToast(msg, 'error');
-      return false;
-    }
-    if (!hasAccountSavedLocation && !hasConfirmedLocation && !hasInteractedWithMap) {
-      const msg = isRtl
-        ? 'يرجى تحديد موقعك أولاً عبر GPS أو على الخريطة داخل نطاق بلدك.'
-        : 'Please pin your delivery location via GPS or on the map within your town first.';
-      setErrorMsg(msg);
-      showToast(msg, 'error');
-      return false;
+
+    const nextErrors: Partial<Record<CheckoutFieldKey, string>> = {};
+    const normalizedPhone = normalizeEgyptianPhoneInput(phone);
+
+    if (!fullName.trim()) {
+      nextErrors.fullName = isRtl ? 'يرجى إدخال الاسم الكامل.' : 'Please enter your full name.';
     }
 
-    const activeLat = editingAddress ? draftLocation?.lat ?? lat : lat;
-    const activeLng = editingAddress ? draftLocation?.lng ?? lng : lng;
-    const activeZoneOk = editingAddress
-      ? Boolean(draftLocation?.withinZone ?? withinZone)
-      : withinZone;
-
-    if (!activeZoneOk) {
-      setErrorMsg(t.checkout.outsideZoneWarning);
-      showToast(t.checkout.outsideZoneWarning, 'error');
-      return false;
-    }
-    if (
-      typeof activeLat !== 'number' ||
-      !Number.isFinite(activeLat) ||
-      typeof activeLng !== 'number' ||
-      !Number.isFinite(activeLng)
-    ) {
-      setEditingAddress(true);
-      const msg = isRtl
-        ? 'يرجى تحديد موقع التوصيل على الخريطة قبل إتمام الطلب.'
-        : 'Please select a delivery pin on the map before placing your order.';
-      setErrorMsg(msg);
-      showToast(msg, 'error');
-      return false;
+    if (!normalizedPhone) {
+      nextErrors.phone = isRtl ? 'يرجى إدخال رقم الهاتف.' : 'Please enter your phone number.';
+    } else if (!EGYPT_PHONE_REGEX.test(normalizedPhone)) {
+      nextErrors.phone = isRtl
+        ? 'يجب أن يكون رقم الهاتف مصرياً مكوناً من 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015.'
+        : 'Phone number must be 11 Egyptian digits starting with 010, 011, 012, or 015.';
     }
 
-    const activeName = (editingAddress ? draftFullName : fullName).trim();
-    const activePhone = (editingAddress ? draftPhone : phone).trim();
-    const activeCity = (editingAddress ? draftLocation?.city || city : city).trim();
-    const activeStreet = (
-      editingAddress ? draftLocation?.street || activeCity || street : street || activeCity
-    ).trim();
-
-    if (!activeName || !activePhone || !activeStreet || !activeCity) {
-      setEditingAddress(true);
-      const msg = isRtl
-        ? 'يرجى استكمال الاسم ورقم الهاتف والشارع والمدينة قبل تأكيد الطلب.'
-        : 'Please complete Full Name, Phone, Street, and City before ordering.';
-      setErrorMsg(msg);
-      showToast(msg, 'error');
-      return false;
+    if (!hasValidCoordinates(lat, lng)) {
+      nextErrors.location = isRtl
+        ? 'يرجى تحديد موقعك على الخريطة (مطلوب).'
+        : 'Please pin your location on the map (required).';
+    } else if (!withinZone) {
+      nextErrors.location = t.checkout.outsideZoneWarning;
     }
-    if (activePaymentMethod.requiresReceipt && !paymentReceiptUrl) {
-      const msg = isRtl
+
+    if (!street.trim()) {
+      nextErrors.street = isRtl ? 'يرجى إدخال اسم الشارع.' : 'Please enter the street name.';
+    }
+
+    if (!building.trim()) {
+      nextErrors.building = isRtl ? 'يرجى إدخال رقم المبنى.' : 'Please enter the building number.';
+    }
+
+    if (!landmark.trim()) {
+      nextErrors.landmark = isRtl
+        ? 'يرجى إدخال أقرب علامة مميزة.'
+        : 'Please enter the nearest landmark.';
+    }
+
+    if (requireReceipt && activePaymentMethod.requiresReceipt && !paymentReceiptUrl) {
+      nextErrors.paymentReceipt = isRtl
         ? 'يرجى رفع صورة إيصال التحويل لتأكيد الطلب.'
         : 'Please upload a payment receipt image to confirm your order.';
-      setErrorMsg(msg);
-      showToast(msg, 'error');
+    }
+
+    setFieldErrors(nextErrors);
+
+    if (nextErrors.location) {
+      setLocationShakeCount((c) => c + 1);
+    }
+
+    const orderedKeys: CheckoutFieldKey[] = [
+      'fullName',
+      'phone',
+      'location',
+      'street',
+      'building',
+      'landmark',
+      'paymentReceipt',
+    ];
+    const firstInvalidKey = orderedKeys.find((k) => Boolean(nextErrors[k]));
+
+    if (firstInvalidKey) {
+      const refMap: Record<CheckoutFieldKey, React.RefObject<HTMLElement | null>> = {
+        fullName: fullNameRef,
+        phone: phoneRef,
+        location: locationBoxRef,
+        street: streetRef,
+        building: buildingRef,
+        landmark: landmarkRef,
+        paymentReceipt: receiptSectionRef,
+      };
+      const targetEl = refMap[firstInvalidKey]?.current;
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (targetEl instanceof HTMLInputElement) {
+          targetEl.focus({ preventScroll: true });
+        }
+      }
       return false;
     }
+
     return true;
   };
 
+  const normalizedPhoneForOrder = normalizeEgyptianPhoneInput(phone);
+
   const executeOrderConfirmation = async (): Promise<boolean> => {
     if (submitting) return false;
-    if (!validateBeforeOrder()) return false;
+    if (!validateCheckoutForm({ requireReceipt: true })) return false;
 
-    const activeName = (editingAddress ? draftFullName : fullName).trim();
-    const activePhone = (editingAddress ? draftPhone : phone).trim();
-    const activeCity = (editingAddress ? draftLocation?.city || city : city).trim();
-    const activeStreet = (
-      (editingAddress ? draftLocation?.street : street) ||
-      activeCity ||
-      (isRtl ? 'موقع محدد على الخريطة' : 'Pinned Location')
-    ).trim();
-    const activeBuilding = (editingAddress ? draftLocation?.building ?? building : building).trim();
-    const activeApartment = (
-      editingAddress ? draftLocation?.apartment ?? apartment : apartment
-    ).trim();
-    const activeLandmark = (editingAddress ? draftLocation?.landmark ?? landmark : landmark).trim();
-    const activePostalCode = (
-      editingAddress ? draftLocation?.postalCode ?? postalCode : postalCode
-    ).trim();
-    const activeCountry = (
-      (editingAddress ? draftLocation?.country : countryName) ||
-      (isRtl ? selectedCountry.nameAr : selectedCountry.nameEn)
-    ).trim();
-    const activeLat = Number((editingAddress ? draftLocation?.lat ?? lat : lat)!.toFixed(6));
-    const activeLng = Number((editingAddress ? draftLocation?.lng ?? lng : lng)!.toFixed(6));
+    const activeName = fullName.trim();
+    const activePhone = normalizedPhoneForOrder;
+    const activeStreet = street.trim();
+    const activeBuilding = building.trim();
+    const activeApartment = apartment.trim();
+    const activeLandmark = landmark.trim();
+    const activeCity = lockedCity.trim();
+    const activePostalCode = postalCode.trim();
+    const activeCountry = lockedCountryName.trim();
+    const activeLat = Number(lat!.toFixed(6));
+    const activeLng = Number(lng!.toFixed(6));
 
     const methodLabel = isRtl ? activePaymentMethod.nameAr : activePaymentMethod.nameEn;
     const paymentSummary = paymentReference.trim()
@@ -722,32 +738,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
 
     setSubmitting(true);
     try {
-      if (userProfile && !hasAccountSavedLocation) {
-        const firstAddr: Address = {
-          id: `addr-${Date.now()}`,
-          label: (editingAddress ? draftLabel : addressLabel) || 'Home',
-          fullName: activeName,
-          phone: activePhone,
-          street: activeStreet,
-          building: activeBuilding,
-          apartment: activeApartment,
-          landmark: activeLandmark,
-          city: activeCity,
-          postalCode: activePostalCode,
-          country: activeCountry,
-          countryCode: selectedCountry.code,
-          lat: activeLat,
-          lng: activeLng,
-          isDefault: true,
-        };
-        await saveProfileChanges({
-          countryCode: selectedCountry.code,
-          countryName: selectedCountry.nameAr || selectedCountry.nameEn,
-          selectedZone: activeCity || selectedZone,
-          addresses: [firstAddr],
-        });
-      }
-
       const order = await placeOrder({
         shippingAddress: {
           fullName: activeName,
@@ -772,6 +762,52 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
         promoCode: appliedPromo,
       });
 
+      // حفظ العنوان والموقع على حساب العميل بعد أول طلب ناجح (أو إذا كان العنوان الأساسي غير مكتمل)
+      if (userProfile) {
+        const needsAccountAddressSave =
+          !accountDefaultAddr ||
+          !hasValidCoordinates(accountDefaultAddr.lat, accountDefaultAddr.lng) ||
+          !accountDefaultAddr.building?.trim() ||
+          !accountDefaultAddr.landmark?.trim() ||
+          !EGYPT_PHONE_REGEX.test(normalizeEgyptianPhoneInput(accountDefaultAddr.phone || ''));
+
+        if (needsAccountAddressSave) {
+          try {
+            const completePrimaryAddr: Address = {
+              id: accountDefaultAddr?.id || `addr-${Date.now()}`,
+              label: accountDefaultAddr?.label || addressLabel || 'Home',
+              fullName: activeName,
+              phone: activePhone,
+              street: activeStreet,
+              building: activeBuilding,
+              apartment: activeApartment,
+              landmark: activeLandmark,
+              city: activeCity,
+              postalCode: activePostalCode,
+              country: activeCountry,
+              countryCode: selectedCountry.code,
+              lat: activeLat,
+              lng: activeLng,
+              isDefault: true,
+            };
+            const existingOthers = (userProfile.addresses || [])
+              .filter((a) => a.id !== completePrimaryAddr.id)
+              .map((a) => ({ ...a, isDefault: false }));
+            const nextAddresses = [completePrimaryAddr, ...existingOthers].slice(0, 10);
+
+            await saveProfileChanges({
+              phone: activePhone,
+              countryCode: selectedCountry.code,
+              countryName: selectedCountry.nameAr || selectedCountry.nameEn,
+              selectedZone: activeCity || selectedZone,
+              addresses: nextAddresses,
+            });
+          } catch (saveErr) {
+            console.warn('Could not persist address to profile after order:', saveErr);
+          }
+        }
+      }
+
       setConfirmedOrder(order);
       return true;
     } catch (err: unknown) {
@@ -783,6 +819,55 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
       setSubmitting(false);
     }
   };
+
+  const whatsappCheckoutUrl =
+    buildWhatsAppUrl(
+      storeConfig,
+      formatCartWhatsAppMessage({
+        isRtl,
+        brandName,
+        items: cart,
+        formatPrice,
+        subtotal: cartSubtotal,
+        discount,
+        promoCode: appliedPromo,
+        shippingFee,
+        total,
+        country: selectedCountry,
+        zone: lockedCity,
+        customerName: fullName.trim(),
+        customerPhone: normalizedPhoneForOrder || phone.trim(),
+        address: {
+          street: street.trim(),
+          building: building.trim(),
+          apartment: apartment.trim(),
+          landmark: landmark.trim(),
+          city: lockedCity,
+          country: lockedCountryName,
+          lat,
+          lng,
+        },
+      })
+    ) || '#';
+
+  const handleWhatsAppOrderClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (submitting || receiptUploadPct !== null) {
+      e.preventDefault();
+      return;
+    }
+    if (!validateCheckoutForm({ requireReceipt: false })) {
+      e.preventDefault();
+    }
+  };
+
+  const inputBaseClass =
+    'w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 transition-colors';
+  const inputNormalBorder =
+    'border-[var(--border-color)] focus:ring-[var(--brand-primary)]';
+  const inputErrorBorder =
+    'border-red-500 ring-2 ring-red-500/20 focus:ring-red-500/40';
+  const inputLockedClass =
+    'w-full px-4 py-2.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-color)] text-sm font-medium text-[var(--text-secondary)] opacity-85 cursor-not-allowed select-none';
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -803,8 +888,6 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
               const next = activeCountries.find((c) => c.code === e.target.value);
               if (next) {
                 void selectCountry(next.code);
-                setCountryName(isRtl ? next.nameAr : next.nameEn);
-                setCity(getAllVillageZonesForGovernorate(next)[0] || '');
               }
             }}
             aria-label={t.checkout.country}
@@ -819,10 +902,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
 
           {villageZonesForGov.length > 0 && (
             <select
-              value={selectedZone && villageZonesForGov.includes(selectedZone) ? selectedZone : villageZonesForGov[0]}
+              value={
+                selectedZone && villageZonesForGov.includes(selectedZone)
+                  ? selectedZone
+                  : villageZonesForGov[0]
+              }
               onChange={(e) => {
                 void selectRegion(selectedCountry.code, e.target.value);
-                setCity(e.target.value);
               }}
               aria-label={t.profile.region}
               className="px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer max-w-[190px] truncate"
@@ -857,264 +943,381 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             </div>
           )}
 
-          {/* Section 1: Saved Delivery Location Card (with Static Mini-Map) & Map Picker */}
+          {/* Section 1: Delivery Address & Mandatory Map Location */}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display font-bold text-base text-[var(--text-primary)] flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[var(--brand-primary)]" />
                 <span>{t.checkout.shippingAddress}</span>
               </h2>
-              {!editingAddress && (
-                <button
-                  type="button"
-                  onClick={openChangeLocation}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] transition-colors cursor-pointer"
-                >
-                  <MapPin className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                  <span>{isRtl ? 'تغيير الموقع' : 'Change Location'}</span>
-                </button>
-              )}
             </div>
 
-            {!editingAddress && typeof lat === 'number' && typeof lng === 'number' ? (
-              <div className="bg-[var(--bg-card)] rounded-3xl p-4 border border-[var(--border-color)] shadow-xs space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-                  <div className="sm:col-span-7 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-[11px] font-bold">
-                        {addressLabel}
-                      </span>
-                      {isOneTimeOverride ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 text-[11px] font-bold">
-                          {isRtl ? 'للطلب ده بس' : 'This order only'}
+            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs space-y-4">
+              {/* Saved Address Quick-Fill Chips */}
+              {userProfile?.addresses && userProfile.addresses.length > 0 && (
+                <div className="flex flex-wrap gap-2 pb-1">
+                  {userProfile.addresses.map((addr) => {
+                    const isSelected = selectedSavedAddrId === addr.id;
+                    return (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() => handleSelectSavedAddress(addr)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                          isSelected
+                            ? 'bg-[var(--brand-primary-soft)] border-[var(--brand-primary)] text-[var(--text-primary)]'
+                            : 'bg-[var(--bg-elevated)] border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                        }`}
+                      >
+                        <CheckCircle2
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isSelected ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'
+                          }`}
+                        />
+                        <span>
+                          {t.checkout.useAddr} {addr.label || 'Primary'}
+                          {addr.street ? `: ${addr.street}` : addr.city ? `: ${addr.city}` : ''}
                         </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-bold">
-                          <CheckCircle2 className="w-3 h-3" />
-                          <span>{isRtl ? 'العنوان الأساسي' : 'Primary Address'}</span>
-                        </span>
-                      )}
-                    </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                      <p className="font-bold text-sm text-[var(--text-primary)]">{fullName}</p>
-                      <span className="text-xs text-[var(--text-muted)]" dir="ltr">
-                        {phone}
-                      </span>
-                    </div>
+              {/* Address Type */}
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-[var(--text-secondary)]">
+                  {isRtl ? 'نوع العنوان' : 'Address Type'}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  {(['Home', 'Work', 'Other'] as const).map((preset) => {
+                    const labelText = isRtl
+                      ? preset === 'Home'
+                        ? 'المنزل (Home)'
+                        : preset === 'Work'
+                        ? 'العمل (Work)'
+                        : 'أخرى (Other)'
+                      : preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          hasUserEditedRef.current = true;
+                          setAddressLabel(preset);
+                        }}
+                        className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                          addressLabel === preset
+                            ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                            : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {labelText}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {street}
-                      {building ? `, ${building}` : ''}
-                      {apartment ? ` / ${apartment}` : ''}
-                      {city ? `, ${city}` : ''}
-                      {countryName ? `, ${countryName}` : ''}
+              {/* Full Name & Phone Number */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-primary)]">
+                    {t.checkout.fullName} <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    ref={fullNameRef}
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => {
+                      hasUserEditedRef.current = true;
+                      setFullName(e.target.value);
+                      if (e.target.value.trim()) clearFieldError('fullName');
+                    }}
+                    placeholder={t.checkout.fullName}
+                    aria-invalid={Boolean(fieldErrors.fullName)}
+                    className={`${inputBaseClass} ${
+                      fieldErrors.fullName ? inputErrorBorder : inputNormalBorder
+                    }`}
+                  />
+                  {fieldErrors.fullName && (
+                    <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                      {fieldErrors.fullName}
                     </p>
+                  )}
+                </div>
 
-                    {landmark && (
-                      <p className="text-[11px] text-[var(--text-muted)]">
-                        {t.checkout.landmark}: {landmark}
-                      </p>
-                    )}
-                  </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-primary)]">
+                    {t.checkout.phone} <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    ref={phoneRef}
+                    type="tel"
+                    inputMode="numeric"
+                    dir="ltr"
+                    value={phone}
+                    onChange={(e) => {
+                      hasUserEditedRef.current = true;
+                      const val = e.target.value;
+                      setPhone(val);
+                      if (EGYPT_PHONE_REGEX.test(normalizeEgyptianPhoneInput(val))) {
+                        clearFieldError('phone');
+                      }
+                    }}
+                    placeholder="01012345678"
+                    aria-invalid={Boolean(fieldErrors.phone)}
+                    className={`${inputBaseClass} ${
+                      fieldErrors.phone ? inputErrorBorder : inputNormalBorder
+                    }`}
+                  />
+                  {fieldErrors.phone && (
+                    <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                      {fieldErrors.phone}
+                    </p>
+                  )}
+                </div>
+              </div>
 
-                  <div className="sm:col-span-5">
+              {/* Mandatory Map Location Button / Selected Green Card */}
+              <div ref={locationBoxRef} className="space-y-1.5">
+                <label className="block text-xs font-bold text-[var(--text-primary)]">
+                  {isRtl ? 'الموقع على الخريطة' : 'Location on Map'}{' '}
+                  <span className="text-red-500">*</span>
+                </label>
+
+                {locationSelected && typeof lat === 'number' && typeof lng === 'number' ? (
+                  <div
+                    className={`rounded-2xl p-3.5 border space-y-3 transition-colors ${
+                      !withinZone || fieldErrors.location
+                        ? 'bg-red-50 dark:bg-red-500/15 border-red-500'
+                        : 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold ${
+                          !withinZone || fieldErrors.location
+                            ? 'text-red-700 dark:text-red-300'
+                            : 'text-emerald-800 dark:text-emerald-300'
+                        }`}
+                      >
+                        {!withinZone ? (
+                          <>
+                            <AlertTriangle className="w-4 h-4 shrink-0" />
+                            <span>
+                              {isRtl ? 'الموقع خارج نطاق التوصيل' : 'Location Outside Zone'}
+                            </span>
+                          </>
+                        ) : (
+                          <span>{isRtl ? 'تم تحديد الموقع ✓' : 'Location Selected ✓'}</span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={openMapModal}
+                        className="px-3.5 py-1.5 rounded-full bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-strong)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                        <span>{isRtl ? 'تغيير' : 'Change'}</span>
+                      </button>
+                    </div>
+
                     <StaticOrderMapPreview
                       lat={lat}
                       lng={lng}
-                      city={city || countryName}
+                      city={lockedCity || lockedCountryName}
                       quotaExceeded={quotaExceeded}
                       heightClassName="h-32 sm:h-36"
                     />
                   </div>
-                </div>
-              </div>
-            ) : (
-              <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] space-y-4">
-                {!hasAccountSavedLocation && !hasConfirmedLocation && (
-                  <div className="p-3.5 rounded-2xl bg-[var(--brand-primary-soft)] border border-[var(--brand-primary)]/40 text-xs font-semibold text-[var(--text-primary)] flex items-start gap-2.5">
-                    <Navigation className="w-4 h-4 text-[var(--brand-primary)] shrink-0 mt-0.5" />
+                ) : (
+                  <motion.button
+                    key={`map-btn-${locationShakeCount}`}
+                    type="button"
+                    onClick={openMapModal}
+                    animate={
+                      locationShakeCount > 0
+                        ? { x: [0, -8, 8, -6, 6, -3, 3, 0] }
+                        : { x: 0 }
+                    }
+                    transition={{ duration: 0.4 }}
+                    className={`w-full py-3.5 px-5 rounded-2xl font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 cursor-pointer transition-colors ${
+                      fieldErrors.location
+                        ? 'bg-red-50 dark:bg-red-500/15 border-2 border-red-500 text-red-700 dark:text-red-300'
+                        : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] shadow-xs'
+                    }`}
+                  >
+                    <MapPin className="w-5 h-5 shrink-0" />
                     <span>
                       {isRtl
-                        ? 'حسابك لا يحتوي على موقع توصيل محفوظ حتى الآن. حدد موقعك على الخريطة أو عبر GPS ضمن حدود بلدك لأول مرة، وسيتم حفظه في حسابك لطلباتك القادمة.'
-                        : 'No delivery location is saved on your account yet. Pin your location via GPS or on the map within your town once, and it will be saved for future orders.'}
+                        ? 'حدد موقعك على الخريطة (مطلوب)'
+                        : 'Pin Your Location on Map (Required)'}
                     </span>
-                  </div>
+                  </motion.button>
                 )}
 
-                {hasConfirmedLocation && userProfile?.addresses && userProfile.addresses.length > 1 && (
-                  <div className="flex flex-wrap gap-2 pb-1">
-                    {userProfile.addresses
-                      .filter((a) => typeof a.lat === 'number' && typeof a.lng === 'number')
-                      .map((addr) => (
-                        <button
-                          key={addr.id}
-                          type="button"
-                          onClick={() => {
-                            setAddressLabel(addr.label || 'Home');
-                            setFullName(addr.fullName);
-                            setPhone(addr.phone);
-                            setStreet(addr.street);
-                            setBuilding(addr.building || '');
-                            setApartment(addr.apartment || '');
-                            setLandmark(addr.landmark || '');
-                            setCity(addr.city);
-                            setPostalCode(addr.postalCode || '');
-                            setCountryName(addr.country);
-                            setLat(addr.lat);
-                            setLng(addr.lng);
-                            setWithinZone(true);
-                            setIsOneTimeOverride(!addr.isDefault);
-                            setEditingAddress(false);
-                          }}
-                          className="px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
-                        >
-                          {t.checkout.useAddr} {addr.label}: {addr.street}
-                        </button>
-                      ))}
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-[var(--text-secondary)]">
-                    {isRtl ? 'نوع العنوان' : 'Address Type'}
+                {fieldErrors.location && (
+                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                    {fieldErrors.location}
                   </p>
-                  <div className="flex items-center gap-1.5">
-                    {(['Home', 'Work', 'Other'] as const).map((preset) => {
-                      const labelText = isRtl
-                        ? preset === 'Home'
-                          ? 'المنزل (Home)'
-                          : preset === 'Work'
-                          ? 'العمل (Work)'
-                          : 'أخرى (Other)'
-                        : preset;
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setDraftLabel(preset)}
-                          className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
-                            draftLabel === preset
-                              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
-                              : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {labelText}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={draftFullName}
-                    onChange={(e) => setDraftFullName(e.target.value)}
-                    placeholder={t.checkout.fullName}
-                    className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-                  />
-                  <input
-                    type="tel"
-                    required
-                    value={draftPhone}
-                    onChange={(e) => setDraftPhone(e.target.value)}
-                    placeholder={t.checkout.phone}
-                    className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-                  />
-                </div>
-
-                <LocationMapPicker
-                  key={`checkout-map-${selectedCountry.code}-${editingAddress ? 'open' : 'closed'}`}
-                  country={selectedCountry}
-                  initialLat={lat}
-                  initialLng={lng}
-                  initialStreet={street}
-                  initialCity={city || selectedZone || villageZonesForGov[0] || ''}
-                  initialBuilding={building}
-                  initialApartment={apartment}
-                  initialLandmark={landmark}
-                  initialPostalCode={postalCode}
-                  onChange={handleMapPicked}
-                  onUserInteract={() => setHasInteractedWithMap(true)}
-                  quotaExceeded={quotaExceeded}
-                />
-
-                {hasConfirmedLocation ? (
-                  <div className="pt-2 border-t border-[var(--border-color)] space-y-3">
-                    <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">
-                      {isRtl
-                        ? 'تحفظه كعنوانك الأساسي؟ ولا للطلب ده بس؟'
-                        : 'Save this as your primary address or use for this order only?'}
-                    </p>
-                    <div className="flex flex-col sm:flex-row gap-2.5">
-                      <button
-                        type="button"
-                        disabled={!draftLocation?.withinZone || savingLocationChoice !== null}
-                        onClick={() => void applyDraftLocationChoice('primary')}
-                        className="flex-1 py-2.5 px-4 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                      >
-                        <BookmarkCheck className="w-4 h-4" />
-                        <span>
-                          {savingLocationChoice === 'primary'
-                            ? isRtl
-                              ? 'جاري الحفظ...'
-                              : 'Saving...'
-                            : isRtl
-                            ? 'حفظه كعنواني الأساسي'
-                            : 'Save as Primary Address'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={!draftLocation?.withinZone || savingLocationChoice !== null}
-                        onClick={() => void applyDraftLocationChoice('once')}
-                        className="flex-1 py-2.5 px-4 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-strong)] text-[var(--text-primary)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                      >
-                        <MapPin className="w-4 h-4 text-[var(--brand-primary)]" />
-                        <span>{isRtl ? 'للطلب ده بس' : 'For This Order Only'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={savingLocationChoice !== null}
-                        onClick={() => setEditingAddress(false)}
-                        className="py-2.5 px-4 rounded-full text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                      >
-                        {isRtl ? 'إلغاء' : 'Cancel'}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="pt-2 border-t border-[var(--border-color)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      {isRtl
-                        ? 'سيتم حفظ الموقع تلقائياً في حسابك عند التأكيد ولن يُطلب منك مرة أخرى.'
-                        : 'Your pinned location will be saved to your account for future orders.'}
-                    </p>
-                    <button
-                      type="button"
-                      disabled={!draftLocation?.withinZone || savingLocationChoice !== null}
-                      onClick={() => void applyDraftLocationChoice('primary')}
-                      className="py-2.5 px-5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>
-                        {savingLocationChoice === 'primary'
-                          ? isRtl
-                            ? 'جاري الحفظ...'
-                            : 'Saving...'
-                          : isRtl
-                          ? 'تأكيد وحفظ الموقع في حسابي'
-                          : 'Confirm & Save Location'}
-                      </span>
-                    </button>
-                  </div>
                 )}
               </div>
-            )}
+
+              {/* Detailed Address Fields */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {/* Street Name (Required) */}
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-primary)]">
+                    {t.checkout.street} <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    ref={streetRef}
+                    type="text"
+                    value={street}
+                    onChange={(e) => {
+                      hasUserEditedRef.current = true;
+                      setStreet(e.target.value);
+                      if (e.target.value.trim()) clearFieldError('street');
+                    }}
+                    placeholder={t.checkout.street}
+                    aria-invalid={Boolean(fieldErrors.street)}
+                    className={`${inputBaseClass} ${
+                      fieldErrors.street ? inputErrorBorder : inputNormalBorder
+                    }`}
+                  />
+                  {fieldErrors.street && (
+                    <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                      {fieldErrors.street}
+                    </p>
+                  )}
+                </div>
+
+                {/* Building No. (Required) */}
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-primary)]">
+                    {t.checkout.building} <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    ref={buildingRef}
+                    type="text"
+                    value={building}
+                    onChange={(e) => {
+                      hasUserEditedRef.current = true;
+                      setBuilding(e.target.value);
+                      if (e.target.value.trim()) clearFieldError('building');
+                    }}
+                    placeholder={t.checkout.building}
+                    aria-invalid={Boolean(fieldErrors.building)}
+                    className={`${inputBaseClass} ${
+                      fieldErrors.building ? inputErrorBorder : inputNormalBorder
+                    }`}
+                  />
+                  {fieldErrors.building && (
+                    <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                      {fieldErrors.building}
+                    </p>
+                  )}
+                </div>
+
+                {/* Apartment / Floor (Optional) */}
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-secondary)]">
+                    {t.checkout.apartment}
+                  </label>
+                  <input
+                    type="text"
+                    value={apartment}
+                    onChange={(e) => {
+                      hasUserEditedRef.current = true;
+                      setApartment(e.target.value);
+                    }}
+                    placeholder={t.checkout.apartment}
+                    className={`${inputBaseClass} ${inputNormalBorder}`}
+                  />
+                </div>
+
+                {/* Nearest Landmark (Required) */}
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-primary)]">
+                    {t.checkout.landmark} <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    ref={landmarkRef}
+                    type="text"
+                    value={landmark}
+                    onChange={(e) => {
+                      hasUserEditedRef.current = true;
+                      setLandmark(e.target.value);
+                      if (e.target.value.trim()) clearFieldError('landmark');
+                    }}
+                    placeholder={t.checkout.landmark}
+                    aria-invalid={Boolean(fieldErrors.landmark)}
+                    className={`${inputBaseClass} ${
+                      fieldErrors.landmark ? inputErrorBorder : inputNormalBorder
+                    }`}
+                  />
+                  {fieldErrors.landmark && (
+                    <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                      {fieldErrors.landmark}
+                    </p>
+                  )}
+                </div>
+
+                {/* Governorate (Auto-filled & Locked) */}
+                <div className="space-y-1">
+                  <label className="flex items-center gap-1 text-xs font-bold text-[var(--text-primary)]">
+                    <span>
+                      {t.checkout.country} <span className="text-red-500">*</span>
+                    </span>
+                    <Lock className="w-3 h-3 text-[var(--text-muted)]" />
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    aria-readonly="true"
+                    value={lockedCountryName}
+                    className={inputLockedClass}
+                  />
+                </div>
+
+                {/* City / Village (Auto-filled & Locked) */}
+                <div className="space-y-1">
+                  <label className="flex items-center gap-1 text-xs font-bold text-[var(--text-primary)]">
+                    <span>
+                      {t.checkout.city} <span className="text-red-500">*</span>
+                    </span>
+                    <Lock className="w-3 h-3 text-[var(--text-muted)]" />
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    aria-readonly="true"
+                    value={lockedCity}
+                    className={inputLockedClass}
+                  />
+                </div>
+
+                {/* Postal Code (Optional) */}
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-secondary)]">
+                    {t.checkout.postalCode}
+                  </label>
+                  <input
+                    type="text"
+                    value={postalCode}
+                    onChange={(e) => {
+                      hasUserEditedRef.current = true;
+                      setPostalCode(e.target.value);
+                    }}
+                    placeholder={t.checkout.postalCode}
+                    className={`${inputBaseClass} ${inputNormalBorder}`}
+                  />
+                </div>
+              </div>
+            </div>
           </section>
 
           {/* Section 2: Dynamic Payment Methods */}
@@ -1140,7 +1343,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                   return (
                     <div
                       key={method.id}
-                      onClick={() => setSelectedMethodId(method.id)}
+                      onClick={() => {
+                        setSelectedMethodId(method.id);
+                        clearFieldError('paymentReceipt');
+                      }}
                       className={`rounded-2xl p-4 border transition-all cursor-pointer ${
                         selected
                           ? 'border-[var(--brand-primary)] bg-[var(--bg-card)] shadow-xs'
@@ -1153,7 +1359,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                             type="radio"
                             name="paymentMethod"
                             checked={selected}
-                            onChange={() => setSelectedMethodId(method.id)}
+                            onChange={() => {
+                              setSelectedMethodId(method.id);
+                              clearFieldError('paymentReceipt');
+                            }}
                             className="accent-[var(--brand-primary)] w-4 h-4 shrink-0"
                           />
                           <div
@@ -1220,7 +1429,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                           )}
 
                           {method.requiresReceipt && (
-                            <div className="space-y-3">
+                            <div ref={receiptSectionRef} className="space-y-3">
                               <input
                                 type="text"
                                 value={paymentReference}
@@ -1236,7 +1445,8 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                               <div className="space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <span className="text-xs font-bold text-[var(--text-primary)]">
-                                    {isRtl ? 'صورة إيصال التحويل *' : 'Transfer Receipt Image *'}
+                                    {isRtl ? 'صورة إيصال التحويل' : 'Transfer Receipt Image'}{' '}
+                                    <span className="text-red-500">*</span>
                                   </span>
                                   {paymentReceiptUrl && (
                                     <button
@@ -1281,7 +1491,13 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                                     </div>
                                   </div>
                                 ) : (
-                                  <label className="w-full p-4 rounded-2xl border-2 border-dashed border-[var(--border-strong)] hover:border-[var(--brand-primary)] bg-[var(--bg-secondary)] flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors">
+                                  <label
+                                    className={`w-full p-4 rounded-2xl border-2 border-dashed bg-[var(--bg-secondary)] flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors ${
+                                      fieldErrors.paymentReceipt
+                                        ? 'border-red-500 bg-red-50/50 dark:bg-red-500/10'
+                                        : 'border-[var(--border-strong)] hover:border-[var(--brand-primary)]'
+                                    }`}
+                                  >
                                     <Upload className="w-5 h-5 text-[var(--brand-primary)]" />
                                     <span className="text-xs font-bold text-[var(--text-primary)]">
                                       {receiptUploadPct !== null
@@ -1302,6 +1518,12 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
                                       className="hidden"
                                     />
                                   </label>
+                                )}
+
+                                {fieldErrors.paymentReceipt && (
+                                  <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                                    {fieldErrors.paymentReceipt}
+                                  </p>
                                 )}
                               </div>
                             </div>
@@ -1426,21 +1648,17 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             disabled={
               countryOrdersDisabled ||
               belowMinimum ||
-              !effectiveWithinZone ||
               submitting ||
               enabledPaymentMethods.length === 0 ||
               receiptUploadPct !== null
             }
             whileTap={
-              countryOrdersDisabled || belowMinimum || !effectiveWithinZone || submitting
-                ? undefined
-                : { scale: 0.97 }
+              countryOrdersDisabled || belowMinimum || submitting ? undefined : { scale: 0.97 }
             }
             onClick={() => void executeOrderConfirmation()}
             className={`w-full py-4 px-6 rounded-full font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer ${
               countryOrdersDisabled ||
               belowMinimum ||
-              !effectiveWithinZone ||
               enabledPaymentMethods.length === 0
                 ? 'bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-not-allowed shadow-none'
                 : 'bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] shadow-black/15'
@@ -1457,37 +1675,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           </motion.button>
 
           <a
-            href={
-              buildWhatsAppUrl(
-                storeConfig,
-                formatCartWhatsAppMessage({
-                  isRtl,
-                  brandName,
-                  items: cart,
-                  formatPrice,
-                  subtotal: cartSubtotal,
-                  discount,
-                  promoCode: appliedPromo,
-                  shippingFee,
-                  total,
-                  country: selectedCountry,
-                  zone: selectedZone,
-                  customerName: editingAddress ? draftFullName : fullName,
-                  customerPhone: editingAddress ? draftPhone : phone,
-                  address: {
-                    street: (editingAddress ? draftLocation?.street : street) || street,
-                    building: (editingAddress ? draftLocation?.building : building) || building,
-                    apartment: (editingAddress ? draftLocation?.apartment : apartment) || apartment,
-                    city: (editingAddress ? draftLocation?.city : city) || city,
-                    country: (editingAddress ? draftLocation?.country : countryName) || countryName,
-                    lat: editingAddress ? draftLocation?.lat ?? lat : lat,
-                    lng: editingAddress ? draftLocation?.lng ?? lng : lng,
-                  },
-                })
-              ) || '#'
-            }
+            href={whatsappCheckoutUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleWhatsAppOrderClick}
             className="w-full py-3 px-6 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
           >
             <MessageCircle className="w-4 h-4" />
@@ -1495,6 +1686,79 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           </a>
         </div>
       </div>
+
+      {/* Interactive Map Picker Modal */}
+      {mapModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label={isRtl ? 'تحديد الموقع على الخريطة' : 'Pin Your Location on Map'}
+        >
+          <div className="w-full max-w-2xl bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl shadow-2xl overflow-hidden my-auto">
+            <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between gap-3 bg-[var(--bg-elevated)]">
+              <div className="flex items-center gap-2 min-w-0">
+                <MapPin className="w-5 h-5 text-[var(--brand-primary)] shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="font-display font-bold text-base text-[var(--text-primary)] truncate">
+                    {isRtl ? 'حدد موقعك على الخريطة' : 'Pin Your Location on Map'}
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] truncate">
+                    {lockedCountryName} · {lockedCity}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMapModalOpen(false)}
+                aria-label={isRtl ? 'إغلاق' : 'Close'}
+                className="w-9 h-9 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4">
+              <LocationMapPicker
+                key={`checkout-modal-map-${selectedCountry.code}-${lockedCity}`}
+                country={selectedCountry}
+                initialLat={lat}
+                initialLng={lng}
+                initialStreet={street}
+                initialCity={lockedCity}
+                initialBuilding={building}
+                initialApartment={apartment}
+                initialLandmark={landmark}
+                initialPostalCode={postalCode}
+                onChange={setModalPickedLocation}
+                quotaExceeded={quotaExceeded}
+                hideAddressFields
+                hideZoneChips
+              />
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--border-color)]">
+                <button
+                  type="button"
+                  onClick={() => setMapModalOpen(false)}
+                  className="px-5 py-2.5 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-xs sm:text-sm font-bold text-[var(--text-primary)] cursor-pointer"
+                >
+                  {isRtl ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={!modalPickedLocation || !modalPickedLocation.withinZone}
+                  onClick={handleConfirmMapModal}
+                  className="px-6 py-2.5 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{isRtl ? 'تأكيد الموقع' : 'Confirm Location'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
+
