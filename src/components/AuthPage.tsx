@@ -1708,21 +1708,35 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      {['Home', 'Work', 'Other'].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => setAddrLabel(preset)}
-                          className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
-                            addrLabel === preset
-                              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
-                              : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-bold text-[var(--text-secondary)]">
+                        {isRtl ? 'نوع العنوان' : 'Address Type'}
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        {(['Home', 'Work', 'Other'] as const).map((preset) => {
+                          const labelText = isRtl
+                            ? preset === 'Home'
+                              ? 'المنزل (Home)'
+                              : preset === 'Work'
+                              ? 'العمل (Work)'
+                              : 'أخرى (Other)'
+                            : preset;
+                          return (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setAddrLabel(preset)}
+                              className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                                addrLabel === preset
+                                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
+                                  : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              {labelText}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     <LocationMapPicker

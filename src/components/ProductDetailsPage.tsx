@@ -535,6 +535,8 @@ export const ProductDetailsPage: React.FC = () => {
       customerName: userProfile?.displayName || user?.displayName || '',
       customerPhone: userProfile?.phone || user?.phoneNumber || defaultAddr?.phone || '',
       addressSummary,
+      lat: defaultAddr?.lat,
+      lng: defaultAddr?.lng,
       pageUrl,
     })
   );

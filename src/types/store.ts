@@ -458,8 +458,14 @@ export interface MerchantOrder {
   customerId: string;
   customerName: string;
   customerPhone?: string;
+  street?: string;
+  building?: string;
+  apartment?: string;
+  landmark?: string;
   city?: string;
   country?: string;
+  lat?: number;
+  lng?: number;
   items: OrderItem[];
   subtotal: number;
   currencySymbol?: string;

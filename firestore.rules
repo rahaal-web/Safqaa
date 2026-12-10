@@ -188,6 +188,30 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     // Validation Blueprints
     // -------------------------------------------------------------------------
+    function isValidAddressEntry(addr) {
+      return addr is map
+        && addr.keys().hasAll(['id', 'label', 'fullName', 'phone', 'street', 'city', 'country'])
+        && addr.keys().hasOnly([
+          'id', 'label', 'fullName', 'phone', 'street', 'building', 'apartment',
+          'landmark', 'city', 'postalCode', 'country', 'countryCode', 'lat', 'lng', 'isDefault'
+        ])
+        && addr.id is string && addr.id.size() >= 1 && addr.id.size() <= 128
+        && addr.label is string && addr.label.size() >= 1 && addr.label.size() <= 40
+        && addr.fullName is string && addr.fullName.size() >= 1 && addr.fullName.size() <= 120
+        && addr.phone is string && addr.phone.size() <= 40
+        && addr.street is string && addr.street.size() >= 1 && addr.street.size() <= 240
+        && (!('building' in addr) || (addr.building is string && addr.building.size() <= 40))
+        && (!('apartment' in addr) || (addr.apartment is string && addr.apartment.size() <= 40))
+        && (!('landmark' in addr) || (addr.landmark is string && addr.landmark.size() <= 120))
+        && addr.city is string && addr.city.size() <= 80
+        && (!('postalCode' in addr) || (addr.postalCode is string && addr.postalCode.size() <= 30))
+        && addr.country is string && addr.country.size() <= 80
+        && (!('countryCode' in addr) || (addr.countryCode is string && addr.countryCode.size() <= 10))
+        && (!('lat' in addr) || (addr.lat is number && addr.lat >= -90 && addr.lat <= 90))
+        && (!('lng' in addr) || (addr.lng is number && addr.lng >= -180 && addr.lng <= 180))
+        && (!('isDefault' in addr) || addr.isDefault is bool);
+    }
+
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
@@ -214,7 +238,7 @@ service cloud.firestore {
         && (!('addresses' in data) || (
           data.addresses is list &&
           data.addresses.size() <= 10 &&
-          (data.addresses.size() == 0 || (data.addresses[0] is map && data.addresses[0].keys().hasAll(['id', 'label', 'fullName', 'phone', 'street', 'city', 'country'])))
+          (data.addresses.size() == 0 || isValidAddressEntry(data.addresses[0]))
         ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -599,8 +623,22 @@ service cloud.firestore {
         && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 16))
         && data.shippingAddress is map
         && data.shippingAddress.keys().hasAll(['fullName', 'phone', 'street', 'city', 'country'])
+        && data.shippingAddress.keys().hasOnly([
+          'fullName', 'phone', 'street', 'building', 'apartment', 'landmark',
+          'city', 'postalCode', 'country', 'countryCode', 'lat', 'lng'
+        ])
         && data.shippingAddress.fullName is string && data.shippingAddress.fullName.size() >= 1 && data.shippingAddress.fullName.size() <= 120
+        && data.shippingAddress.phone is string && data.shippingAddress.phone.size() <= 40
         && data.shippingAddress.street is string && data.shippingAddress.street.size() >= 1 && data.shippingAddress.street.size() <= 240
+        && (!('building' in data.shippingAddress) || (data.shippingAddress.building is string && data.shippingAddress.building.size() <= 40))
+        && (!('apartment' in data.shippingAddress) || (data.shippingAddress.apartment is string && data.shippingAddress.apartment.size() <= 40))
+        && (!('landmark' in data.shippingAddress) || (data.shippingAddress.landmark is string && data.shippingAddress.landmark.size() <= 120))
+        && data.shippingAddress.city is string && data.shippingAddress.city.size() <= 80
+        && (!('postalCode' in data.shippingAddress) || (data.shippingAddress.postalCode is string && data.shippingAddress.postalCode.size() <= 30))
+        && data.shippingAddress.country is string && data.shippingAddress.country.size() <= 80
+        && (!('countryCode' in data.shippingAddress) || (data.shippingAddress.countryCode is string && data.shippingAddress.countryCode.size() <= 10))
+        && (!('lat' in data.shippingAddress) || (data.shippingAddress.lat is number && data.shippingAddress.lat >= -90 && data.shippingAddress.lat <= 90))
+        && (!('lng' in data.shippingAddress) || (data.shippingAddress.lng is number && data.shippingAddress.lng >= -180 && data.shippingAddress.lng <= 180))
         && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 60
         && (!('paymentMethodId' in data) || (data.paymentMethodId is string && data.paymentMethodId.size() <= 60))
         && data.paymentSummary is string && data.paymentSummary.size() >= 1 && data.paymentSummary.size() <= 120
@@ -626,7 +664,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'orderId', 'orderNumber', 'merchantId', 'customerId',
-          'customerName', 'customerPhone', 'city', 'country',
+          'customerName', 'customerPhone', 'street', 'building', 'apartment', 'landmark',
+          'city', 'country', 'lat', 'lng',
           'items', 'subtotal', 'currencySymbol', 'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -636,8 +675,14 @@ service cloud.firestore {
         && isValidId(data.customerId)
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
         && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 40))
+        && (!('street' in data) || (data.street is string && data.street.size() <= 240))
+        && (!('building' in data) || (data.building is string && data.building.size() <= 40))
+        && (!('apartment' in data) || (data.apartment is string && data.apartment.size() <= 40))
+        && (!('landmark' in data) || (data.landmark is string && data.landmark.size() <= 120))
         && (!('city' in data) || (data.city is string && data.city.size() <= 80))
         && (!('country' in data) || (data.country is string && data.country.size() <= 80))
+        && (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180))
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
         && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000
         && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 16))
@@ -823,7 +868,10 @@ service cloud.firestore {
           (
             hasPermission('manageCustomers') &&
             incoming().role == existing().role &&
-            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions', 'isMerchant', 'merchantStatus'])
+            !incoming().diff(existing()).affectedKeys().hasAny([
+              'role', 'permissions', 'isMerchant', 'merchantStatus',
+              'addresses', 'countryCode', 'countryName', 'selectedZone'
+            ])
           ) ||
           (
             isOwner(userId) &&

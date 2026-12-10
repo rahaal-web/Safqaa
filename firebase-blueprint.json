@@ -724,7 +724,8 @@
           "maxLength": 16
         },
         "shippingAddress": {
-          "type": "object"
+          "type": "object",
+          "description": "Immutable delivery address snapshot captured at order placement including lat, lng, street, building, apartment, landmark, city, postalCode, country, and countryCode."
         },
         "paymentMethod": {
           "type": "string",
@@ -962,8 +963,14 @@
         "customerId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "customerPhone": { "type": "string", "maxLength": 40 },
+        "street": { "type": "string", "maxLength": 240 },
+        "building": { "type": "string", "maxLength": 40 },
+        "apartment": { "type": "string", "maxLength": 40 },
+        "landmark": { "type": "string", "maxLength": 120 },
         "city": { "type": "string", "maxLength": 80 },
         "country": { "type": "string", "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
         "items": { "type": "array" },
         "subtotal": { "type": "number" },
         "currencySymbol": { "type": "string", "maxLength": 16 },

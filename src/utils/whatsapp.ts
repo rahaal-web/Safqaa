@@ -57,6 +57,8 @@ export function formatProductWhatsAppMessage(params: {
   customerName?: string;
   customerPhone?: string;
   addressSummary?: string;
+  lat?: number;
+  lng?: number;
   pageUrl?: string;
 }): string {
   const {
@@ -72,11 +74,20 @@ export function formatProductWhatsAppMessage(params: {
     customerName,
     customerPhone,
     addressSummary,
+    lat,
+    lng,
     pageUrl,
   } = params;
 
   const showSize = !isHiddenOptionValue(size);
   const showColor = !isHiddenColorName(color?.name);
+  const mapPin =
+    typeof lat === 'number' &&
+    Number.isFinite(lat) &&
+    typeof lng === 'number' &&
+    Number.isFinite(lng)
+      ? `https://www.google.com/maps?q=${lat},${lng}`
+      : '';
 
   if (isRtl) {
     return [
@@ -92,6 +103,7 @@ export function formatProductWhatsAppMessage(params: {
       customerName ? `• الاسم: ${customerName}` : '',
       customerPhone ? `• الهاتف: ${customerPhone}` : '',
       addressSummary ? `• العنوان: ${addressSummary}` : '',
+      mapPin ? `• رابط الموقع: ${mapPin}` : '',
       pageUrl ? `• رابط المنتج: ${pageUrl}` : '',
     ]
       .filter(Boolean)
@@ -111,6 +123,7 @@ export function formatProductWhatsAppMessage(params: {
     customerName ? `• Customer: ${customerName}` : '',
     customerPhone ? `• Phone: ${customerPhone}` : '',
     addressSummary ? `• Address: ${addressSummary}` : '',
+    mapPin ? `• Google Maps Pin: ${mapPin}` : '',
     pageUrl ? `• Product Link: ${pageUrl}` : '',
   ]
     .filter(Boolean)

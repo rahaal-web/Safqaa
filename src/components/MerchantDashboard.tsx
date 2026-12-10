@@ -8,7 +8,9 @@ import {
   Clock,
   Copy,
   Edit3,
+  ExternalLink,
   ImagePlus,
+  MapPin,
   Package,
   Plus,
   RefreshCw,
@@ -1403,11 +1405,67 @@ export const MerchantDashboard: React.FC = () => {
                     </span>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                       {mo.customerName}
+                      {mo.customerPhone ? (
+                        <span className="ms-2 text-[var(--text-muted)]" dir="ltr">
+                          {mo.customerPhone}
+                        </span>
+                      ) : null}
                       {mo.city ? ` · ${mo.city}` : ''}
                     </p>
                   </div>
                   <StatusLabel status={mo.status} />
                 </div>
+
+                {(mo.street ||
+                  mo.city ||
+                  mo.country ||
+                  (typeof mo.lat === 'number' && typeof mo.lng === 'number')) && (
+                  <div className="p-3.5 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 text-xs">
+                      <div className="flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
+                        <MapPin className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
+                        <span>{isRtl ? 'عنوان التوصيل' : 'Delivery Location'}</span>
+                      </div>
+                      {(mo.street || mo.city || mo.country) && (
+                        <p className="text-[var(--text-secondary)] leading-relaxed">
+                          {[
+                            mo.street,
+                            mo.building
+                              ? `${isRtl ? 'مبنى' : 'Bldg'} ${mo.building}`
+                              : '',
+                            mo.apartment
+                              ? `${isRtl ? 'شقة' : 'Apt'} ${mo.apartment}`
+                              : '',
+                            mo.city,
+                            mo.country,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
+                      {mo.landmark && (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {isRtl ? 'علامة مميزة:' : 'Landmark:'} {mo.landmark}
+                        </p>
+                      )}
+                    </div>
+
+                    {typeof mo.lat === 'number' && typeof mo.lng === 'number' && (
+                      <a
+                        href={`https://www.google.com/maps?q=${mo.lat},${mo.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-primary-soft)] hover:bg-[var(--brand-primary)]/30 text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-bold shrink-0 transition-colors"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        <span>
+                          {isRtl ? 'فتح الموقع على الخريطة' : 'Open Location on Map'}
+                        </span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
 
                 <div className="divide-y divide-[var(--border-color)]">
                   {mo.items.map((item, idx) => {

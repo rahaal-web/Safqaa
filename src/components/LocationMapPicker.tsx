@@ -58,6 +58,7 @@ interface LocationMapPickerProps {
   initialPostalCode?: string;
   onChange: (data: PickedLocationData) => void;
   onGpsCaptured?: (coords: { lat: number; lng: number }) => void;
+  onUserInteract?: () => void;
   quotaExceeded?: boolean;
 }
 
@@ -503,6 +504,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
   initialPostalCode = '',
   onChange,
   onGpsCaptured,
+  onUserInteract,
   quotaExceeded = false,
 }) => {
   const { lang, t, isRtl } = useStore();
@@ -648,8 +650,12 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
     withinZone,
   ]);
 
+  const onUserInteractRef = useRef(onUserInteract);
+  onUserInteractRef.current = onUserInteract;
+
   const handleSelectPlaceZone = useCallback(
     (zone: string) => {
+      onUserInteractRef.current?.();
       setCity(zone);
       setSelectedBoundaryPlace(zone);
       const nextPoly = resolveZonePolygon(country, zone);
@@ -668,6 +674,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
       nextLng: number,
       parsed?: { street?: string; city?: string; postalCode?: string }
     ) => {
+      onUserInteractRef.current?.();
       setLat(Number(nextLat.toFixed(6)));
       setLng(Number(nextLng.toFixed(6)));
       if (parsed?.street) setStreet(parsed.street);
@@ -693,6 +700,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
       (position) => {
         const nextLat = Number(position.coords.latitude.toFixed(6));
         const nextLng = Number(position.coords.longitude.toFixed(6));
+        onUserInteractRef.current?.();
         setLat(nextLat);
         setLng(nextLng);
         onGpsCaptured?.({ lat: nextLat, lng: nextLng });
@@ -907,3 +915,68 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
     </div>
   );
 };
+
+export const StaticOrderMapPreview: React.FC<{
+  lat: number;
+  lng: number;
+  city?: string;
+  quotaExceeded?: boolean;
+  heightClassName?: string;
+}> = ({ lat, lng, city, quotaExceeded = false, heightClassName = 'h-36 sm:h-40' }) => {
+  const { lang, isRtl } = useStore();
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+  const canRender = Boolean(
+    apiKey && !quotaExceeded && Number.isFinite(lat) && Number.isFinite(lng)
+  );
+
+  if (!canRender) {
+    return (
+      <div
+        className={`w-full ${heightClassName} rounded-2xl border border-[var(--border-color)] bg-[var(--bg-elevated)] flex flex-col items-center justify-center gap-1.5 text-center px-3`}
+      >
+        <div className="w-8 h-8 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shadow-xs">
+          <MapPin className="w-4 h-4" />
+        </div>
+        <p className="text-xs font-semibold text-[var(--text-primary)]">
+          {city || (isRtl ? 'الموقع المحدد' : 'Pinned Location')}
+        </p>
+        <p className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums" dir="ltr">
+          {lat.toFixed(5)}, {lng.toFixed(5)}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`w-full ${heightClassName} rounded-2xl overflow-hidden border border-[var(--border-color)] relative bg-[var(--bg-elevated)] pointer-events-none select-none`}
+    >
+      <APIProvider apiKey={apiKey!} language={lang} region="EG">
+        <GoogleMap
+          key={`${lat.toFixed(5)}-${lng.toFixed(5)}`}
+          mapId="DEMO_MAP_ID"
+          internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+          defaultCenter={{ lat, lng }}
+          defaultZoom={15}
+          gestureHandling="none"
+          disableDefaultUI
+          keyboardShortcuts={false}
+          clickableIcons={false}
+        >
+          <AdvancedMarker position={{ lat, lng }}>
+            <Pin background="#FEB401" glyphColor="#121211" borderColor="#121211" />
+          </AdvancedMarker>
+        </GoogleMap>
+      </APIProvider>
+      <div
+        className="absolute bottom-2 inset-x-2 flex items-center justify-between pointer-events-none"
+        dir="ltr"
+      >
+        <span className="px-2 py-0.5 rounded-lg bg-[var(--bg-card)]/90 backdrop-blur-xs border border-[var(--border-color)] text-[10px] font-mono font-semibold text-[var(--text-primary)] tabular-nums shadow-xs">
+          {lat.toFixed(5)}, {lng.toFixed(5)}
+        </span>
+      </div>
+    </div>
+  );
+};
+

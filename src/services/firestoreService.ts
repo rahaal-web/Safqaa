@@ -731,7 +731,40 @@ export async function updateUserProfile(
     payload.notificationsEnabled = updates.notificationsEnabled;
   }
   if (updates.addresses !== undefined) {
-    payload.addresses = updates.addresses.slice(0, 10);
+    payload.addresses = updates.addresses.slice(0, 10).map((addr) => {
+      const sanitized: Record<string, unknown> = {
+        id: clampString(addr.id || `addr-${Date.now()}`, 80) || `addr-${Date.now()}`,
+        label: clampString(addr.label || 'Home', 40) || 'Home',
+        fullName: clampString(addr.fullName || 'Safqah Customer', 120) || 'Safqah Customer',
+        phone: clampString(addr.phone || '', 40),
+        street: clampString(addr.street || addr.city || 'Pinned Location', 240) || 'Pinned Location',
+        city: clampString(addr.city || '', 80),
+        country: clampString(addr.country || '', 80),
+        isDefault: Boolean(addr.isDefault),
+      };
+      if (addr.building !== undefined && addr.building !== '') {
+        sanitized.building = clampString(addr.building, 40);
+      }
+      if (addr.apartment !== undefined && addr.apartment !== '') {
+        sanitized.apartment = clampString(addr.apartment, 40);
+      }
+      if (addr.landmark !== undefined && addr.landmark !== '') {
+        sanitized.landmark = clampString(addr.landmark, 120);
+      }
+      if (addr.postalCode !== undefined && addr.postalCode !== '') {
+        sanitized.postalCode = clampString(addr.postalCode, 30);
+      }
+      if (addr.countryCode !== undefined && addr.countryCode !== '') {
+        sanitized.countryCode = clampString(addr.countryCode, 10);
+      }
+      if (typeof addr.lat === 'number' && Number.isFinite(addr.lat)) {
+        sanitized.lat = Number(addr.lat.toFixed(6));
+      }
+      if (typeof addr.lng === 'number' && Number.isFinite(addr.lng)) {
+        sanitized.lng = Number(addr.lng.toFixed(6));
+      }
+      return sanitized;
+    });
   }
   try {
     await updateDoc(doc(db, 'users', uid), payload);
@@ -967,8 +1000,18 @@ export async function createOrderWithStockUpdate(
         customerId: orderInput.userId,
         customerName: clampString(orderInput.customerName, 120),
         customerPhone: clampString(orderInput.customerPhone || cleanAddress.phone, 40),
+        street: clampString(cleanAddress.street, 240),
+        ...(cleanAddress.building ? { building: clampString(cleanAddress.building, 40) } : {}),
+        ...(cleanAddress.apartment ? { apartment: clampString(cleanAddress.apartment, 40) } : {}),
+        ...(cleanAddress.landmark ? { landmark: clampString(cleanAddress.landmark, 120) } : {}),
         city: clampString(cleanAddress.city, 80),
         country: clampString(cleanAddress.country, 80),
+        ...(typeof cleanAddress.lat === 'number' && Number.isFinite(cleanAddress.lat)
+          ? { lat: cleanAddress.lat }
+          : {}),
+        ...(typeof cleanAddress.lng === 'number' && Number.isFinite(cleanAddress.lng)
+          ? { lng: cleanAddress.lng }
+          : {}),
         items: mItems,
         subtotal: Number(mSubtotal.toFixed(2)),
         currencySymbol: clampString(orderInput.currencySymbol || 'EGP', 16),
