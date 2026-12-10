@@ -502,14 +502,14 @@ export const HomePage: React.FC = () => {
                           ? undefined
                           : {
                               boxShadow: [
-                                '0 2px 10px rgba(11,127,115,0.12)',
-                                '0 4px 14px rgba(11,127,115,0.26)',
-                                '0 2px 10px rgba(11,127,115,0.12)',
+                                '0 2px 10px rgba(254,180,1,0.22)',
+                                '0 4px 16px rgba(254,180,1,0.42)',
+                                '0 2px 10px rgba(254,180,1,0.22)',
                               ],
                             }
                       }
                       transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-                      className="w-7 h-7 rounded-full bg-[var(--bg-card)]/92 backdrop-blur-md border border-[#0b7f73]/25 dark:border-[#2dd4bf]/30 flex items-center justify-center text-[#0b7f73] dark:text-[#2dd4bf] group-hover:border-[#0b7f73] dark:group-hover:border-[#2dd4bf] transition-colors"
+                      className="w-7 h-7 rounded-full bg-[var(--brand-primary)] group-hover:bg-[var(--brand-primary-hover)] border border-black/10 flex items-center justify-center text-[var(--brand-on-primary)] transition-colors"
                     >
                       <motion.span
                         animate={prefersReducedMotion ? undefined : { x: [0, -2.5, 0] }}
@@ -521,7 +521,7 @@ export const HomePage: React.FC = () => {
                         }}
                         className="inline-flex items-center justify-center"
                       >
-                        <ChevronLeft className="w-4 h-4 stroke-[2.25]" />
+                        <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
                       </motion.span>
                     </motion.span>
                   </motion.button>
@@ -546,14 +546,14 @@ export const HomePage: React.FC = () => {
                           ? undefined
                           : {
                               boxShadow: [
-                                '0 2px 10px rgba(11,127,115,0.12)',
-                                '0 4px 14px rgba(11,127,115,0.26)',
-                                '0 2px 10px rgba(11,127,115,0.12)',
+                                '0 2px 10px rgba(254,180,1,0.22)',
+                                '0 4px 16px rgba(254,180,1,0.42)',
+                                '0 2px 10px rgba(254,180,1,0.22)',
                               ],
                             }
                       }
                       transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-                      className="w-7 h-7 rounded-full bg-[var(--bg-card)]/92 backdrop-blur-md border border-[#0b7f73]/25 dark:border-[#2dd4bf]/30 flex items-center justify-center text-[#0b7f73] dark:text-[#2dd4bf] group-hover:border-[#0b7f73] dark:group-hover:border-[#2dd4bf] transition-colors"
+                      className="w-7 h-7 rounded-full bg-[var(--brand-primary)] group-hover:bg-[var(--brand-primary-hover)] border border-black/10 flex items-center justify-center text-[var(--brand-on-primary)] transition-colors"
                     >
                       <motion.span
                         animate={prefersReducedMotion ? undefined : { x: [0, 2.5, 0] }}
@@ -565,7 +565,7 @@ export const HomePage: React.FC = () => {
                         }}
                         className="inline-flex items-center justify-center"
                       >
-                        <ChevronRight className="w-4 h-4 stroke-[2.25]" />
+                        <ChevronRight className="w-4 h-4 stroke-[2.5]" />
                       </motion.span>
                     </motion.span>
                   </motion.button>
