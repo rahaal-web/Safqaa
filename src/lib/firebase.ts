@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { FacebookAuthProvider, getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -12,6 +12,10 @@ storage.maxUploadRetryTime = 2500;
 storage.maxOperationRetryTime = 2500;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+export const facebookProvider = new FacebookAuthProvider();
+facebookProvider.addScope('email');
+facebookProvider.addScope('public_profile');
+facebookProvider.setCustomParameters({ display: 'popup' });
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'mfeshmeny2@gmail.com';
 export const BOOTSTRAPPED_ADMIN_EMAILS = [

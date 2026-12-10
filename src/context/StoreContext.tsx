@@ -9,6 +9,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  AuthProvider,
   createUserWithEmailAndPassword,
   getRedirectResult,
   onAuthStateChanged,
@@ -31,7 +32,7 @@ import {
   LAUNCH_OFFERS,
   LAUNCH_PRODUCTS,
 } from '../data/catalogSeed';
-import { auth, googleProvider, isBootstrappedAdminEmail } from '../lib/firebase';
+import { auth, facebookProvider, googleProvider, isBootstrappedAdminEmail } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
   cancelPendingOrder,
@@ -237,6 +238,9 @@ interface StoreContextValue {
   authError: string | null;
   clearAuthError: () => void;
   signInWithGoogle: (
+    preferRedirect?: boolean
+  ) => Promise<{ ok: boolean; error?: string; canRetryWithRedirect?: boolean }>;
+  signInWithFacebook: (
     preferRedirect?: boolean
   ) => Promise<{ ok: boolean; error?: string; canRetryWithRedirect?: boolean }>;
   signInWithEmail: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
@@ -2060,13 +2064,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [userNotifications]
   );
 
-  const formatGoogleAuthError = useCallback(
-    (err: unknown): { code: string; message: string } => {
+  const formatSocialAuthError = useCallback(
+    (err: unknown, providerName: 'Google' | 'Facebook' = 'Google'): { code: string; message: string } => {
       const code = typeof (err as { code?: unknown })?.code === 'string'
         ? (err as { code: string }).code
         : '';
       const rawMessage = err instanceof Error ? err.message : String(err || '');
       const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+      const arProvider = providerName === 'Facebook' ? 'فيسبوك' : 'Google';
 
       if (code === 'auth/unauthorized-domain') {
         return {
@@ -2089,30 +2094,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           code,
           message: isRtl
             ? 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.'
-            : 'The Google sign-in window was closed before completing.',
+            : `The ${providerName} sign-in window was closed before completing.`,
         };
       }
       if (code === 'auth/operation-not-allowed') {
         return {
           code,
           message: isRtl
-            ? 'تسجيل الدخول بحساب Google غير مفعّل في Firebase Console.'
-            : 'Google Sign-In is not enabled in Firebase Console.',
+            ? `تسجيل الدخول بحساب ${arProvider} غير مفعّل في Firebase Console.`
+            : `${providerName} Sign-In is not enabled in Firebase Console.`,
         };
       }
       if (code === 'auth/network-request-failed') {
         return {
           code,
           message: isRtl
-            ? 'تعذر الاتصال بالإنترنت أو بخدمات Google. تأكد من اتصالك وأعد المحاولة.'
-            : 'Network error while connecting to Google Sign-In. Please check your connection.',
+            ? `تعذر الاتصال بالإنترنت أو بخدمات ${arProvider}. تأكد من اتصالك وأعد المحاولة.`
+            : `Network error while connecting to ${providerName} Sign-In. Please check your connection.`,
         };
       }
       if (code === 'auth/account-exists-with-different-credential') {
         return {
           code,
           message: isRtl
-            ? 'هذا البريد الإلكتروني مسجل بالفعل بطريقة دخول أخرى.'
+            ? 'هذا البريد الإلكتروني مسجل بالفعل بطريقة دخول أخرى (مثل Google أو البريد الإلكتروني).'
             : 'An account already exists with the same email using a different sign-in method.',
         };
       }
@@ -2130,25 +2135,28 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return {
         code,
         message: isRtl
-          ? `تعذر تسجيل الدخول بحساب Google${code ? ` (${code})` : ''}. حاول مرة أخرى.`
-          : rawMessage || 'Google sign-in failed.',
+          ? `تعذر تسجيل الدخول بحساب ${arProvider}${code ? ` (${code})` : ''}. حاول مرة أخرى.`
+          : rawMessage || `${providerName} sign-in failed.`,
       };
     },
     [isRtl]
   );
 
-  // إتمام تسجيل الدخول في حال العودة من مصادقة Google بإعادة التوجيه (خاصة في وضع التطبيق المثبت PWA)
+  // إتمام تسجيل الدخول في حال العودة من المصادقة الاجتماعية بإعادة التوجيه (خاصة في وضع التطبيق المثبت PWA)
   useEffect(() => {
     let cancelled = false;
-    const hadPendingRedirect = (() => {
+    const pendingProvider = (() => {
       try {
-        return sessionStorage.getItem('safqa_google_redirect_pending') === '1';
+        const stored = sessionStorage.getItem('safqa_social_redirect_provider');
+        if (stored === 'Facebook' || stored === 'Google') return stored;
+        if (sessionStorage.getItem('safqa_google_redirect_pending') === '1') return 'Google';
+        return null;
       } catch {
-        return false;
+        return null;
       }
     })();
 
-    if (hadPendingRedirect) {
+    if (pendingProvider) {
       setAuthLoading(true);
     }
 
@@ -2156,6 +2164,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .then((result) => {
         if (cancelled) return;
         try {
+          sessionStorage.removeItem('safqa_social_redirect_provider');
           sessionStorage.removeItem('safqa_google_redirect_pending');
         } catch {
           // ignore
@@ -2173,16 +2182,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .catch((err: unknown) => {
         if (cancelled) return;
         try {
+          sessionStorage.removeItem('safqa_social_redirect_provider');
           sessionStorage.removeItem('safqa_google_redirect_pending');
         } catch {
           // ignore
         }
-        const { message } = formatGoogleAuthError(err);
+        const { message } = formatSocialAuthError(err, pendingProvider || 'Google');
         setAuthError(message);
         showToast(message, 'error');
       })
       .finally(() => {
-        if (!cancelled && hadPendingRedirect) {
+        if (!cancelled && pendingProvider) {
           setAuthLoading(false);
         }
       });
@@ -2190,10 +2200,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => {
       cancelled = true;
     };
-  }, [formatGoogleAuthError, isRtl, showToast]);
+  }, [formatSocialAuthError, isRtl, showToast]);
 
-  const signInWithGoogle = useCallback(
+  const signInWithSocialProvider = useCallback(
     async (
+      provider: AuthProvider,
+      providerName: 'Google' | 'Facebook',
       preferRedirect = false
     ): Promise<{ ok: boolean; error?: string; canRetryWithRedirect?: boolean }> => {
       setAuthLoading(true);
@@ -2218,15 +2230,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       try {
         if (!isInIframe && (preferRedirect || (isStandalone && isIOS))) {
           try {
-            sessionStorage.setItem('safqa_google_redirect_pending', '1');
+            sessionStorage.setItem('safqa_social_redirect_provider', providerName);
           } catch {
             // ignore
           }
-          await signInWithRedirect(auth, googleProvider);
+          await signInWithRedirect(auth, provider);
           return { ok: true };
         }
 
-        const cred = await signInWithPopup(auth, googleProvider);
+        const cred = await signInWithPopup(auth, provider);
         showToast(
           isRtl
             ? `أهلاً بك، ${cred.user.displayName || 'عضو صفقة'}!`
@@ -2248,22 +2260,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               (rawCode === 'auth/internal-error' || rawCode === 'auth/web-storage-unsupported')))
         ) {
           try {
-            sessionStorage.setItem('safqa_google_redirect_pending', '1');
+            sessionStorage.setItem('safqa_social_redirect_provider', providerName);
           } catch {
             // ignore
           }
           try {
-            await signInWithRedirect(auth, googleProvider);
+            await signInWithRedirect(auth, provider);
             return { ok: true };
           } catch (redirectErr: unknown) {
-            const { message } = formatGoogleAuthError(redirectErr);
+            const { message } = formatSocialAuthError(redirectErr, providerName);
             setAuthError(message);
             showToast(message, 'error');
             return { ok: false, error: message };
           }
         }
 
-        const { code, message } = formatGoogleAuthError(err);
+        const { code, message } = formatSocialAuthError(err, providerName);
         setAuthError(message);
         showToast(message, 'error');
         const canRetryWithRedirect =
@@ -2275,7 +2287,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthLoading(false);
       }
     },
-    [formatGoogleAuthError, isRtl, showToast]
+    [formatSocialAuthError, isRtl, showToast]
+  );
+
+  const signInWithGoogle = useCallback(
+    (preferRedirect = false) => signInWithSocialProvider(googleProvider, 'Google', preferRedirect),
+    [signInWithSocialProvider]
+  );
+
+  const signInWithFacebook = useCallback(
+    (preferRedirect = false) =>
+      signInWithSocialProvider(facebookProvider, 'Facebook', preferRedirect),
+    [signInWithSocialProvider]
   );
 
   const signInWithEmail = useCallback(
@@ -2943,6 +2966,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     authError,
     clearAuthError,
     signInWithGoogle,
+    signInWithFacebook,
     signInWithEmail,
     signUpWithEmail,
     signInWithPhonePassword,

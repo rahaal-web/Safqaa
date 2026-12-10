@@ -65,6 +65,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     needsRegionSelection,
     selectRegion,
     signInWithGoogle,
+    signInWithFacebook,
     signInWithEmail,
     signUpWithEmail,
     signInWithPhonePassword,
@@ -102,7 +103,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [canRetryRedirect, setCanRetryRedirect] = useState(false);
+  const [retryRedirectProvider, setRetryRedirectProvider] = useState<'google' | 'facebook' | null>(null);
 
   useEffect(() => {
     if (authError) {
@@ -139,6 +140,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
   const goStage = (next: OnboardingStage, direction: 1 | -1 = 1) => {
     setErrorMsg(null);
+    setRetryRedirectProvider(null);
     setNavDirection(direction);
     setStage(next);
   };
@@ -248,19 +250,30 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
   const handleGoogleAuth = async (preferRedirect = false) => {
     setErrorMsg(null);
-    setCanRetryRedirect(false);
+    setRetryRedirectProvider(null);
     clearAuthError();
     const res = await signInWithGoogle(preferRedirect);
     if (!res.ok && res.error) {
       setErrorMsg(res.error);
-      setCanRetryRedirect(Boolean(res.canRetryWithRedirect));
+      setRetryRedirectProvider(res.canRetryWithRedirect ? 'google' : null);
+    }
+  };
+
+  const handleFacebookAuth = async (preferRedirect = false) => {
+    setErrorMsg(null);
+    setRetryRedirectProvider(null);
+    clearAuthError();
+    const res = await signInWithFacebook(preferRedirect);
+    if (!res.ok && res.error) {
+      setErrorMsg(res.error);
+      setRetryRedirectProvider(res.canRetryWithRedirect ? 'facebook' : null);
     }
   };
 
   const handleSingleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    setCanRetryRedirect(false);
+    setRetryRedirectProvider(null);
     clearAuthError();
     if (loginChannel === 'phone') {
       const digits = phoneInput.replace(/[^\d]/g, '');
@@ -666,14 +679,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         {errorMsg && (
                           <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed space-y-2">
                             <p>{errorMsg}</p>
-                            {canRetryRedirect && (
+                            {retryRedirectProvider && (
                               <button
                                 type="button"
                                 disabled={authLoading}
-                                onClick={() => void handleGoogleAuth(true)}
+                                onClick={() =>
+                                  void (retryRedirectProvider === 'facebook'
+                                    ? handleFacebookAuth(true)
+                                    : handleGoogleAuth(true))
+                                }
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
                               >
-                                {isRtl
+                                {retryRedirectProvider === 'facebook'
+                                  ? isRtl
+                                    ? 'إكمال الدخول عبر فيسبوك بإعادة التوجيه'
+                                    : 'Continue with Facebook Redirect'
+                                  : isRtl
                                   ? 'إكمال الدخول عبر Google بإعادة التوجيه'
                                   : 'Continue with Google Redirect'}
                               </button>
@@ -747,35 +768,55 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                           <div className="flex-1 h-px bg-[var(--border-color)]" />
                         </div>
 
-                        <button
-                          type="button"
-                          disabled={authLoading || Boolean(user && !profileReady)}
-                          onClick={() => void handleGoogleAuth(false)}
-                          className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
-                        >
-                          <span className="flex items-center gap-3">
-                            <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
-                              <path
-                                fill="#4285F4"
-                                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                              />
-                              <path
-                                fill="#34A853"
-                                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
-                              />
-                              <path
-                                fill="#FBBC05"
-                                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
-                              />
-                              <path
-                                fill="#EA4335"
-                                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
-                              />
-                            </svg>
-                            <span>{t.auth.googleBtn}</span>
-                          </span>
-                          <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                        </button>
+                        <div className="space-y-2.5">
+                          <button
+                            type="button"
+                            disabled={authLoading || Boolean(user && !profileReady)}
+                            onClick={() => void handleGoogleAuth(false)}
+                            className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
+                          >
+                            <span className="flex items-center gap-3">
+                              <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                                <path
+                                  fill="#4285F4"
+                                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                                />
+                                <path
+                                  fill="#34A853"
+                                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+                                />
+                                <path
+                                  fill="#FBBC05"
+                                  d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+                                />
+                                <path
+                                  fill="#EA4335"
+                                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+                                />
+                              </svg>
+                              <span>{t.auth.googleBtn}</span>
+                            </span>
+                            <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={authLoading || Boolean(user && !profileReady)}
+                            onClick={() => void handleFacebookAuth(false)}
+                            className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[#1877F2]/60 text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
+                          >
+                            <span className="flex items-center gap-3">
+                              <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                                <path
+                                  fill="#1877F2"
+                                  d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.267h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"
+                                />
+                              </svg>
+                              <span>{t.auth.facebookBtn}</span>
+                            </span>
+                            <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          </button>
+                        </div>
                       </form>
                     ) : (
                       /* MULTI-STEP REGISTRATION: Stage 1 Method Choices */
@@ -783,14 +824,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         {errorMsg && (
                           <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed space-y-2">
                             <p>{errorMsg}</p>
-                            {canRetryRedirect && (
+                            {retryRedirectProvider && (
                               <button
                                 type="button"
                                 disabled={authLoading}
-                                onClick={() => void handleGoogleAuth(true)}
+                                onClick={() =>
+                                  void (retryRedirectProvider === 'facebook'
+                                    ? handleFacebookAuth(true)
+                                    : handleGoogleAuth(true))
+                                }
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
                               >
-                                {isRtl
+                                {retryRedirectProvider === 'facebook'
+                                  ? isRtl
+                                    ? 'إكمال الدخول عبر فيسبوك بإعادة التوجيه'
+                                    : 'Continue with Facebook Redirect'
+                                  : isRtl
                                   ? 'إكمال الدخول عبر Google بإعادة التوجيه'
                                   : 'Continue with Google Redirect'}
                               </button>
@@ -845,35 +894,55 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                           <div className="flex-1 h-px bg-[var(--border-color)]" />
                         </div>
 
-                        <button
-                          type="button"
-                          disabled={authLoading}
-                          onClick={() => void handleGoogleAuth(false)}
-                          className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
-                        >
-                          <span className="flex items-center gap-3">
-                            <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
-                              <path
-                                fill="#4285F4"
-                                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                              />
-                              <path
-                                fill="#34A853"
-                                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
-                              />
-                              <path
-                                fill="#FBBC05"
-                                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
-                              />
-                              <path
-                                fill="#EA4335"
-                                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
-                              />
-                            </svg>
-                            <span>{t.auth.googleBtn}</span>
-                          </span>
-                          <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                        </button>
+                        <div className="space-y-2.5">
+                          <button
+                            type="button"
+                            disabled={authLoading || Boolean(user && !profileReady)}
+                            onClick={() => void handleGoogleAuth(false)}
+                            className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
+                          >
+                            <span className="flex items-center gap-3">
+                              <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                                <path
+                                  fill="#4285F4"
+                                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+                                />
+                                <path
+                                  fill="#34A853"
+                                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"
+                                />
+                                <path
+                                  fill="#FBBC05"
+                                  d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"
+                                />
+                                <path
+                                  fill="#EA4335"
+                                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"
+                                />
+                              </svg>
+                              <span>{t.auth.googleBtn}</span>
+                            </span>
+                            <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={authLoading || Boolean(user && !profileReady)}
+                            onClick={() => void handleFacebookAuth(false)}
+                            className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[#1877F2]/60 text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
+                          >
+                            <span className="flex items-center gap-3">
+                              <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                                <path
+                                  fill="#1877F2"
+                                  d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.267h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"
+                                />
+                              </svg>
+                              <span>{t.auth.facebookBtn}</span>
+                            </span>
+                            <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                          </button>
+                        </div>
                       </div>
                     )}
 
