@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowUpLeft, ArrowUpRight, ImagePlus } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Banner } from '../types/store';
 import { useBannerCutoutUrl } from '../utils/bannerImage';
 import { SneakerImage } from './SneakerImage';
@@ -66,18 +67,31 @@ const BannerSlideCard: React.FC<{
   isInteractiveDisabled?: boolean;
   onCtaClick: (banner: Banner) => void;
 }> = ({ banner, isRtl, forceViewport, isInteractiveDisabled, onCtaClick }) => {
-  const resolvedCutout = useBannerCutoutUrl(banner.imageUrl);
+  const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
+  const showText = banner.showText !== false;
+
+  const resolvedCutout = useBannerCutoutUrl(
+    bannerType === 'designed' ? banner.imageUrl : undefined
+  );
+  const resolvedFullImage = useResolvedAssetUrl(
+    bannerType === 'full_image' ? banner.fullImageUrl || banner.imageUrl : undefined
+  );
+
   const badgeText = isRtl ? banner.badgeAr?.trim() : banner.badgeEn?.trim();
-  const titleText = (isRtl ? banner.titleAr : banner.titleEn) || banner.titleAr || banner.titleEn;
+  const titleText =
+    (isRtl ? banner.titleAr : banner.titleEn) || banner.titleAr || banner.titleEn;
   const subtitleText =
-    (isRtl ? banner.subtitleAr : banner.subtitleEn) || banner.subtitleAr || banner.subtitleEn;
+    (isRtl ? banner.subtitleAr : banner.subtitleEn) ||
+    banner.subtitleAr ||
+    banner.subtitleEn;
   const ctaText =
     (isRtl ? banner.ctaAr : banner.ctaEn) || (isRtl ? 'تسوق الآن' : 'Shop Now');
   const bgColor = banner.bgColor || '#FEB401';
-  const textColor = banner.textColor || '#121211';
-  const darkSurface = isDarkHex(bgColor);
+  const textColor = banner.textColor || (bannerType === 'full_image' ? '#FFFFFF' : '#121211');
+  const darkSurface = bannerType === 'full_image' ? !isDarkHex(textColor) : isDarkHex(bgColor);
   const isLightWhite =
-    bgColor.toLowerCase() === '#ffffff' || bgColor.toLowerCase() === '#fff';
+    bannerType === 'designed' &&
+    (bgColor.toLowerCase() === '#ffffff' || bgColor.toLowerCase() === '#fff');
   const isForcedMobile = forceViewport === 'mobile';
   const ArrowIcon = isRtl ? ArrowUpLeft : ArrowUpRight;
 
@@ -102,64 +116,230 @@ const BannerSlideCard: React.FC<{
       : 'ps-4 sm:ps-5 pe-1.5 py-1.5 text-xs sm:text-sm'
   }`;
 
-  return (
+  const renderCopyBlock = (withShadow = false) => (
     <div
-      className={`relative ${
-        isForcedMobile ? 'pt-4 pb-1' : 'pt-4 sm:pt-6 pb-1'
+      className={`${isForcedMobile ? 'space-y-2 z-20' : 'space-y-2 sm:space-y-3 z-20'} ${
+        withShadow && !isDarkHex(textColor)
+          ? 'drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]'
+          : ''
       }`}
     >
-      <div
-        className={`relative overflow-visible rounded-[26px] sm:rounded-[30px] shadow-[0_12px_34px_-12px_rgba(17,17,20,0.16)] ${
-          isLightWhite ? 'border border-neutral-200/90 dark:border-white/15' : ''
-        }`}
-        style={{ backgroundColor: bgColor, color: textColor }}
-      >
-        {/* Soft flowing organic background curves (inspired layout, pure Safqa geometry) */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 overflow-hidden rounded-[26px] sm:rounded-[30px] pointer-events-none"
+      {badgeText && (
+        <span
+          className={`inline-flex items-center px-3 py-1 rounded-full font-bold tracking-tight bg-[#121211] text-white ${
+            darkSurface ? 'border border-white/20' : ''
+          } ${isForcedMobile ? 'text-[10px]' : 'text-[10px] sm:text-xs'}`}
         >
-          <svg
-            viewBox="0 0 800 320"
-            preserveAspectRatio="none"
-            className="absolute inset-0 w-full h-full"
-          >
-            <path
-              d="M-40,220 C120,120 260,310 460,180 C610,85 710,20 840,60 L840,340 L-40,340 Z"
-              fill={
-                darkSurface
-                  ? 'rgba(254, 180, 1, 0.16)'
-                  : isLightWhite
-                  ? 'rgba(254, 180, 1, 0.24)'
-                  : 'rgba(255, 255, 255, 0.24)'
-              }
-            />
-            <path
-              d="M120,-30 C260,90 420,-10 560,120 C670,220 770,170 840,210 L840,-30 Z"
-              fill={
-                darkSurface
-                  ? 'rgba(255, 255, 255, 0.06)'
-                  : isLightWhite
-                  ? 'rgba(18, 18, 17, 0.04)'
-                  : 'rgba(18, 18, 17, 0.06)'
-              }
-            />
-            <circle
-              cx={isRtl ? '130' : '670'}
-              cy="165"
-              r="118"
-              fill={
-                darkSurface
-                  ? 'rgba(254, 180, 1, 0.18)'
-                  : isLightWhite
-                  ? 'rgba(254, 180, 1, 0.28)'
-                  : 'rgba(255, 255, 255, 0.28)'
-              }
-            />
-          </svg>
-        </div>
+          {badgeText}
+        </span>
+      )}
 
-        {/* Main Banner Grid */}
+      {titleText && (
+        <h2
+          className={`font-display font-extrabold leading-[1.18] tracking-tight line-clamp-2 ${
+            isForcedMobile ? 'text-base' : 'text-base sm:text-2xl lg:text-[29px]'
+          }`}
+        >
+          {titleText}
+        </h2>
+      )}
+
+      {subtitleText && (
+        <p
+          className={`opacity-90 font-medium leading-snug line-clamp-2 sm:line-clamp-1 ${
+            isForcedMobile ? 'text-[11px]' : 'text-[11px] sm:text-sm lg:text-[15px]'
+          }`}
+        >
+          {subtitleText}
+        </p>
+      )}
+
+      <div className={isForcedMobile ? 'pt-0.5' : 'pt-1 sm:pt-1.5'}>
+        {banner.destinationType === 'url' && !isInteractiveDisabled ? (
+          (() => {
+            const bannerHref = sanitizeExternalUrl(banner.destinationValue);
+            const isInternalRelative = bannerHref.startsWith('/');
+            return (
+              <a
+                href={bannerHref}
+                target={isInternalRelative ? '_self' : '_blank'}
+                rel={isInternalRelative ? undefined : 'noopener noreferrer'}
+                className={ctaClassName}
+              >
+                {ctaContent}
+              </a>
+            );
+          })()
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              if (!isInteractiveDisabled) onCtaClick(banner);
+            }}
+            className={ctaClassName}
+          >
+            {ctaContent}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
+  const wrapWholeCardClickable = (cardNode: React.ReactNode) => {
+    if (showText || isInteractiveDisabled) {
+      return cardNode;
+    }
+    const label = titleText || (isRtl ? 'بانر عرض ترويجي' : 'Promotional Banner');
+    if (banner.destinationType === 'url') {
+      const bannerHref = sanitizeExternalUrl(banner.destinationValue);
+      const isInternalRelative = bannerHref.startsWith('/');
+      return (
+        <a
+          href={bannerHref}
+          target={isInternalRelative ? '_self' : '_blank'}
+          rel={isInternalRelative ? undefined : 'noopener noreferrer'}
+          aria-label={label}
+          className="block w-full rounded-[26px] sm:rounded-[30px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] transition-transform active:scale-[0.995]"
+        >
+          {cardNode}
+        </a>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => onCtaClick(banner)}
+        aria-label={label}
+        className="block w-full text-start rounded-[26px] sm:rounded-[30px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] transition-transform active:scale-[0.995]"
+      >
+        {cardNode}
+      </button>
+    );
+  };
+
+  if (bannerType === 'full_image') {
+    const isDarkText = isDarkHex(textColor);
+    const scrimDirection = isRtl ? 'bg-gradient-to-l' : 'bg-gradient-to-r';
+
+    const fullCard = (
+      <div
+        className={`relative overflow-hidden rounded-[26px] sm:rounded-[30px] shadow-[0_12px_34px_-12px_rgba(17,17,20,0.16)] bg-[var(--bg-secondary)] ${
+          isForcedMobile
+            ? 'h-[168px]'
+            : 'h-[172px] sm:h-[214px] lg:h-[234px]'
+        }`}
+        style={{ color: textColor }}
+      >
+        {resolvedFullImage ? (
+          resolvedFullImage.startsWith('safqa-visual://') ? (
+            <SneakerImage
+              src={resolvedFullImage}
+              alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          ) : (
+            <img
+              src={resolvedFullImage}
+              alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
+              loading="eager"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          )
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]">
+            <ImagePlus className="w-7 h-7 opacity-60" />
+            <span className="text-xs font-semibold">
+              {isRtl ? 'ارفع صورة البانر الكاملة' : 'Upload full banner image'}
+            </span>
+          </div>
+        )}
+
+        {showText && (
+          <>
+            {/* Subtle directional scrim behind text for readability over any image */}
+            <div
+              aria-hidden="true"
+              className={`absolute inset-0 pointer-events-none ${scrimDirection} ${
+                isDarkText
+                  ? 'from-white/85 via-white/60 to-white/15'
+                  : 'from-black/70 via-black/40 to-black/15'
+              }`}
+            />
+            <div
+              className={`relative z-10 h-full flex items-center ${
+                isForcedMobile ? 'px-4 py-4' : 'px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7'
+              }`}
+            >
+              <div className={isForcedMobile ? 'max-w-[88%]' : 'max-w-[85%] sm:max-w-[66%]'}>
+                {renderCopyBlock(true)}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    );
+
+    return (
+      <div className={isForcedMobile ? 'pt-4 pb-1' : 'pt-4 sm:pt-6 pb-1'}>
+        {wrapWholeCardClickable(fullCard)}
+      </div>
+    );
+  }
+
+  const designedCard = (
+    <div
+      className={`relative overflow-visible rounded-[26px] sm:rounded-[30px] shadow-[0_12px_34px_-12px_rgba(17,17,20,0.16)] ${
+        isLightWhite ? 'border border-neutral-200/90 dark:border-white/15' : ''
+      }`}
+      style={{ backgroundColor: bgColor, color: textColor }}
+    >
+      {/* Soft flowing organic background curves (inspired layout, pure Safqa geometry) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 overflow-hidden rounded-[26px] sm:rounded-[30px] pointer-events-none"
+      >
+        <svg
+          viewBox="0 0 800 320"
+          preserveAspectRatio="none"
+          className="absolute inset-0 w-full h-full"
+        >
+          <path
+            d="M-40,220 C120,120 260,310 460,180 C610,85 710,20 840,60 L840,340 L-40,340 Z"
+            fill={
+              darkSurface
+                ? 'rgba(254, 180, 1, 0.16)'
+                : isLightWhite
+                ? 'rgba(254, 180, 1, 0.24)'
+                : 'rgba(255, 255, 255, 0.24)'
+            }
+          />
+          <path
+            d="M120,-30 C260,90 420,-10 560,120 C670,220 770,170 840,210 L840,-30 Z"
+            fill={
+              darkSurface
+                ? 'rgba(255, 255, 255, 0.06)'
+                : isLightWhite
+                ? 'rgba(18, 18, 17, 0.04)'
+                : 'rgba(18, 18, 17, 0.06)'
+            }
+          />
+          <circle
+            cx={showText ? (isRtl ? '130' : '670') : '400'}
+            cy="165"
+            r="118"
+            fill={
+              darkSurface
+                ? 'rgba(254, 180, 1, 0.18)'
+                : isLightWhite
+                ? 'rgba(254, 180, 1, 0.28)'
+                : 'rgba(255, 255, 255, 0.28)'
+            }
+          />
+        </svg>
+      </div>
+
+      {/* Main Banner Grid */}
+      {showText ? (
         <div
           className={`relative z-10 grid items-center ${
             isForcedMobile
@@ -168,66 +348,7 @@ const BannerSlideCard: React.FC<{
           }`}
         >
           {/* Copy & CTA */}
-          <div className={isForcedMobile ? 'space-y-2 z-20' : 'space-y-2 sm:space-y-3 z-20'}>
-            {badgeText && (
-              <span
-                className={`inline-flex items-center px-3 py-1 rounded-full font-bold tracking-tight bg-[#121211] text-white ${
-                  darkSurface ? 'border border-white/20' : ''
-                } ${isForcedMobile ? 'text-[10px]' : 'text-[10px] sm:text-xs'}`}
-              >
-                {badgeText}
-              </span>
-            )}
-
-            <h2
-              className={`font-display font-extrabold leading-[1.18] tracking-tight line-clamp-2 ${
-                isForcedMobile
-                  ? 'text-base'
-                  : 'text-base sm:text-2xl lg:text-[29px]'
-              }`}
-            >
-              {titleText}
-            </h2>
-
-            {subtitleText && (
-              <p
-                className={`opacity-85 font-medium leading-snug line-clamp-2 sm:line-clamp-1 ${
-                  isForcedMobile ? 'text-[11px]' : 'text-[11px] sm:text-sm lg:text-[15px]'
-                }`}
-              >
-                {subtitleText}
-              </p>
-            )}
-
-            <div className={isForcedMobile ? 'pt-0.5' : 'pt-1 sm:pt-1.5'}>
-              {banner.destinationType === 'url' && !isInteractiveDisabled ? (
-                (() => {
-                  const bannerHref = sanitizeExternalUrl(banner.destinationValue);
-                  const isInternalRelative = bannerHref.startsWith('/');
-                  return (
-                    <a
-                      href={bannerHref}
-                      target={isInternalRelative ? '_self' : '_blank'}
-                      rel={isInternalRelative ? undefined : 'noopener noreferrer'}
-                      className={ctaClassName}
-                    >
-                      {ctaContent}
-                    </a>
-                  );
-                })()
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!isInteractiveDisabled) onCtaClick(banner);
-                  }}
-                  className={ctaClassName}
-                >
-                  {ctaContent}
-                </button>
-              )}
-            </div>
-          </div>
+          {renderCopyBlock(false)}
 
           {/* Transparent Cutout Visual protruding smoothly beyond card edges */}
           <div
@@ -253,7 +374,44 @@ const BannerSlideCard: React.FC<{
             ) : null}
           </div>
         </div>
-      </div>
+      ) : (
+        <div
+          className={`relative z-10 flex items-end justify-center ${
+            isForcedMobile
+              ? 'px-4 py-4 min-h-[168px]'
+              : 'px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7 min-h-[172px] sm:min-h-[214px] lg:min-h-[234px]'
+          }`}
+        >
+          <div
+            className={`relative flex items-end justify-center pointer-events-none select-none ${
+              isForcedMobile
+                ? 'h-[164px] w-[220px] -mt-7 -mb-4'
+                : 'h-[168px] w-[230px] sm:h-[224px] sm:w-[320px] lg:h-[252px] lg:w-[380px] -mt-7 sm:-mt-11 -mb-4 sm:-mb-6'
+            }`}
+          >
+            {resolvedCutout.startsWith('safqa-visual://') ? (
+              <SneakerImage
+                src={resolvedCutout}
+                alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
+                className="w-full h-full object-contain drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]"
+              />
+            ) : resolvedCutout ? (
+              <img
+                src={resolvedCutout}
+                alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
+                loading="eager"
+                className="w-full h-full object-contain object-bottom drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)] scale-[1.06]"
+              />
+            ) : null}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className={isForcedMobile ? 'pt-4 pb-1' : 'pt-4 sm:pt-6 pb-1'}>
+      {wrapWholeCardClickable(designedCard)}
     </div>
   );
 };

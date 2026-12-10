@@ -7,6 +7,12 @@ export const RECOMMENDED_BANNER_SIZE_LABEL_AR =
 export const RECOMMENDED_BANNER_SIZE_LABEL_EN =
   'Recommended size: 800×800 px (1:1 ratio — transparent PNG/WebP preferred; auto-cropped & compressed on upload)';
 
+export const RECOMMENDED_FULL_BANNER_WIDTH = 1400;
+export const RECOMMENDED_FULL_BANNER_SIZE_LABEL_AR =
+  'المقاس المقترح: 1200×400 بكسل (نسبة عرض 3:1 — JPG أو WebP أو PNG تملأ البانر بالكامل بدون قص مربع)';
+export const RECOMMENDED_FULL_BANNER_SIZE_LABEL_EN =
+  'Recommended size: 1200×400 px (3:1 wide landscape — JPG, WebP, or PNG; fills the whole banner without square cropping)';
+
 const cutoutBlobCache = new Map<string, string>();
 const pendingCutouts = new Map<string, Promise<string>>();
 
@@ -91,6 +97,86 @@ export async function cropAndCompressBannerImage(file: File): Promise<{
     width: targetSize,
     height: targetSize,
     wasCropped,
+  };
+}
+
+export async function compressFullBannerImage(file: File): Promise<{
+  file: File;
+  width: number;
+  height: number;
+}> {
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+    return {
+      file,
+      width: 1200,
+      height: 400,
+    };
+  }
+
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(reader.error || new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('Invalid or corrupted image file'));
+    image.src = dataUrl;
+  });
+
+  const srcW = img.naturalWidth || img.width || 1200;
+  const srcH = img.naturalHeight || img.height || 400;
+  const scale = Math.min(1, RECOMMENDED_FULL_BANNER_WIDTH / Math.max(srcW, srcH));
+  const targetW = Math.max(1, Math.round(srcW * scale));
+  const targetH = Math.max(1, Math.round(srcH * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { file, width: srcW, height: srcH };
+  }
+
+  ctx.clearRect(0, 0, targetW, targetH);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+
+  let outMime = 'image/webp';
+  let blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), outMime, 0.86)
+  );
+
+  if (!blob || blob.size === 0) {
+    outMime = 'image/jpeg';
+    blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), outMime, 0.86)
+    );
+  }
+
+  if (!blob) {
+    return { file, width: srcW, height: srcH };
+  }
+
+  if (blob.size >= file.size && scale === 1) {
+    return { file, width: srcW, height: srcH };
+  }
+
+  const baseName = file.name.replace(/\.[^.]+$/, '') || 'banner-full';
+  const ext = outMime === 'image/jpeg' ? 'jpg' : 'webp';
+  const processedFile = new File([blob], `${baseName}.${ext}`, {
+    type: outMime,
+    lastModified: Date.now(),
+  });
+
+  return {
+    file: processedFile,
+    width: targetW,
+    height: targetH,
   };
 }
 

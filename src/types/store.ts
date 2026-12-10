@@ -244,10 +244,15 @@ export interface Offer {
 
 export type BannerDestinationType = 'category' | 'product' | 'offer' | 'url';
 
+export type BannerType = 'designed' | 'full_image';
+
 export interface Banner {
   id: string;
   categoryId: string;
+  bannerType?: BannerType;
   imageUrl: string;
+  fullImageUrl?: string;
+  showText?: boolean;
   badgeAr: string;
   badgeEn: string;
   titleAr: string;

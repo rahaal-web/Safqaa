@@ -38,7 +38,10 @@ import {
   OperationType,
   storage,
 } from '../lib/firebase';
-import { cropAndCompressBannerImage } from '../utils/bannerImage';
+import {
+  compressFullBannerImage,
+  cropAndCompressBannerImage,
+} from '../utils/bannerImage';
 import {
   DEFAULT_DARK_BRAND_LOGO_URL,
   writeCachedStoreConfig,
@@ -1924,19 +1927,32 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
 } {
   const safeId =
     clampString(banner.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || `banner-${Date.now()}`;
-  const cleanImageUrl = clampString(banner.imageUrl, 1000);
-  if (!cleanImageUrl) {
+  const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
+  const showText = banner.showText !== false;
+  const cleanImageUrl = clampString(banner.imageUrl || '', 1000);
+  const cleanFullImageUrl = clampString(banner.fullImageUrl || '', 1000);
+
+  if (bannerType === 'full_image') {
+    if (!cleanFullImageUrl) {
+      throw new Error('Full banner image is required (upload an image or provide a URL).');
+    }
+  } else if (!cleanImageUrl) {
     throw new Error('Banner image is required (upload an image or provide a URL).');
   }
-  const cleanTitleAr = clampString(banner.titleAr || banner.titleEn, 120);
-  const cleanTitleEn = clampString(banner.titleEn || banner.titleAr, 120);
-  if (!cleanTitleAr || !cleanTitleEn) {
+
+  const cleanTitleAr = clampString(banner.titleAr || banner.titleEn || '', 120);
+  const cleanTitleEn = clampString(banner.titleEn || banner.titleAr || '', 120);
+  if (showText && (!cleanTitleAr || !cleanTitleEn)) {
     throw new Error('Banner title is required.');
   }
-  const cleanCtaAr = clampString(banner.ctaAr || 'تسوق الآن', 60) || 'تسوق الآن';
-  const cleanCtaEn = clampString(banner.ctaEn || 'Shop Now', 60) || 'Shop Now';
-  const rawBg = clampString(banner.bgColor || '#FACC15', 24);
-  const rawText = clampString(banner.textColor || '#111114', 24);
+  const cleanCtaAr = showText
+    ? clampString(banner.ctaAr || 'تسوق الآن', 60) || 'تسوق الآن'
+    : clampString(banner.ctaAr || '', 60);
+  const cleanCtaEn = showText
+    ? clampString(banner.ctaEn || 'Shop Now', 60) || 'Shop Now'
+    : clampString(banner.ctaEn || '', 60);
+  const rawBg = clampString(banner.bgColor || '#FEB401', 24);
+  const rawText = clampString(banner.textColor || '#121211', 24);
   const cleanDestType =
     banner.destinationType === 'product' ||
     banner.destinationType === 'offer' ||
@@ -1955,7 +1971,10 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
   const cleanData: Record<string, unknown> = {
     id: safeId,
     categoryId: clampString(banner.categoryId || 'all', 80) || 'all',
+    bannerType,
     imageUrl: cleanImageUrl,
+    fullImageUrl: cleanFullImageUrl,
+    showText,
     badgeAr: clampString(banner.badgeAr || '', 60),
     badgeEn: clampString(banner.badgeEn || '', 60),
     titleAr: cleanTitleAr,
@@ -1964,8 +1983,8 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
     subtitleEn: clampString(banner.subtitleEn || '', 200),
     ctaAr: cleanCtaAr,
     ctaEn: cleanCtaEn,
-    bgColor: rawBg.length >= 4 ? rawBg : '#FACC15',
-    textColor: rawText.length >= 4 ? rawText : '#111114',
+    bgColor: rawBg.length >= 4 ? rawBg : '#FEB401',
+    textColor: rawText.length >= 4 ? rawText : '#121211',
     destinationType: cleanDestType,
     destinationValue: cleanDestValue,
     startDate: clampString(banner.startDate || '', 40),
@@ -3498,6 +3517,30 @@ export async function uploadBannerImage(
     width: cropped.width,
     height: cropped.height,
     wasCropped: cropped.wasCropped,
+  };
+}
+
+export async function uploadFullBannerImage(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<{ url: string; width: number; height: number }> {
+  onProgress?.(10);
+  const compressed = await compressFullBannerImage(file);
+  const safeName = compressed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  let url: string;
+  try {
+    url = await tryUploadToFirebaseStorage(
+      compressed.file,
+      `banners/${Date.now()}_${safeName}`,
+      onProgress
+    );
+  } catch {
+    url = await saveAssetToFirestore(compressed.file, 'banners', onProgress);
+  }
+  return {
+    url,
+    width: compressed.width,
+    height: compressed.height,
   };
 }
 

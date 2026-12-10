@@ -1014,7 +1014,7 @@
     },
     "Banner": {
       "title": "Banner",
-      "description": "Promotional offer banner carousel slide linked to a category or all categories.",
+      "description": "Promotional offer banner carousel slide (designed cutout or full-bleed image) linked to a category or all categories.",
       "type": "object",
       "properties": {
         "id": {
@@ -1023,20 +1023,23 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
-        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "bannerType": { "type": "string", "enum": ["designed", "full_image"] },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "fullImageUrl": { "type": "string", "maxLength": 1000 },
+        "showText": { "type": "boolean" },
         "badgeAr": { "type": "string", "maxLength": 60 },
         "badgeEn": { "type": "string", "maxLength": 60 },
-        "titleAr": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "titleEn": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "subtitleAr": { "type": "string", "maxLength": 240 },
-        "subtitleEn": { "type": "string", "maxLength": 240 },
-        "ctaAr": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "ctaEn": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "titleAr": { "type": "string", "maxLength": 120 },
+        "titleEn": { "type": "string", "maxLength": 120 },
+        "subtitleAr": { "type": "string", "maxLength": 200 },
+        "subtitleEn": { "type": "string", "maxLength": 200 },
+        "ctaAr": { "type": "string", "maxLength": 60 },
+        "ctaEn": { "type": "string", "maxLength": 60 },
         "bgColor": { "type": "string", "minLength": 4, "maxLength": 24 },
         "textColor": { "type": "string", "minLength": 4, "maxLength": 24 },
         "destinationType": { "type": "string", "enum": ["category", "product", "offer", "url"] },
-        "destinationValue": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "destinationValue": { "type": "string", "minLength": 1, "maxLength": 500 },
         "startDate": { "type": "string", "maxLength": 40 },
         "endDate": { "type": "string", "maxLength": 40 },
         "sortOrder": { "type": "integer" },
@@ -1045,7 +1048,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "categoryId", "imageUrl", "titleAr", "titleEn", "ctaAr", "ctaEn", "bgColor", "textColor", "destinationType", "destinationValue", "sortOrder", "active", "createdAt", "updatedAt"]
+      "required": ["id", "categoryId", "bgColor", "textColor", "destinationType", "destinationValue", "sortOrder", "active", "createdAt", "updatedAt"]
     }
   },
   "firestore": {

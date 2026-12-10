@@ -486,7 +486,7 @@ service cloud.firestore {
     function isValidBanner(data) {
       let keySet = data.keys().toSet();
       let allowedKeys = [
-        'id', 'categoryId', 'imageUrl',
+        'id', 'categoryId', 'bannerType', 'imageUrl', 'fullImageUrl', 'showText',
         'badgeAr', 'badgeEn', 'titleAr', 'titleEn',
         'subtitleAr', 'subtitleEn', 'ctaAr', 'ctaEn',
         'bgColor', 'textColor',
@@ -495,8 +495,7 @@ service cloud.firestore {
         'active', 'isDemo', 'createdAt', 'updatedAt'
       ].toSet();
       return keySet.hasAll([
-          'id', 'categoryId', 'imageUrl',
-          'titleAr', 'titleEn', 'ctaAr', 'ctaEn',
+          'id', 'categoryId',
           'bgColor', 'textColor',
           'destinationType', 'destinationValue',
           'sortOrder', 'active', 'createdAt', 'updatedAt'
@@ -504,15 +503,31 @@ service cloud.firestore {
         && keySet.difference(allowedKeys).size() == 0
         && isValidId(data.id)
         && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 80
-        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 1000
+        && (!('bannerType' in data) || data.bannerType in ['designed', 'full_image'])
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000))
+        && (!('fullImageUrl' in data) || (data.fullImageUrl is string && data.fullImageUrl.size() <= 1000))
+        && (!('showText' in data) || data.showText is bool)
+        && (
+          (('bannerType' in data && data.bannerType == 'full_image') && ('fullImageUrl' in data) && data.fullImageUrl.size() >= 1) ||
+          ((!('bannerType' in data) || data.bannerType == 'designed') && ('imageUrl' in data) && data.imageUrl.size() >= 1)
+        )
         && (!('badgeAr' in data) || (data.badgeAr is string && data.badgeAr.size() <= 60))
         && (!('badgeEn' in data) || (data.badgeEn is string && data.badgeEn.size() <= 60))
-        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 120
-        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120
+        && (!('titleAr' in data) || (data.titleAr is string && data.titleAr.size() <= 120))
+        && (!('titleEn' in data) || (data.titleEn is string && data.titleEn.size() <= 120))
         && (!('subtitleAr' in data) || (data.subtitleAr is string && data.subtitleAr.size() <= 200))
         && (!('subtitleEn' in data) || (data.subtitleEn is string && data.subtitleEn.size() <= 200))
-        && data.ctaAr is string && data.ctaAr.size() >= 1 && data.ctaAr.size() <= 60
-        && data.ctaEn is string && data.ctaEn.size() >= 1 && data.ctaEn.size() <= 60
+        && (!('ctaAr' in data) || (data.ctaAr is string && data.ctaAr.size() <= 60))
+        && (!('ctaEn' in data) || (data.ctaEn is string && data.ctaEn.size() <= 60))
+        && (
+          ('showText' in data && data.showText == false) ||
+          (
+            ('titleAr' in data) && data.titleAr.size() >= 1 &&
+            ('titleEn' in data) && data.titleEn.size() >= 1 &&
+            ('ctaAr' in data) && data.ctaAr.size() >= 1 &&
+            ('ctaEn' in data) && data.ctaEn.size() >= 1
+          )
+        )
         && data.bgColor is string && data.bgColor.size() >= 4 && data.bgColor.size() <= 24
         && data.textColor is string && data.textColor.size() >= 4 && data.textColor.size() <= 24
         && data.destinationType in ['category', 'product', 'offer', 'url']

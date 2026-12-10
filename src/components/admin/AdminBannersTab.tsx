@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useHistoryOverlay, useStore } from '../../context/StoreContext';
+import { useResolvedAssetUrl } from '../../hooks/useResolvedAssetUrl';
 import {
   deleteBannerAdmin,
   deleteDemoBannersAdmin,
@@ -31,11 +32,14 @@ import {
   seedDemoBannersAdmin,
   updateStoreConfigAdmin,
   uploadBannerImage,
+  uploadFullBannerImage,
 } from '../../services/firestoreService';
-import { Banner, BannerDestinationType } from '../../types/store';
+import { Banner, BannerDestinationType, BannerType } from '../../types/store';
 import {
   RECOMMENDED_BANNER_SIZE_LABEL_AR,
   RECOMMENDED_BANNER_SIZE_LABEL_EN,
+  RECOMMENDED_FULL_BANNER_SIZE_LABEL_AR,
+  RECOMMENDED_FULL_BANNER_SIZE_LABEL_EN,
   useBannerCutoutUrl,
 } from '../../utils/bannerImage';
 import { OfferBannerCarousel } from '../OfferBannerCarousel';
@@ -44,7 +48,10 @@ import { SneakerImage } from '../SneakerImage';
 interface BannerDraft {
   id: string;
   categoryId: string;
+  bannerType: BannerType;
   imageUrl: string;
+  fullImageUrl: string;
+  showText: boolean;
   badgeAr: string;
   badgeEn: string;
   titleAr: string;
@@ -98,7 +105,10 @@ function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
   return {
     id: '',
     categoryId: 'all',
+    bannerType: 'designed',
     imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
+    fullImageUrl: '',
+    showText: true,
     badgeAr: 'عرض محدود',
     badgeEn: 'Limited Offer',
     titleAr: '',
@@ -119,28 +129,45 @@ function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
   };
 }
 
-const BannerRowThumbnail: React.FC<{ imageUrl: string; title: string }> = ({
-  imageUrl,
-  title,
-}) => {
-  const resolved = useBannerCutoutUrl(imageUrl);
+const BannerRowThumbnail: React.FC<{
+  imageUrl: string;
+  title: string;
+  bannerType?: BannerType;
+}> = ({ imageUrl, title, bannerType = 'designed' }) => {
+  const isFullImage = bannerType === 'full_image';
+  const resolvedCutout = useBannerCutoutUrl(isFullImage ? undefined : imageUrl);
+  const resolvedFull = useResolvedAssetUrl(isFullImage ? imageUrl : undefined);
+  const resolved = isFullImage ? resolvedFull : resolvedCutout;
+
+  const containerClass = isFullImage
+    ? 'w-24 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center'
+    : 'w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] p-1 shrink-0 flex items-center justify-center';
+
   if (!resolved) {
     return (
-      <div className="w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
+      <div className={`${containerClass} text-[var(--text-muted)]`}>
         <ImagePlus className="w-5 h-5" />
       </div>
     );
   }
   if (resolved.startsWith('safqa-visual://')) {
     return (
-      <div className="w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] p-1 shrink-0 flex items-center justify-center">
-        <SneakerImage src={resolved} alt={title} className="w-full h-full object-contain" />
+      <div className={containerClass}>
+        <SneakerImage
+          src={resolved}
+          alt={title}
+          className={`w-full h-full ${isFullImage ? 'object-cover' : 'object-contain'}`}
+        />
       </div>
     );
   }
   return (
-    <div className="w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] p-1 shrink-0 flex items-center justify-center">
-      <img src={resolved} alt={title} className="w-full h-full object-contain" />
+    <div className={containerClass}>
+      <img
+        src={resolved}
+        alt={title}
+        className={`w-full h-full ${isFullImage ? 'object-cover' : 'object-contain'}`}
+      />
     </div>
   );
 };
@@ -220,22 +247,30 @@ export const AdminBannersTab: React.FC = () => {
     () => ({
       id: editingBannerId || 'live-preview-banner',
       categoryId: draft.categoryId || 'all',
+      bannerType: draft.bannerType,
       imageUrl: draft.imageUrl || '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
+      fullImageUrl: draft.fullImageUrl || '',
+      showText: draft.showText,
       badgeAr: draft.badgeAr,
       badgeEn: draft.badgeEn,
-      titleAr: draft.titleAr || (isAr ? 'عنوان العرض يظهر هنا' : 'Offer Title Appears Here'),
-      titleEn: draft.titleEn || 'Offer Title Appears Here',
-      subtitleAr:
-        draft.subtitleAr ||
-        (isAr
-          ? 'وصف مختصر وجذاب يظهر تحت العنوان الرئيسي'
-          : 'Short catchy offer description appears below headline'),
-      subtitleEn:
-        draft.subtitleEn || 'Short catchy offer description appears below headline',
+      titleAr: draft.showText
+        ? draft.titleAr || (isAr ? 'عنوان العرض يظهر هنا' : 'Offer Title Appears Here')
+        : draft.titleAr,
+      titleEn: draft.showText ? draft.titleEn || 'Offer Title Appears Here' : draft.titleEn,
+      subtitleAr: draft.showText
+        ? draft.subtitleAr ||
+          (isAr
+            ? 'وصف مختصر وجذاب يظهر تحت العنوان الرئيسي'
+            : 'Short catchy offer description appears below headline')
+        : draft.subtitleAr,
+      subtitleEn: draft.showText
+        ? draft.subtitleEn || 'Short catchy offer description appears below headline'
+        : draft.subtitleEn,
       ctaAr: draft.ctaAr || 'تسوق الآن',
       ctaEn: draft.ctaEn || 'Shop Now',
       bgColor: draft.bgColor || '#FEB401',
-      textColor: draft.textColor || '#121211',
+      textColor:
+        draft.textColor || (draft.bannerType === 'full_image' ? '#FFFFFF' : '#121211'),
       destinationType: draft.destinationType,
       destinationValue: draft.destinationValue || 'all',
       startDate: draft.startDate,
@@ -319,6 +354,67 @@ export const AdminBannersTab: React.FC = () => {
     }
   };
 
+  const handleUploadFullImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast(
+        isAr
+          ? 'صيغة الملف غير مدعومة. يرجى اختيار صورة (PNG, WebP, JPG).'
+          : 'Unsupported file format. Please choose an image (PNG, WebP, JPG).',
+        'error'
+      );
+      return;
+    }
+
+    setUploadingImage(true);
+    setUploadProgress(5);
+    setCropNotice('');
+    try {
+      const res = await uploadFullBannerImage(file, (pct) => setUploadProgress(pct));
+      setDraft((prev) => ({ ...prev, fullImageUrl: res.url }));
+      setCropNotice(
+        isAr
+          ? `تم تجهيز وضغط صورة البانر الكاملة (${res.width}×${res.height} بكسل).`
+          : `Full banner image compressed (${res.width}×${res.height} px).`
+      );
+      showToast(
+        isAr
+          ? `تم رفع صورة البانر الكاملة بنجاح (${res.width}×${res.height}).`
+          : `Full banner image uploaded (${res.width}×${res.height}).`,
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل رفع صورة البانر: ' : 'Full banner image upload failed: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleBannerTypeChange = (nextType: BannerType) => {
+    setCropNotice('');
+    setDraft((prev) => {
+      let nextTextColor = prev.textColor;
+      if (
+        nextType === 'full_image' &&
+        !editingBannerId &&
+        prev.textColor.toUpperCase() === '#121211'
+      ) {
+        nextTextColor = '#FFFFFF';
+      }
+      return {
+        ...prev,
+        bannerType: nextType,
+        textColor: nextTextColor,
+      };
+    });
+  };
+
   const handleStartNewBanner = () => {
     setEditingBannerId(null);
     setCropNotice('');
@@ -333,7 +429,10 @@ export const AdminBannersTab: React.FC = () => {
     setDraft({
       id: b.id,
       categoryId: b.categoryId || 'all',
-      imageUrl: b.imageUrl,
+      bannerType: b.bannerType === 'full_image' ? 'full_image' : 'designed',
+      imageUrl: b.imageUrl || '',
+      fullImageUrl: b.fullImageUrl || '',
+      showText: b.showText !== false,
       badgeAr: b.badgeAr || '',
       badgeEn: b.badgeEn || '',
       titleAr: b.titleAr || '',
@@ -366,7 +465,17 @@ export const AdminBannersTab: React.FC = () => {
 
   const handleSaveBanner = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.imageUrl.trim()) {
+    if (draft.bannerType === 'full_image') {
+      if (!draft.fullImageUrl.trim()) {
+        showToast(
+          isAr
+            ? 'يرجى رفع صورة البانر الكاملة أو إدخال رابط صورة صالح.'
+            : 'Please upload a full banner image or provide an image URL.',
+          'error'
+        );
+        return;
+      }
+    } else if (!draft.imageUrl.trim()) {
       showToast(
         isAr
           ? 'يرجى رفع صورة للبانر أو إدخال رابط صورة صالح.'
@@ -375,7 +484,8 @@ export const AdminBannersTab: React.FC = () => {
       );
       return;
     }
-    if (!draft.titleAr.trim() && !draft.titleEn.trim()) {
+
+    if (draft.showText && !draft.titleAr.trim() && !draft.titleEn.trim()) {
       showToast(
         isAr ? 'يرجى كتابة عنوان البانر أولاً.' : 'Please enter the banner title first.',
         'error'
@@ -412,17 +522,21 @@ export const AdminBannersTab: React.FC = () => {
         {
           id: targetId,
           categoryId: draft.categoryId || 'all',
+          bannerType: draft.bannerType,
           imageUrl: draft.imageUrl.trim(),
+          fullImageUrl: draft.fullImageUrl.trim(),
+          showText: draft.showText,
           badgeAr: draft.badgeAr.trim(),
           badgeEn: draft.badgeEn.trim(),
           titleAr: draft.titleAr.trim() || draft.titleEn.trim(),
           titleEn: draft.titleEn.trim() || draft.titleAr.trim(),
           subtitleAr: draft.subtitleAr.trim(),
           subtitleEn: draft.subtitleEn.trim(),
-          ctaAr: draft.ctaAr.trim() || 'تسوق الآن',
-          ctaEn: draft.ctaEn.trim() || 'Shop Now',
+          ctaAr: draft.showText ? draft.ctaAr.trim() || 'تسوق الآن' : draft.ctaAr.trim(),
+          ctaEn: draft.showText ? draft.ctaEn.trim() || 'Shop Now' : draft.ctaEn.trim(),
           bgColor: draft.bgColor || '#FEB401',
-          textColor: draft.textColor || '#121211',
+          textColor:
+            draft.textColor || (draft.bannerType === 'full_image' ? '#FFFFFF' : '#121211'),
           destinationType: draft.destinationType,
           destinationValue:
             draft.destinationValue.trim() ||
@@ -706,66 +820,232 @@ export const AdminBannersTab: React.FC = () => {
             )}
           </div>
 
-          {/* Image Upload + Recommended Size + Auto Crop */}
-          <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3 border border-[var(--border-color)]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-extrabold text-[var(--text-primary)]">
-                  {isAr ? 'صورة البانر الجانبية (بخلفية شفافة)' : 'Banner Cutout Image'}
+          {/* Banner Type Selector («تصميم بالكتابة» vs «صورة بانر كاملة») */}
+          <div className="space-y-2">
+            <span className="text-xs font-bold text-[var(--text-primary)] block">
+              {isAr ? 'نوع البانر' : 'Banner Type'}
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleBannerTypeChange('designed')}
+                className={`p-3.5 rounded-2xl border text-start transition-all cursor-pointer ${
+                  draft.bannerType === 'designed'
+                    ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
+                    : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                    {isAr ? 'تصميم بالكتابة' : 'Text & Cutout Design'}
+                  </span>
+                  {draft.bannerType === 'designed' && (
+                    <span className="w-5 h-5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
+                  {isAr
+                    ? 'لون خلفية + صورة PNG + شارة + عنوان + وصف + زر.'
+                    : 'Background color + PNG cutout + badge + headline + CTA.'}
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                  {isAr ? RECOMMENDED_BANNER_SIZE_LABEL_AR : RECOMMENDED_BANNER_SIZE_LABEL_EN}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleBannerTypeChange('full_image')}
+                className={`p-3.5 rounded-2xl border text-start transition-all cursor-pointer ${
+                  draft.bannerType === 'full_image'
+                    ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
+                    : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                    {isAr ? 'صورة بانر كاملة' : 'Full Banner Image'}
+                  </span>
+                  {draft.bannerType === 'full_image' && (
+                    <span className="w-5 h-5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
+                  {isAr
+                    ? 'صورة واحدة جاهزة تملأ البانر بالكامل بدون خلفية لونية أو PNG.'
+                    : 'Single ready-made wide image filling the entire banner.'}
                 </p>
-              </div>
-              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold cursor-pointer shrink-0">
-                <Upload className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                <span>
-                  {uploadingImage
-                    ? `${uploadProgress}%`
-                    : isAr
-                    ? 'رفع من جهازي'
-                    : 'Upload Image'}
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingImage}
-                  onChange={handleUploadImageFile}
-                  className="hidden"
-                />
-              </label>
-            </div>
-
-            {uploadingImage && (
-              <div className="w-full h-1.5 bg-[var(--bg-hover)] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[var(--brand-primary)] transition-all"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-            )}
-
-            {cropNotice && (
-              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl px-3 py-1.5">
-                {cropNotice}
-              </p>
-            )}
-
-            <div className="flex items-center gap-3">
-              <BannerRowThumbnail
-                imageUrl={draft.imageUrl}
-                title={draft.titleAr || draft.titleEn}
-              />
-              <input
-                type="text"
-                dir="ltr"
-                value={draft.imageUrl}
-                onChange={(e) => setDraft((p) => ({ ...p, imageUrl: e.target.value }))}
-                placeholder="https://... or /src/assets/..."
-                className="flex-1 h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
+              </button>
             </div>
           </div>
+
+          {/* Show Text Toggle («إظهار الكتابة») */}
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                {isAr ? 'إظهار الكتابة' : 'Show Text'}
+              </p>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                {draft.showText
+                  ? isAr
+                    ? 'تظهر الشارة والعنوان والوصف والزر فوق البانر.'
+                    : 'Badge, headline, description, and CTA button appear over the banner.'
+                  : isAr
+                  ? 'الكتابة مخفية تماماً، والبانر بالكامل قابل للضغط للانتقال إلى الوجهة المحددة.'
+                  : 'All text is hidden; the entire banner image is clickable to its link.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={draft.showText}
+              aria-label={isAr ? 'إظهار الكتابة' : 'Show Text'}
+              onClick={() => setDraft((p) => ({ ...p, showText: !p.showText }))}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                draft.showText ? 'bg-[var(--brand-primary)]' : 'bg-neutral-300 dark:bg-neutral-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                  draft.showText
+                    ? isAr
+                      ? '-translate-x-6'
+                      : 'translate-x-6'
+                    : isAr
+                    ? '-translate-x-1'
+                    : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Image Upload Section (Cutout PNG vs Full Banner Image) */}
+          {draft.bannerType === 'designed' ? (
+            <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3 border border-[var(--border-color)]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-[var(--text-primary)]">
+                    {isAr ? 'صورة البانر الجانبية (بخلفية شفافة)' : 'Banner Cutout Image'}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                    {isAr ? RECOMMENDED_BANNER_SIZE_LABEL_AR : RECOMMENDED_BANNER_SIZE_LABEL_EN}
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                  <span>
+                    {uploadingImage
+                      ? `${uploadProgress}%`
+                      : isAr
+                      ? 'رفع من جهازي'
+                      : 'Upload Image'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingImage}
+                    onChange={handleUploadImageFile}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {uploadingImage && (
+                <div className="w-full h-1.5 bg-[var(--bg-hover)] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[var(--brand-primary)] transition-all"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              )}
+
+              {cropNotice && (
+                <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl px-3 py-1.5">
+                  {cropNotice}
+                </p>
+              )}
+
+              <div className="flex items-center gap-3">
+                <BannerRowThumbnail
+                  imageUrl={draft.imageUrl}
+                  title={draft.titleAr || draft.titleEn}
+                  bannerType="designed"
+                />
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={draft.imageUrl}
+                  onChange={(e) => setDraft((p) => ({ ...p, imageUrl: e.target.value }))}
+                  placeholder="https://... or /src/assets/..."
+                  className="flex-1 h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3 border border-[var(--border-color)]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-[var(--text-primary)]">
+                    {isAr ? 'صورة البانر الكاملة' : 'Full Banner Image'}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                    {isAr
+                      ? RECOMMENDED_FULL_BANNER_SIZE_LABEL_AR
+                      : RECOMMENDED_FULL_BANNER_SIZE_LABEL_EN}
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                  <span>
+                    {uploadingImage
+                      ? `${uploadProgress}%`
+                      : isAr
+                      ? 'رفع صورة البانر'
+                      : 'Upload Full Banner'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingImage}
+                    onChange={handleUploadFullImageFile}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {uploadingImage && (
+                <div className="w-full h-1.5 bg-[var(--bg-hover)] rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[var(--brand-primary)] transition-all"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              )}
+
+              {cropNotice && (
+                <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl px-3 py-1.5">
+                  {cropNotice}
+                </p>
+              )}
+
+              <div className="flex items-center gap-3">
+                <BannerRowThumbnail
+                  imageUrl={draft.fullImageUrl}
+                  title={draft.titleAr || draft.titleEn || (isAr ? 'بانر كامل' : 'Full Banner')}
+                  bannerType="full_image"
+                />
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={draft.fullImageUrl}
+                  onChange={(e) => setDraft((p) => ({ ...p, fullImageUrl: e.target.value }))}
+                  placeholder="https://... or firestore-asset://..."
+                  className="flex-1 h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Category Assignment + Sort Order */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -804,214 +1084,266 @@ export const AdminBannersTab: React.FC = () => {
             </label>
           </div>
 
-          {/* Bilingual Badge */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'نص الشارة (عربي)' : 'Badge Text (AR)'}
-              </span>
-              <input
-                type="text"
-                maxLength={60}
-                value={draft.badgeAr}
-                onChange={(e) => setDraft((p) => ({ ...p, badgeAr: e.target.value }))}
-                placeholder="عرض محدود"
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'نص الشارة (إنجليزي)' : 'Badge Text (EN)'}
-              </span>
-              <input
-                type="text"
-                dir="ltr"
-                maxLength={60}
-                value={draft.badgeEn}
-                onChange={(e) => setDraft((p) => ({ ...p, badgeEn: e.target.value }))}
-                placeholder="Limited Offer"
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </label>
-          </div>
-
-          {/* Bilingual Title */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'العنوان الرئيسي (عربي) *' : 'Headline (AR) *'}
-              </span>
-              <input
-                type="text"
-                maxLength={120}
-                required
-                value={draft.titleAr}
-                onChange={(e) => setDraft((p) => ({ ...p, titleAr: e.target.value }))}
-                placeholder={isAr ? 'خصم 25% على أحدث التشكيلة' : 'Arabic headline'}
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'العنوان الرئيسي (إنجليزي) *' : 'Headline (EN) *'}
-              </span>
-              <input
-                type="text"
-                dir="ltr"
-                maxLength={120}
-                value={draft.titleEn}
-                onChange={(e) => setDraft((p) => ({ ...p, titleEn: e.target.value }))}
-                placeholder="25% Off New Collection"
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </label>
-          </div>
-
-          {/* Bilingual Subtitle */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'سطر الوصف (عربي)' : 'Description Line (AR)'}
-              </span>
-              <input
-                type="text"
-                maxLength={200}
-                value={draft.subtitleAr}
-                onChange={(e) => setDraft((p) => ({ ...p, subtitleAr: e.target.value }))}
-                placeholder={isAr ? 'شحن سريع وعروض حصرية لفترة محدودة' : 'Arabic description'}
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'سطر الوصف (إنجليزي)' : 'Description Line (EN)'}
-              </span>
-              <input
-                type="text"
-                dir="ltr"
-                maxLength={200}
-                value={draft.subtitleEn}
-                onChange={(e) => setDraft((p) => ({ ...p, subtitleEn: e.target.value }))}
-                placeholder="Fast delivery & limited-time savings"
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </label>
-          </div>
-
-          {/* Bilingual CTA Text */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'نص الزر (عربي)' : 'Button Label (AR)'}
-              </span>
-              <input
-                type="text"
-                maxLength={60}
-                value={draft.ctaAr}
-                onChange={(e) => setDraft((p) => ({ ...p, ctaAr: e.target.value }))}
-                placeholder="تسوق الآن"
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'نص الزر (إنجليزي)' : 'Button Label (EN)'}
-              </span>
-              <input
-                type="text"
-                dir="ltr"
-                maxLength={60}
-                value={draft.ctaEn}
-                onChange={(e) => setDraft((p) => ({ ...p, ctaEn: e.target.value }))}
-                placeholder="Shop Now"
-                className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-            </label>
-          </div>
-
-          {/* Identity Colors */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'لون الخلفية ولون النص' : 'Background & Text Colors'}
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {IDENTITY_PALETTES.map((pal) => (
-                  <button
-                    key={pal.id}
-                    type="button"
-                    onClick={() =>
-                      setDraft((p) => ({
-                        ...p,
-                        bgColor: pal.bgColor,
-                        textColor: pal.textColor,
-                      }))
-                    }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--border-strong)] text-[11px] font-semibold cursor-pointer"
-                  >
-                    <span
-                      className="w-3 h-3 rounded-full border border-neutral-300 dark:border-neutral-600"
-                      style={{ backgroundColor: pal.bgColor }}
-                    />
-                    <span>{isAr ? pal.labelAr : pal.labelEn}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="flex items-center gap-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-3 py-2">
-                <input
-                  type="color"
-                  value={draft.bgColor}
-                  onChange={(e) => setDraft((p) => ({ ...p, bgColor: e.target.value }))}
-                  className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent"
-                  aria-label="Banner background color"
-                />
-                <div className="flex-1 min-w-0">
-                  <span className="text-[11px] font-bold text-[var(--text-secondary)] block">
-                    {isAr ? 'لون الخلفية' : 'Background'}
+          {draft.showText && (
+            <>
+              {/* Bilingual Badge */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isAr ? 'نص الشارة (عربي)' : 'Badge Text (AR)'}
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={draft.badgeAr}
+                    onChange={(e) => setDraft((p) => ({ ...p, badgeAr: e.target.value }))}
+                    placeholder="عرض محدود"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isAr ? 'نص الشارة (إنجليزي)' : 'Badge Text (EN)'}
                   </span>
                   <input
                     type="text"
                     dir="ltr"
+                    maxLength={60}
+                    value={draft.badgeEn}
+                    onChange={(e) => setDraft((p) => ({ ...p, badgeEn: e.target.value }))}
+                    placeholder="Limited Offer"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {/* Bilingual Title */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isAr ? 'العنوان الرئيسي (عربي) *' : 'Headline (AR) *'}
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    required={draft.showText}
+                    value={draft.titleAr}
+                    onChange={(e) => setDraft((p) => ({ ...p, titleAr: e.target.value }))}
+                    placeholder={isAr ? 'خصم 25% على أحدث التشكيلة' : 'Arabic headline'}
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isAr ? 'العنوان الرئيسي (إنجليزي) *' : 'Headline (EN) *'}
+                  </span>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={120}
+                    value={draft.titleEn}
+                    onChange={(e) => setDraft((p) => ({ ...p, titleEn: e.target.value }))}
+                    placeholder="25% Off New Collection"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {/* Bilingual Subtitle */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isAr ? 'سطر الوصف (عربي)' : 'Description Line (AR)'}
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={draft.subtitleAr}
+                    onChange={(e) => setDraft((p) => ({ ...p, subtitleAr: e.target.value }))}
+                    placeholder={isAr ? 'شحن سريع وعروض حصرية لفترة محدودة' : 'Arabic description'}
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isAr ? 'سطر الوصف (إنجليزي)' : 'Description Line (EN)'}
+                  </span>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={200}
+                    value={draft.subtitleEn}
+                    onChange={(e) => setDraft((p) => ({ ...p, subtitleEn: e.target.value }))}
+                    placeholder="Fast delivery & limited-time savings"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              {/* Bilingual CTA Text */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isAr ? 'نص الزر (عربي)' : 'Button Label (AR)'}
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={60}
+                    value={draft.ctaAr}
+                    onChange={(e) => setDraft((p) => ({ ...p, ctaAr: e.target.value }))}
+                    placeholder="تسوق الآن"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">
+                    {isAr ? 'نص الزر (إنجليزي)' : 'Button Label (EN)'}
+                  </span>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={60}
+                    value={draft.ctaEn}
+                    onChange={(e) => setDraft((p) => ({ ...p, ctaEn: e.target.value }))}
+                    placeholder="Shop Now"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                </label>
+              </div>
+            </>
+          )}
+
+          {/* Color Controls: Designed Mode (Bg + Text) vs Full Image Mode (Light/Dark Text when showText is ON) */}
+          {draft.bannerType === 'designed' ? (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  {isAr ? 'لون الخلفية ولون النص' : 'Background & Text Colors'}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {IDENTITY_PALETTES.map((pal) => (
+                    <button
+                      key={pal.id}
+                      type="button"
+                      onClick={() =>
+                        setDraft((p) => ({
+                          ...p,
+                          bgColor: pal.bgColor,
+                          textColor: pal.textColor,
+                        }))
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--border-strong)] text-[11px] font-semibold cursor-pointer"
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-neutral-300 dark:border-neutral-600"
+                        style={{ backgroundColor: pal.bgColor }}
+                      />
+                      <span>{isAr ? pal.labelAr : pal.labelEn}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="flex items-center gap-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-3 py-2">
+                  <input
+                    type="color"
                     value={draft.bgColor}
                     onChange={(e) => setDraft((p) => ({ ...p, bgColor: e.target.value }))}
-                    className="w-full text-xs font-mono font-bold text-[var(--text-primary)] bg-transparent focus:outline-none"
+                    className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent"
+                    aria-label="Banner background color"
                   />
+                  <div className="flex-1 min-w-0">
+                    <span className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                      {isAr ? 'لون الخلفية' : 'Background'}
+                    </span>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={draft.bgColor}
+                      onChange={(e) => setDraft((p) => ({ ...p, bgColor: e.target.value }))}
+                      className="w-full text-xs font-mono font-bold text-[var(--text-primary)] bg-transparent focus:outline-none"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-3 py-2">
-                <input
-                  type="color"
-                  value={draft.textColor}
-                  onChange={(e) => setDraft((p) => ({ ...p, textColor: e.target.value }))}
-                  className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent"
-                  aria-label="Banner text color"
-                />
-                <div className="flex-1 min-w-0">
-                  <span className="text-[11px] font-bold text-[var(--text-secondary)] block">
-                    {isAr ? 'لون النص' : 'Text Color'}
-                  </span>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={draft.textColor}
-                    onChange={(e) => setDraft((p) => ({ ...p, textColor: e.target.value }))}
-                    className="w-full text-xs font-mono font-bold text-[var(--text-primary)] bg-transparent focus:outline-none"
-                  />
-                </div>
+                {draft.showText && (
+                  <div className="flex items-center gap-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl px-3 py-2">
+                    <input
+                      type="color"
+                      value={draft.textColor}
+                      onChange={(e) => setDraft((p) => ({ ...p, textColor: e.target.value }))}
+                      className="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent"
+                      aria-label="Banner text color"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <span className="text-[11px] font-bold text-[var(--text-secondary)] block">
+                        {isAr ? 'لون النص' : 'Text Color'}
+                      </span>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={draft.textColor}
+                        onChange={(e) => setDraft((p) => ({ ...p, textColor: e.target.value }))}
+                        className="w-full text-xs font-mono font-bold text-[var(--text-primary)] bg-transparent focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          ) : (
+            draft.showText && (
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-[var(--text-primary)] block">
+                  {isAr ? 'لون الكتابة فوق الصورة' : 'Text Color Over Image'}
+                </span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setDraft((p) => ({ ...p, textColor: '#FFFFFF' }))}
+                    className={`flex items-center justify-center gap-2 h-11 rounded-2xl border text-xs font-bold cursor-pointer transition-all ${
+                      draft.textColor.toUpperCase() === '#FFFFFF' ||
+                      draft.textColor.toUpperCase() === '#FFF'
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--text-primary)]'
+                        : 'border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <span className="w-4 h-4 rounded-full bg-white border border-neutral-300 shadow-xs" />
+                    <span>{isAr ? 'فاتح (أبيض)' : 'Light (White)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDraft((p) => ({ ...p, textColor: '#121211' }))}
+                    className={`flex items-center justify-center gap-2 h-11 rounded-2xl border text-xs font-bold cursor-pointer transition-all ${
+                      draft.textColor.toUpperCase() !== '#FFFFFF' &&
+                      draft.textColor.toUpperCase() !== '#FFF'
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--text-primary)]'
+                        : 'border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <span className="w-4 h-4 rounded-full bg-[#121211] border border-white/25 shadow-xs" />
+                    <span>{isAr ? 'غامق (أسود)' : 'Dark (Black)'}</span>
+                  </button>
+                </div>
+              </div>
+            )
+          )}
 
           {/* Destination Type & Value */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
               <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                 <Link2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                <span>{isAr ? 'وجهة الزر' : 'Button Destination'}</span>
+                <span>
+                  {draft.showText
+                    ? isAr
+                      ? 'وجهة الزر'
+                      : 'Button Destination'
+                    : isAr
+                    ? 'وجهة البانر عند الضغط'
+                    : 'Banner Click Destination'}
+                </span>
               </span>
               <select
                 value={draft.destinationType}
@@ -1341,19 +1673,37 @@ export const AdminBannersTab: React.FC = () => {
                   ? 'رابط'
                   : 'URL';
 
+              const isFullBanner = b.bannerType === 'full_image';
+              const isTextHidden = b.showText === false;
+              const rowThumbUrl = isFullBanner ? b.fullImageUrl || b.imageUrl : b.imageUrl;
+              const rowTitle =
+                (isAr ? b.titleAr : b.titleEn) ||
+                b.titleAr ||
+                b.titleEn ||
+                (isFullBanner
+                  ? isAr
+                    ? 'بانر صورة كاملة'
+                    : 'Full Banner Image'
+                  : isAr
+                  ? 'بانر عرض'
+                  : 'Offer Banner');
+
               return (
                 <div
                   key={b.id}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border border-[var(--border-color)] hover:border-[var(--border-strong)] bg-[var(--bg-secondary)] transition-colors"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div
-                      className="w-3 h-12 rounded-full shrink-0 border border-[var(--border-color)]"
-                      style={{ backgroundColor: b.bgColor || '#FEB401' }}
-                    />
+                    {!isFullBanner && (
+                      <div
+                        className="w-3 h-12 rounded-full shrink-0 border border-[var(--border-color)]"
+                        style={{ backgroundColor: b.bgColor || '#FEB401' }}
+                      />
+                    )}
                     <BannerRowThumbnail
-                      imageUrl={b.imageUrl}
-                      title={isAr ? b.titleAr : b.titleEn}
+                      imageUrl={rowThumbUrl}
+                      title={rowTitle}
+                      bannerType={isFullBanner ? 'full_image' : 'designed'}
                     />
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1366,6 +1716,16 @@ export const AdminBannersTab: React.FC = () => {
                         <span className="px-2 py-0.5 rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[10px] font-semibold">
                           {destLabel}
                         </span>
+                        {isFullBanner && (
+                          <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 text-[10px] font-bold">
+                            {isAr ? 'صورة كاملة' : 'Full Image'}
+                          </span>
+                        )}
+                        {isTextHidden && (
+                          <span className="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/15 text-purple-800 dark:text-purple-300 text-[10px] font-bold">
+                            {isAr ? 'بدون كتابة' : 'Image Only'}
+                          </span>
+                        )}
                         {b.isDemo && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
                             {isAr ? 'تجريبي' : 'Demo'}
@@ -1388,10 +1748,16 @@ export const AdminBannersTab: React.FC = () => {
                         </span>
                       </div>
                       <h4 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
-                        {isAr ? b.titleAr : b.titleEn}
+                        {rowTitle}
                       </h4>
                       <p className="text-xs text-[var(--text-secondary)] truncate">
-                        {isAr ? b.subtitleAr : b.subtitleEn}
+                        {isTextHidden
+                          ? isAr
+                            ? 'صورة قابلة للضغط بالكامل'
+                            : 'Clickable image-only banner'
+                          : isAr
+                          ? b.subtitleAr
+                          : b.subtitleEn}
                         {(b.startDate || b.endDate) &&
                           ` · ${b.startDate || '...'} → ${b.endDate || '...'}`}
                       </p>
@@ -1597,8 +1963,8 @@ export const AdminBannersTab: React.FC = () => {
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   {isAr
-                    ? `هل أنت متأكد من حذف البانر "${deleteTarget.titleAr || deleteTarget.titleEn}" نهائياً؟`
-                    : `Are you sure you want to permanently delete "${deleteTarget.titleEn || deleteTarget.titleAr}"?`}
+                    ? `هل أنت متأكد من حذف البانر "${deleteTarget.titleAr || deleteTarget.titleEn || 'المحدد'}" نهائياً؟`
+                    : `Are you sure you want to permanently delete "${deleteTarget.titleEn || deleteTarget.titleAr || 'this banner'}"?`}
                 </p>
               </div>
               <button
