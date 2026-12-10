@@ -522,17 +522,11 @@ service cloud.firestore {
         && (!('ctaEn' in data) || (data.ctaEn is string && data.ctaEn.size() <= 60))
         && (
           ('showText' in data && data.showText == false) ||
-          (
-            ('titleAr' in data) && data.titleAr.size() >= 1 &&
-            ('titleEn' in data) && data.titleEn.size() >= 1 &&
-            (
-              ('showCta' in data && data.showCta == false) ||
-              (
-                ('ctaAr' in data) && data.ctaAr.size() >= 1 &&
-                ('ctaEn' in data) && data.ctaEn.size() >= 1
-              )
-            )
-          )
+          (('titleAr' in data) && data.titleAr.size() >= 1 && ('titleEn' in data) && data.titleEn.size() >= 1)
+        )
+        && (
+          ('showCta' in data && data.showCta == false) ||
+          (('ctaAr' in data) && data.ctaAr.size() >= 1 && ('ctaEn' in data) && data.ctaEn.size() >= 1)
         )
         && data.bgColor is string && data.bgColor.size() >= 4 && data.bgColor.size() <= 24
         && data.textColor is string && data.textColor.size() >= 4 && data.textColor.size() <= 24

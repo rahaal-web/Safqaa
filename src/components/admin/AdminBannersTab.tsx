@@ -537,14 +537,8 @@ export const AdminBannersTab: React.FC = () => {
           titleEn: draft.titleEn.trim() || draft.titleAr.trim(),
           subtitleAr: draft.subtitleAr.trim(),
           subtitleEn: draft.subtitleEn.trim(),
-          ctaAr:
-            draft.showText && draft.showCta
-              ? draft.ctaAr.trim() || 'تسوق الآن'
-              : draft.ctaAr.trim(),
-          ctaEn:
-            draft.showText && draft.showCta
-              ? draft.ctaEn.trim() || 'Shop Now'
-              : draft.ctaEn.trim(),
+          ctaAr: draft.showCta ? draft.ctaAr.trim() || 'تسوق الآن' : draft.ctaAr.trim(),
+          ctaEn: draft.showCta ? draft.ctaEn.trim() || 'Shop Now' : draft.ctaEn.trim(),
           bgColor: draft.bgColor || '#FEB401',
           textColor:
             draft.textColor || (draft.bannerType === 'full_image' ? '#FFFFFF' : '#121211'),
@@ -900,11 +894,11 @@ export const AdminBannersTab: React.FC = () => {
               <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
                 {draft.showText
                   ? isAr
-                    ? 'تظهر الشارة والعنوان والوصف والزر فوق البانر.'
-                    : 'Badge, headline, description, and CTA button appear over the banner.'
+                    ? 'تظهر الشارة والعنوان والوصف فوق البانر.'
+                    : 'Badge, headline, and description appear over the banner.'
                   : isAr
-                  ? 'الكتابة مخفية تماماً، والبانر بالكامل قابل للضغط للانتقال إلى الوجهة المحددة.'
-                  : 'All text is hidden; the entire banner image is clickable to its link.'}
+                  ? 'الشارة والعنوان والوصف مخفية تماماً عن البانر.'
+                  : 'Badge, headline, and description are hidden from the banner.'}
               </p>
             </div>
             <button
@@ -932,46 +926,44 @@ export const AdminBannersTab: React.FC = () => {
           </div>
 
           {/* Independent Show CTA Button Toggle («إظهار زر تسوق الآن») */}
-          {draft.showText && (
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
-                  {isAr ? 'إظهار زر «تسوق الآن»' : 'Show "Shop Now" Button'}
-                </p>
-                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
-                  {draft.showCta
-                    ? isAr
-                      ? 'يظهر زر «تسوق الآن» تحت العنوان والوصف.'
-                      : 'Displays the CTA button below the headline and description.'
-                    : isAr
-                    ? 'يختفي الزر مع بقاء العنوان والوصف، ويصبح البانر بالكامل قابلاً للضغط.'
-                    : 'Hides the button while keeping the headline visible; the whole banner becomes clickable.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={draft.showCta}
-                aria-label={isAr ? 'إظهار زر تسوق الآن' : 'Show Shop Now Button'}
-                onClick={() => setDraft((p) => ({ ...p, showCta: !p.showCta }))}
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                  draft.showCta ? 'bg-[var(--brand-primary)]' : 'bg-neutral-300 dark:bg-neutral-700'
-                }`}
-              >
-                <span
-                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-                    draft.showCta
-                      ? isAr
-                        ? '-translate-x-6'
-                        : 'translate-x-6'
-                      : isAr
-                      ? '-translate-x-1'
-                      : 'translate-x-1'
-                  }`}
-                />
-              </button>
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] px-4 py-3">
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                {isAr ? 'إظهار زر «تسوق الآن»' : 'Show "Shop Now" Button'}
+              </p>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                {draft.showCta
+                  ? isAr
+                    ? 'يظهر زر «تسوق الآن» على البانر ويمكن تخصيص نصه بشكل مستقل.'
+                    : 'Displays the CTA button on the banner independently of the headline text.'
+                  : isAr
+                  ? 'يختفي الزر ويصبح البانر بالكامل قابلاً للضغط للانتقال إلى الوجهة المحددة.'
+                  : 'Hides the CTA button; the whole banner becomes clickable to its link.'}
+              </p>
             </div>
-          )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={draft.showCta}
+              aria-label={isAr ? 'إظهار زر تسوق الآن' : 'Show Shop Now Button'}
+              onClick={() => setDraft((p) => ({ ...p, showCta: !p.showCta }))}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                draft.showCta ? 'bg-[var(--brand-primary)]' : 'bg-neutral-300 dark:bg-neutral-700'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
+                  draft.showCta
+                    ? isAr
+                      ? '-translate-x-6'
+                      : 'translate-x-6'
+                    : isAr
+                    ? '-translate-x-1'
+                    : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
 
           {/* Image Upload Section (Cutout PNG vs Full Banner Image) */}
           {draft.bannerType === 'designed' ? (
@@ -1233,39 +1225,40 @@ export const AdminBannersTab: React.FC = () => {
                 </label>
               </div>
 
-              {/* Bilingual CTA Text */}
-              {draft.showCta && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <label className="block space-y-1.5">
-                    <span className="text-xs font-bold text-[var(--text-primary)]">
-                      {isAr ? 'نص الزر (عربي)' : 'Button Label (AR)'}
-                    </span>
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={draft.ctaAr}
-                      onChange={(e) => setDraft((p) => ({ ...p, ctaAr: e.target.value }))}
-                      placeholder="تسوق الآن"
-                      className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-                    />
-                  </label>
-                  <label className="block space-y-1.5">
-                    <span className="text-xs font-bold text-[var(--text-primary)]">
-                      {isAr ? 'نص الزر (إنجليزي)' : 'Button Label (EN)'}
-                    </span>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      maxLength={60}
-                      value={draft.ctaEn}
-                      onChange={(e) => setDraft((p) => ({ ...p, ctaEn: e.target.value }))}
-                      placeholder="Shop Now"
-                      className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-                    />
-                  </label>
-                </div>
-              )}
             </>
+          )}
+
+          {/* Bilingual CTA Text (independent of showText) */}
+          {draft.showCta && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  {isAr ? 'نص الزر (عربي)' : 'Button Label (AR)'}
+                </span>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={draft.ctaAr}
+                  onChange={(e) => setDraft((p) => ({ ...p, ctaAr: e.target.value }))}
+                  placeholder="تسوق الآن"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  {isAr ? 'نص الزر (إنجليزي)' : 'Button Label (EN)'}
+                </span>
+                <input
+                  type="text"
+                  dir="ltr"
+                  maxLength={60}
+                  value={draft.ctaEn}
+                  onChange={(e) => setDraft((p) => ({ ...p, ctaEn: e.target.value }))}
+                  placeholder="Shop Now"
+                  className="w-full h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                />
+              </label>
+            </div>
           )}
 
           {/* Color Controls: Designed Mode (Bg + Text) vs Full Image Mode (Light/Dark Text when showText is ON) */}
@@ -1391,7 +1384,7 @@ export const AdminBannersTab: React.FC = () => {
               <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                 <Link2 className="w-3.5 h-3.5 text-[var(--text-muted)]" />
                 <span>
-                  {draft.showText && draft.showCta
+                  {draft.showCta
                     ? isAr
                       ? 'وجهة الزر'
                       : 'Button Destination'
@@ -1730,7 +1723,7 @@ export const AdminBannersTab: React.FC = () => {
 
               const isFullBanner = b.bannerType === 'full_image';
               const isTextHidden = b.showText === false;
-              const isCtaHidden = !isTextHidden && b.showCta === false;
+              const isCtaHidden = b.showCta === false;
               const rowThumbUrl = isFullBanner ? b.fullImageUrl || b.imageUrl : b.imageUrl;
               const rowTitle =
                 (isAr ? b.titleAr : b.titleEn) ||
@@ -1813,9 +1806,13 @@ export const AdminBannersTab: React.FC = () => {
                       </h4>
                       <p className="text-xs text-[var(--text-secondary)] truncate">
                         {isTextHidden
-                          ? isAr
-                            ? 'صورة قابلة للضغط بالكامل'
-                            : 'Clickable image-only banner'
+                          ? isCtaHidden
+                            ? isAr
+                              ? 'صورة قابلة للضغط بالكامل'
+                              : 'Clickable image-only banner'
+                            : isAr
+                            ? 'صورة بدون كتابة مع زر تسوق'
+                            : 'No text · CTA button visible'
                           : isAr
                           ? b.subtitleAr
                           : b.subtitleEn}

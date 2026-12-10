@@ -1946,14 +1946,12 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
   if (showText && (!cleanTitleAr || !cleanTitleEn)) {
     throw new Error('Banner title is required.');
   }
-  const cleanCtaAr =
-    showText && showCta
-      ? clampString(banner.ctaAr || 'تسوق الآن', 60) || 'تسوق الآن'
-      : clampString(banner.ctaAr || '', 60);
-  const cleanCtaEn =
-    showText && showCta
-      ? clampString(banner.ctaEn || 'Shop Now', 60) || 'Shop Now'
-      : clampString(banner.ctaEn || '', 60);
+  const cleanCtaAr = showCta
+    ? clampString(banner.ctaAr || 'تسوق الآن', 60) || 'تسوق الآن'
+    : clampString(banner.ctaAr || '', 60);
+  const cleanCtaEn = showCta
+    ? clampString(banner.ctaEn || 'Shop Now', 60) || 'Shop Now'
+    : clampString(banner.ctaEn || '', 60);
   const rawBg = clampString(banner.bgColor || '#FEB401', 24);
   const rawText = clampString(banner.textColor || '#121211', 24);
   const cleanDestType =

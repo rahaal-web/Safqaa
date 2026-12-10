@@ -117,6 +117,8 @@ const BannerSlideCard: React.FC<{
       : 'ps-4 sm:ps-5 pe-1.5 py-1.5 text-xs sm:text-sm'
   }`;
 
+  const hasOverlayUi = showText || showCta;
+
   const renderCopyBlock = (withShadow = false) => (
     <div
       className={`${isForcedMobile ? 'space-y-2 z-20' : 'space-y-2 sm:space-y-3 z-20'} ${
@@ -125,7 +127,7 @@ const BannerSlideCard: React.FC<{
           : ''
       }`}
     >
-      {badgeText && (
+      {showText && badgeText && (
         <span
           className={`inline-flex items-center px-3 py-1 rounded-full font-bold tracking-tight bg-[#121211] text-white ${
             darkSurface ? 'border border-white/20' : ''
@@ -135,7 +137,7 @@ const BannerSlideCard: React.FC<{
         </span>
       )}
 
-      {titleText && (
+      {showText && titleText && (
         <h2
           className={`font-display font-extrabold leading-[1.18] tracking-tight line-clamp-2 ${
             isForcedMobile ? 'text-base' : 'text-base sm:text-2xl lg:text-[29px]'
@@ -145,7 +147,7 @@ const BannerSlideCard: React.FC<{
         </h2>
       )}
 
-      {subtitleText && (
+      {showText && subtitleText && (
         <p
           className={`opacity-90 font-medium leading-snug line-clamp-2 sm:line-clamp-1 ${
             isForcedMobile ? 'text-[11px]' : 'text-[11px] sm:text-sm lg:text-[15px]'
@@ -189,7 +191,7 @@ const BannerSlideCard: React.FC<{
   );
 
   const wrapWholeCardClickable = (cardNode: React.ReactNode) => {
-    if ((showText && showCta) || isInteractiveDisabled) {
+    if (showCta || isInteractiveDisabled) {
       return cardNode;
     }
     const label = titleText || (isRtl ? 'بانر عرض ترويجي' : 'Promotional Banner');
@@ -258,26 +260,28 @@ const BannerSlideCard: React.FC<{
         )}
 
         {showText && (
-          <>
-            {/* Subtle directional scrim behind text for readability over any image */}
-            <div
-              aria-hidden="true"
-              className={`absolute inset-0 pointer-events-none ${scrimDirection} ${
-                isDarkText
-                  ? 'from-white/85 via-white/60 to-white/15'
-                  : 'from-black/70 via-black/40 to-black/15'
-              }`}
-            />
-            <div
-              className={`relative z-10 h-full flex items-center ${
-                isForcedMobile ? 'px-4 py-4' : 'px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7'
-              }`}
-            >
-              <div className={isForcedMobile ? 'max-w-[88%]' : 'max-w-[85%] sm:max-w-[66%]'}>
-                {renderCopyBlock(true)}
-              </div>
+          <div
+            aria-hidden="true"
+            className={`absolute inset-0 pointer-events-none ${scrimDirection} ${
+              isDarkText
+                ? 'from-white/85 via-white/60 to-white/15'
+                : 'from-black/70 via-black/40 to-black/15'
+            }`}
+          />
+        )}
+
+        {hasOverlayUi && (
+          <div
+            className={`relative z-10 h-full flex ${
+              showText ? 'items-center' : 'items-end'
+            } ${
+              isForcedMobile ? 'px-4 py-4' : 'px-4 py-4 sm:px-9 sm:py-6 lg:px-12 lg:py-7'
+            }`}
+          >
+            <div className={isForcedMobile ? 'max-w-[88%]' : 'max-w-[85%] sm:max-w-[66%]'}>
+              {renderCopyBlock(showText)}
             </div>
-          </>
+          </div>
         )}
       </div>
     );
@@ -327,7 +331,7 @@ const BannerSlideCard: React.FC<{
             }
           />
           <circle
-            cx={showText ? (isRtl ? '130' : '670') : '400'}
+            cx={hasOverlayUi ? (isRtl ? '130' : '670') : '400'}
             cy="165"
             r="118"
             fill={
@@ -342,7 +346,7 @@ const BannerSlideCard: React.FC<{
       </div>
 
       {/* Main Banner Grid */}
-      {showText ? (
+      {hasOverlayUi ? (
         <div
           className={`relative z-10 grid items-center ${
             isForcedMobile
