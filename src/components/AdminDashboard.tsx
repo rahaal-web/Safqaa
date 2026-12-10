@@ -549,6 +549,7 @@ export const AdminDashboard: React.FC = () => {
   // Offer Editor State (Create + Edit)
   // -------------------------------------------------------------------------
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
+  const [showOfferForm, setShowOfferForm] = useState(false);
   const [oTitle, setOTitle] = useState('');
   const [oSubtitle, setOSubtitle] = useState('');
   const [oType, setOType] = useState<'product' | 'standalone'>('product');
@@ -841,6 +842,7 @@ export const AdminDashboard: React.FC = () => {
   );
   useHistoryOverlay('admin-product-form', showProductForm, () => setShowProductForm(false));
   useHistoryOverlay('admin-cat-form', showCatForm, () => setShowCatForm(false));
+  useHistoryOverlay('admin-offer-form', showOfferForm, () => setShowOfferForm(false));
   useHistoryOverlay('admin-country-form', showCountryForm, () => setShowCountryForm(false));
   useHistoryOverlay('admin-types-manager', showTypesManager, () => setShowTypesManager(false));
 
@@ -1161,6 +1163,7 @@ export const AdminDashboard: React.FC = () => {
     setPActive(true);
     applyCategoryDefaultsForNewProduct(defaultCat);
     setShowProductForm(true);
+    window.scrollTo(0, 0);
   };
 
   const openEditProductForm = (p: Product) => {
@@ -1208,6 +1211,7 @@ export const AdminDashboard: React.FC = () => {
     setPBestSeller(p.bestSeller);
     setPActive(p.active);
     setShowProductForm(true);
+    window.scrollTo(0, 0);
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -1355,6 +1359,7 @@ export const AdminDashboard: React.FC = () => {
       );
       await refreshCatalog();
       setShowProductForm(false);
+      window.scrollTo(0, 0);
       showToast(
         isNew
           ? isAr
@@ -1420,6 +1425,7 @@ export const AdminDashboard: React.FC = () => {
     setCActive(true);
     setCShowOnHome(true);
     setShowCatForm(true);
+    window.scrollTo(0, 0);
   };
 
   const openEditCategoryForm = (cat: Category) => {
@@ -1444,6 +1450,7 @@ export const AdminDashboard: React.FC = () => {
     setCActive(cat.active);
     setCShowOnHome(cat.showOnHome);
     setShowCatForm(true);
+    window.scrollTo(0, 0);
   };
 
   const handleAddCustomCategoryField = () => {
@@ -1543,6 +1550,7 @@ export const AdminDashboard: React.FC = () => {
       );
       await refreshCatalog();
       setShowCatForm(false);
+      window.scrollTo(0, 0);
       showToast(isAr ? 'تم حفظ القسم وحقوله بنجاح.' : 'Category & fields saved.', 'success');
     } catch {
       showToast(isAr ? 'تعذر حفظ القسم.' : 'Failed to save category.', 'error');
@@ -1571,6 +1579,12 @@ export const AdminDashboard: React.FC = () => {
     setOActive(true);
   };
 
+  const openNewOfferForm = () => {
+    resetOfferForm();
+    setShowOfferForm(true);
+    window.scrollTo(0, 0);
+  };
+
   const openEditOffer = (offer: Offer) => {
     setEditingOfferId(offer.id);
     setOTitle(offer.title);
@@ -1590,6 +1604,8 @@ export const AdminDashboard: React.FC = () => {
     setOEndDate(offer.endDate || '');
     setOSortOrder(String(offer.sortOrder ?? 1));
     setOActive(offer.active);
+    setShowOfferForm(true);
+    window.scrollTo(0, 0);
   };
 
   const handleSaveOffer = async (e: React.FormEvent) => {
@@ -1621,6 +1637,8 @@ export const AdminDashboard: React.FC = () => {
       );
       await refreshCatalog();
       resetOfferForm();
+      setShowOfferForm(false);
+      window.scrollTo(0, 0);
       showToast(
         isNew
           ? isAr
@@ -1659,6 +1677,7 @@ export const AdminDashboard: React.FC = () => {
     setCtActive(true);
     setCtSortOrder(String(countries.length + 1));
     setShowCountryForm(true);
+    window.scrollTo(0, 0);
   };
 
   const openEditCountryForm = (c: CountrySetting) => {
@@ -1680,6 +1699,7 @@ export const AdminDashboard: React.FC = () => {
     setCtActive(c.active);
     setCtSortOrder(String(c.sortOrder ?? 1));
     setShowCountryForm(true);
+    window.scrollTo(0, 0);
   };
 
   const handleAddPlaceRow = () => {
@@ -1761,6 +1781,7 @@ export const AdminDashboard: React.FC = () => {
       );
       await refreshCatalog();
       setShowCountryForm(false);
+      window.scrollTo(0, 0);
       showToast(
         isAr ? 'تم حفظ المحافظة والبلاد بنجاح.' : 'Governorate & places saved.',
         'success'
@@ -2207,6 +2228,8 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 2: PRODUCTS */}
       {tab === 'products' && (
         <div className="space-y-6">
+          {!showProductForm && (
+            <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
@@ -2730,30 +2753,39 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </div>
           )}
+            </>
+          )}
 
           {showProductForm && (
-            <form
-              onSubmit={handleSaveProduct}
-              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-5 border border-[var(--border-color)]"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                  {editingProductId
-                    ? isAr
-                      ? 'تعديل بيانات المنتج'
-                      : 'Edit Product'
-                    : isAr
-                    ? 'إضافة منتج جديد'
-                    : 'New Product'}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowProductForm(false)}
-                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  {isAr ? 'إلغاء' : 'Cancel'}
-                </button>
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-3 bg-[var(--bg-card)] rounded-2xl p-3.5 sm:p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProductForm(false);
+                      window.scrollTo(0, 0);
+                    }}
+                    className="min-h-[40px] px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <BackIcon className="w-4 h-4" />
+                    <span>{isAr ? 'رجوع للمنتجات' : 'Back to Products'}</span>
+                  </button>
+                  <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] truncate">
+                    {editingProductId
+                      ? isAr
+                        ? 'تعديل بيانات المنتج'
+                        : 'Edit Product'
+                      : isAr
+                      ? 'إضافة منتج جديد'
+                      : 'New Product'}
+                  </h3>
+                </div>
               </div>
+              <form
+                onSubmit={handleSaveProduct}
+                className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 space-y-5 border border-[var(--border-color)]"
+              >
 
               {/* Step 1: Select Department / Category First */}
               <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] space-y-3">
@@ -3351,9 +3383,11 @@ export const AdminDashboard: React.FC = () => {
                   : 'Create Product'}
               </button>
             </form>
+            </div>
           )}
 
           {/* Product Grid */}
+          {!showProductForm && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {allProducts
               .filter((prod) => {
@@ -3444,12 +3478,15 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               ))}
           </div>
+          )}
         </div>
       )}
 
       {/* TAB 3: DYNAMIC CATEGORIES */}
       {tab === 'categories' && (
         <div className="space-y-6">
+          {!showCatForm && (
+            <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
               {isAr ? 'إدارة الأقسام وزر «أقسام صفقة»' : 'Dynamic Categories & Button Settings'}
@@ -3715,30 +3752,39 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </div>
           )}
+            </>
+          )}
 
           {showCatForm && (
-            <form
-              onSubmit={handleSaveCategory}
-              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-5 border border-[var(--border-color)]"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                  {editingCatId
-                    ? isAr
-                      ? 'تعديل القسم'
-                      : 'Edit Category'
-                    : isAr
-                    ? 'قسم جديد'
-                    : 'New Category'}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowCatForm(false)}
-                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  {isAr ? 'إلغاء' : 'Cancel'}
-                </button>
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-3 bg-[var(--bg-card)] rounded-2xl p-3.5 sm:p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCatForm(false);
+                      window.scrollTo(0, 0);
+                    }}
+                    className="min-h-[40px] px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <BackIcon className="w-4 h-4" />
+                    <span>{isAr ? 'رجوع للأقسام' : 'Back to Categories'}</span>
+                  </button>
+                  <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] truncate">
+                    {editingCatId
+                      ? isAr
+                        ? 'تعديل القسم'
+                        : 'Edit Category'
+                      : isAr
+                      ? 'قسم جديد'
+                      : 'New Category'}
+                  </h3>
+                </div>
               </div>
+              <form
+                onSubmit={handleSaveCategory}
+                className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 space-y-5 border border-[var(--border-color)]"
+              >
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <input
@@ -4145,8 +4191,10 @@ export const AdminDashboard: React.FC = () => {
                   : 'Create Category'}
               </button>
             </form>
+            </div>
           )}
 
+          {!showCatForm && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {categories.map((cat) => {
               const fieldsCount = resolveCategoryFields(cat, cat.productType || 'general').length;
@@ -4208,37 +4256,66 @@ export const AdminDashboard: React.FC = () => {
               );
             })}
           </div>
+          )}
         </div>
       )}
 
       {/* TAB 4: OFFERS (CREATE & EDIT + MULTI-PRODUCT / STANDALONE) */}
       {tab === 'offers' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6">
-            <form
-              onSubmit={handleSaveOffer}
-              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-4 border border-[var(--border-color)]"
-            >
-              <div className="flex items-center justify-between">
-                <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                  {editingOfferId
-                    ? isAr
-                      ? 'تعديل العرض الترويجي'
-                      : 'Edit Promotional Offer'
-                    : isAr
-                    ? 'إنشاء عرض ترويجي جديد'
-                    : 'Create Promotional Offer'}
-                </h2>
-                {editingOfferId && (
+        <div className="space-y-6">
+          {!showOfferForm ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
+                    {isAr ? `العروض الترويجية (${offers.length})` : `Promotional Offers (${offers.length})`}
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    {isAr
+                      ? 'اضغط على «تعديل» لفتح صفحة تعديل العرض، أو أضف عرضاً جديداً.'
+                      : 'Tap Edit to open the offer editor page, or create a new offer.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openNewOfferForm}
+                  className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{isAr ? 'إضافة عرض جديد' : 'Add Offer'}</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-3 bg-[var(--bg-card)] rounded-2xl p-3.5 sm:p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+                <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
-                    onClick={resetOfferForm}
-                    className="text-xs font-semibold text-[var(--text-primary)] underline decoration-[var(--brand-primary)] decoration-2 cursor-pointer"
+                    onClick={() => {
+                      setShowOfferForm(false);
+                      window.scrollTo(0, 0);
+                    }}
+                    className="min-h-[40px] px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                   >
-                    {isAr ? 'عرض جديد' : 'New Offer'}
+                    <BackIcon className="w-4 h-4" />
+                    <span>{isAr ? 'رجوع للعروض' : 'Back to Offers'}</span>
                   </button>
-                )}
+                  <h2 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] truncate">
+                    {editingOfferId
+                      ? isAr
+                        ? 'تعديل العرض الترويجي'
+                        : 'Edit Promotional Offer'
+                      : isAr
+                      ? 'إنشاء عرض ترويجي جديد'
+                      : 'Create Promotional Offer'}
+                  </h2>
+                </div>
               </div>
+              <form
+                onSubmit={handleSaveOffer}
+                className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 space-y-4 border border-[var(--border-color)] max-w-3xl"
+              >
 
               <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)]">
                 {(['product', 'standalone'] as const).map((tp) => (
@@ -4442,9 +4519,11 @@ export const AdminDashboard: React.FC = () => {
                   : 'Publish Offer'}
               </button>
             </form>
-          </div>
+            </div>
+          )}
 
-          <div className="lg:col-span-6 space-y-3">
+          {!showOfferForm && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {offers.map((o: Offer) => (
               <div
                 key={o.id}
@@ -4499,6 +4578,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
 
@@ -4970,6 +5050,8 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB 7: GOVERNORATES, CITIES, VILLAGES & SHIPPING */}
       {tab === 'countries' && (
         <div className="space-y-6">
+          {!showCountryForm && (
+            <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
@@ -5041,30 +5123,39 @@ export const AdminDashboard: React.FC = () => {
               </button>
             </div>
           )}
+            </>
+          )}
 
           {showCountryForm && (
-            <form
-              onSubmit={handleSaveCountry}
-              className="bg-[var(--bg-secondary)] rounded-3xl p-6 space-y-5 border border-[var(--border-color)]"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                  {editingCountryId
-                    ? isAr
-                      ? 'تعديل المحافظة والمدن والقرى'
-                      : 'Edit Governorate'
-                    : isAr
-                    ? 'إضافة محافظة جديدة'
-                    : 'Add Governorate'}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowCountryForm(false)}
-                  className="text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
-                >
-                  {isAr ? 'إلغاء' : 'Cancel'}
-                </button>
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-3 bg-[var(--bg-card)] rounded-2xl p-3.5 sm:p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCountryForm(false);
+                      window.scrollTo(0, 0);
+                    }}
+                    className="min-h-[40px] px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <BackIcon className="w-4 h-4" />
+                    <span>{isAr ? 'رجوع للمحافظات' : 'Back to Governorates'}</span>
+                  </button>
+                  <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] truncate">
+                    {editingCountryId
+                      ? isAr
+                        ? 'تعديل المحافظة والمدن والقرى'
+                        : 'Edit Governorate'
+                      : isAr
+                      ? 'إضافة محافظة جديدة'
+                      : 'Add Governorate'}
+                  </h3>
+                </div>
               </div>
+              <form
+                onSubmit={handleSaveCountry}
+                className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 space-y-5 border border-[var(--border-color)]"
+              >
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -5294,8 +5385,10 @@ export const AdminDashboard: React.FC = () => {
                 {savingCountry ? t.auth.pleaseWait : isAr ? 'حفظ المحافظة' : 'Save Governorate'}
               </button>
             </form>
+            </div>
           )}
 
+          {!showCountryForm && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {countries.map((c) => {
               const places = parseGovernoratePlaces(c.deliveryZones);
@@ -5418,6 +5511,7 @@ export const AdminDashboard: React.FC = () => {
               );
             })}
           </div>
+          )}
         </div>
       )}
 

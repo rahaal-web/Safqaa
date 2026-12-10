@@ -197,6 +197,7 @@ export const MerchantDashboard: React.FC = () => {
     setPImages([]);
     setPDynamicAttrs({});
     setShowProductForm(true);
+    window.scrollTo(0, 0);
   };
 
   const openEditProduct = (prod: Product) => {
@@ -230,6 +231,7 @@ export const MerchantDashboard: React.FC = () => {
     setFormError(null);
     setDiagnosticJson(null);
     setShowProductForm(true);
+    window.scrollTo(0, 0);
   };
 
   const reportFormError = (msg: string, debugDetails?: Record<string, unknown> | null) => {
@@ -587,6 +589,7 @@ export const MerchantDashboard: React.FC = () => {
     }
 
     setShowProductForm(false);
+    window.scrollTo(0, 0);
     setFormError(null);
     setDiagnosticJson(null);
     showToast(
@@ -749,46 +752,55 @@ export const MerchantDashboard: React.FC = () => {
       {/* TAB: PRODUCTS */}
       {tab === 'products' && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-              {isRtl
-                ? 'أي منتج جديد أو تعديل على منتج معتمد يمر بمراجعة الإدارة قبل الظهور للعملاء.'
-                : 'New products and edits to approved products are reviewed by Admin before going live.'}
-            </p>
-            <button
-              type="button"
-              disabled={allowedCategories.length === 0}
-              onClick={openNewProduct}
-              className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{isRtl ? 'إضافة منتج جديد' : 'Add Product'}</span>
-            </button>
-          </div>
+          {!showProductForm && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                {isRtl
+                  ? 'أي منتج جديد أو تعديل على منتج معتمد يمر بمراجعة الإدارة قبل الظهور للعملاء.'
+                  : 'New products and edits to approved products are reviewed by Admin before going live.'}
+              </p>
+              <button
+                type="button"
+                disabled={allowedCategories.length === 0}
+                onClick={openNewProduct}
+                className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isRtl ? 'إضافة منتج جديد' : 'Add Product'}</span>
+              </button>
+            </div>
+          )}
 
           {showProductForm && (
-            <form
-              onSubmit={(e) => void handleSave(e)}
-              className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] space-y-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                  {editingProduct
-                    ? isRtl
-                      ? 'تعديل المنتج'
-                      : 'Edit Product'
-                    : isRtl
-                    ? 'إضافة منتج جديد'
-                    : 'New Product'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setShowProductForm(false)}
-                  className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-                >
-                  {isRtl ? 'إلغاء' : 'Cancel'}
-                </button>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3 bg-[var(--bg-card)] rounded-2xl p-3.5 sm:p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProductForm(false);
+                      window.scrollTo(0, 0);
+                    }}
+                    className="min-h-[40px] px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <BackIcon className="w-4 h-4" />
+                    <span>{isRtl ? 'رجوع لمنتجاتي' : 'Back to My Products'}</span>
+                  </button>
+                  <h2 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] truncate">
+                    {editingProduct
+                      ? isRtl
+                        ? 'تعديل المنتج'
+                        : 'Edit Product'
+                      : isRtl
+                      ? 'إضافة منتج جديد'
+                      : 'New Product'}
+                  </h2>
+                </div>
               </div>
+              <form
+                onSubmit={(e) => void handleSave(e)}
+                className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] space-y-4"
+              >
 
               {editingProduct?.approvalStatus === 'approved' && (
                 <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/25 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-start gap-2">
@@ -1252,9 +1264,10 @@ export const MerchantDashboard: React.FC = () => {
                   : 'Submit Product for Review'}
               </button>
             </form>
+            </div>
           )}
 
-          {myProducts.length === 0 ? (
+          {!showProductForm && (myProducts.length === 0 ? (
             <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-3xl p-10 text-center space-y-3">
               <Package className="w-10 h-10 text-[var(--text-muted)] mx-auto" />
               <p className="text-sm font-semibold text-[var(--text-secondary)]">
@@ -1363,7 +1376,7 @@ export const MerchantDashboard: React.FC = () => {
                 );
               })}
             </div>
-          )}
+          ))}
         </div>
       )}
 

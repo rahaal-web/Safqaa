@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Calendar,
   Check,
@@ -19,7 +21,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useStore } from '../../context/StoreContext';
+import { useHistoryOverlay, useStore } from '../../context/StoreContext';
 import {
   deleteBannerAdmin,
   deleteDemoBannersAdmin,
@@ -157,6 +159,7 @@ export const AdminBannersTab: React.FC = () => {
   } = useStore();
 
   const isAr = isRtl;
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
 
   // Carousel global settings
   const [carouselLimit, setCarouselLimit] = useState<number>(
@@ -168,6 +171,7 @@ export const AdminBannersTab: React.FC = () => {
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Filter & editor state
+  const [viewMode, setViewMode] = useState<'list' | 'editor'>('list');
   const [filterCategory, setFilterCategory] = useState<string>('ALL_FILTER');
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [draft, setDraft] = useState<BannerDraft>(() =>
@@ -178,6 +182,10 @@ export const AdminBannersTab: React.FC = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [cropNotice, setCropNotice] = useState<string>('');
   const [savingBanner, setSavingBanner] = useState(false);
+
+  useHistoryOverlay('admin-banner-editor', viewMode === 'editor', () => {
+    setViewMode('list');
+  });
 
   // Demo & Delete confirmation modals
   const [seedingDemo, setSeedingDemo] = useState(false);
@@ -315,6 +323,8 @@ export const AdminBannersTab: React.FC = () => {
     setEditingBannerId(null);
     setCropNotice('');
     setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
+    setViewMode('editor');
+    window.scrollTo(0, 0);
   };
 
   const handleEditBanner = (b: Banner) => {
@@ -342,6 +352,16 @@ export const AdminBannersTab: React.FC = () => {
       active: b.active !== false,
       isDemo: Boolean(b.isDemo),
     });
+    setViewMode('editor');
+    window.scrollTo(0, 0);
+  };
+
+  const handleBackToList = () => {
+    setEditingBannerId(null);
+    setCropNotice('');
+    setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
+    setViewMode('list');
+    window.scrollTo(0, 0);
   };
 
   const handleSaveBanner = async (e: React.FormEvent) => {
@@ -431,12 +451,10 @@ export const AdminBannersTab: React.FC = () => {
           : 'Banner updated successfully.',
         'success'
       );
-      if (isNew) {
-        setDraft(createEmptyBannerDraft(sortedBanners.length + 2));
-      } else {
-        setEditingBannerId(null);
-        setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
-      }
+      setEditingBannerId(null);
+      setDraft(createEmptyBannerDraft(sortedBanners.length + (isNew ? 2 : 1)));
+      setViewMode('list');
+      window.scrollTo(0, 0);
     } catch (err) {
       showToast(
         `${isAr ? 'فشل حفظ البانر: ' : 'Failed to save banner: '}${formatFirestoreRealError(err, isAr)}`,
@@ -507,7 +525,7 @@ export const AdminBannersTab: React.FC = () => {
     try {
       await deleteBannerAdmin(deleteTarget.id);
       if (editingBannerId === deleteTarget.id) {
-        handleStartNewBanner();
+        handleBackToList();
       }
       setDeleteTarget(null);
       await refreshBanners();
@@ -598,129 +616,61 @@ export const AdminBannersTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Row: Global Carousel Controls + Demo Banners Controls */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <form
-          onSubmit={handleSaveCarouselSettings}
-          className="lg:col-span-7 bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4"
-        >
-          <div className="flex items-center justify-between gap-3">
+      {viewMode === 'list' && (
+        <>
+          {/* List Header with Add Banner Action */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)] flex items-center gap-2">
-                <Layers className="w-5 h-5 text-[var(--brand-primary)]" />
-                <span>{isAr ? 'إعدادات كاروسيل البانرات' : 'Banner Carousel Settings'}</span>
+              <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
+                {isAr ? `البانرات والعروض المتحركة (${sortedBanners.length})` : `Promotional Banners (${sortedBanners.length})`}
               </h2>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {isAr
-                  ? 'حدد أقصى عدد للبانرات المعروضة وسرعة التحريك التلقائي بالثواني.'
-                  : 'Configure max visible slides and auto-advance speed in seconds.'}
+                  ? 'اضغط على «تعديل» لفتح صفحة تعديل البانر بالكامل، أو أضف بانراً جديداً.'
+                  : 'Tap Edit to open the dedicated banner editor page, or add a new banner.'}
               </p>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'عدد البانرات في الكاروسيل (1 – 20)' : 'Banners in Carousel (1 – 20)'}
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={carouselLimit}
-                onChange={(e) => setCarouselLimit(Number(e.target.value))}
-                className="w-full h-11 px-4 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-sm font-bold text-[var(--text-primary)] focus:outline-none"
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {isAr ? 'سرعة التحريك التلقائي (بالثواني)' : 'Auto-Slide Interval (Seconds)'}
-              </span>
-              <input
-                type="number"
-                min={2}
-                max={30}
-                value={autoSlideSeconds}
-                onChange={(e) => setAutoSlideSeconds(Number(e.target.value))}
-                className="w-full h-11 px-4 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-sm font-bold text-[var(--text-primary)] focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <div className="flex justify-end">
             <button
-              type="submit"
-              disabled={savingSettings}
-              className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              type="button"
+              onClick={handleStartNewBanner}
+              className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
-              <Check className="w-4 h-4 text-[var(--brand-primary)]" />
-              <span>
-                {savingSettings
-                  ? isAr
-                    ? 'جاري الحفظ...'
-                    : 'Saving...'
-                  : isAr
-                  ? 'حفظ إعدادات الكاروسيل'
-                  : 'Save Carousel Settings'}
-              </span>
+              <Plus className="w-4 h-4" />
+              <span>{isAr ? 'إضافة بانر جديد' : 'Add New Banner'}</span>
             </button>
           </div>
-        </form>
+        </>
+      )}
 
-        {/* Demo Banners Seeding & Cleanup Card */}
-        <div className="lg:col-span-5 bg-[#111114] dark:bg-[var(--bg-elevated)] border border-transparent dark:border-[var(--border-color)] text-white rounded-3xl p-5 sm:p-6 shadow-xs dark:shadow-none flex flex-col justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[11px] font-extrabold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{isAr ? 'بانرات تجريبية جاهزة' : 'Demo Banners Generator'}</span>
+      {viewMode === 'editor' && (
+        <>
+          {/* Dedicated Editor Top Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[var(--bg-card)] rounded-2xl p-3.5 sm:p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={handleBackToList}
+                className="min-h-[40px] px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+              >
+                <BackIcon className="w-4 h-4" />
+                <span>{isAr ? 'رجوع للقائمة' : 'Back to Banners'}</span>
+              </button>
+              <div className="min-w-0">
+                <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)] truncate">
+                  {editingBannerId
+                    ? isAr
+                      ? 'تعديل البانر'
+                      : 'Edit Banner'
+                    : isAr
+                    ? 'إضافة بانر جديد'
+                    : 'Add New Banner'}
+                </h2>
+              </div>
             </div>
-            <h3 className="font-display font-bold text-base">
-              {isAr
-                ? 'إضافة أو حذف البانرات التجريبية لكل قسم'
-                : 'Seed or Remove Demo Banners Per Category'}
-            </h3>
-            <p className="text-xs text-neutral-300 leading-relaxed">
-              {isAr
-                ? `يضيف 3 بانرات تجريبية بألوان الهوية لكل قسم (${categories.length} أقسام حالياً). البانرات التجريبية الحالية: ${demoBannersCount}.`
-                : `Seeds 3 Safqah-styled demo banners for every category (${categories.length} categories). Currently active demo banners: ${demoBannersCount}.`}
-            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={seedingDemo}
-              onClick={handleSeedDemoBanners}
-              className="flex-1 min-w-[160px] px-4 py-2.5 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${seedingDemo ? 'animate-spin' : ''}`} />
-              <span>
-                {seedingDemo
-                  ? isAr
-                    ? 'جاري الإضافة...'
-                    : 'Seeding...'
-                  : isAr
-                  ? 'إضافة 3 تجريبي لكل قسم'
-                  : 'Seed 3 Demo / Category'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              disabled={deletingDemo || demoBannersCount === 0}
-              onClick={() => setConfirmDeleteDemo(true)}
-              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-red-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>{isAr ? 'حذف التجريبي' : 'Delete Demo'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Add / Edit Form + Live Preview Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Add / Edit Form + Live Preview Split */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSaveBanner}
           className="lg:col-span-7 bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5"
@@ -1202,15 +1152,13 @@ export const AdminBannersTab: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-            {editingBannerId && (
-              <button
-                type="button"
-                onClick={handleStartNewBanner}
-                className="px-5 py-2.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-              >
-                {isAr ? 'إلغاء التعديل' : 'Cancel'}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleBackToList}
+              className="px-5 py-2.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+            >
+              {isAr ? 'إلغاء والرجوع' : 'Cancel'}
+            </button>
             <button
               type="submit"
               disabled={savingBanner}
@@ -1321,9 +1269,13 @@ export const AdminBannersTab: React.FC = () => {
           </div>
         </div>
       </div>
+        </>
+      )}
 
-      {/* Saved Banners Management List */}
-      <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
+      {viewMode === 'list' && (
+        <>
+          {/* Saved Banners Management List */}
+          <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)]">
@@ -1502,6 +1454,129 @@ export const AdminBannersTab: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Global Carousel Controls + Demo Banners Controls */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <form
+          onSubmit={handleSaveCarouselSettings}
+          className="lg:col-span-7 bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)] flex items-center gap-2">
+                <Layers className="w-5 h-5 text-[var(--brand-primary)]" />
+                <span>{isAr ? 'إعدادات كاروسيل البانرات' : 'Banner Carousel Settings'}</span>
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                {isAr
+                  ? 'حدد أقصى عدد للبانرات المعروضة وسرعة التحريك التلقائي بالثواني.'
+                  : 'Configure max visible slides and auto-advance speed in seconds.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
+                {isAr ? 'عدد البانرات في الكاروسيل (1 – 20)' : 'Banners in Carousel (1 – 20)'}
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={carouselLimit}
+                onChange={(e) => setCarouselLimit(Number(e.target.value))}
+                className="w-full h-11 px-4 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-sm font-bold text-[var(--text-primary)] focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
+                {isAr ? 'سرعة التحريك التلقائي (بالثواني)' : 'Auto-Slide Interval (Seconds)'}
+              </span>
+              <input
+                type="number"
+                min={2}
+                max={30}
+                value={autoSlideSeconds}
+                onChange={(e) => setAutoSlideSeconds(Number(e.target.value))}
+                className="w-full h-11 px-4 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-sm font-bold text-[var(--text-primary)] focus:outline-none"
+              />
+            </label>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingSettings}
+              className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <Check className="w-4 h-4 text-[var(--brand-primary)]" />
+              <span>
+                {savingSettings
+                  ? isAr
+                    ? 'جاري الحفظ...'
+                    : 'Saving...'
+                  : isAr
+                  ? 'حفظ إعدادات الكاروسيل'
+                  : 'Save Carousel Settings'}
+              </span>
+            </button>
+          </div>
+        </form>
+
+        {/* Demo Banners Seeding & Cleanup Card */}
+        <div className="lg:col-span-5 bg-[#111114] dark:bg-[var(--bg-elevated)] border border-transparent dark:border-[var(--border-color)] text-white rounded-3xl p-5 sm:p-6 shadow-xs dark:shadow-none flex flex-col justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[11px] font-extrabold">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{isAr ? 'بانرات تجريبية جاهزة' : 'Demo Banners Generator'}</span>
+            </div>
+            <h3 className="font-display font-bold text-base">
+              {isAr
+                ? 'إضافة أو حذف البانرات التجريبية لكل قسم'
+                : 'Seed or Remove Demo Banners Per Category'}
+            </h3>
+            <p className="text-xs text-neutral-300 leading-relaxed">
+              {isAr
+                ? `يضيف 3 بانرات تجريبية بألوان الهوية لكل قسم (${categories.length} أقسام حالياً). البانرات التجريبية الحالية: ${demoBannersCount}.`
+                : `Seeds 3 Safqah-styled demo banners for every category (${categories.length} categories). Currently active demo banners: ${demoBannersCount}.`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={seedingDemo}
+              onClick={handleSeedDemoBanners}
+              className="flex-1 min-w-[160px] px-4 py-2.5 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${seedingDemo ? 'animate-spin' : ''}`} />
+              <span>
+                {seedingDemo
+                  ? isAr
+                    ? 'جاري الإضافة...'
+                    : 'Seeding...'
+                  : isAr
+                  ? 'إضافة 3 تجريبي لكل قسم'
+                  : 'Seed 3 Demo / Category'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={deletingDemo || demoBannersCount === 0}
+              onClick={() => setConfirmDeleteDemo(true)}
+              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-red-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{isAr ? 'حذف التجريبي' : 'Delete Demo'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+        </>
+      )}
 
       {/* Delete Single Banner Confirmation Modal */}
       {deleteTarget && (

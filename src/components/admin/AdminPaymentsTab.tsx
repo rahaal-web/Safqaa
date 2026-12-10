@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Banknote,
   Building2,
@@ -16,7 +18,7 @@ import {
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
 } from '../../data/catalogSeed';
-import { useStore } from '../../context/StoreContext';
+import { useHistoryOverlay, useStore } from '../../context/StoreContext';
 import { updateStoreConfigAdmin } from '../../services/firestoreService';
 import { PaymentMethodConfig, PaymentMethodType } from '../../types/store';
 
@@ -31,6 +33,7 @@ const PAYMENT_ICON_OPTIONS = [
 export const AdminPaymentsTab: React.FC = () => {
   const { storeConfig, catalogSeeded, refreshCatalog, showToast, lang } = useStore();
   const isAr = lang === 'ar';
+  const BackIcon = isAr ? ArrowRight : ArrowLeft;
 
   const [methods, setMethods] = useState<PaymentMethodConfig[]>(() =>
     (storeConfig.paymentMethods && storeConfig.paymentMethods.length > 0
@@ -59,6 +62,8 @@ export const AdminPaymentsTab: React.FC = () => {
   const [instructionsEn, setInstructionsEn] = useState('');
   const [requiresReceipt, setRequiresReceipt] = useState(true);
   const [enabled, setEnabled] = useState(true);
+
+  useHistoryOverlay('admin-payment-form', showForm, () => setShowForm(false));
 
   const persistMethods = async (nextMethods: PaymentMethodConfig[], msgAr: string, msgEn: string) => {
     setSaving(true);
@@ -104,6 +109,7 @@ export const AdminPaymentsTab: React.FC = () => {
     setRequiresReceipt(true);
     setEnabled(true);
     setShowForm(true);
+    window.scrollTo(0, 0);
   };
 
   const openEditForm = (m: PaymentMethodConfig) => {
@@ -118,6 +124,7 @@ export const AdminPaymentsTab: React.FC = () => {
     setRequiresReceipt(m.requiresReceipt);
     setEnabled(m.enabled);
     setShowForm(true);
+    window.scrollTo(0, 0);
   };
 
   const handleSaveMethod = async (e: React.FormEvent) => {
@@ -186,35 +193,40 @@ export const AdminPaymentsTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
-            {isAr ? 'إدارة طرق الدفع والتحويل' : 'Payment & Transfer Methods'}
-          </h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-            {isAr
-              ? 'فعّل أو أوقف الطرق، رتب ظهورها للعميل، وحدد رقم التحويل والتعليمات وإلزامية رفع الإيصال.'
-              : 'Enable, reorder, and customize payment methods, transfer accounts, instructions, and receipt requirements.'}
-          </p>
+      {!showForm ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
+              {isAr ? 'إدارة طرق الدفع والتحويل' : 'Payment & Transfer Methods'}
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              {isAr
+                ? 'فعّل أو أوقف الطرق، رتب ظهورها للعميل، وحدد رقم التحويل والتعليمات وإلزامية رفع الإيصال.'
+                : 'Enable, reorder, and customize payment methods, transfer accounts, instructions, and receipt requirements.'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={openAddForm}
+            className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isAr ? 'إضافة طريقة دفع' : 'Add Method'}</span>
+          </button>
         </div>
-
-        <button
-          type="button"
-          onClick={openAddForm}
-          className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isAr ? 'إضافة طريقة دفع' : 'Add Method'}</span>
-        </button>
-      </div>
-
-      {showForm && (
-        <form
-          onSubmit={(e) => void handleSaveMethod(e)}
-          className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] space-y-4"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
+      ) : (
+        <div className="flex items-center justify-between gap-3 bg-[var(--bg-card)] rounded-2xl p-3.5 sm:p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="min-h-[40px] px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            >
+              <BackIcon className="w-4 h-4" />
+              <span>{isAr ? 'رجوع لطرق الدفع' : 'Back to Methods'}</span>
+            </button>
+            <h2 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] truncate">
               {editingId
                 ? isAr
                   ? 'تعديل طريقة الدفع'
@@ -222,15 +234,16 @@ export const AdminPaymentsTab: React.FC = () => {
                 : isAr
                 ? 'طريقة دفع جديدة'
                 : 'New Payment Method'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              {isAr ? 'إلغاء' : 'Cancel'}
-            </button>
+            </h2>
           </div>
+        </div>
+      )}
+
+      {showForm && (
+        <form
+          onSubmit={(e) => void handleSaveMethod(e)}
+          className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] space-y-4"
+        >
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
@@ -366,6 +379,7 @@ export const AdminPaymentsTab: React.FC = () => {
         </form>
       )}
 
+      {!showForm && (
       <div className="space-y-3">
         {methods.map((m, idx) => {
           const iconMeta =
@@ -476,6 +490,7 @@ export const AdminPaymentsTab: React.FC = () => {
           );
         })}
       </div>
+      )}
     </div>
   );
 };
