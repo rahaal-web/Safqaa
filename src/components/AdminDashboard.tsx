@@ -157,6 +157,8 @@ type AdminTab =
   | 'countries'
   | 'website';
 
+const EMPTY_POLYGON_POINTS: GeoLatLng[] = [];
+
 const BASE_PRODUCT_TYPE_LABELS: Record<ProductType, { en: string; ar: string }> = {
   shoes: { en: 'Footwear / Shoes', ar: 'أحذية' },
   clothing: { en: 'Clothing / Fashion', ar: 'ملابس وأزياء' },
@@ -5444,7 +5446,9 @@ export const AdminDashboard: React.FC = () => {
               }
               governorateName={ctNameAr || ctNameEn || (isAr ? 'المحافظة' : 'Governorate')}
               initialPoints={
-                drawingPlaceIdx !== null ? ctPlacePolygons[drawingPlaceIdx] || [] : []
+                drawingPlaceIdx !== null
+                  ? ctPlacePolygons[drawingPlaceIdx] || EMPTY_POLYGON_POINTS
+                  : EMPTY_POLYGON_POINTS
               }
               centerLat={Number(ctLat)}
               centerLng={Number(ctLng)}

@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  APILoadingStatus,
   APIProvider,
   AdvancedMarker,
   Map as GoogleMap,
   Pin,
+  useApiLoadingStatus,
   useMap,
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import {
+  AlertTriangle,
   Check,
   Eraser,
   MousePointerClick,
@@ -34,16 +37,60 @@ type GooglePolygon = InstanceType<
   NonNullable<ReturnType<typeof useMapsLibrary<'maps'>>>['Polygon']
 >;
 
+const MAPS_LIBRARIES: string[] = ['places', 'geometry', 'marker'];
+
+class MapModalErrorBoundary extends React.Component<
+  { isAr: boolean; children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { isAr: boolean; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return {
+      hasError: true,
+      message: error?.message || 'Map failed to initialize.',
+    };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    console.error('PlacePolygonDrawerModal map error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">
+              {this.props.isAr
+                ? 'تعذر تحميل خريطة رسم الحدود.'
+                : 'Unable to load the boundary drawing map.'}
+            </p>
+            <p className="opacity-80">{this.state.message}</p>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const PolygonCanvas: React.FC<{
   points: GeoLatLng[];
   setPoints: React.Dispatch<React.SetStateAction<GeoLatLng[]>>;
   deleteMode: boolean;
   initialPoints: GeoLatLng[];
   fallbackCenter: { lat: number; lng: number };
-}> = ({ points, setPoints, deleteMode, initialPoints, fallbackCenter }) => {
+  isAr: boolean;
+}> = ({ points, setPoints, deleteMode, initialPoints, fallbackCenter, isAr }) => {
   const map = useMap();
   const coreLib = useMapsLibrary('core');
   const mapsLib = useMapsLibrary('maps');
+  const apiStatus = useApiLoadingStatus();
 
   const polygonRef = useRef<GooglePolygon | null>(null);
   const isSyncingFromReactRef = useRef(false);
@@ -54,13 +101,18 @@ const PolygonCanvas: React.FC<{
   const pointsRef = useRef(points);
   pointsRef.current = points;
 
+  const setPointsRef = useRef(setPoints);
+  setPointsRef.current = setPoints;
+
   const hasFittedInitialRef = useRef(false);
 
   const readPolygonPath = useCallback((poly: GooglePolygon): GeoLatLng[] => {
     const path = poly.getPath();
+    if (!path) return [];
     const out: GeoLatLng[] = [];
     for (let i = 0; i < path.getLength(); i++) {
       const pt = path.getAt(i);
+      if (!pt) continue;
       out.push({
         lat: Number(pt.lat().toFixed(6)),
         lng: Number(pt.lng().toFixed(6)),
@@ -73,12 +125,15 @@ const PolygonCanvas: React.FC<{
   useEffect(() => {
     if (!map || !coreLib || hasFittedInitialRef.current) return;
     hasFittedInitialRef.current = true;
-    if (initialPoints.length >= 3) {
+    const validInitial = initialPoints.filter(
+      (pt) => Number.isFinite(pt?.lat) && Number.isFinite(pt?.lng)
+    );
+    if (validInitial.length >= 3) {
       const bounds = new coreLib.LatLngBounds();
-      initialPoints.forEach((pt) => bounds.extend(pt));
+      validInitial.forEach((pt) => bounds.extend(pt));
       map.fitBounds(bounds, 48);
-    } else if (initialPoints.length > 0) {
-      map.setCenter(initialPoints[0]);
+    } else if (validInitial.length > 0) {
+      map.setCenter(validInitial[0]);
       map.setZoom(15);
     } else {
       map.setCenter(fallbackCenter);
@@ -88,11 +143,16 @@ const PolygonCanvas: React.FC<{
 
   // Create editable google.maps.Polygon and attach MVCArray path + vertex listeners
   useEffect(() => {
-    if (!map || !mapsLib) return;
+    if (!map || !mapsLib?.Polygon) return;
 
+    const initialRing = pointsRef.current.filter(
+      (pt) => Number.isFinite(pt?.lat) && Number.isFinite(pt?.lng)
+    );
+
+    // Always provide a 2D array (1 ring, even if empty) so polygon.getPath() is never undefined
     const polygon = new mapsLib.Polygon({
       map,
-      paths: pointsRef.current,
+      paths: [initialRing],
       editable: true,
       clickable: true,
       strokeColor: '#121211',
@@ -103,20 +163,31 @@ const PolygonCanvas: React.FC<{
     });
     polygonRef.current = polygon;
 
+    let path = polygon.getPath();
+    if (!path) {
+      polygon.setPaths([[]]);
+      path = polygon.getPath();
+    }
+    if (!path) {
+      polygon.setMap(null);
+      polygonRef.current = null;
+      return;
+    }
+
     const handlePathMutation = () => {
       if (isSyncingFromReactRef.current) return;
       lastChangeSourceRef.current = 'polygon';
-      setPoints(readPolygonPath(polygon));
+      setPointsRef.current(readPolygonPath(polygon));
     };
 
-    const path = polygon.getPath();
     const setAtListener = path.addListener('set_at', handlePathMutation);
     const insertAtListener = path.addListener('insert_at', handlePathMutation);
     const removeAtListener = path.addListener('remove_at', handlePathMutation);
 
     const removeVertexAt = (vertexIdx: number) => {
-      if (vertexIdx < 0 || vertexIdx >= path.getLength()) return;
-      path.removeAt(vertexIdx);
+      const currentPath = polygon.getPath();
+      if (!currentPath || vertexIdx < 0 || vertexIdx >= currentPath.getLength()) return;
+      currentPath.removeAt(vertexIdx);
     };
 
     interface PolyMouseEventLike {
@@ -147,7 +218,7 @@ const PolygonCanvas: React.FC<{
           lng: Number(e.latLng.lng().toFixed(6)),
         };
         lastChangeSourceRef.current = 'react';
-        setPoints((prev) => [...prev, nextPt]);
+        setPointsRef.current((prev) => [...prev, nextPt]);
       }
     });
 
@@ -160,7 +231,7 @@ const PolygonCanvas: React.FC<{
       polygon.setMap(null);
       polygonRef.current = null;
     };
-  }, [map, mapsLib, readPolygonPath, setPoints]);
+  }, [map, mapsLib, readPolygonPath]);
 
   // Sync React-initiated updates (map clicks, undo, clear) to google.maps.Polygon path
   useEffect(() => {
@@ -172,17 +243,43 @@ const PolygonCanvas: React.FC<{
       return;
     }
 
-    const path = polygon.getPath();
+    let path = polygon.getPath();
+    if (!path) {
+      polygon.setPaths([[]]);
+      path = polygon.getPath();
+    }
+    if (!path) return;
+
     isSyncingFromReactRef.current = true;
     try {
       path.clear();
       points.forEach((pt) => {
-        path.push(new coreLib.LatLng(pt.lat, pt.lng));
+        if (Number.isFinite(pt?.lat) && Number.isFinite(pt?.lng)) {
+          path.push(new coreLib.LatLng(pt.lat, pt.lng));
+        }
       });
     } finally {
       isSyncingFromReactRef.current = false;
     }
   }, [coreLib, points]);
+
+  if (apiStatus === APILoadingStatus.FAILED || apiStatus === APILoadingStatus.AUTH_FAILURE) {
+    return (
+      <div className="p-6 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+        <span>
+          {isAr
+            ? 'تعذر الاتصال بخرائط Google. تأكد من صلاحية مفتاح API وإعدادات النطاق المسموح.'
+            : 'Unable to load Google Maps. Please verify your API key and allowed referrer domains.'}
+        </span>
+      </div>
+    );
+  }
+
+  const singlePoint =
+    points.length === 1 && Number.isFinite(points[0]?.lat) && Number.isFinite(points[0]?.lng)
+      ? points[0]
+      : null;
 
   return (
     <div className="w-full h-[360px] sm:h-[440px] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-elevated)]">
@@ -197,9 +294,9 @@ const PolygonCanvas: React.FC<{
         onClick={(e) => {
           if (deleteModeRef.current) return;
           const latLng = e.detail?.latLng;
-          if (!latLng) return;
+          if (!latLng || !Number.isFinite(latLng.lat) || !Number.isFinite(latLng.lng)) return;
           lastChangeSourceRef.current = 'react';
-          setPoints((prev) => [
+          setPointsRef.current((prev) => [
             ...prev,
             {
               lat: Number(latLng.lat.toFixed(6)),
@@ -208,8 +305,8 @@ const PolygonCanvas: React.FC<{
           ]);
         }}
       >
-        {points.length === 1 && (
-          <AdvancedMarker position={points[0]}>
+        {singlePoint && (
+          <AdvancedMarker position={singlePoint}>
             <Pin background="#FEB401" glyphColor="#121211" borderColor="#121211" />
           </AdvancedMarker>
         )}
@@ -229,18 +326,28 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
   onClose,
   onSave,
 }) => {
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+  const apiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim();
   const [points, setPoints] = useState<GeoLatLng[]>(initialPoints);
   const [deleteMode, setDeleteMode] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpenRef.current) {
       setPoints(initialPoints);
       setDeleteMode(false);
       setValidationError(null);
     }
+    wasOpenRef.current = open;
   }, [initialPoints, open]);
+
+  const handleSetPoints = useCallback(
+    (updater: React.SetStateAction<GeoLatLng[]>) => {
+      setValidationError(null);
+      setPoints(updater);
+    },
+    []
+  );
 
   const fallbackCenter = useMemo(() => {
     const validLat =
@@ -369,18 +476,23 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
           )}
 
           {apiKey ? (
-            <APIProvider apiKey={apiKey} language={isAr ? 'ar' : 'en'} region="EG">
-              <PolygonCanvas
-                points={points}
-                setPoints={(updater) => {
-                  setValidationError(null);
-                  setPoints(updater);
-                }}
-                deleteMode={deleteMode}
-                initialPoints={initialPoints}
-                fallbackCenter={fallbackCenter}
-              />
-            </APIProvider>
+            <MapModalErrorBoundary isAr={isAr}>
+              <APIProvider
+                apiKey={apiKey}
+                libraries={MAPS_LIBRARIES}
+                language={isAr ? 'ar' : 'en'}
+                region="EG"
+              >
+                <PolygonCanvas
+                  points={points}
+                  setPoints={handleSetPoints}
+                  deleteMode={deleteMode}
+                  initialPoints={initialPoints}
+                  fallbackCenter={fallbackCenter}
+                  isAr={isAr}
+                />
+              </APIProvider>
+            </MapModalErrorBoundary>
           ) : (
             <div className="p-6 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/25 text-xs text-amber-800 dark:text-amber-300">
               {isAr
