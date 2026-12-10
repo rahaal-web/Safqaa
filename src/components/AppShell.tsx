@@ -749,7 +749,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
         isRtl={isRtl}
       />
 
-      <ToastBanner toast={isAdmin ? toast : null} onDismiss={dismissToast} />
+      <ToastBanner
+        toast={isAdmin ? toast : null}
+        onDismiss={dismissToast}
+        hasBottomNav={currentPage !== 'product' && currentPage !== 'checkout'}
+      />
     </div>
   );
 };
@@ -837,37 +841,53 @@ const CartToastBanner: React.FC<{
 const ToastBanner: React.FC<{
   toast: { id: number; type: 'success' | 'error' | 'info'; text: string } | null;
   onDismiss: () => void;
-}> = ({ toast, onDismiss }) => {
-  if (!toast) return null;
-
-  const styles = {
-    success: 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-950/25',
-    error: 'bg-red-600 text-white border-red-500 shadow-red-950/30',
-    info: 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--border-strong)] shadow-black/25',
-  }[toast.type];
+  hasBottomNav?: boolean;
+}> = ({ toast, onDismiss, hasBottomNav = false }) => {
+  const styles = toast
+    ? {
+        success: 'bg-emerald-600 text-white border-emerald-500 shadow-emerald-950/25',
+        error: 'bg-red-600 text-white border-red-500 shadow-red-950/30',
+        info: 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--border-strong)] shadow-black/25',
+      }[toast.type]
+    : '';
 
   const Icon =
-    toast.type === 'success' ? CheckCircle2 : toast.type === 'error' ? AlertCircle : Info;
+    toast?.type === 'success' ? CheckCircle2 : toast?.type === 'error' ? AlertCircle : Info;
 
   return (
-    <div className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center p-4">
-      <div
-        role="status"
-        aria-live="polite"
-        className={`pointer-events-auto flex items-start gap-3 px-5 py-4 rounded-2xl shadow-2xl border text-sm font-semibold max-w-md w-full backdrop-blur-md transition-all ${styles}`}
-      >
-        <Icon className="w-5 h-5 shrink-0 mt-0.5" />
-        <span className="flex-1 leading-relaxed break-words whitespace-pre-line">{toast.text}</span>
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="opacity-80 hover:opacity-100 cursor-pointer p-0.5 shrink-0"
-          aria-label="Dismiss notification"
+    <AnimatePresence>
+      {toast && (
+        <motion.div
+          key={toast.id}
+          initial={{ opacity: 0, y: 18, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 12, scale: 0.96 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className={`fixed right-4 sm:right-6 z-[100] pointer-events-none max-w-[min(24rem,calc(100vw-2rem))] w-auto min-w-[240px] ${
+            hasBottomNav
+              ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6'
+              : 'bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-6'
+          }`}
         >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-    </div>
+          <div
+            role="status"
+            aria-live="polite"
+            className={`pointer-events-auto flex items-start gap-3 px-4 py-3.5 rounded-2xl shadow-2xl border text-sm font-semibold w-full backdrop-blur-md transition-all ${styles}`}
+          >
+            <Icon className="w-5 h-5 shrink-0 mt-0.5" />
+            <span className="flex-1 leading-relaxed break-words whitespace-pre-line">{toast.text}</span>
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="opacity-80 hover:opacity-100 cursor-pointer p-0.5 shrink-0"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };
 
