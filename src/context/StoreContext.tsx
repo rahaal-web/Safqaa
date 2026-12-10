@@ -32,7 +32,7 @@ import {
   LAUNCH_OFFERS,
   LAUNCH_PRODUCTS,
 } from '../data/catalogSeed';
-import { auth, facebookProvider, googleProvider, isBootstrappedAdminEmail } from '../lib/firebase';
+import { auth, googleProvider, isBootstrappedAdminEmail } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
   cancelPendingOrder,
@@ -238,9 +238,6 @@ interface StoreContextValue {
   authError: string | null;
   clearAuthError: () => void;
   signInWithGoogle: (
-    preferRedirect?: boolean
-  ) => Promise<{ ok: boolean; error?: string; canRetryWithRedirect?: boolean }>;
-  signInWithFacebook: (
     preferRedirect?: boolean
   ) => Promise<{ ok: boolean; error?: string; canRetryWithRedirect?: boolean }>;
   signInWithEmail: (email: string, pass: string) => Promise<{ ok: boolean; error?: string }>;
@@ -2065,13 +2062,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const formatSocialAuthError = useCallback(
-    (err: unknown, providerName: 'Google' | 'Facebook' = 'Google'): { code: string; message: string } => {
+    (err: unknown, providerName: 'Google' = 'Google'): { code: string; message: string } => {
       const code = typeof (err as { code?: unknown })?.code === 'string'
         ? (err as { code: string }).code
         : '';
       const rawMessage = err instanceof Error ? err.message : String(err || '');
       const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
-      const arProvider = providerName === 'Facebook' ? 'فيسبوك' : 'Google';
+      const arProvider = 'Google';
 
       if (code === 'auth/unauthorized-domain') {
         return {
@@ -2148,7 +2145,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const pendingProvider = (() => {
       try {
         const stored = sessionStorage.getItem('safqa_social_redirect_provider');
-        if (stored === 'Facebook' || stored === 'Google') return stored;
+        if (stored === 'Google') return stored;
         if (sessionStorage.getItem('safqa_google_redirect_pending') === '1') return 'Google';
         return null;
       } catch {
@@ -2205,7 +2202,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const signInWithSocialProvider = useCallback(
     async (
       provider: AuthProvider,
-      providerName: 'Google' | 'Facebook',
+      providerName: 'Google',
       preferRedirect = false
     ): Promise<{ ok: boolean; error?: string; canRetryWithRedirect?: boolean }> => {
       setAuthLoading(true);
@@ -2292,12 +2289,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const signInWithGoogle = useCallback(
     (preferRedirect = false) => signInWithSocialProvider(googleProvider, 'Google', preferRedirect),
-    [signInWithSocialProvider]
-  );
-
-  const signInWithFacebook = useCallback(
-    (preferRedirect = false) =>
-      signInWithSocialProvider(facebookProvider, 'Facebook', preferRedirect),
     [signInWithSocialProvider]
   );
 
@@ -2966,7 +2957,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     authError,
     clearAuthError,
     signInWithGoogle,
-    signInWithFacebook,
     signInWithEmail,
     signUpWithEmail,
     signInWithPhonePassword,

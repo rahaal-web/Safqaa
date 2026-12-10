@@ -65,7 +65,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     needsRegionSelection,
     selectRegion,
     signInWithGoogle,
-    signInWithFacebook,
     signInWithEmail,
     signUpWithEmail,
     signInWithPhonePassword,
@@ -103,7 +102,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [retryRedirectProvider, setRetryRedirectProvider] = useState<'google' | 'facebook' | null>(null);
+  const [retryRedirectProvider, setRetryRedirectProvider] = useState<'google' | null>(null);
 
   useEffect(() => {
     if (authError) {
@@ -256,17 +255,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     if (!res.ok && res.error) {
       setErrorMsg(res.error);
       setRetryRedirectProvider(res.canRetryWithRedirect ? 'google' : null);
-    }
-  };
-
-  const handleFacebookAuth = async (preferRedirect = false) => {
-    setErrorMsg(null);
-    setRetryRedirectProvider(null);
-    clearAuthError();
-    const res = await signInWithFacebook(preferRedirect);
-    if (!res.ok && res.error) {
-      setErrorMsg(res.error);
-      setRetryRedirectProvider(res.canRetryWithRedirect ? 'facebook' : null);
     }
   };
 
@@ -683,18 +671,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               <button
                                 type="button"
                                 disabled={authLoading}
-                                onClick={() =>
-                                  void (retryRedirectProvider === 'facebook'
-                                    ? handleFacebookAuth(true)
-                                    : handleGoogleAuth(true))
-                                }
+                                onClick={() => void handleGoogleAuth(true)}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
                               >
-                                {retryRedirectProvider === 'facebook'
-                                  ? isRtl
-                                    ? 'إكمال الدخول عبر فيسبوك بإعادة التوجيه'
-                                    : 'Continue with Facebook Redirect'
-                                  : isRtl
+                                {isRtl
                                   ? 'إكمال الدخول عبر Google بإعادة التوجيه'
                                   : 'Continue with Google Redirect'}
                               </button>
@@ -798,24 +778,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             </span>
                             <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                           </button>
-
-                          <button
-                            type="button"
-                            disabled={authLoading || Boolean(user && !profileReady)}
-                            onClick={() => void handleFacebookAuth(false)}
-                            className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[#1877F2]/60 text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
-                          >
-                            <span className="flex items-center gap-3">
-                              <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
-                                <path
-                                  fill="#1877F2"
-                                  d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.267h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"
-                                />
-                              </svg>
-                              <span>{t.auth.facebookBtn}</span>
-                            </span>
-                            <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                          </button>
                         </div>
                       </form>
                     ) : (
@@ -828,18 +790,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               <button
                                 type="button"
                                 disabled={authLoading}
-                                onClick={() =>
-                                  void (retryRedirectProvider === 'facebook'
-                                    ? handleFacebookAuth(true)
-                                    : handleGoogleAuth(true))
-                                }
+                                onClick={() => void handleGoogleAuth(true)}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
                               >
-                                {retryRedirectProvider === 'facebook'
-                                  ? isRtl
-                                    ? 'إكمال الدخول عبر فيسبوك بإعادة التوجيه'
-                                    : 'Continue with Facebook Redirect'
-                                  : isRtl
+                                {isRtl
                                   ? 'إكمال الدخول عبر Google بإعادة التوجيه'
                                   : 'Continue with Google Redirect'}
                               </button>
@@ -921,24 +875,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                                 />
                               </svg>
                               <span>{t.auth.googleBtn}</span>
-                            </span>
-                            <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={authLoading || Boolean(user && !profileReady)}
-                            onClick={() => void handleFacebookAuth(false)}
-                            className="w-full min-h-[52px] px-5 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-color)] hover:border-[#1877F2]/60 text-[var(--text-primary)] text-sm font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs dark:shadow-none"
-                          >
-                            <span className="flex items-center gap-3">
-                              <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
-                                <path
-                                  fill="#1877F2"
-                                  d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.971H15.83c-1.491 0-1.956.93-1.956 1.886v2.267h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"
-                                />
-                              </svg>
-                              <span>{t.auth.facebookBtn}</span>
                             </span>
                             <ForwardIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                           </button>
