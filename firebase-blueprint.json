@@ -1028,6 +1028,7 @@
         "imageUrl": { "type": "string", "maxLength": 1000 },
         "fullImageUrl": { "type": "string", "maxLength": 1000 },
         "showText": { "type": "boolean" },
+        "showCta": { "type": "boolean" },
         "badgeAr": { "type": "string", "maxLength": 60 },
         "badgeEn": { "type": "string", "maxLength": 60 },
         "titleAr": { "type": "string", "maxLength": 120 },

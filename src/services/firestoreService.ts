@@ -1929,6 +1929,7 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
     clampString(banner.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || `banner-${Date.now()}`;
   const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
   const showText = banner.showText !== false;
+  const showCta = banner.showCta !== false;
   const cleanImageUrl = clampString(banner.imageUrl || '', 1000);
   const cleanFullImageUrl = clampString(banner.fullImageUrl || '', 1000);
 
@@ -1945,12 +1946,14 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
   if (showText && (!cleanTitleAr || !cleanTitleEn)) {
     throw new Error('Banner title is required.');
   }
-  const cleanCtaAr = showText
-    ? clampString(banner.ctaAr || 'تسوق الآن', 60) || 'تسوق الآن'
-    : clampString(banner.ctaAr || '', 60);
-  const cleanCtaEn = showText
-    ? clampString(banner.ctaEn || 'Shop Now', 60) || 'Shop Now'
-    : clampString(banner.ctaEn || '', 60);
+  const cleanCtaAr =
+    showText && showCta
+      ? clampString(banner.ctaAr || 'تسوق الآن', 60) || 'تسوق الآن'
+      : clampString(banner.ctaAr || '', 60);
+  const cleanCtaEn =
+    showText && showCta
+      ? clampString(banner.ctaEn || 'Shop Now', 60) || 'Shop Now'
+      : clampString(banner.ctaEn || '', 60);
   const rawBg = clampString(banner.bgColor || '#FEB401', 24);
   const rawText = clampString(banner.textColor || '#121211', 24);
   const cleanDestType =
@@ -1975,6 +1978,7 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
     imageUrl: cleanImageUrl,
     fullImageUrl: cleanFullImageUrl,
     showText,
+    showCta,
     badgeAr: clampString(banner.badgeAr || '', 60),
     badgeEn: clampString(banner.badgeEn || '', 60),
     titleAr: cleanTitleAr,

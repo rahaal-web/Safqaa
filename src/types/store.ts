@@ -253,6 +253,7 @@ export interface Banner {
   imageUrl: string;
   fullImageUrl?: string;
   showText?: boolean;
+  showCta?: boolean;
   badgeAr: string;
   badgeEn: string;
   titleAr: string;

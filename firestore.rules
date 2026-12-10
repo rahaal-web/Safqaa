@@ -486,7 +486,7 @@ service cloud.firestore {
     function isValidBanner(data) {
       let keySet = data.keys().toSet();
       let allowedKeys = [
-        'id', 'categoryId', 'bannerType', 'imageUrl', 'fullImageUrl', 'showText',
+        'id', 'categoryId', 'bannerType', 'imageUrl', 'fullImageUrl', 'showText', 'showCta',
         'badgeAr', 'badgeEn', 'titleAr', 'titleEn',
         'subtitleAr', 'subtitleEn', 'ctaAr', 'ctaEn',
         'bgColor', 'textColor',
@@ -507,6 +507,7 @@ service cloud.firestore {
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000))
         && (!('fullImageUrl' in data) || (data.fullImageUrl is string && data.fullImageUrl.size() <= 1000))
         && (!('showText' in data) || data.showText is bool)
+        && (!('showCta' in data) || data.showCta is bool)
         && (
           (('bannerType' in data && data.bannerType == 'full_image') && ('fullImageUrl' in data) && data.fullImageUrl.size() >= 1) ||
           ((!('bannerType' in data) || data.bannerType == 'designed') && ('imageUrl' in data) && data.imageUrl.size() >= 1)
@@ -524,8 +525,13 @@ service cloud.firestore {
           (
             ('titleAr' in data) && data.titleAr.size() >= 1 &&
             ('titleEn' in data) && data.titleEn.size() >= 1 &&
-            ('ctaAr' in data) && data.ctaAr.size() >= 1 &&
-            ('ctaEn' in data) && data.ctaEn.size() >= 1
+            (
+              ('showCta' in data && data.showCta == false) ||
+              (
+                ('ctaAr' in data) && data.ctaAr.size() >= 1 &&
+                ('ctaEn' in data) && data.ctaEn.size() >= 1
+              )
+            )
           )
         )
         && data.bgColor is string && data.bgColor.size() >= 4 && data.bgColor.size() <= 24

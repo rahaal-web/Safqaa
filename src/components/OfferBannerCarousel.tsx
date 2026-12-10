@@ -69,6 +69,7 @@ const BannerSlideCard: React.FC<{
 }> = ({ banner, isRtl, forceViewport, isInteractiveDisabled, onCtaClick }) => {
   const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
   const showText = banner.showText !== false;
+  const showCta = banner.showCta !== false;
 
   const resolvedCutout = useBannerCutoutUrl(
     bannerType === 'designed' ? banner.imageUrl : undefined
@@ -154,39 +155,41 @@ const BannerSlideCard: React.FC<{
         </p>
       )}
 
-      <div className={isForcedMobile ? 'pt-0.5' : 'pt-1 sm:pt-1.5'}>
-        {banner.destinationType === 'url' && !isInteractiveDisabled ? (
-          (() => {
-            const bannerHref = sanitizeExternalUrl(banner.destinationValue);
-            const isInternalRelative = bannerHref.startsWith('/');
-            return (
-              <a
-                href={bannerHref}
-                target={isInternalRelative ? '_self' : '_blank'}
-                rel={isInternalRelative ? undefined : 'noopener noreferrer'}
-                className={ctaClassName}
-              >
-                {ctaContent}
-              </a>
-            );
-          })()
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              if (!isInteractiveDisabled) onCtaClick(banner);
-            }}
-            className={ctaClassName}
-          >
-            {ctaContent}
-          </button>
-        )}
-      </div>
+      {showCta && (
+        <div className={isForcedMobile ? 'pt-0.5' : 'pt-1 sm:pt-1.5'}>
+          {banner.destinationType === 'url' && !isInteractiveDisabled ? (
+            (() => {
+              const bannerHref = sanitizeExternalUrl(banner.destinationValue);
+              const isInternalRelative = bannerHref.startsWith('/');
+              return (
+                <a
+                  href={bannerHref}
+                  target={isInternalRelative ? '_self' : '_blank'}
+                  rel={isInternalRelative ? undefined : 'noopener noreferrer'}
+                  className={ctaClassName}
+                >
+                  {ctaContent}
+                </a>
+              );
+            })()
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (!isInteractiveDisabled) onCtaClick(banner);
+              }}
+              className={ctaClassName}
+            >
+              {ctaContent}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 
   const wrapWholeCardClickable = (cardNode: React.ReactNode) => {
-    if (showText || isInteractiveDisabled) {
+    if ((showText && showCta) || isInteractiveDisabled) {
       return cardNode;
     }
     const label = titleText || (isRtl ? 'بانر عرض ترويجي' : 'Promotional Banner');
