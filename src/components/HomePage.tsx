@@ -17,11 +17,68 @@ import {
   getResponsiveProductGridClass,
   isCategoryHeaderDark,
 } from '../utils/categoryDesign';
-import { renderCategoryIcon } from '../utils/categoryIcons';
+import { CATEGORY_ICON_OPTIONS, renderCategoryIcon } from '../utils/categoryIcons';
 import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
+
+const MOBILE_CATEGORY_TINTS = [
+  {
+    circle: 'bg-[#0b7f73]/[0.10] dark:bg-[#1E252C]',
+    icon: 'text-[#0b7f73] dark:text-[#2dd4bf]',
+  },
+  {
+    circle: 'bg-[#ffb400]/[0.16] dark:bg-[#24232B]',
+    icon: 'text-[#9a6700] dark:text-[#ffb400]',
+  },
+  {
+    circle: 'bg-[#0d9488]/[0.13] dark:bg-[#1C242B]',
+    icon: 'text-[#0f766e] dark:text-[#5eead4]',
+  },
+  {
+    circle: 'bg-[#f59e0b]/[0.15] dark:bg-[#252229]',
+    icon: 'text-[#b45309] dark:text-[#fcd34d]',
+  },
+  {
+    circle: 'bg-[#09655b]/[0.11] dark:bg-[#1B2329]',
+    icon: 'text-[#09655b] dark:text-[#34d399]',
+  },
+  {
+    circle: 'bg-[#eab308]/[0.16] dark:bg-[#23232A]',
+    icon: 'text-[#854d0e] dark:text-[#fde047]',
+  },
+  {
+    circle: 'bg-[#14b8a6]/[0.14] dark:bg-[#1D252C]',
+    icon: 'text-[#0b7f73] dark:text-[#2dd4bf]',
+  },
+  {
+    circle: 'bg-[#d97706]/[0.12] dark:bg-[#252128]',
+    icon: 'text-[#92400e] dark:text-[#fbbf24]',
+  },
+] as const;
+
+const inferCategoryIconCandidates = (cat: Category): string[] => {
+  const haystack = `${cat.id} ${cat.productType || ''} ${cat.nameEn} ${cat.nameAr}`.toLowerCase();
+  const candidates: string[] = [];
+  if (cat.iconName && CATEGORY_ICON_OPTIONS.some((o) => o.name === cat.iconName)) {
+    candidates.push(cat.iconName);
+  }
+  if (/shoe|foot|sneaker|حذاء|أحذية/.test(haystack)) candidates.push('Footprints');
+  if (/super|market|grocery|food|سوبر|ماركت|غذاء/.test(haystack)) candidates.push('ShoppingBasket');
+  if (/cloth|fashion|shirt|wear|ملابس|أزياء/.test(haystack)) candidates.push('Shirt');
+  if (/electr|phone|mobile|tech|جوال|موبايل|هاتف|تقنية/.test(haystack)) candidates.push('Smartphone');
+  if (/home|kitchen|living|منزل|مطبخ|أدوات/.test(haystack)) candidates.push('Home');
+  if (/beauty|care|skin|perfume|عناية|تجميل|عطور/.test(haystack)) candidates.push('Sparkles');
+  if (/access|watch|bag|إكسسوار|ساعات|شنط/.test(haystack)) candidates.push('Watch');
+  if (/sport|gym|fitness|رياضة|جيم/.test(haystack)) candidates.push('Dumbbell');
+  if (/laptop|comput|كمبيوتر|لابتوب/.test(haystack)) candidates.push('Laptop');
+  if (/audio|head|سماعات|صوت/.test(haystack)) candidates.push('Headphones');
+  if (/tv|appliance|أجهزة/.test(haystack)) candidates.push('Tv');
+  if (/gift|هدية|هدايا/.test(haystack)) candidates.push('Gift');
+  if (/deal|offer|عرض|عروض|صفقة/.test(haystack)) candidates.push('Tag', 'ShoppingBag', 'Percent');
+  return [...candidates, ...CATEGORY_ICON_OPTIONS.map((o) => o.name)];
+};
 
 const isBrandAccentHex = (hex?: string) => {
   const clean = (hex || '').trim().toUpperCase();
@@ -171,6 +228,7 @@ export const HomePage: React.FC = () => {
     publishLaunchCatalog,
     productMatchesCategory,
     selectDepartment,
+    selectedCategory,
     navigate,
     t,
     isRtl,
@@ -228,6 +286,22 @@ export const HomePage: React.FC = () => {
     [activeCategories]
   );
 
+  const mobileHomeCategories = useMemo(() => {
+    const usedIcons = new Set<string>();
+    return homeCategories.map((cat, idx) => {
+      const candidates = inferCategoryIconCandidates(cat);
+      const chosenIcon = candidates.find((name) => !usedIcons.has(name)) || candidates[0] || 'Package';
+      usedIcons.add(chosenIcon);
+      const count = activeProducts.filter((p) => productMatchesCategory(p, cat.id)).length;
+      return {
+        cat,
+        count,
+        iconName: chosenIcon,
+        tint: MOBILE_CATEGORY_TINTS[idx % MOBILE_CATEGORY_TINTS.length],
+      };
+    });
+  }, [activeProducts, homeCategories, productMatchesCategory]);
+
   const orderedSections = useMemo(() => {
     const raw =
       storeConfig.homeSections && storeConfig.homeSections.length > 0
@@ -262,8 +336,30 @@ export const HomePage: React.FC = () => {
       case 'categories':
         if (homeCategories.length === 0) return null;
         return (
-          <section key="categories" aria-label={t.home.shopByCategory} className="space-y-4">
-            <div className="flex items-end justify-between">
+          <section
+            key="categories"
+            aria-label={t.home.shopByCategory}
+            className="space-y-3 md:space-y-4 -mt-4 -mb-4 md:mt-0 md:mb-0"
+          >
+            {/* Mobile Section Header */}
+            <div className="flex items-center justify-between gap-2 md:hidden">
+              <h2 className="font-display font-bold text-[18px] leading-snug text-[var(--text-primary)]">
+                {t.home.shopByCategory}
+              </h2>
+              <a
+                href="?p=collections&category=All"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate('collections', { category: 'All' });
+                }}
+                className="min-h-[44px] inline-flex items-center text-[13px] font-bold text-[#0b7f73] dark:text-[#2dd4bf] shrink-0"
+              >
+                {t.home.seeAll}
+              </a>
+            </div>
+
+            {/* Desktop Section Header */}
+            <div className="hidden md:flex items-end justify-between">
               <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
                 {t.home.shopByCategory}
               </h2>
@@ -277,7 +373,66 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {/* Mobile Horizontal Scrollable Category Row */}
+            <div
+              dir={isRtl ? 'rtl' : 'ltr'}
+              className="md:hidden -mx-4 px-4 pt-1.5 pb-1 flex items-start gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+            >
+              {mobileHomeCategories.map(({ cat, count, iconName, tint }) => {
+                const catLabel = isRtl ? cat.nameAr : cat.nameEn;
+                const isSelected = selectedCategory === cat.id;
+                return (
+                  <a
+                    key={`mob-cat-${cat.id}`}
+                    href={`?p=collections&category=${encodeURIComponent(cat.id)}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      selectDepartment(cat.id, { navigateTo: 'collections' });
+                    }}
+                    aria-label={catLabel}
+                    aria-current={isSelected ? 'page' : undefined}
+                    className="w-[76px] shrink-0 snap-start flex flex-col items-center gap-2 py-0.5 text-center cursor-pointer group"
+                  >
+                    <span
+                      className={`relative w-16 h-16 rounded-full flex items-center justify-center transition-all duration-150 group-active:scale-95 ${
+                        tint.circle
+                      } ${
+                        isSelected
+                          ? 'border-2 border-[#0b7f73] dark:border-[#2dd4bf]'
+                          : 'border border-black/[0.06] dark:border-white/[0.10]'
+                      }`}
+                    >
+                      {cat.iconUrl ? (
+                        <img
+                          src={cat.iconUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className="w-7 h-7 object-contain"
+                        />
+                      ) : (
+                        renderCategoryIcon(iconName, `w-6 h-6 ${tint.icon}`)
+                      )}
+
+                      {count > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-0.5 -end-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--bg-card)] dark:bg-[#2A2C38] border border-black/[0.08] dark:border-white/[0.12] text-[10px] font-bold text-[var(--text-muted)] flex items-center justify-center tabular-nums leading-none"
+                        >
+                          {count.toLocaleString('en-US')}
+                        </span>
+                      )}
+                    </span>
+
+                    <span className="w-full text-[13px] font-semibold leading-[1.35] text-center text-[var(--text-primary)] break-words">
+                      {catLabel}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+
+            {/* Desktop Category Grid */}
+            <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-4 gap-4">
               {homeCategories.map((cat) => {
                 const count = activeProducts.filter((p) =>
                   productMatchesCategory(p, cat.id)

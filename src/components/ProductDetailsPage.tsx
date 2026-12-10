@@ -123,11 +123,15 @@ export const ProductDetailsPage: React.FC = () => {
   const commentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const mobileAddCtaRef = useRef<HTMLButtonElement | null>(null);
   const similarCarouselRef = useRef<HTMLDivElement | null>(null);
+  const mobileThumbRowRef = useRef<HTMLDivElement | null>(null);
+  const mobileThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const shouldScrollMobileThumbRef = useRef(false);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!product) return;
+    shouldScrollMobileThumbRef.current = false;
     setSelectedImageIdx(0);
     setSelectedSize(defaultVariant.size);
     setSelectedColorIdx(0);
@@ -138,6 +142,7 @@ export const ProductDetailsPage: React.FC = () => {
     setReviewComment('');
     setIsMobileCtaVisible(true);
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    mobileThumbRowRef.current?.scrollTo({ left: 0, behavior: 'auto' });
   }, [defaultVariant.size, product?.id]);
 
   useEffect(() => {
@@ -216,6 +221,17 @@ export const ProductDetailsPage: React.FC = () => {
       colorIdx: meaningfulColors.length > 0 ? idx % meaningfulColors.length : 0,
     }));
   }, [meaningfulColors.length, product]);
+
+  const safeImageIdx =
+    galleryItems.length > 0 ? selectedImageIdx % galleryItems.length : 0;
+
+  useEffect(() => {
+    if (!shouldScrollMobileThumbRef.current) return;
+    const thumbEl = mobileThumbRefs.current[safeImageIdx];
+    if (thumbEl) {
+      thumbEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [safeImageIdx]);
 
   const desktopThumbnails = useMemo(() => {
     if (galleryItems.length === 0) return [];
@@ -491,8 +507,6 @@ export const ProductDetailsPage: React.FC = () => {
   const maxOrderQty = Math.max(1, product.stock || 1);
   const clampedQty = Math.min(Math.max(1, quantity), maxOrderQty);
 
-  const safeImageIdx =
-    galleryItems.length > 0 ? selectedImageIdx % galleryItems.length : 0;
   const activeImgSrc = galleryItems[safeImageIdx]?.src || product.images[0] || '';
 
   const pageUrl =
@@ -530,6 +544,7 @@ export const ProductDetailsPage: React.FC = () => {
 
   const handleSelectThumbnail = (idx: number, colorIdx?: number) => {
     const imageCount = Math.max(1, galleryItems.length);
+    shouldScrollMobileThumbRef.current = true;
     setSelectedImageIdx(idx % imageCount);
     if (hasColors && typeof colorIdx === 'number') {
       setSelectedColorIdx(colorIdx % meaningfulColors.length);
@@ -653,7 +668,12 @@ export const ProductDetailsPage: React.FC = () => {
 
     if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return;
     const step = isRtl ? (dx > 0 ? 1 : -1) : dx < 0 ? 1 : -1;
-    setSelectedImageIdx((prev) => (prev + step + galleryItems.length) % galleryItems.length);
+    const nextIdx = (safeImageIdx + step + galleryItems.length) % galleryItems.length;
+    shouldScrollMobileThumbRef.current = true;
+    setSelectedImageIdx(nextIdx);
+    if (hasColors && galleryItems[nextIdx]) {
+      setSelectedColorIdx(galleryItems[nextIdx].colorIdx % meaningfulColors.length);
+    }
   };
 
   const scrollSimilarCarousel = (dir: 'prev' | 'next') => {
@@ -781,6 +801,7 @@ export const ProductDetailsPage: React.FC = () => {
                 onClick={() => {
                   setSelectedColorIdx(idx);
                   if (galleryItems.length > 1) {
+                    shouldScrollMobileThumbRef.current = true;
                     setSelectedImageIdx(idx % galleryItems.length);
                   }
                 }}
@@ -1528,12 +1549,25 @@ export const ProductDetailsPage: React.FC = () => {
           onTouchEnd={handleGalleryTouchEnd}
           className="relative w-full aspect-[4/3] min-h-[300px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden select-none"
         >
-          <SneakerImage
-            src={activeImgSrc}
-            alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
-            fallbackLabel={product.name}
-            className="w-full h-full object-cover transition-opacity duration-200"
-          />
+          {galleryItems.map((item, idx) => {
+            const isActive = idx === safeImageIdx;
+            return (
+              <div
+                key={`mob-main-${item.idx}-${idx}`}
+                aria-hidden={!isActive}
+                className={`absolute inset-0 transition-opacity duration-200 ease-out ${
+                  isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+                }`}
+              >
+                <SneakerImage
+                  src={item.src}
+                  alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
+                  fallbackLabel={product.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            );
+          })}
 
           {/* Floating Round White Heart Button */}
           <button
@@ -1560,36 +1594,63 @@ export const ProductDetailsPage: React.FC = () => {
             />
           </button>
 
-          {/* Dots Indicator */}
+          {/* Image Counter Badge (replaces dots indicator) */}
           {galleryItems.length > 1 && (
-            <div className="absolute bottom-7 inset-x-0 z-20 flex items-center justify-center gap-0.5">
-              {galleryItems.map((item, idx) => {
-                const isActive = idx === safeImageIdx;
+            <div
+              dir="ltr"
+              aria-live="polite"
+              className="absolute bottom-3 start-3 z-20 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-xs text-white text-xs font-bold tabular-nums pointer-events-none"
+            >
+              {formatWesternNumber(safeImageIdx + 1)} / {formatWesternNumber(galleryItems.length)}
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Thumbnails Row (all images, hidden when only 1 image) */}
+        {galleryItems.length > 1 && (
+          <div className="bg-[#f4f7f6] dark:bg-[#191921] px-4 pt-[10px] pb-[30px]">
+            <div
+              ref={mobileThumbRowRef}
+              dir={isRtl ? 'rtl' : 'ltr'}
+              className="flex items-center gap-[10px] overflow-x-auto snap-x snap-mandatory py-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+            >
+              {galleryItems.map((thumb, idx) => {
+                const isSelected = idx === safeImageIdx;
                 return (
                   <button
-                    key={`mob-dot-${item.idx}`}
+                    key={`mob-thumb-${thumb.idx}-${idx}`}
+                    ref={(el) => {
+                      mobileThumbRefs.current[idx] = el;
+                    }}
                     type="button"
-                    onClick={() => handleSelectThumbnail(idx, item.colorIdx)}
+                    onClick={() => handleSelectThumbnail(idx, thumb.colorIdx)}
                     aria-label={
                       isRtl
-                        ? `عرض الصورة ${formatWesternNumber(idx + 1)}`
-                        : `View image ${formatWesternNumber(idx + 1)}`
+                        ? `صورة ${formatWesternNumber(idx + 1)} من ${formatWesternNumber(
+                            galleryItems.length
+                          )}`
+                        : `Image ${formatWesternNumber(idx + 1)} of ${formatWesternNumber(
+                            galleryItems.length
+                          )}`
                     }
-                    className="h-11 px-1.5 flex items-center justify-center cursor-pointer"
+                    aria-current={isSelected ? 'true' : undefined}
+                    className={`w-16 h-16 shrink-0 snap-center rounded-[12px] overflow-hidden bg-white dark:bg-[#252531] transition-all duration-150 cursor-pointer ${
+                      isSelected
+                        ? 'border-2 border-[#0b7f73] dark:border-[#2dd4bf] opacity-100'
+                        : 'border border-black/15 dark:border-white/15 opacity-70 hover:opacity-100'
+                    }`}
                   >
-                    <span
-                      className={`h-2 rounded-full transition-all duration-150 ${
-                        isActive
-                          ? 'w-5 bg-[#0b7f73]'
-                          : 'w-2 bg-white/80 dark:bg-white/40 shadow-xs'
-                      }`}
+                    <SneakerImage
+                      src={thumb.src}
+                      alt={`${product.name} ${formatWesternNumber(idx + 1)}`}
+                      className="w-full h-full object-cover"
                     />
                   </button>
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Mobile Overlapping Details Card (-20px, 24px rounded top corners) */}
         <div className="-mt-[20px] relative z-10 rounded-t-[24px] bg-white dark:bg-[#1D1D26] px-4 pt-6 pb-6 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] dark:shadow-none space-y-4">
