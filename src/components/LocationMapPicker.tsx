@@ -20,6 +20,13 @@ import { useStore } from '../context/StoreContext';
 import { CountrySetting } from '../types/store';
 import { getAllVillageZonesForGovernorate } from '../utils/locations';
 
+// Default starting coordinates and zoom level for LocationMapPicker
+export const DEFAULT_MAP_LOCATION = {
+  lat: 30.549018185300532,
+  lng: 31.265684040216364,
+  zoom: 15,
+};
+
 export interface PickedLocationData {
   street: string;
   building: string;
@@ -356,7 +363,7 @@ const MapContent: React.FC<{
           mapId="DEMO_MAP_ID"
           internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
           defaultCenter={{ lat, lng }}
-          defaultZoom={13}
+          defaultZoom={DEFAULT_MAP_LOCATION.zoom}
           gestureHandling="greedy"
           disableDefaultUI={false}
           streetViewControl={false}
@@ -407,8 +414,8 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
     [country]
   );
 
-  const [lat, setLat] = useState<number>(initialLat ?? country.centerLat);
-  const [lng, setLng] = useState<number>(initialLng ?? country.centerLng);
+  const [lat, setLat] = useState<number>(initialLat ?? DEFAULT_MAP_LOCATION.lat);
+  const [lng, setLng] = useState<number>(initialLng ?? DEFAULT_MAP_LOCATION.lng);
   const [street, setStreet] = useState(initialStreet);
   const [building, setBuilding] = useState(initialBuilding);
   const [apartment, setApartment] = useState(initialApartment);
