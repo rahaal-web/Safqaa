@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronLeft,
   ChevronRight,
   MapPin,
   Search,
@@ -236,6 +237,14 @@ export const HomePage: React.FC = () => {
 
   const [publishing, setPublishing] = useState(false);
   const [homeQuery, setHomeQuery] = useState('');
+  const mobileCategoriesScrollRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollMobileCategories = (dir: 'left' | 'right') => {
+    mobileCategoriesScrollRef.current?.scrollBy({
+      left: dir === 'left' ? -180 : 180,
+      behavior: 'smooth',
+    });
+  };
 
   const activeOffers = useMemo(
     () =>
@@ -341,23 +350,6 @@ export const HomePage: React.FC = () => {
             aria-label={t.home.shopByCategory}
             className="space-y-3 md:space-y-4 -mt-4 -mb-4 md:mt-0 md:mb-0"
           >
-            {/* Mobile Section Header */}
-            <div className="flex items-center justify-between gap-2 md:hidden">
-              <h2 className="font-display font-bold text-[18px] leading-snug text-[var(--text-primary)]">
-                {t.home.shopByCategory}
-              </h2>
-              <a
-                href="?p=collections&category=All"
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate('collections', { category: 'All' });
-                }}
-                className="min-h-[44px] inline-flex items-center text-[13px] font-bold text-[#0b7f73] dark:text-[#2dd4bf] shrink-0"
-              >
-                {t.home.seeAll}
-              </a>
-            </div>
-
             {/* Desktop Section Header */}
             <div className="hidden md:flex items-end justify-between">
               <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
@@ -373,62 +365,87 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
 
-            {/* Mobile Horizontal Scrollable Category Row */}
-            <div
-              dir={isRtl ? 'rtl' : 'ltr'}
-              className="md:hidden -mx-4 px-4 pt-1.5 pb-1 flex items-start gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-            >
-              {mobileHomeCategories.map(({ cat, count, iconName, tint }) => {
-                const catLabel = isRtl ? cat.nameAr : cat.nameEn;
-                const isSelected = selectedCategory === cat.id;
-                return (
-                  <a
-                    key={`mob-cat-${cat.id}`}
-                    href={`?p=collections&category=${encodeURIComponent(cat.id)}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      selectDepartment(cat.id, { navigateTo: 'collections' });
-                    }}
-                    aria-label={catLabel}
-                    aria-current={isSelected ? 'page' : undefined}
-                    className="w-[76px] shrink-0 snap-start flex flex-col items-center gap-2 py-0.5 text-center cursor-pointer group"
-                  >
-                    <span
-                      className={`relative w-16 h-16 rounded-full flex items-center justify-center transition-all duration-150 group-active:scale-95 ${
-                        tint.circle
-                      } ${
-                        isSelected
-                          ? 'border-2 border-[#0b7f73] dark:border-[#2dd4bf]'
-                          : 'border border-black/[0.06] dark:border-white/[0.10]'
-                      }`}
+            {/* Mobile Horizontal Swipeable Category Row with Left/Right Arrows */}
+            <div dir="ltr" className="md:hidden -mx-2.5 flex items-start gap-1">
+              <button
+                type="button"
+                onClick={() => scrollMobileCategories('left')}
+                aria-label={isRtl ? 'التمرير لليسار' : 'Scroll categories left'}
+                className="w-8 h-11 mt-4 shrink-0 flex items-center justify-center cursor-pointer group"
+              >
+                <span className="w-7 h-7 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xs flex items-center justify-center text-[var(--text-primary)] group-hover:border-[#0b7f73] group-active:scale-90 transition-all">
+                  <ChevronLeft className="w-4 h-4" />
+                </span>
+              </button>
+
+              <div
+                ref={mobileCategoriesScrollRef}
+                dir={isRtl ? 'rtl' : 'ltr'}
+                className="flex-1 min-w-0 px-1 pt-1.5 pb-1 flex items-start gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+              >
+                {mobileHomeCategories.map(({ cat, count, iconName, tint }) => {
+                  const catLabel = isRtl ? cat.nameAr : cat.nameEn;
+                  const isSelected = selectedCategory === cat.id;
+                  return (
+                    <a
+                      key={`mob-cat-${cat.id}`}
+                      href={`?p=collections&category=${encodeURIComponent(cat.id)}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        selectDepartment(cat.id, { navigateTo: 'collections' });
+                      }}
+                      aria-label={catLabel}
+                      aria-current={isSelected ? 'page' : undefined}
+                      className="w-[76px] shrink-0 snap-start flex flex-col items-center gap-2 py-0.5 text-center cursor-pointer group"
                     >
-                      {cat.iconUrl ? (
-                        <img
-                          src={cat.iconUrl}
-                          alt=""
-                          aria-hidden="true"
-                          className="w-7 h-7 object-contain"
-                        />
-                      ) : (
-                        renderCategoryIcon(iconName, `w-6 h-6 ${tint.icon}`)
-                      )}
+                      <span
+                        className={`relative w-16 h-16 rounded-full flex items-center justify-center transition-all duration-150 group-active:scale-95 ${
+                          tint.circle
+                        } ${
+                          isSelected
+                            ? 'border-2 border-[#0b7f73] dark:border-[#2dd4bf]'
+                            : 'border border-black/[0.06] dark:border-white/[0.10]'
+                        }`}
+                      >
+                        {cat.iconUrl ? (
+                          <img
+                            src={cat.iconUrl}
+                            alt=""
+                            aria-hidden="true"
+                            className="w-7 h-7 object-contain"
+                          />
+                        ) : (
+                          renderCategoryIcon(iconName, `w-6 h-6 ${tint.icon}`)
+                        )}
 
-                      {count > 0 && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -top-0.5 -end-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--bg-card)] dark:bg-[#2A2C38] border border-black/[0.08] dark:border-white/[0.12] text-[10px] font-bold text-[var(--text-muted)] flex items-center justify-center tabular-nums leading-none"
-                        >
-                          {count.toLocaleString('en-US')}
-                        </span>
-                      )}
-                    </span>
+                        {count > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-0.5 -end-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--bg-card)] dark:bg-[#2A2C38] border border-black/[0.08] dark:border-white/[0.12] text-[10px] font-bold text-[var(--text-muted)] flex items-center justify-center tabular-nums leading-none"
+                          >
+                            {count.toLocaleString('en-US')}
+                          </span>
+                        )}
+                      </span>
 
-                    <span className="w-full text-[13px] font-semibold leading-[1.35] text-center text-[var(--text-primary)] break-words">
-                      {catLabel}
-                    </span>
-                  </a>
-                );
-              })}
+                      <span className="w-full text-[13px] font-semibold leading-[1.35] text-center text-[var(--text-primary)] break-words">
+                        {catLabel}
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => scrollMobileCategories('right')}
+                aria-label={isRtl ? 'التمرير لليمين' : 'Scroll categories right'}
+                className="w-8 h-11 mt-4 shrink-0 flex items-center justify-center cursor-pointer group"
+              >
+                <span className="w-7 h-7 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xs flex items-center justify-center text-[var(--text-primary)] group-hover:border-[#0b7f73] group-active:scale-90 transition-all">
+                  <ChevronRight className="w-4 h-4" />
+                </span>
+              </button>
             </div>
 
             {/* Desktop Category Grid */}

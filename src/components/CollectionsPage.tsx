@@ -1,131 +1,10 @@
 import React, { useMemo } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpDown, LayoutGrid, LayoutList } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
-import { Category } from '../types/store';
-import {
-  getPresetConfig,
-  getResponsiveProductGridClass,
-  isCategoryHeaderDark,
-} from '../utils/categoryDesign';
-import { renderCategoryIcon } from '../utils/categoryIcons';
+import { getResponsiveProductGridClass } from '../utils/categoryDesign';
 import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
-
-const CategoryBanner: React.FC<{ category: Category; count: number }> = ({
-  category,
-  count,
-}) => {
-  const { isRtl, t } = useStore();
-  const rawBgImg =
-    category.backgroundMode === 'image'
-      ? category.backgroundValue || category.bannerImage
-      : category.bannerImage;
-  const resolvedBg = useResolvedAssetUrl(rawBgImg);
-  const preset = getPresetConfig(category.backgroundPreset);
-  const dark = isCategoryHeaderDark(category);
-  const variant = category.designVariant || 'layout_1';
-  const opacityRatio = Math.min(1, Math.max(0.15, (category.backgroundOpacity ?? 85) / 100));
-  const blurPx = Math.min(24, Math.max(0, category.backgroundBlur ?? 0));
-
-  const isDefaultLightColor =
-    !category.backgroundValue ||
-    category.backgroundValue.toUpperCase() === '#F5F5F7' ||
-    category.backgroundValue.toUpperCase() === '#FFFFFF';
-
-  const bgStyle: React.CSSProperties =
-    category.backgroundMode === 'color'
-      ? isDefaultLightColor
-        ? {}
-        : { backgroundColor: category.backgroundValue }
-      : category.backgroundMode === 'preset' || !resolvedBg
-      ? { backgroundImage: preset.cssGradient }
-      : {};
-
-  return (
-    <div
-      className={`relative rounded-3xl overflow-hidden border border-[var(--border-color)] shadow-sm ${
-        category.backgroundMode === 'color' && isDefaultLightColor ? 'bg-[var(--bg-card)]' : ''
-      } ${variant === 'layout_3' ? 'p-7 sm:p-10 text-center' : 'p-5 sm:p-7'}`}
-      style={bgStyle}
-    >
-      {category.backgroundMode === 'image' && resolvedBg && (
-        <>
-          <img
-            src={resolvedBg}
-            alt={isRtl ? category.nameAr : category.nameEn}
-            className="absolute inset-0 w-full h-full object-cover"
-            style={{
-              opacity: opacityRatio,
-              filter: blurPx > 0 ? `blur(${blurPx}px)` : undefined,
-            }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/45 to-black/25" />
-        </>
-      )}
-
-      <div
-        className={`relative z-10 flex ${
-          variant === 'layout_3'
-            ? 'flex-col items-center gap-3'
-            : variant === 'layout_2'
-            ? 'flex-row-reverse items-center justify-between gap-4'
-            : 'items-center gap-4'
-        }`}
-      >
-        <div
-          className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
-          style={{
-            backgroundColor: dark
-              ? 'rgba(255,255,255,0.16)'
-              : !category.accentColor ||
-                category.accentColor.toUpperCase() === '#DF1B33' ||
-                category.accentColor.toUpperCase() === '#FEB401'
-              ? 'var(--brand-primary)'
-              : `${category.accentColor}18`,
-          }}
-        >
-          {renderCategoryIcon(category.iconName, 'w-6 h-6', {
-            color: dark
-              ? '#FFFFFF'
-              : !category.accentColor ||
-                category.accentColor.toUpperCase() === '#DF1B33' ||
-                category.accentColor.toUpperCase() === '#FEB401'
-              ? 'var(--brand-on-primary)'
-              : category.accentColor,
-          })}
-        </div>
-
-        <div className={variant === 'layout_3' ? 'max-w-xl space-y-1' : 'flex-1 min-w-0 space-y-1'}>
-          <div className="flex items-center gap-2 flex-wrap justify-start">
-            <h2
-              className={`font-display font-extrabold text-xl sm:text-2xl ${
-                dark ? 'text-white' : 'text-[var(--text-primary)]'
-              }`}
-            >
-              {isRtl ? category.nameAr : category.nameEn}
-            </h2>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                dark
-                  ? 'bg-white/20 text-white'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-color)]'
-              }`}
-            >
-              {count} {t.collections.available}
-            </span>
-          </div>
-          {(isRtl ? category.descriptionAr : category.descriptionEn) && (
-            <p className={`text-xs sm:text-sm ${dark ? 'text-white/85' : 'text-[var(--text-secondary)]'}`}>
-              {isRtl ? category.descriptionAr : category.descriptionEn}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
 
 export const CollectionsPage: React.FC = () => {
   const {
@@ -329,11 +208,6 @@ export const CollectionsPage: React.FC = () => {
           currentCatObj?.id || (selectedCategory === 'All' ? 'all' : selectedCategory)
         }
       />
-
-      {/* Category Design Hero Header when inspecting a specific category */}
-      {currentCatObj && (
-        <CategoryBanner category={currentCatObj} count={filteredProducts.length} />
-      )}
 
       {/* Subcategory Chips */}
       {availableSubcategories.length > 0 && (
