@@ -391,7 +391,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'code', 'nameEn', 'nameAr', 'flag', 'dialCode', 'currencyCode', 'currencySymbol',
           'shippingFee', 'freeShippingThreshold', 'minOrderAmount',
-          'centerLat', 'centerLng', 'deliveryRadiusKm', 'deliveryZones',
+          'centerLat', 'centerLng', 'deliveryRadiusKm', 'deliveryZones', 'zonePolygons',
           'allowRegistration', 'allowOrders', 'active', 'sortOrder', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -409,6 +409,7 @@ service cloud.firestore {
         && data.centerLng is number && data.centerLng >= -180 && data.centerLng <= 180
         && data.deliveryRadiusKm is number && data.deliveryRadiusKm >= 0 && data.deliveryRadiusKm <= 100000
         && (!('deliveryZones' in data) || (data.deliveryZones is list && data.deliveryZones.size() <= 100))
+        && (!('zonePolygons' in data) || (data.zonePolygons is map && data.zonePolygons.size() <= 100))
         && data.allowRegistration is bool
         && data.allowOrders is bool
         && data.active is bool

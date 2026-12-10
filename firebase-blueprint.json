@@ -337,6 +337,10 @@
           "type": "array",
           "description": "Supported city/district zone names."
         },
+        "zonePolygons": {
+          "type": "object",
+          "description": "Drawn delivery boundary polygon coordinates ({ lat, lng }[]) keyed by place name."
+        },
         "allowRegistration": {
           "type": "boolean"
         },

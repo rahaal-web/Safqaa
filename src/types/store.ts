@@ -198,6 +198,11 @@ export interface Category {
   updatedAt?: unknown;
 }
 
+export interface GeoLatLng {
+  lat: number;
+  lng: number;
+}
+
 export interface CountrySetting {
   id: string;
   code: string;
@@ -214,6 +219,7 @@ export interface CountrySetting {
   centerLng: number;
   deliveryRadiusKm: number;
   deliveryZones?: string[];
+  zonePolygons?: Record<string, GeoLatLng[]>;
   allowRegistration: boolean;
   allowOrders: boolean;
   active: boolean;

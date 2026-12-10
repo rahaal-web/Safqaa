@@ -23,6 +23,7 @@ import {
   List,
   Mail,
   MapPin,
+  MapPinned,
   MessageCircle,
   Package,
   Palette,
@@ -86,6 +87,7 @@ import {
   CategoryFieldDefinition,
   CategoryFieldType,
   CountrySetting,
+  GeoLatLng,
   HomeSectionConfig,
   HomeSectionId,
   Offer,
@@ -124,11 +126,13 @@ import {
   isLegacyCountrySeedDoc,
   isLegacyForeignSeedDoc,
   parseGovernoratePlaces,
+  resolveZonePolygon,
   serializeGovernoratePlaces,
 } from '../utils/locations';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { StatusLabel } from './OrdersPage';
+import { PlacePolygonDrawerModal } from './PlacePolygonDrawerModal';
 import { ProductDeleteConfirmModal } from './ProductDeleteConfirmModal';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
@@ -582,6 +586,8 @@ export const AdminDashboard: React.FC = () => {
   const [ctLng, setCtLng] = useState('31.2357');
   const [ctRadiusKm, setCtRadiusKm] = useState('150');
   const [ctPlaces, setCtPlaces] = useState<string[]>(['']);
+  const [ctPlacePolygons, setCtPlacePolygons] = useState<GeoLatLng[][]>([[]]);
+  const [drawingPlaceIdx, setDrawingPlaceIdx] = useState<number | null>(null);
   const placeInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const pendingFocusPlaceIdxRef = useRef<number | null>(null);
   useEffect(() => {
@@ -1671,6 +1677,8 @@ export const AdminDashboard: React.FC = () => {
     setCtLng('31.2357');
     setCtRadiusKm('150');
     setCtPlaces(['']);
+    setCtPlacePolygons([[]]);
+    setDrawingPlaceIdx(null);
     pendingFocusPlaceIdxRef.current = null;
     setCtAllowReg(true);
     setCtAllowOrders(true);
@@ -1692,7 +1700,10 @@ export const AdminDashboard: React.FC = () => {
     setCtLng(String(c.centerLng));
     setCtRadiusKm(String(c.deliveryRadiusKm));
     const parsedPlaces = parseGovernoratePlaces(c.deliveryZones);
-    setCtPlaces(parsedPlaces.length > 0 ? parsedPlaces : ['']);
+    const placeRows = parsedPlaces.length > 0 ? parsedPlaces : [''];
+    setCtPlaces(placeRows);
+    setCtPlacePolygons(placeRows.map((name) => resolveZonePolygon(c, name)));
+    setDrawingPlaceIdx(null);
     pendingFocusPlaceIdxRef.current = null;
     setCtAllowReg(c.allowRegistration);
     setCtAllowOrders(c.allowOrders);
@@ -1708,6 +1719,7 @@ export const AdminDashboard: React.FC = () => {
       pendingFocusPlaceIdxRef.current = nextIdx;
       return [...prev, ''];
     });
+    setCtPlacePolygons((prev) => [...prev, []]);
   };
 
   const handleSaveCountry = async (e: React.FormEvent) => {
@@ -1755,6 +1767,18 @@ export const AdminDashboard: React.FC = () => {
     const parsedLng = Number(ctLng);
     const parsedRadius = Number(ctRadiusKm);
 
+    const zonePolygons: Record<string, GeoLatLng[]> = {};
+    ctPlaces.forEach((rawPlace, pIdx) => {
+      const pts = ctPlacePolygons[pIdx];
+      if (!Array.isArray(pts) || pts.length < 3) return;
+      const tokens = serializeGovernoratePlaces([rawPlace]);
+      tokens.forEach((token) => {
+        if (token && Object.keys(zonePolygons).length < 100) {
+          zonePolygons[token] = pts;
+        }
+      });
+    });
+
     try {
       await saveCountryAdmin(
         {
@@ -1776,6 +1800,7 @@ export const AdminDashboard: React.FC = () => {
               ? parsedRadius
               : 150,
           deliveryZones: serializedPlaces,
+          zonePolygons,
           allowRegistration: ctAllowReg,
           allowOrders: ctAllowOrders,
           active: ctActive,
@@ -5214,53 +5239,74 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 <div className="space-y-2.5">
-                  {ctPlaces.map((placeVal, pIdx) => (
-                    <div key={pIdx} className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-secondary)] flex items-center justify-center shrink-0 tabular-nums">
-                        {pIdx + 1}
-                      </span>
-                      <input
-                        ref={(el) => {
-                          placeInputRefs.current[pIdx] = el;
-                        }}
-                        type="text"
-                        dir="rtl"
-                        value={placeVal}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setCtPlaces((prev) =>
-                            prev.map((item, idx) => (idx === pIdx ? val : item))
-                          );
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddPlaceRow();
+                  {ctPlaces.map((placeVal, pIdx) => {
+                    const polyPts = ctPlacePolygons[pIdx] || [];
+                    const hasPolygon = polyPts.length >= 3;
+                    return (
+                      <div key={pIdx} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <span className="w-7 h-7 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-secondary)] flex items-center justify-center shrink-0 tabular-nums">
+                          {pIdx + 1}
+                        </span>
+                        <input
+                          ref={(el) => {
+                            placeInputRefs.current[pIdx] = el;
+                          }}
+                          type="text"
+                          dir="rtl"
+                          value={placeVal}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setCtPlaces((prev) =>
+                              prev.map((item, idx) => (idx === pIdx ? val : item))
+                            );
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddPlaceRow();
+                            }
+                          }}
+                          placeholder={
+                            isAr
+                              ? 'اكتب اسم البلد (مثال: كفر شكر، كفر تصفا...)'
+                              : 'Type place name...'
                           }
-                        }}
-                        placeholder={
-                          isAr
-                            ? 'اكتب اسم البلد (مثال: كفر شكر، كفر تصفا...)'
-                            : 'Type place name...'
-                        }
-                        className="flex-1 px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (ctPlaces.length <= 1) {
-                            setCtPlaces(['']);
-                            return;
-                          }
-                          setCtPlaces((prev) => prev.filter((_, idx) => idx !== pIdx));
-                        }}
-                        className="p-2 rounded-xl hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-500 cursor-pointer shrink-0"
-                        aria-label={isAr ? 'حذف البلد' : 'Remove place'}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
+                          className="flex-1 min-w-[160px] px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setDrawingPlaceIdx(pIdx)}
+                          className={`px-3 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border shrink-0 cursor-pointer transition-colors ${
+                            hasPolygon
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 hover:opacity-90'
+                              : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--border-color)] hover:bg-[var(--bg-hover)]'
+                          }`}
+                        >
+                          <MapPinned className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {isAr ? 'رسم حدود البلد' : 'Draw Boundary'}
+                            {hasPolygon ? ` (${polyPts.length})` : ''}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (ctPlaces.length <= 1) {
+                              setCtPlaces(['']);
+                              setCtPlacePolygons([[]]);
+                              return;
+                            }
+                            setCtPlaces((prev) => prev.filter((_, idx) => idx !== pIdx));
+                            setCtPlacePolygons((prev) => prev.filter((_, idx) => idx !== pIdx));
+                          }}
+                          className="p-2 rounded-xl hover:bg-red-500/15 text-[var(--text-muted)] hover:text-red-500 cursor-pointer shrink-0"
+                          aria-label={isAr ? 'حذف البلد' : 'Remove place'}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <button
@@ -5390,6 +5436,33 @@ export const AdminDashboard: React.FC = () => {
                 {savingCountry ? t.auth.pleaseWait : isAr ? 'حفظ المحافظة' : 'Save Governorate'}
               </button>
             </form>
+
+            <PlacePolygonDrawerModal
+              open={drawingPlaceIdx !== null}
+              placeName={
+                drawingPlaceIdx !== null ? ctPlaces[drawingPlaceIdx] || '' : ''
+              }
+              governorateName={ctNameAr || ctNameEn || (isAr ? 'المحافظة' : 'Governorate')}
+              initialPoints={
+                drawingPlaceIdx !== null ? ctPlacePolygons[drawingPlaceIdx] || [] : []
+              }
+              centerLat={Number(ctLat)}
+              centerLng={Number(ctLng)}
+              isAr={isAr}
+              onClose={() => setDrawingPlaceIdx(null)}
+              onSave={(pts) => {
+                if (drawingPlaceIdx !== null) {
+                  const targetIdx = drawingPlaceIdx;
+                  setCtPlacePolygons((prev) => {
+                    const next = [...prev];
+                    while (next.length <= targetIdx) next.push([]);
+                    next[targetIdx] = pts;
+                    return next;
+                  });
+                }
+                setDrawingPlaceIdx(null);
+              }}
+            />
             </div>
           )}
 

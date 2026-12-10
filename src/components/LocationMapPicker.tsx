@@ -17,8 +17,13 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { CountrySetting } from '../types/store';
-import { getAllVillageZonesForGovernorate } from '../utils/locations';
+import { CountrySetting, GeoLatLng } from '../types/store';
+import {
+  getAllVillageZonesForGovernorate,
+  getPolygonCentroid,
+  isPointInPolygonRing,
+  resolveZonePolygon,
+} from '../utils/locations';
 
 // Default starting coordinates and zoom level for LocationMapPicker
 export const DEFAULT_MAP_LOCATION = {
@@ -144,18 +149,36 @@ function checkAndDispatchQuotaError(err: unknown): boolean {
   return false;
 }
 
+type GooglePolygon = InstanceType<
+  NonNullable<ReturnType<typeof useMapsLibrary<'maps'>>>['Polygon']
+>;
+
 const MapContent: React.FC<{
   country: CountrySetting;
+  activePlace: string;
+  activePolygonPoints: GeoLatLng[];
   lat: number;
   lng: number;
+  onPolygonCheckChange: (inside: boolean | null) => void;
   onPinUpdate: (
     nextLat: number,
     nextLng: number,
     parsed?: { street?: string; city?: string; postalCode?: string }
   ) => void;
-}> = ({ country, lat, lng, onPinUpdate }) => {
+}> = ({
+  country,
+  activePlace,
+  activePolygonPoints,
+  lat,
+  lng,
+  onPolygonCheckChange,
+  onPinUpdate,
+}) => {
   const map = useMap();
+  const coreLib = useMapsLibrary('core');
   const placesLib = useMapsLibrary('places');
+  const mapsLib = useMapsLibrary('maps');
+  const geometryLib = useMapsLibrary('geometry');
   const { lang, t, isRtl } = useStore();
 
   const [queryText, setQueryText] = useState('');
@@ -168,10 +191,84 @@ const MapContent: React.FC<{
   const lastFetchedKeyRef = useRef<string | null>(null);
   const onPinUpdateRef = useRef(onPinUpdate);
   onPinUpdateRef.current = onPinUpdate;
+  const onPolygonCheckChangeRef = useRef(onPolygonCheckChange);
+  onPolygonCheckChangeRef.current = onPolygonCheckChange;
 
-  // Pan camera smoothly when external coordinates (GPS / country change) update
+  const polygonRef = useRef<GooglePolygon | null>(null);
+  const lastFittedPolyKeyRef = useRef<string>('');
+  const suppressPanCoordsRef = useRef<string | null>(null);
+
+  // Render translucent boundary polygon for the selected place
+  useEffect(() => {
+    if (!map || !mapsLib) return;
+    if (activePolygonPoints.length < 3) {
+      if (polygonRef.current) {
+        polygonRef.current.setMap(null);
+        polygonRef.current = null;
+      }
+      return;
+    }
+
+    const polygon = new mapsLib.Polygon({
+      map,
+      paths: activePolygonPoints,
+      strokeColor: '#121211',
+      strokeOpacity: 0.78,
+      strokeWeight: 2.25,
+      fillColor: '#FEB401',
+      fillOpacity: 0.16,
+      clickable: false,
+      editable: false,
+    });
+    polygonRef.current = polygon;
+
+    return () => {
+      polygon.setMap(null);
+      if (polygonRef.current === polygon) {
+        polygonRef.current = null;
+      }
+    };
+  }, [activePolygonPoints, map, mapsLib]);
+
+  // Fit viewport onto the selected place's boundary polygon when opened or place changes
+  useEffect(() => {
+    if (!map || !coreLib || activePolygonPoints.length < 3) return;
+    const fitKey = `${country.code}:${activePlace}:${activePolygonPoints.length}:${activePolygonPoints[0]?.lat}:${activePolygonPoints[0]?.lng}`;
+    if (lastFittedPolyKeyRef.current === fitKey) return;
+    lastFittedPolyKeyRef.current = fitKey;
+    suppressPanCoordsRef.current = `${lat},${lng}`;
+
+    const bounds = new coreLib.LatLngBounds();
+    activePolygonPoints.forEach((pt) => bounds.extend(pt));
+    map.fitBounds(bounds, 36);
+  }, [activePlace, activePolygonPoints, coreLib, country.code, lat, lng, map]);
+
+  // Evaluate pin containment with google.maps.geometry.poly.containsLocation
+  useEffect(() => {
+    if (activePolygonPoints.length < 3) {
+      onPolygonCheckChangeRef.current(null);
+      return;
+    }
+    if (!geometryLib?.poly?.containsLocation || !mapsLib?.Polygon || !coreLib?.LatLng) {
+      return;
+    }
+    const checkPolygon =
+      polygonRef.current ?? new mapsLib.Polygon({ paths: activePolygonPoints });
+    const inside = geometryLib.poly.containsLocation(
+      new coreLib.LatLng(lat, lng),
+      checkPolygon
+    );
+    onPolygonCheckChangeRef.current(inside);
+  }, [activePolygonPoints, coreLib, geometryLib, lat, lng, mapsLib]);
+
+  // Pan camera smoothly when external coordinates (GPS / click / drag) update
   useEffect(() => {
     if (!map) return;
+    const coordKey = `${lat},${lng}`;
+    if (suppressPanCoordsRef.current === coordKey) {
+      suppressPanCoordsRef.current = null;
+      return;
+    }
     map.panTo({ lat, lng });
   }, [lat, lng, map]);
 
@@ -414,38 +511,107 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
     [country]
   );
 
-  const [lat, setLat] = useState<number>(initialLat ?? DEFAULT_MAP_LOCATION.lat);
-  const [lng, setLng] = useState<number>(initialLng ?? DEFAULT_MAP_LOCATION.lng);
+  const initialPlace = initialCity || villageZones[0] || '';
+  const initialPlacePoly = useMemo(
+    () => resolveZonePolygon(country, initialPlace),
+    // Only used for initial coordinate calculation on first mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const initialCentroid =
+    initialLat === undefined && initialLng === undefined && initialPlacePoly.length >= 3
+      ? getPolygonCentroid(initialPlacePoly)
+      : null;
+
+  const [lat, setLat] = useState<number>(
+    initialLat ?? initialCentroid?.lat ?? DEFAULT_MAP_LOCATION.lat
+  );
+  const [lng, setLng] = useState<number>(
+    initialLng ?? initialCentroid?.lng ?? DEFAULT_MAP_LOCATION.lng
+  );
   const [street, setStreet] = useState(initialStreet);
   const [building, setBuilding] = useState(initialBuilding);
   const [apartment, setApartment] = useState(initialApartment);
   const [landmark, setLandmark] = useState(initialLandmark);
-  const [city, setCity] = useState(initialCity || villageZones[0] || '');
+  const [city, setCity] = useState(initialPlace);
+  const [selectedBoundaryPlace, setSelectedBoundaryPlace] = useState(initialPlace);
   const [postalCode, setPostalCode] = useState(initialPostalCode);
 
+  const [polygonInside, setPolygonInside] = useState<boolean | null>(null);
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsConsentOpen, setGpsConsentOpen] = useState(false);
+
+  // Keep selected place synced if parent passes a new initialCity
+  const prevInitialCityRef = useRef(initialCity);
+  useEffect(() => {
+    if (initialCity && initialCity !== prevInitialCityRef.current) {
+      prevInitialCityRef.current = initialCity;
+      setCity(initialCity);
+      setSelectedBoundaryPlace(initialCity);
+      const nextPoly = resolveZonePolygon(country, initialCity);
+      const centroid = nextPoly.length >= 3 ? getPolygonCentroid(nextPoly) : null;
+      if (centroid) {
+        setLat(centroid.lat);
+        setLng(centroid.lng);
+      }
+    }
+  }, [country, initialCity]);
 
   // Recenter when selected governorate changes
   const prevCountryCodeRef = useRef(country.code);
   useEffect(() => {
     if (prevCountryCodeRef.current !== country.code) {
       prevCountryCodeRef.current = country.code;
-      setLat(country.centerLat);
-      setLng(country.centerLng);
-      setCity(villageZones[0] || '');
+      const defaultPlace = villageZones[0] || '';
+      setCity(defaultPlace);
+      setSelectedBoundaryPlace(defaultPlace);
+      const poly = resolveZonePolygon(country, defaultPlace);
+      const centroid = poly.length >= 3 ? getPolygonCentroid(poly) : null;
+      setLat(centroid?.lat ?? country.centerLat);
+      setLng(centroid?.lng ?? country.centerLng);
     }
-  }, [country.centerLat, country.centerLng, country.code, villageZones]);
+  }, [country, villageZones]);
+
+  const activePlaceKey = selectedBoundaryPlace || city;
+  const activePolygonPoints = useMemo(
+    () => resolveZonePolygon(country, activePlaceKey),
+    [activePlaceKey, country]
+  );
+  const hasPolygonBoundary = activePolygonPoints.length >= 3;
+
+  useEffect(() => {
+    if (!hasPolygonBoundary) {
+      setPolygonInside(null);
+    }
+  }, [hasPolygonBoundary]);
+
+  const canRenderInteractiveMap = Boolean(apiKey && !quotaExceeded);
 
   const withinZone = useMemo(() => {
+    if (hasPolygonBoundary) {
+      if (canRenderInteractiveMap && polygonInside !== null) {
+        return polygonInside;
+      }
+      return isPointInPolygonRing(lat, lng, activePolygonPoints);
+    }
     const dist = haversineDistanceKm(lat, lng, country.centerLat, country.centerLng);
     const radius =
       typeof country.deliveryRadiusKm === 'number' && Number.isFinite(country.deliveryRadiusKm)
         ? Math.max(0, country.deliveryRadiusKm)
         : 500;
     return dist <= radius;
-  }, [country.centerLat, country.centerLng, country.deliveryRadiusKm, lat, lng]);
+  }, [
+    activePolygonPoints,
+    canRenderInteractiveMap,
+    country.centerLat,
+    country.centerLng,
+    country.deliveryRadiusKm,
+    hasPolygonBoundary,
+    lat,
+    lng,
+    polygonInside,
+  ]);
 
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -480,6 +646,20 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
     withinZone,
   ]);
 
+  const handleSelectPlaceZone = useCallback(
+    (zone: string) => {
+      setCity(zone);
+      setSelectedBoundaryPlace(zone);
+      const nextPoly = resolveZonePolygon(country, zone);
+      const centroid = nextPoly.length >= 3 ? getPolygonCentroid(nextPoly) : null;
+      if (centroid) {
+        setLat(centroid.lat);
+        setLng(centroid.lng);
+      }
+    },
+    [country]
+  );
+
   const handlePinUpdate = useCallback(
     (
       nextLat: number,
@@ -489,10 +669,10 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
       setLat(Number(nextLat.toFixed(6)));
       setLng(Number(nextLng.toFixed(6)));
       if (parsed?.street) setStreet(parsed.street);
-      if (parsed?.city) setCity(parsed.city);
+      if (parsed?.city && !city.trim()) setCity(parsed.city);
       if (parsed?.postalCode) setPostalCode(parsed.postalCode);
     },
-    []
+    [city]
   );
 
   const requestGpsLocation = () => {
@@ -529,8 +709,6 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
     );
   };
 
-  const canRenderInteractiveMap = Boolean(apiKey && !quotaExceeded);
-
   return (
     <div className="space-y-4">
       {/* Top Action Strip: GPS Button + Delivery Coverage Pill */}
@@ -561,9 +739,31 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
           ) : (
             <AlertTriangle className="w-3.5 h-3.5" />
           )}
-          <span>{withinZone ? t.map.inZone : t.map.outZone}</span>
+          <span>
+            {withinZone
+              ? t.map.inZone
+              : hasPolygonBoundary && activePlaceKey
+              ? isRtl
+                ? `خارج نطاق التوصيل لـ ${activePlaceKey}`
+                : `Outside delivery area for ${activePlaceKey}`
+              : t.map.outZone}
+          </span>
         </span>
       </div>
+
+      {/* Explicit Out-of-Boundary Warning Notice */}
+      {!withinZone && (
+        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 dark:bg-red-500/15 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            {hasPolygonBoundary && activePlaceKey
+              ? isRtl
+                ? `المكان المحدد خارج نطاق التوصيل للبلد (${activePlaceKey})، ولا يمكن المتابعة قبل تحديد موقع داخل الحدود المرسومة.`
+                : `This location is outside the delivery boundary for ${activePlaceKey}. Pin a location inside the shaded boundary to continue.`
+              : t.map.outZone}
+          </span>
+        </div>
+      )}
 
       {/* Explicit GPS Permission Consent Banner */}
       {gpsConsentOpen && (
@@ -599,11 +799,19 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
 
       {/* Google Map SDK vs Graceful Manual Fallback */}
       {canRenderInteractiveMap ? (
-        <APIProvider apiKey={apiKey!} language={lang} region="EG">
+        <APIProvider
+          apiKey={apiKey!}
+          libraries={['places', 'geometry']}
+          language={lang}
+          region="EG"
+        >
           <MapContent
             country={country}
+            activePlace={activePlaceKey}
+            activePolygonPoints={activePolygonPoints}
             lat={lat}
             lng={lng}
+            onPolygonCheckChange={setPolygonInside}
             onPinUpdate={handlePinUpdate}
           />
         </APIProvider>
@@ -627,9 +835,9 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
             <button
               key={zone}
               type="button"
-              onClick={() => setCity(zone)}
+              onClick={() => handleSelectPlaceZone(zone)}
               className={`px-3 py-1 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                city.toLowerCase() === zone.toLowerCase()
+                activePlaceKey.toLowerCase() === zone.toLowerCase()
                   ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)]'
                   : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
               }`}

@@ -1754,6 +1754,37 @@ export async function saveCountryAdmin(
           : `+${rawDial}`
         : DEFAULT_LOCAL_DIAL_CODE;
 
+    const sanitizedZonePolygons: Record<string, { lat: number; lng: number }[]> = {};
+    if (country.zonePolygons && typeof country.zonePolygons === 'object') {
+      for (const [rawKey, rawPts] of Object.entries(country.zonePolygons)) {
+        if (Object.keys(sanitizedZonePolygons).length >= 100) break;
+        const key = clampString(rawKey, 80);
+        if (!key || !Array.isArray(rawPts)) continue;
+        const cleanPts = rawPts
+          .slice(0, 300)
+          .map((pt) => ({
+            lat: Number(pt?.lat),
+            lng: Number(pt?.lng),
+          }))
+          .filter(
+            (pt) =>
+              Number.isFinite(pt.lat) &&
+              Number.isFinite(pt.lng) &&
+              pt.lat >= -90 &&
+              pt.lat <= 90 &&
+              pt.lng >= -180 &&
+              pt.lng <= 180
+          )
+          .map((pt) => ({
+            lat: Number(pt.lat.toFixed(6)),
+            lng: Number(pt.lng.toFixed(6)),
+          }));
+        if (cleanPts.length >= 3) {
+          sanitizedZonePolygons[key] = cleanPts;
+        }
+      }
+    }
+
     const cleanData = {
       id: country.id,
       code: clampString(country.code.toUpperCase(), 5),
@@ -1779,6 +1810,7 @@ export async function saveCountryAdmin(
         .slice(0, 100)
         .map((z) => clampString(z, 4000))
         .filter(Boolean),
+      zonePolygons: sanitizedZonePolygons,
       allowRegistration: Boolean(country.allowRegistration),
       allowOrders: Boolean(country.allowOrders),
       active: Boolean(country.active),

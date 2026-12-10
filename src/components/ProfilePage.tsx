@@ -335,7 +335,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
 
               <button
                 type="submit"
-                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer transition-colors"
+                disabled={Boolean(pickedLocation && !pickedLocation.withinZone)}
+                className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
               >
                 {t.profile.saveAddress}
               </button>

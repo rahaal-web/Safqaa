@@ -1,4 +1,4 @@
-import { CountrySetting } from '../types/store';
+import { CountrySetting, GeoLatLng } from '../types/store';
 
 export interface CityWithVillages {
   city: string;
@@ -282,3 +282,98 @@ export function generateGovernorateCode(
   }
   return `G${Date.now().toString(36).toUpperCase().slice(-3)}`;
 }
+
+/**
+ * Resolves a drawn delivery polygon (>= 3 valid vertices) for a given place ("البلد")
+ * inside a Governorate, checking exact, trimmed, and case-insensitive matches.
+ */
+export function resolveZonePolygon(
+  gov: Pick<CountrySetting, 'zonePolygons'>,
+  placeName?: string | null
+): GeoLatLng[] {
+  const map = gov?.zonePolygons;
+  if (!map || typeof map !== 'object') return [];
+  const rawPlace = (placeName || '').trim();
+  if (!rawPlace) return [];
+
+  const sanitize = (pts: unknown): GeoLatLng[] => {
+    if (!Array.isArray(pts)) return [];
+    const clean = pts
+      .map((pt) => ({
+        lat: Number((pt as { lat?: unknown })?.lat),
+        lng: Number((pt as { lng?: unknown })?.lng),
+      }))
+      .filter(
+        (pt) =>
+          Number.isFinite(pt.lat) &&
+          Number.isFinite(pt.lng) &&
+          pt.lat >= -90 &&
+          pt.lat <= 90 &&
+          pt.lng >= -180 &&
+          pt.lng <= 180
+      );
+    return clean.length >= 3 ? clean : [];
+  };
+
+  if (map[rawPlace]) {
+    const direct = sanitize(map[rawPlace]);
+    if (direct.length >= 3) return direct;
+  }
+
+  const parsed = parseCityVillageZone(rawPlace);
+  const candidates = [rawPlace, parsed.village, parsed.city]
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  for (const [key, pts] of Object.entries(map)) {
+    const normalizedKey = key.trim().toLowerCase();
+    if (candidates.includes(normalizedKey)) {
+      const clean = sanitize(pts);
+      if (clean.length >= 3) return clean;
+    }
+  }
+
+  return [];
+}
+
+/**
+ * Returns the arithmetic centroid of a polygon so the map can open centered on the drawn place.
+ */
+export function getPolygonCentroid(points: GeoLatLng[]): GeoLatLng | null {
+  if (!Array.isArray(points) || points.length === 0) return null;
+  let sumLat = 0;
+  let sumLng = 0;
+  let count = 0;
+  for (const pt of points) {
+    if (Number.isFinite(pt.lat) && Number.isFinite(pt.lng)) {
+      sumLat += pt.lat;
+      sumLng += pt.lng;
+      count += 1;
+    }
+  }
+  if (count === 0) return null;
+  return {
+    lat: Number((sumLat / count).toFixed(6)),
+    lng: Number((sumLng / count).toFixed(6)),
+  };
+}
+
+/**
+ * Pure ray-casting point-in-polygon fallback when interactive Google Maps JS SDK is unavailable.
+ */
+export function isPointInPolygonRing(lat: number, lng: number, ring: GeoLatLng[]): boolean {
+  if (!Array.isArray(ring) || ring.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i].lat;
+    const yi = ring[i].lng;
+    const xj = ring[j].lat;
+    const yj = ring[j].lng;
+    const intersect =
+      yi > lng !== yj > lng &&
+      lat < ((xj - xi) * (lng - yi)) / (yj - yi || 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+

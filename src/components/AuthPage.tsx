@@ -351,6 +351,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       draftPlace ||
       pickedLocation?.city?.trim() ||
       (isRtl ? draftGov.nameAr : draftGov.nameEn);
+    if (pickedLocation && !pickedLocation.withinZone) {
+      const msg = isRtl
+        ? `المكان المحدد خارج نطاق التوصيل لـ ${resolvedPlace}، ولا يمكن المتابعة قبل تحديد موقع داخل الحدود.`
+        : `Selected location is outside the delivery boundary for ${resolvedPlace}.`;
+      setErrorMsg(msg);
+      showToast(msg, 'error');
+      return;
+    }
     const resolvedStreet =
       pickedLocation?.street?.trim() ||
       resolvedPlace ||
@@ -1413,7 +1421,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     <div className="pt-2">
                       <button
                         type="button"
-                        disabled={savingLocation}
+                        disabled={savingLocation || Boolean(pickedLocation && !pickedLocation.withinZone)}
                         onClick={() => void handleFinishLocation()}
                         className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                       >

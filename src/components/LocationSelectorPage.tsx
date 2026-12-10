@@ -61,6 +61,15 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
   const handleSave = async () => {
     if (!picked) return;
     const resolvedCity = picked.city.trim() || activePlace || (isRtl ? selectedCountry.nameAr : selectedCountry.nameEn);
+    if (!picked.withinZone) {
+      showToast(
+        isRtl
+          ? `المكان المحدد خارج نطاق التوصيل لـ ${resolvedCity}، ولا يمكن الحفظ قبل تحديد موقع داخل الحدود.`
+          : `Selected location is outside the delivery boundary for ${resolvedCity}.`,
+        'error'
+      );
+      return;
+    }
     const resolvedStreet = picked.street.trim() || resolvedCity;
 
     const newAddr: Address = {
@@ -268,7 +277,7 @@ export const LocationSelectorPage: React.FC<LocationSelectorPageProps> = ({
         <div className="flex justify-end gap-3 pt-2">
           <button
             type="button"
-            disabled={saving || !picked}
+            disabled={saving || !picked || !picked.withinZone}
             onClick={() => void handleSave()}
             className="px-7 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
           >
