@@ -16,6 +16,7 @@ export const SplashScreen: React.FC = () => {
     enterAsGuest,
     exitGuestMode,
     setAuthInitialMode,
+    authSettings,
     storeConfig,
     isRtl,
     t,

@@ -51,6 +51,7 @@ import {
   DEFAULT_CURRENCY_SYMBOL,
   DEFAULT_LOCAL_DIAL_CODE,
 } from '../utils/locations';
+import { normalizeAuthSettings } from '../utils/authSettings';
 import {
   Address,
   AdminGrant,
@@ -473,6 +474,7 @@ export async function seedInitialCatalog(force = false): Promise<void> {
       typeof existingConfig?.bannerAutoSlideSeconds === 'number'
         ? Math.min(30, Math.max(2, Math.floor(existingConfig.bannerAutoSlideSeconds)))
         : 5,
+    authSettings: normalizeAuthSettings(existingConfig?.authSettings),
     updatedAt: serverTimestamp(),
   });
   try {
@@ -2220,9 +2222,11 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
   try {
     let existingBannerLimit: number | undefined;
     let existingBannerSpeed: number | undefined;
+    let existingAuthSettings = config.authSettings;
     if (
       config.bannerCarouselLimit === undefined ||
-      config.bannerAutoSlideSeconds === undefined
+      config.bannerAutoSlideSeconds === undefined ||
+      config.authSettings === undefined
     ) {
       try {
         const snap = await getDoc(doc(db, 'storeConfig', 'general'));
@@ -2230,6 +2234,9 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
           const data = snap.data() as StoreConfig;
           existingBannerLimit = data.bannerCarouselLimit;
           existingBannerSpeed = data.bannerAutoSlideSeconds;
+          if (existingAuthSettings === undefined) {
+            existingAuthSettings = data.authSettings;
+          }
         }
       } catch {
         // use fallback defaults if read fails
@@ -2390,6 +2397,9 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       merchantCommissionPercent,
       bannerCarouselLimit,
       bannerAutoSlideSeconds,
+      ...(existingAuthSettings !== undefined
+        ? { authSettings: normalizeAuthSettings(existingAuthSettings) }
+        : {}),
       updatedAt: serverTimestamp(),
     };
 
@@ -2410,7 +2420,12 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
         throw firstErr;
       }
     }
-    writeCachedStoreConfig(config as unknown as Record<string, unknown>);
+    writeCachedStoreConfig({
+      ...(config as unknown as Record<string, unknown>),
+      ...(existingAuthSettings !== undefined
+        ? { authSettings: normalizeAuthSettings(existingAuthSettings) }
+        : {}),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');
   }

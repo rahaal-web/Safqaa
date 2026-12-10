@@ -18,6 +18,7 @@ import {
   Globe,
   Grid,
   ImagePlus,
+  KeyRound,
   Layers,
   LayoutGrid,
   List,
@@ -141,6 +142,7 @@ import { AdminCategoryDesignTab } from './admin/AdminCategoryDesignTab';
 import { AdminMerchantsTab } from './admin/AdminMerchantsTab';
 import { AdminPaymentsTab } from './admin/AdminPaymentsTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
+import { AdminAuthSettingsTab } from './admin/AdminAuthSettingsTab';
 
 type AdminTab =
   | 'analytics'
@@ -155,6 +157,7 @@ type AdminTab =
   | 'reviews'
   | 'customers'
   | 'countries'
+  | 'auth_settings'
   | 'website';
 
 const EMPTY_POLYGON_POINTS: GeoLatLng[] = [];
@@ -409,6 +412,14 @@ export const AdminDashboard: React.FC = () => {
           allowed: hasPermission('viewAnalytics'),
         },
         {
+          id: 'auth_settings' as const,
+          label: isAr ? 'تسجيل الدخول والتسجيل' : 'Auth & Onboarding',
+          icon: KeyRound,
+          badge: `${(storeConfig.authSettings?.registrationSteps || [1, 2, 3, 4]).filter((s) => typeof s === 'number' || s.enabled).length}`,
+          alert: false,
+          allowed: hasPermission('manageWebsiteSettings') || hasPermission('manageAdmins'),
+        },
+        {
           id: 'website' as const,
           label: isAr ? 'الإعدادات' : 'Settings',
           icon: Palette,
@@ -431,6 +442,7 @@ export const AdminDashboard: React.FC = () => {
       offers.length,
       pendingMerchantReviewsCount,
       pendingReviewsCount,
+      storeConfig.authSettings,
       storeConfig.paymentMethods,
     ]
   );
@@ -5596,6 +5608,8 @@ export const AdminDashboard: React.FC = () => {
           )}
         </div>
       )}
+
+      {tab === 'auth_settings' && <AdminAuthSettingsTab />}
 
       {/* TAB 8: WEBSITE SETTINGS, BRANDING, FAVICON, FONTS & HOMEPAGE LAYOUT */}
       {tab === 'website' && (

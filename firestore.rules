@@ -721,7 +721,7 @@ service cloud.firestore {
         'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
         'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
         'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
-        'merchantCommissionPercent', 'bannerCarouselLimit', 'bannerAutoSlideSeconds', 'updatedAt'
+        'merchantCommissionPercent', 'bannerCarouselLimit', 'bannerAutoSlideSeconds', 'authSettings', 'updatedAt'
       ].toSet());
       return keySet.hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
         && keySet.difference(allowedKeys).size() == 0
@@ -765,6 +765,7 @@ service cloud.firestore {
         && (!('merchantCommissionPercent' in data) || (data.merchantCommissionPercent is number && data.merchantCommissionPercent >= 0 && data.merchantCommissionPercent <= 100))
         && (!('bannerCarouselLimit' in data) || (data.bannerCarouselLimit is int && data.bannerCarouselLimit >= 1 && data.bannerCarouselLimit <= 20))
         && (!('bannerAutoSlideSeconds' in data) || (data.bannerAutoSlideSeconds is int && data.bannerAutoSlideSeconds >= 2 && data.bannerAutoSlideSeconds <= 30))
+        && (!('authSettings' in data) || (data.authSettings is map && data.authSettings.size() <= 12))
         && data.updatedAt is timestamp;
     }
 

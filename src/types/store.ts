@@ -562,6 +562,25 @@ export interface SocialLinks {
 
 export type CategoriesButtonStyle = 'accent' | 'dark' | 'soft';
 
+export type AuthMethodId = 'phone' | 'email' | 'google';
+export type RegistrationStepId = 'gps' | 'country' | 'region' | 'location';
+
+export interface RegistrationStepConfig {
+  id: RegistrationStepId;
+  enabled: boolean;
+  sortOrder: number;
+}
+
+export interface AuthSettingsConfig {
+  allowLogin: boolean;
+  allowRegistration: boolean;
+  allowGuestBrowsing: boolean;
+  defaultMode: 'login' | 'register';
+  loginMethods: Record<AuthMethodId, boolean>;
+  registerMethods: Record<AuthMethodId, boolean>;
+  registrationSteps: RegistrationStepConfig[];
+}
+
 export interface StoreConfig {
   shippingFee: number;
   freeShippingThreshold: number;
@@ -603,6 +622,7 @@ export interface StoreConfig {
   merchantCommissionPercent?: number;
   bannerCarouselLimit?: number;
   bannerAutoSlideSeconds?: number;
+  authSettings?: AuthSettingsConfig;
   updatedAt?: unknown;
 }
 

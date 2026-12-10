@@ -93,10 +93,15 @@ import {
   SYNTHETIC_PHONE_EMAIL_DOMAIN,
 } from '../utils/whatsapp';
 import {
+  DEFAULT_AUTH_SETTINGS,
+  normalizeAuthSettings,
+} from '../utils/authSettings';
+import {
   Address,
   AdminPermissionKey,
   AppLanguage,
   AppPage,
+  AuthSettingsConfig,
   Banner,
   CartItem,
   Category,
@@ -221,6 +226,7 @@ interface StoreContextValue {
   exitGuestMode: () => void;
   authInitialMode: 'login' | 'register';
   setAuthInitialMode: (mode: 'login' | 'register') => void;
+  authSettings: AuthSettingsConfig;
   userProfile: UserProfile | null;
   isUserVerified: boolean;
   isAdmin: boolean;
@@ -415,6 +421,7 @@ const DEFAULT_CONFIG: StoreConfig = {
   merchantCommissionPercent: 10,
   bannerCarouselLimit: 5,
   bannerAutoSlideSeconds: 5,
+  authSettings: DEFAULT_AUTH_SETTINGS,
 };
 
 const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
@@ -1441,6 +1448,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             Number.isFinite(remoteConfig.bannerAutoSlideSeconds)
               ? Math.min(30, Math.max(2, Math.floor(remoteConfig.bannerAutoSlideSeconds)))
               : 5,
+          authSettings: normalizeAuthSettings(remoteConfig.authSettings),
         };
         writeCachedStoreConfig(nextMergedConfig as unknown as Record<string, unknown>);
         setStoreConfig(nextMergedConfig);
@@ -1659,20 +1667,35 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
   }, [activeCountries, selectedCountryCode, storeConfig.defaultCountryCode]);
 
+  const authSettings = useMemo(
+    () => normalizeAuthSettings(storeConfig.authSettings),
+    [storeConfig.authSettings]
+  );
+
   const needsRegionSelection = useMemo(() => {
     if (!authReady || !profileReady || !user) return false;
+    const enabledSteps = authSettings.registrationSteps.filter((s) => s.enabled);
+    if (enabledSteps.length === 0) return false;
     if (!userProfile) return true;
     const profCode = (userProfile.countryCode || '').trim().toUpperCase();
     const matchedGov = activeCountries.find((c) => c.code === profCode);
     if (!matchedGov) return true;
-    const activeZone = (userProfile.selectedZone || '').trim();
-    const hasPlaces = getAllVillageZonesForGovernorate(matchedGov).length > 0;
-    if (hasPlaces && !activeZone) return true;
-    if (!hasPlaces && !(userProfile.addresses && userProfile.addresses.length > 0)) return true;
-    return !isZoneValidInGovernorate(matchedGov, activeZone);
-  }, [activeCountries, authReady, profileReady, user, userProfile]);
+    const requireRegion = enabledSteps.some((s) => s.id === 'region');
+    if (requireRegion) {
+      const activeZone = (userProfile.selectedZone || '').trim();
+      const hasPlaces = getAllVillageZonesForGovernorate(matchedGov).length > 0;
+      if (hasPlaces && (!activeZone || !isZoneValidInGovernorate(matchedGov, activeZone))) {
+        return true;
+      }
+    }
+    return false;
+  }, [activeCountries, authReady, authSettings.registrationSteps, profileReady, user, userProfile]);
 
   const enterAsGuest = useCallback(() => {
+    if (!authSettings.allowGuestBrowsing) {
+      navigate('auth', { replace: true });
+      return;
+    }
     setGuestMode(true);
     try {
       sessionStorage.setItem(GUEST_MODE_KEY, '1');
@@ -1681,7 +1704,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     authGateRef.current.guest = true;
     navigate('home', { replace: true });
-  }, [navigate]);
+  }, [authSettings.allowGuestBrowsing, navigate]);
 
   const exitGuestMode = useCallback(() => {
     setGuestMode(false);
@@ -1696,7 +1719,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   authGateRef.current = {
     ready: authReady && profileReady,
     loggedIn: Boolean(user),
-    guest: guestMode,
+    guest: authSettings.allowGuestBrowsing ? guestMode : false,
     needsRegion: needsRegionSelection,
   };
 
@@ -1708,6 +1731,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     if (user && needsRegionSelection && currentPage !== 'auth') {
       navigate('auth', { replace: true });
+      return;
+    }
+    if (!user && !authSettings.allowGuestBrowsing) {
+      if (guestMode) {
+        exitGuestMode();
+      }
+      if (currentPage !== 'splash' && currentPage !== 'auth') {
+        navigate('auth', { replace: true });
+      }
       return;
     }
     if (!user && !guestMode && currentPage !== 'splash' && currentPage !== 'auth') {
@@ -1724,7 +1756,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         navigate('auth', { replace: true });
       }
     }
-  }, [authReady, currentPage, guestMode, navigate, needsRegionSelection, profileReady, user]);
+  }, [
+    authReady,
+    authSettings.allowGuestBrowsing,
+    currentPage,
+    exitGuestMode,
+    guestMode,
+    navigate,
+    needsRegionSelection,
+    profileReady,
+    user,
+  ]);
 
   const selectRegion = useCallback(
     async (countryCode: string, zone: string) => {
@@ -2288,12 +2330,39 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const signInWithGoogle = useCallback(
-    (preferRedirect = false) => signInWithSocialProvider(googleProvider, 'Google', preferRedirect),
-    [signInWithSocialProvider]
+    async (preferRedirect = false) => {
+      const canUseGoogle =
+        (authSettings.allowLogin && authSettings.loginMethods.google) ||
+        (authSettings.allowRegistration && authSettings.registerMethods.google);
+      if (!canUseGoogle) {
+        const msg = isRtl
+          ? 'الدخول عبر Google معطّل حالياً من إعدادات المتجر.'
+          : 'Google sign-in is currently disabled by store settings.';
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      }
+      return signInWithSocialProvider(googleProvider, 'Google', preferRedirect);
+    },
+    [
+      authSettings.allowLogin,
+      authSettings.allowRegistration,
+      authSettings.loginMethods.google,
+      authSettings.registerMethods.google,
+      isRtl,
+      signInWithSocialProvider,
+    ]
   );
 
   const signInWithEmail = useCallback(
     async (email: string, pass: string) => {
+      if (!authSettings.allowLogin || !authSettings.loginMethods.email) {
+        return {
+          ok: false,
+          error: isRtl
+            ? 'تسجيل الدخول بالبريد الإلكتروني معطّل حالياً من إعدادات المتجر.'
+            : 'Email sign-in is currently disabled by store settings.',
+        };
+      }
       setAuthLoading(true);
       try {
         await signInWithEmailAndPassword(auth, email.trim(), pass);
@@ -2329,11 +2398,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthLoading(false);
       }
     },
-    [isRtl, showToast]
+    [authSettings.allowLogin, authSettings.loginMethods.email, isRtl, showToast]
   );
 
   const signUpWithEmail = useCallback(
     async (name: string, email: string, pass: string) => {
+      if (!authSettings.allowRegistration || !authSettings.registerMethods.email) {
+        return {
+          ok: false,
+          error: isRtl
+            ? 'إنشاء الحساب بالبريد الإلكتروني معطّل حالياً من إعدادات المتجر.'
+            : 'Email registration is currently disabled by store settings.',
+        };
+      }
       setAuthLoading(true);
       try {
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
@@ -2370,11 +2447,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthLoading(false);
       }
     },
-    [isRtl, showToast]
+    [authSettings.allowRegistration, authSettings.registerMethods.email, isRtl, showToast]
   );
 
   const signInWithPhonePassword = useCallback(
     async (dialCode: string, rawPhone: string, pass: string) => {
+      if (!authSettings.allowLogin || !authSettings.loginMethods.phone) {
+        return {
+          ok: false,
+          error: isRtl
+            ? 'تسجيل الدخول برقم الهاتف معطّل حالياً من إعدادات المتجر.'
+            : 'Phone sign-in is currently disabled by store settings.',
+        };
+      }
       const { digits, syntheticEmail } = buildPhoneCredentials(dialCode, rawPhone);
       if (digits.length < 6) {
         return {
@@ -2412,11 +2497,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthLoading(false);
       }
     },
-    [isRtl, showToast]
+    [authSettings.allowLogin, authSettings.loginMethods.phone, isRtl, showToast]
   );
 
   const signUpWithPhonePassword = useCallback(
     async (name: string, dialCode: string, rawPhone: string, pass: string) => {
+      if (!authSettings.allowRegistration || !authSettings.registerMethods.phone) {
+        return {
+          ok: false,
+          error: isRtl
+            ? 'إنشاء الحساب برقم الهاتف معطّل حالياً من إعدادات المتجر.'
+            : 'Phone registration is currently disabled by store settings.',
+        };
+      }
       const { digits, fullPhone, syntheticEmail } = buildPhoneCredentials(dialCode, rawPhone);
       if (digits.length < 6) {
         return {
@@ -2481,7 +2574,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setAuthLoading(false);
       }
     },
-    [isRtl, showToast]
+    [authSettings.allowRegistration, authSettings.registerMethods.phone, isRtl, showToast]
   );
 
   const resendVerification = useCallback(async () => {
@@ -2940,6 +3033,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     exitGuestMode,
     authInitialMode,
     setAuthInitialMode,
+    authSettings,
     userProfile,
     isUserVerified: isAccountVerified(user),
     isAdmin: isAdmin || bootstrappedAdmin,

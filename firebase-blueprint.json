@@ -878,6 +878,10 @@
         "merchantCommissionPercent": { "type": "number" },
         "bannerCarouselLimit": { "type": "integer" },
         "bannerAutoSlideSeconds": { "type": "integer" },
+        "authSettings": {
+          "type": "object",
+          "description": "Admin-configurable login, registration, guest browsing, enabled authentication methods, and dynamic registration step ordering."
+        },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shippingFee", "freeShippingThreshold", "seeded", "updatedAt"]
