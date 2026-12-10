@@ -20,7 +20,7 @@ import {
   isCategoryHeaderDark,
 } from '../utils/categoryDesign';
 import { CATEGORY_ICON_OPTIONS } from '../utils/categoryIcons';
-import { CategoryIconVisual } from './CategoryIconVisual';
+import { CategoryIconBox } from './CategoryIconVisual';
 import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
@@ -88,21 +88,29 @@ const isBrandAccentHex = (hex?: string) => {
   return !clean || clean === '#DF1B33' || clean === '#FEB401';
 };
 
-const CategoryCardVisual: React.FC<{ cat: Category; forceLightIcon?: boolean }> = ({
-  cat,
-  forceLightIcon = false,
-}) => {
+const CategoryCardVisual: React.FC<{
+  cat: Category;
+  forceLightIcon?: boolean;
+  sizeClass?: string;
+}> = ({ cat, forceLightIcon = false, sizeClass = 'w-10 h-10' }) => {
   const iconColor = forceLightIcon
     ? '#FFFFFF'
     : isBrandAccentHex(cat.accentColor)
     ? 'var(--brand-on-primary)'
     : cat.accentColor;
+  const fallbackBg = forceLightIcon
+    ? 'rgba(255,255,255,0.16)'
+    : isBrandAccentHex(cat.accentColor)
+    ? 'var(--brand-primary)'
+    : `${cat.accentColor}18`;
   return (
-    <CategoryIconVisual
+    <CategoryIconBox
       iconUrl={cat.iconUrl}
       iconName={cat.iconName}
       alt={cat.nameEn}
-      imgClassName="w-7 h-7 object-contain rounded-md shrink-0"
+      boxClassName={`${sizeClass} rounded-xl overflow-hidden flex items-center justify-center shrink-0`}
+      fallbackBoxStyle={{ backgroundColor: fallbackBg }}
+      imgClassName="w-full h-full object-cover"
       fallbackClassName="w-5 h-5"
       fallbackStyle={{ color: iconColor }}
     />
@@ -159,18 +167,7 @@ const HomeCategoryTile: React.FC<{
       )}
 
       <div className="relative z-10 flex items-center gap-3 min-w-0">
-        <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-          style={{
-            backgroundColor: dark
-              ? 'rgba(255,255,255,0.16)'
-              : isBrandAccentHex(cat.accentColor)
-              ? 'var(--brand-primary)'
-              : `${cat.accentColor}18`,
-          }}
-        >
-          <CategoryCardVisual cat={cat} forceLightIcon={dark} />
-        </div>
+        <CategoryCardVisual cat={cat} forceLightIcon={dark} sizeClass="w-11 h-11" />
         <div className="min-w-0">
           <span
             className={`font-display font-bold text-sm block truncate ${
@@ -438,19 +435,20 @@ export const HomePage: React.FC = () => {
                       aria-current={isSelected ? 'page' : undefined}
                       className="w-[76px] shrink-0 snap-start flex flex-col items-center gap-2 py-0.5 text-center cursor-pointer group"
                     >
-                      <span
-                        className={`relative w-16 h-16 rounded-full flex items-center justify-center transition-all duration-150 group-active:scale-95 ${
-                          tint.circle
-                        } ${
-                          isSelected
-                            ? 'border-2 border-[#0b7f73] dark:border-[#2dd4bf]'
-                            : 'border border-black/[0.06] dark:border-white/[0.10]'
-                        }`}
-                      >
-                        <CategoryIconVisual
+                      <span className="relative w-16 h-16 rounded-full flex items-center justify-center transition-all duration-150 group-active:scale-95">
+                        <CategoryIconBox
                           iconUrl={cat.iconUrl}
                           iconName={iconName}
-                          imgClassName="w-10 h-10 object-contain rounded-xl"
+                          boxClassName="w-full h-full rounded-full overflow-hidden flex items-center justify-center"
+                          customBoxClassName={
+                            isSelected ? 'ring-2 ring-[#0b7f73] dark:ring-[#2dd4bf]' : ''
+                          }
+                          fallbackBoxClassName={`${tint.circle} ${
+                            isSelected
+                              ? 'border-2 border-[#0b7f73] dark:border-[#2dd4bf]'
+                              : 'border border-black/[0.06] dark:border-white/[0.10]'
+                          }`}
+                          imgClassName="w-full h-full object-cover"
                           fallbackClassName={`w-6 h-6 ${tint.icon}`}
                         />
 
@@ -781,16 +779,7 @@ export const HomePage: React.FC = () => {
                 <section key={cat.id} aria-label={isRtl ? cat.nameAr : cat.nameEn}>
                   <div className="flex items-end justify-between mb-5">
                     <div className="flex items-center gap-2.5">
-                      <div
-                        className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                        style={{
-                          backgroundColor: isBrandAccentHex(cat.accentColor)
-                            ? 'var(--brand-primary)'
-                            : `${cat.accentColor}14`,
-                        }}
-                      >
-                        <CategoryCardVisual cat={cat} />
-                      </div>
+                      <CategoryCardVisual cat={cat} sizeClass="w-10 h-10" />
                       <div>
                         <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
                           {isRtl ? cat.nameAr : cat.nameEn}

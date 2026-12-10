@@ -12,7 +12,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import { CategoriesButtonStyle, Category } from '../types/store';
 import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
-import { CategoryIconVisual } from './CategoryIconVisual';
+import { CategoryIconBox } from './CategoryIconVisual';
 
 interface SafqaCategoriesButtonProps {
   variant?: 'header' | 'bar' | 'preview';
@@ -26,17 +26,22 @@ interface SafqaCategoriesButtonProps {
   className?: string;
 }
 
-const CategoryMenuThumb: React.FC<{ cat: Category }> = ({ cat }) => {
+const CategoryMenuThumb: React.FC<{ cat: Category; accentColor: string }> = ({
+  cat,
+  accentColor,
+}) => {
   const fallbackAccent =
     cat.accentColor && cat.accentColor.toUpperCase() !== '#DF1B33'
       ? cat.accentColor
       : 'var(--text-primary)';
   return (
-    <CategoryIconVisual
+    <CategoryIconBox
       iconUrl={cat.iconUrl}
       iconName={cat.iconName}
       alt={cat.nameEn}
-      imgClassName="w-6 h-6 object-contain rounded-md shrink-0"
+      boxClassName="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0"
+      fallbackBoxStyle={{ backgroundColor: `${accentColor}22` }}
+      imgClassName="w-full h-full object-cover"
       fallbackClassName="w-4 h-4"
       fallbackStyle={{ color: fallbackAccent }}
     />
@@ -305,14 +310,7 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
                           className="w-full flex items-center justify-between gap-2.5 text-start cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div
-                              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                              style={{
-                                backgroundColor: `${catAccent}22`,
-                              }}
-                            >
-                              <CategoryMenuThumb cat={cat} />
-                            </div>
+                            <CategoryMenuThumb cat={cat} accentColor={catAccent} />
                             <div className="min-w-0">
                               <span className="font-display font-bold text-xs sm:text-sm text-[var(--text-primary)] block truncate">
                                 {isRtl ? cat.nameAr : cat.nameEn}

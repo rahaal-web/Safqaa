@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { renderCategoryIcon } from '../utils/categoryIcons';
 
@@ -18,7 +18,7 @@ export const CategoryIconVisual: React.FC<CategoryIconVisualProps> = ({
   iconUrl,
   iconName,
   alt = '',
-  imgClassName = 'w-6 h-6 object-contain shrink-0',
+  imgClassName = 'w-full h-full object-cover',
   fallbackClassName = 'w-5 h-5',
   fallbackStyle,
   onStatusChange,
@@ -27,29 +27,31 @@ export const CategoryIconVisual: React.FC<CategoryIconVisualProps> = ({
   const resolvedUrl = useResolvedAssetUrl(rawUrl || undefined);
   const [imgFailed, setImgFailed] = useState(false);
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
 
   useEffect(() => {
     setImgFailed(false);
     if (!rawUrl) {
-      onStatusChange?.('empty');
+      onStatusChangeRef.current?.('empty');
       return;
     }
     if (!resolvedUrl) {
-      onStatusChange?.(rawUrl.startsWith('firestore-asset://') ? 'loading' : 'error');
+      onStatusChangeRef.current?.(rawUrl.startsWith('firestore-asset://') ? 'loading' : 'error');
       return;
     }
     const el = imgRef.current;
     if (el && el.complete) {
       if (el.naturalWidth > 0) {
-        onStatusChange?.('loaded');
+        onStatusChangeRef.current?.('loaded');
       } else {
         setImgFailed(true);
-        onStatusChange?.('error');
+        onStatusChangeRef.current?.('error');
       }
       return;
     }
-    onStatusChange?.('loading');
-  }, [rawUrl, resolvedUrl, onStatusChange]);
+    onStatusChangeRef.current?.('loading');
+  }, [rawUrl, resolvedUrl]);
 
   if (resolvedUrl && !imgFailed) {
     return (
@@ -59,14 +61,70 @@ export const CategoryIconVisual: React.FC<CategoryIconVisualProps> = ({
         alt={alt}
         aria-hidden={alt ? undefined : true}
         className={imgClassName}
-        onLoad={() => onStatusChange?.('loaded')}
+        onLoad={() => onStatusChangeRef.current?.('loaded')}
         onError={() => {
           setImgFailed(true);
-          onStatusChange?.('error');
+          onStatusChangeRef.current?.('error');
         }}
       />
     );
   }
 
   return <>{renderCategoryIcon(iconName, fallbackClassName, fallbackStyle)}</>;
+};
+
+interface CategoryIconBoxProps {
+  iconUrl?: string;
+  iconName?: string;
+  alt?: string;
+  boxClassName?: string;
+  customBoxClassName?: string;
+  fallbackBoxClassName?: string;
+  fallbackBoxStyle?: React.CSSProperties;
+  imgClassName?: string;
+  fallbackClassName?: string;
+  fallbackStyle?: React.CSSProperties;
+  onStatusChange?: (status: CategoryIconLoadStatus) => void;
+}
+
+export const CategoryIconBox: React.FC<CategoryIconBoxProps> = ({
+  iconUrl,
+  iconName,
+  alt = '',
+  boxClassName = 'w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shrink-0',
+  customBoxClassName = '',
+  fallbackBoxClassName = '',
+  fallbackBoxStyle,
+  imgClassName = 'w-full h-full object-cover',
+  fallbackClassName = 'w-5 h-5',
+  fallbackStyle,
+  onStatusChange,
+}) => {
+  const [status, setStatus] = useState<CategoryIconLoadStatus>('empty');
+  const isCustomLoaded = status === 'loaded';
+
+  const handleStatus = useCallback(
+    (next: CategoryIconLoadStatus) => {
+      setStatus(next);
+      onStatusChange?.(next);
+    },
+    [onStatusChange]
+  );
+
+  return (
+    <span
+      className={`${boxClassName} ${isCustomLoaded ? customBoxClassName : fallbackBoxClassName}`.trim()}
+      style={isCustomLoaded ? undefined : fallbackBoxStyle}
+    >
+      <CategoryIconVisual
+        iconUrl={iconUrl}
+        iconName={iconName}
+        alt={alt}
+        imgClassName={imgClassName}
+        fallbackClassName={fallbackClassName}
+        fallbackStyle={fallbackStyle}
+        onStatusChange={handleStatus}
+      />
+    </span>
+  );
 };

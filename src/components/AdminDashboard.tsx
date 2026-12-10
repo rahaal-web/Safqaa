@@ -132,7 +132,10 @@ import {
 } from '../utils/locations';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
-import { CategoryIconLoadStatus, CategoryIconVisual } from './CategoryIconVisual';
+import {
+  CategoryIconBox,
+  CategoryIconLoadStatus,
+} from './CategoryIconVisual';
 import { StatusLabel } from './OrdersPage';
 import { PlacePolygonDrawerModal } from './PlacePolygonDrawerModal';
 import { ProductDeleteConfirmModal } from './ProductDeleteConfirmModal';
@@ -4347,20 +4350,19 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2.5">
-                    <div
-                      className="w-11 h-11 rounded-xl border border-[var(--border-color)] flex items-center justify-center shrink-0 overflow-hidden"
-                      style={{ backgroundColor: `${cAccent || DEFAULT_PRIMARY_COLOR}18` }}
-                    >
-                      <CategoryIconVisual
-                        iconUrl={cIconUrl}
-                        iconName={cIconName}
-                        alt={cNameAr || cNameEn}
-                        imgClassName="w-8 h-8 object-contain rounded-lg"
-                        fallbackClassName="w-5 h-5"
-                        fallbackStyle={{ color: cAccent || DEFAULT_PRIMARY_COLOR }}
-                        onStatusChange={setCatIconStatus}
-                      />
-                    </div>
+                    <CategoryIconBox
+                      iconUrl={cIconUrl}
+                      iconName={cIconName}
+                      alt={cNameAr || cNameEn}
+                      boxClassName="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shrink-0"
+                      customBoxClassName=""
+                      fallbackBoxClassName="border border-[var(--border-color)]"
+                      fallbackBoxStyle={{ backgroundColor: `${cAccent || DEFAULT_PRIMARY_COLOR}18` }}
+                      imgClassName="w-full h-full object-cover"
+                      fallbackClassName="w-5 h-5"
+                      fallbackStyle={{ color: cAccent || DEFAULT_PRIMARY_COLOR }}
+                      onStatusChange={setCatIconStatus}
+                    />
                     <input
                       type="text"
                       dir="ltr"
@@ -4390,14 +4392,14 @@ export const AdminDashboard: React.FC = () => {
                   ) : cIconUrl.trim() && catIconStatus === 'loaded' ? (
                     <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                       {isAr
-                        ? 'الأيقونة المخصصة جاهزة وستظهر بدلاً من الأيقونة الافتراضية.'
-                        : 'Custom icon ready — overrides the default icon across the store.'}
+                        ? 'الصورة جاهزة وستملأ الحجم كامل بدون إطار افتراضي.'
+                        : 'Image ready — fills full icon size without a default frame.'}
                     </p>
                   ) : (
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {isAr
-                        ? 'ارفع صورة PNG/WebP/SVG من جهازك أو الصق رابط صورة مباشر لاستبدال الأيقونة الافتراضية.'
-                        : 'Upload PNG/WebP/SVG or paste a direct image URL to override the default icon.'}
+                        ? 'ارفع صورة بخلفية من جهازك أو الصق رابط صورة مباشر — تملأ الحجم كامل بدون إطار افتراضي.'
+                        : 'Upload an image or paste a direct URL — fills full icon size without a default frame.'}
                     </p>
                   )}
                 </div>
@@ -4539,21 +4541,18 @@ export const AdminDashboard: React.FC = () => {
                   className="bg-[var(--bg-card)] rounded-3xl p-4 border border-[var(--border-color)] shadow-xs dark:shadow-none flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden"
-                      style={{ backgroundColor: `${cat.accentColor || DEFAULT_PRIMARY_COLOR}18` }}
-                    >
-                      <CategoryIconVisual
-                        iconUrl={cat.iconUrl}
-                        iconName={cat.iconName}
-                        alt={isAr ? cat.nameAr : cat.nameEn}
-                        imgClassName="w-8 h-8 object-contain rounded-lg"
-                        fallbackClassName="w-5 h-5"
-                        fallbackStyle={{
-                          color: cat.accentColor || DEFAULT_PRIMARY_COLOR,
-                        }}
-                      />
-                    </div>
+                    <CategoryIconBox
+                      iconUrl={cat.iconUrl}
+                      iconName={cat.iconName}
+                      alt={isAr ? cat.nameAr : cat.nameEn}
+                      boxClassName="w-11 h-11 rounded-2xl overflow-hidden flex items-center justify-center shrink-0"
+                      fallbackBoxStyle={{ backgroundColor: `${cat.accentColor || DEFAULT_PRIMARY_COLOR}18` }}
+                      imgClassName="w-full h-full object-cover"
+                      fallbackClassName="w-5 h-5"
+                      fallbackStyle={{
+                        color: cat.accentColor || DEFAULT_PRIMARY_COLOR,
+                      }}
+                    />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <h3 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">

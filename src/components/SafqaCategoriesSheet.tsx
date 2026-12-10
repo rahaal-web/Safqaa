@@ -26,14 +26,11 @@ const CategoryTileVisual: React.FC<{ cat: Category; defaultPrimary: string }> = 
 
   if (resolvedIcon && !iconFailed) {
     return (
-      <div
-        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 overflow-hidden"
-        style={{ backgroundColor: `${accent}20` }}
-      >
+      <div className="w-11 h-11 rounded-2xl overflow-hidden shrink-0">
         <img
           src={resolvedIcon}
           alt={cat.nameEn}
-          className="w-7 h-7 object-contain rounded-lg"
+          className="w-full h-full object-cover"
           onError={() => setIconFailed(true)}
         />
       </div>
