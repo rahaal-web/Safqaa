@@ -404,7 +404,7 @@ export const HomePage: React.FC = () => {
           <section
             key="categories"
             aria-label={t.home.shopByCategory}
-            className="space-y-3 md:space-y-4 -mt-4 -mb-4 md:mt-0 md:mb-0"
+            className="space-y-3 md:space-y-4 -mt-4 md:mt-0"
           >
             {/* Desktop Section Header */}
             <div className="hidden md:flex items-end justify-between">
@@ -597,13 +597,30 @@ export const HomePage: React.FC = () => {
       case 'todays_deals':
         if (activeOffers.length === 0) return null;
         return (
-          <section key="todays_deals" aria-label={t.home.todaysDeals} className="space-y-4">
-            <div className="flex items-end justify-between">
-              <div>
-                <h2 className="font-display font-bold text-xl sm:text-2xl text-[var(--text-primary)]">
-                  {t.home.todaysDeals}
-                </h2>
-                <p className="text-xs text-[var(--text-muted)] mt-0.5">{t.home.todaysDealsSub}</p>
+          <section
+            key="todays_deals"
+            aria-label={t.home.todaysDeals}
+            className="space-y-4 pt-3 sm:pt-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-2xl bg-[var(--brand-primary-soft)] border border-[#ffb400]/30 dark:border-[#ffb400]/25 flex items-center justify-center text-[#9a6700] dark:text-[#ffb400] shrink-0 shadow-xs">
+                  <Sparkles className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[var(--text-primary)] tracking-tight leading-tight">
+                      {t.home.todaysDeals}
+                    </h2>
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-6 rounded-full bg-gradient-to-r from-[#ffb400] to-[#0b7f73] shrink-0"
+                    />
+                  </div>
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 truncate">
+                    {t.home.todaysDealsSub}
+                  </p>
+                </div>
               </div>
             </div>
 
