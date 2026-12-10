@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -238,6 +238,44 @@ export const HomePage: React.FC = () => {
   const [publishing, setPublishing] = useState(false);
   const [homeQuery, setHomeQuery] = useState('');
   const mobileCategoriesScrollRef = useRef<HTMLDivElement | null>(null);
+  const [mobileCatScrollState, setMobileCatScrollState] = useState({
+    canLeft: false,
+    canRight: false,
+  });
+
+  const updateMobileCatScrollState = useCallback(() => {
+    const el = mobileCategoriesScrollRef.current;
+    if (!el || el.clientWidth === 0) {
+      setMobileCatScrollState((prev) =>
+        prev.canLeft || prev.canRight ? { canLeft: false, canRight: false } : prev
+      );
+      return;
+    }
+    const firstEl = el.firstElementChild;
+    const lastEl = el.lastElementChild;
+    if (!firstEl || !lastEl) {
+      setMobileCatScrollState((prev) =>
+        prev.canLeft || prev.canRight ? { canLeft: false, canRight: false } : prev
+      );
+      return;
+    }
+    const cRect = el.getBoundingClientRect();
+    const firstRect = firstEl.getBoundingClientRect();
+    const lastRect = lastEl.getBoundingClientRect();
+
+    const canLeft = isRtl
+      ? lastRect.left < cRect.left + 8
+      : firstRect.left < cRect.left + 8;
+    const canRight = isRtl
+      ? firstRect.right > cRect.right - 8
+      : lastRect.right > cRect.right - 8;
+
+    setMobileCatScrollState((prev) =>
+      prev.canLeft === canLeft && prev.canRight === canRight
+        ? prev
+        : { canLeft, canRight }
+    );
+  }, [isRtl]);
 
   const scrollMobileCategories = (dir: 'left' | 'right') => {
     mobileCategoriesScrollRef.current?.scrollBy({
@@ -311,6 +349,22 @@ export const HomePage: React.FC = () => {
     });
   }, [activeProducts, homeCategories, productMatchesCategory]);
 
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(updateMobileCatScrollState);
+    const el = mobileCategoriesScrollRef.current;
+    let ro: ResizeObserver | undefined;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateMobileCatScrollState);
+      ro.observe(el);
+    }
+    window.addEventListener('resize', updateMobileCatScrollState);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener('resize', updateMobileCatScrollState);
+    };
+  }, [mobileHomeCategories.length, updateMobileCatScrollState]);
+
   const orderedSections = useMemo(() => {
     const raw =
       storeConfig.homeSections && storeConfig.homeSections.length > 0
@@ -365,23 +419,13 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
 
-            {/* Mobile Horizontal Swipeable Category Row with Left/Right Arrows */}
-            <div dir="ltr" className="md:hidden -mx-2.5 flex items-start gap-1">
-              <button
-                type="button"
-                onClick={() => scrollMobileCategories('left')}
-                aria-label={isRtl ? 'التمرير لليسار' : 'Scroll categories left'}
-                className="w-8 h-11 mt-4 shrink-0 flex items-center justify-center cursor-pointer group"
-              >
-                <span className="w-7 h-7 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xs flex items-center justify-center text-[var(--text-primary)] group-hover:border-[#0b7f73] group-active:scale-90 transition-all">
-                  <ChevronLeft className="w-4 h-4" />
-                </span>
-              </button>
-
+            {/* Mobile Horizontal Swipeable Category Row with Floating Left/Right Arrows */}
+            <div dir="ltr" className="relative md:hidden -mx-4">
               <div
                 ref={mobileCategoriesScrollRef}
+                onScroll={updateMobileCatScrollState}
                 dir={isRtl ? 'rtl' : 'ltr'}
-                className="flex-1 min-w-0 px-1 pt-1.5 pb-1 flex items-start gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                className="px-4 pt-1.5 pb-1 flex items-start gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
               >
                 {mobileHomeCategories.map(({ cat, count, iconName, tint }) => {
                   const catLabel = isRtl ? cat.nameAr : cat.nameEn;
@@ -436,16 +480,31 @@ export const HomePage: React.FC = () => {
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => scrollMobileCategories('right')}
-                aria-label={isRtl ? 'التمرير لليمين' : 'Scroll categories right'}
-                className="w-8 h-11 mt-4 shrink-0 flex items-center justify-center cursor-pointer group"
-              >
-                <span className="w-7 h-7 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xs flex items-center justify-center text-[var(--text-primary)] group-hover:border-[#0b7f73] group-active:scale-90 transition-all">
-                  <ChevronRight className="w-4 h-4" />
-                </span>
-              </button>
+              {mobileCatScrollState.canLeft && (
+                <button
+                  type="button"
+                  onClick={() => scrollMobileCategories('left')}
+                  aria-label={isRtl ? 'التمرير لليسار' : 'Scroll categories left'}
+                  className="absolute left-0.5 top-[16px] z-10 w-8 h-11 flex items-center justify-center cursor-pointer group"
+                >
+                  <span className="w-6 h-6 rounded-full bg-[var(--bg-card)]/90 backdrop-blur-xs border border-[var(--border-color)] shadow-sm flex items-center justify-center text-[var(--text-primary)] group-hover:border-[#0b7f73] group-active:scale-90 transition-all">
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+              )}
+
+              {mobileCatScrollState.canRight && (
+                <button
+                  type="button"
+                  onClick={() => scrollMobileCategories('right')}
+                  aria-label={isRtl ? 'التمرير لليمين' : 'Scroll categories right'}
+                  className="absolute right-0.5 top-[16px] z-10 w-8 h-11 flex items-center justify-center cursor-pointer group"
+                >
+                  <span className="w-6 h-6 rounded-full bg-[var(--bg-card)]/90 backdrop-blur-xs border border-[var(--border-color)] shadow-sm flex items-center justify-center text-[var(--text-primary)] group-hover:border-[#0b7f73] group-active:scale-90 transition-all">
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Desktop Category Grid */}
