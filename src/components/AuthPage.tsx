@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Building2,
@@ -7,13 +8,17 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Crosshair,
   Eye,
   EyeOff,
+  Loader2,
   Lock,
   LogOut,
   Mail,
   MapPin,
+  Navigation,
   Phone,
+  RefreshCw,
   Search,
   ShieldCheck,
   User,
@@ -23,13 +28,27 @@ import { useStore } from '../context/StoreContext';
 import { Address } from '../types/store';
 import {
   DEFAULT_LOCAL_DIAL_CODE,
+  isPointInPolygonRing,
   parseGovernoratePlaces,
+  resolveZonePolygon,
 } from '../utils/locations';
 import { BrandLogo } from './BrandLogo';
-import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
+import {
+  haversineDistanceKm,
+  LocationMapPicker,
+  PickedLocationData,
+} from './LocationMapPicker';
 
 interface AuthPageProps {
   quotaExceeded?: boolean;
+}
+
+interface CapturedGpsLocation {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  matchedGovCode?: string;
+  matchedPlace?: string;
 }
 
 type OnboardingStage =
@@ -38,6 +57,7 @@ type OnboardingStage =
   | 'phone_password'
   | 'email_address'
   | 'email_password'
+  | 'gps'
   | 'country'
   | 'region'
   | 'location';
@@ -84,7 +104,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   const ChevronForward = isRtl ? ChevronLeft : ChevronRight;
 
   const [stage, setStage] = useState<OnboardingStage>(() =>
-    user && needsRegionSelection ? 'country' : 'method'
+    user && needsRegionSelection ? 'gps' : 'method'
   );
   const [navDirection, setNavDirection] = useState<1 | -1>(1);
   const [mode, setMode] = useState<'login' | 'register'>(authInitialMode || 'login');
@@ -132,7 +152,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     return govPlaces.includes(saved) ? saved : '';
   });
 
-  // Map Pin State (Step 3 of 3)
+  // Mandatory Current GPS Location State (Step 1 of 4 in Location Phase)
+  const [gpsLocation, setGpsLocation] = useState<CapturedGpsLocation | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [gpsDenied, setGpsDenied] = useState(false);
+
+  // Map Pin State (Step 4 of 4)
   const [addrLabel, setAddrLabel] = useState('Home');
   const [pickedLocation, setPickedLocation] = useState<PickedLocationData | null>(null);
   const [savingLocation, setSavingLocation] = useState(false);
@@ -143,6 +169,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     setNavDirection(direction);
     setStage(next);
   };
+
+  useEffect(() => {
+    if (!user) {
+      setGpsLocation(null);
+      setGpsError(null);
+      setGpsDenied(false);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!profileReady) return;
@@ -165,7 +199,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         const saved = (userProfile?.selectedZone || '').trim();
         setDraftPlace(places.includes(saved) ? saved : '');
         setNavDirection(1);
-        setStage('country');
+        setStage(gpsLocation ? 'country' : 'gps');
+      } else if (stage !== 'gps' && !gpsLocation) {
+        setNavDirection(-1);
+        setStage('gps');
       }
       return;
     }
@@ -174,6 +211,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     }
   }, [
     activeCountries,
+    gpsLocation,
     isUserVerified,
     navigate,
     needsRegionSelection,
@@ -185,39 +223,132 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     userProfile?.selectedZone,
   ]);
 
+  const detectLocationFromGps = (
+    lat: number,
+    lng: number
+  ): { govCode?: string; placeName?: string } => {
+    for (const gov of activeCountries) {
+      const places = parseGovernoratePlaces(gov.deliveryZones);
+      for (const place of places) {
+        const poly = resolveZonePolygon(gov, place);
+        if (poly.length >= 3 && isPointInPolygonRing(lat, lng, poly)) {
+          return { govCode: gov.code, placeName: place };
+        }
+      }
+      if (gov.zonePolygons) {
+        for (const [key] of Object.entries(gov.zonePolygons)) {
+          const poly = resolveZonePolygon(gov, key);
+          if (poly.length >= 3 && isPointInPolygonRing(lat, lng, poly)) {
+            return { govCode: gov.code, placeName: key };
+          }
+        }
+      }
+    }
+
+    let nearestCode: string | undefined;
+    let nearestDist = Infinity;
+    for (const gov of activeCountries) {
+      const dist = haversineDistanceKm(lat, lng, gov.centerLat, gov.centerLng);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestCode = gov.code;
+      }
+    }
+    return { govCode: nearestCode, placeName: undefined };
+  };
+
+  const handleRequestMandatoryGps = () => {
+    setGpsError(null);
+    setGpsDenied(false);
+    if (!navigator.geolocation) {
+      setGpsError(
+        isRtl
+          ? 'المتصفح الحالي لا يدعم خدمة تحديد الموقع (GPS). يرجى استخدام متصفح حديث يدعم تحديد الموقع لإتمام التسجيل.'
+          : 'Your browser does not support GPS geolocation. Please use a supported browser to complete registration.'
+      );
+      return;
+    }
+
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = Number(position.coords.latitude.toFixed(6));
+        const lng = Number(position.coords.longitude.toFixed(6));
+        const accuracy = Number.isFinite(position.coords.accuracy)
+          ? Math.round(position.coords.accuracy)
+          : undefined;
+
+        const detected = detectLocationFromGps(lat, lng);
+        if (detected.govCode) {
+          setDraftCountryCode(detected.govCode);
+          const matchedGov = activeCountries.find((c) => c.code === detected.govCode);
+          const govPlaceList = parseGovernoratePlaces(matchedGov?.deliveryZones);
+          if (detected.placeName && govPlaceList.includes(detected.placeName)) {
+            setDraftPlace(detected.placeName);
+          } else {
+            setDraftPlace('');
+          }
+        }
+
+        setGpsLocation({
+          lat,
+          lng,
+          accuracy,
+          matchedGovCode: detected.govCode,
+          matchedPlace: detected.placeName,
+        });
+        setGpsLoading(false);
+        showToast(t.auth.enableGpsSuccess, 'success');
+      },
+      (err) => {
+        setGpsLoading(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsDenied(true);
+          setGpsError(t.auth.enableGpsDeniedHelp);
+        } else {
+          setGpsError(t.auth.enableGpsUnavailableHelp);
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  };
+
   const filteredPlaces = useMemo(() => {
     const q = zoneQuery.trim().toLowerCase();
     if (!q) return govPlaces;
     return govPlaces.filter((p) => p.toLowerCase().includes(q));
   }, [govPlaces, zoneQuery]);
 
-  const isLocationPhase = stage === 'country' || stage === 'region' || stage === 'location';
+  const isLocationPhase =
+    stage === 'gps' || stage === 'country' || stage === 'region' || stage === 'location';
 
   // Step progress mapping:
-  // Account creation: 1-2 of 5 (or during location phase, clearly 1-3 of 3 location steps)
+  // Account creation: 1-2 of 6 (or during location phase, clearly 1-4 of 4 location steps)
   const { currentStepNum, totalSteps, currentStepTitle } = useMemo(() => {
     switch (stage) {
       case 'method':
-        return { currentStepNum: 1, totalSteps: 5, currentStepTitle: t.auth.stepAccount };
+        return { currentStepNum: 1, totalSteps: 6, currentStepTitle: t.auth.stepAccount };
       case 'phone_number':
       case 'email_address':
       case 'phone_password':
       case 'email_password':
-        return { currentStepNum: 2, totalSteps: 5, currentStepTitle: t.auth.stepDetails };
+        return { currentStepNum: 2, totalSteps: 6, currentStepTitle: t.auth.stepDetails };
+      case 'gps':
+        return { currentStepNum: 1, totalSteps: 4, currentStepTitle: t.auth.stepGps };
       case 'country':
-        return { currentStepNum: 1, totalSteps: 3, currentStepTitle: t.auth.stepCountry };
+        return { currentStepNum: 2, totalSteps: 4, currentStepTitle: t.auth.stepCountry };
       case 'region':
-        return { currentStepNum: 2, totalSteps: 3, currentStepTitle: t.auth.stepRegion };
+        return { currentStepNum: 3, totalSteps: 4, currentStepTitle: t.auth.stepRegion };
       case 'location':
-        return { currentStepNum: 3, totalSteps: 3, currentStepTitle: t.auth.stepLocation };
+        return { currentStepNum: 4, totalSteps: 4, currentStepTitle: t.auth.stepLocation };
     }
   }, [stage, t.auth]);
 
   const progressPct =
     stage === 'phone_password' || stage === 'email_password'
-      ? 36
+      ? 30
       : isLocationPhase
-      ? Math.round((currentStepNum / 3) * 100)
+      ? Math.round((currentStepNum / 4) * 100)
       : Math.round((currentStepNum / totalSteps) * 100);
 
   const handleBackStep = () => {
@@ -233,13 +364,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       case 'email_address':
         goStage('method', -1);
         break;
+      case 'country':
+        goStage('gps', -1);
+        break;
       case 'region':
         goStage('country', -1);
         break;
       case 'location':
         goStage(govPlaces.length > 0 ? 'region' : 'country', -1);
         break;
-      case 'country':
+      case 'gps':
       case 'method':
       default:
         navigate('splash', { replace: true });
@@ -347,11 +481,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   };
 
   const handleFinishLocation = async () => {
+    if (!gpsLocation) {
+      const msg = isRtl
+        ? 'يرجى تفعيل موقعك الحالي (GPS) أولاً لإتمام التسجيل.'
+        : 'Please activate your current GPS location first to complete registration.';
+      setErrorMsg(msg);
+      showToast(msg, 'error');
+      goStage('gps', -1);
+      return;
+    }
+
     const resolvedPlace =
       draftPlace ||
       pickedLocation?.city?.trim() ||
       (isRtl ? draftGov.nameAr : draftGov.nameEn);
-    if (pickedLocation && !pickedLocation.withinZone) {
+    if (!pickedLocation || !pickedLocation.withinZone) {
       const msg = isRtl
         ? `المكان المحدد خارج نطاق التوصيل لـ ${resolvedPlace}، ولا يمكن المتابعة قبل تحديد موقع داخل الحدود.`
         : `Selected location is outside the delivery boundary for ${resolvedPlace}.`;
@@ -360,7 +504,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       return;
     }
     const resolvedStreet =
-      pickedLocation?.street?.trim() ||
+      pickedLocation.street?.trim() ||
       resolvedPlace ||
       (isRtl ? 'موقع محدد على الخريطة' : 'Pinned Map Location');
 
@@ -372,24 +516,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         fullName: userProfile?.displayName || user?.displayName || name || 'Safqah Member',
         phone: userProfile?.phone || user?.phoneNumber || phoneInput || DEFAULT_LOCAL_DIAL_CODE,
         street: resolvedStreet,
-        building: pickedLocation?.building?.trim() || '',
-        apartment: pickedLocation?.apartment?.trim() || '',
-        landmark: pickedLocation?.landmark?.trim() || '',
+        building: pickedLocation.building?.trim() || '',
+        apartment: pickedLocation.apartment?.trim() || '',
+        landmark: pickedLocation.landmark?.trim() || '',
         city: resolvedPlace,
-        postalCode: pickedLocation?.postalCode?.trim() || '',
+        postalCode: pickedLocation.postalCode?.trim() || '',
         country: isRtl ? draftGov.nameAr : draftGov.nameEn,
         countryCode: draftGov.code,
-        lat: pickedLocation?.lat ?? draftGov.centerLat,
-        lng: pickedLocation?.lng ?? draftGov.centerLng,
+        lat: pickedLocation.lat ?? gpsLocation.lat,
+        lng: pickedLocation.lng ?? gpsLocation.lng,
         isDefault: true,
       };
-      await selectRegion(draftGov.code, resolvedPlace);
       await saveProfileChanges({
         countryCode: draftGov.code,
         countryName: draftGov.nameAr || draftGov.nameEn,
         selectedZone: resolvedPlace,
         addresses: [newAddr],
       });
+      await selectRegion(draftGov.code, resolvedPlace);
       showToast(
         isRtl ? 'تم تحديد موقعك وإتمام التسجيل بنجاح!' : 'Location saved & registration complete!',
         'success'
@@ -404,16 +548,18 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
 
   const milestones = isLocationPhase
     ? [
-        { num: 1, title: t.auth.stepCountry },
-        { num: 2, title: t.auth.stepRegion },
-        { num: 3, title: t.auth.stepLocation },
+        { num: 1, title: t.auth.stepGps },
+        { num: 2, title: t.auth.stepCountry },
+        { num: 3, title: t.auth.stepRegion },
+        { num: 4, title: t.auth.stepLocation },
       ]
     : [
         { num: 1, title: t.auth.stepAccount },
         { num: 2, title: t.auth.stepDetails },
-        { num: 3, title: t.auth.stepCountry },
-        { num: 4, title: t.auth.stepRegion },
-        { num: 5, title: t.auth.stepLocation },
+        { num: 3, title: t.auth.stepGps },
+        { num: 4, title: t.auth.stepCountry },
+        { num: 5, title: t.auth.stepRegion },
+        { num: 6, title: t.auth.stepLocation },
       ];
 
   const isSingleStepLogin = mode === 'login' && stage === 'method';
@@ -431,6 +577,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
           : t.auth.passwordStepTitleRegister;
       case 'email_address':
         return t.auth.emailStepTitle;
+      case 'gps':
+        return t.auth.enableGpsTitle;
       case 'country':
         return t.auth.chooseCountryTitle;
       case 'region':
@@ -451,14 +599,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         return t.auth.passwordStepDesc;
       case 'email_address':
         return t.auth.emailStepDesc;
+      case 'gps':
+        return t.auth.enableGpsDesc;
       case 'country':
         return t.auth.chooseCountryDesc;
       case 'region':
         return t.auth.selectZoneRequired;
       case 'location':
         return isRtl
-          ? 'حدد مكانك على الخريطة واضغط إتمام التسجيل.'
-          : 'Pin your location on the map and complete registration.';
+          ? 'الخطوة ٤ من ٤: راجع مكانك على الخريطة واضغط إتمام التسجيل.'
+          : 'Step 4 of 4: Confirm your pin on the map and complete registration.';
     }
   })();
 
@@ -1220,7 +1370,141 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                   </motion.form>
                 )}
 
-                {/* STAGE 1 OF 3 (LOCATION): Select Governorate */}
+                {/* STAGE 1 OF 4 (LOCATION): Mandatory Current GPS Activation */}
+                {stage === 'gps' && (
+                  <motion.div
+                    key="stage-gps"
+                    initial={{ opacity: 0, x: slideOffset }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -slideOffset }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="space-y-5"
+                  >
+                    <LocationFourStepPills activeStep={1} isRtl={isRtl} />
+
+                    <div className="rounded-3xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-5 sm:p-6 space-y-4">
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-12 h-12 rounded-2xl bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0 shadow-xs">
+                          <Navigation className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-1.5 min-w-0">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-[11px] font-bold">
+                            <ShieldCheck className="w-3.5 h-3.5 text-[var(--brand-ink)]" />
+                            <span>{t.auth.enableGpsRequiredBadge}</span>
+                          </span>
+                          <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)]">
+                            {t.auth.enableGpsTitle}
+                          </h2>
+                          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                            {t.map.gpsConsent}
+                          </p>
+                        </div>
+                      </div>
+
+                      {gpsError && (
+                        <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300 leading-relaxed flex items-start gap-2.5">
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div className="space-y-1">
+                            <p>{gpsError}</p>
+                            {gpsDenied && (
+                              <p className="text-[11px] opacity-85">
+                                {isRtl
+                                  ? 'بعد السماح بإذن الموقع في المتصفح، اضغط على زر "إعادة المحاولة" بالأسفل للمتابعة.'
+                                  : 'After allowing location permission in your browser settings, tap Retry below to continue.'}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {gpsLocation && (
+                        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                              <CheckCircle2 className="w-4 h-4 shrink-0" />
+                              <span>{t.auth.enableGpsSuccess}</span>
+                            </span>
+                            {gpsLocation.accuracy !== undefined && (
+                              <span className="text-[11px] font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                                ~{gpsLocation.accuracy}m
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
+                            <span className="font-mono tabular-nums">
+                              {gpsLocation.lat.toFixed(5)}, {gpsLocation.lng.toFixed(5)}
+                            </span>
+                            {gpsLocation.matchedGovCode && (
+                              <span className="font-bold">
+                                {(() => {
+                                  const matchedGov = activeCountries.find(
+                                    (c) => c.code === gpsLocation.matchedGovCode
+                                  );
+                                  if (!matchedGov) return null;
+                                  const govLabel = isRtl ? matchedGov.nameAr : matchedGov.nameEn;
+                                  return gpsLocation.matchedPlace
+                                    ? `${govLabel} · ${gpsLocation.matchedPlace}`
+                                    : govLabel;
+                                })()}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                        {!gpsLocation ? (
+                          <button
+                            type="button"
+                            disabled={gpsLoading}
+                            onClick={handleRequestMandatoryGps}
+                            className="w-full h-12 rounded-full bg-[var(--brand-primary)] hover:opacity-95 text-[var(--brand-on-primary)] text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs"
+                          >
+                            {gpsLoading ? (
+                              <>
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <span>{t.map.locating}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Crosshair className="w-4 h-4" />
+                                <span>
+                                  {gpsError ? t.auth.enableGpsRetryBtn : t.auth.enableGpsBtn}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => goStage('country', 1)}
+                              className="flex-1 h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99]"
+                            >
+                              <span>{t.auth.enableGpsContinue}</span>
+                              <ForwardIcon className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={gpsLoading}
+                              onClick={handleRequestMandatoryGps}
+                              className="h-12 px-4 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                            >
+                              {gpsLoading ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <RefreshCw className="w-3.5 h-3.5" />
+                              )}
+                              <span>{isRtl ? 'تحديث الموقع' : 'Refresh GPS'}</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* STAGE 2 OF 4 (LOCATION): Select Governorate */}
                 {stage === 'country' && (
                   <motion.div
                     key="stage-gov"
@@ -1230,11 +1514,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <LocationThreeStepPills activeStep={1} isRtl={isRtl} />
+                    <LocationFourStepPills activeStep={2} isRtl={isRtl} />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {activeCountries.map((c) => {
                         const active = c.code === draftGov.code;
+                        const isGpsMatched = gpsLocation?.matchedGovCode === c.code;
                         const placesCount = parseGovernoratePlaces(c.deliveryZones).length;
                         return (
                           <button
@@ -1252,9 +1537,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                                 <Building2 className="w-5 h-5" />
                               </span>
                               <div className="min-w-0">
-                                <p className="font-bold text-sm text-[var(--text-primary)] truncate">
-                                  {isRtl ? c.nameAr : c.nameEn}
-                                </p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className="font-bold text-sm text-[var(--text-primary)] truncate">
+                                    {isRtl ? c.nameAr : c.nameEn}
+                                  </p>
+                                  {isGpsMatched && (
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                                      {isRtl ? 'موقعك' : 'Near you'}
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="text-xs text-[var(--text-secondary)] truncate">
                                   {isRtl
                                     ? `${placesCount} بلد متاحة`
@@ -1279,7 +1571,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                   </motion.div>
                 )}
 
-                {/* STAGE 2 OF 3 (LOCATION): Select Town / Place (البلد) */}
+                {/* STAGE 3 OF 4 (LOCATION): Select Town / Place (البلد) */}
                 {stage === 'region' && (
                   <motion.div
                     key="stage-place"
@@ -1289,7 +1581,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <LocationThreeStepPills activeStep={2} isRtl={isRtl} />
+                    <LocationFourStepPills activeStep={3} isRtl={isRtl} />
 
                     <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
                       <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
@@ -1326,6 +1618,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[320px] overflow-y-auto pe-1">
                         {filteredPlaces.map((place) => {
                           const active = draftPlace === place;
+                          const isGpsMatched = gpsLocation?.matchedPlace === place;
                           return (
                             <button
                               key={place}
@@ -1337,7 +1630,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                                   : 'bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--border-strong)]'
                               }`}
                             >
-                              <span className="truncate">{place}</span>
+                              <span className="truncate flex items-center gap-1.5">
+                                <span className="truncate">{place}</span>
+                                {isGpsMatched && (
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                      active
+                                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                                        : 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                                    }`}
+                                  >
+                                    {isRtl ? 'موقعك' : 'GPS'}
+                                  </span>
+                                )}
+                              </span>
                               {active ? (
                                 <CheckCircle2 className="w-4 h-4 text-[var(--brand-primary)] dark:text-[#121211] shrink-0" />
                               ) : (
@@ -1362,7 +1668,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                   </motion.div>
                 )}
 
-                {/* STAGE 3 OF 3 (LOCATION): Pick Location on Map & Complete Registration */}
+                {/* STAGE 4 OF 4 (LOCATION): Pick Location on Map & Complete Registration */}
                 {stage === 'location' && (
                   <motion.div
                     key="stage-location"
@@ -1372,15 +1678,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     className="space-y-5"
                   >
-                    <LocationThreeStepPills activeStep={3} isRtl={isRtl} />
+                    <LocationFourStepPills activeStep={4} isRtl={isRtl} />
 
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold">
-                        <MapPin className="w-3.5 h-3.5" />
-                        <span>
-                          {isRtl ? draftGov.nameAr : draftGov.nameEn}
-                          {draftPlace ? ` · ${draftPlace}` : ''}
-                        </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-xs font-bold">
+                          <MapPin className="w-3.5 h-3.5" />
+                          <span>
+                            {isRtl ? draftGov.nameAr : draftGov.nameEn}
+                            {draftPlace ? ` · ${draftPlace}` : ''}
+                          </span>
+                        </div>
+                        {gpsLocation && (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{isRtl ? 'الموقع الحالي مفعّل' : 'GPS Active'}</span>
+                          </span>
+                        )}
                       </div>
 
                       {govPlaces.length > 0 && (
@@ -1412,16 +1726,31 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                     </div>
 
                     <LocationMapPicker
+                      key={`${draftGov.code}-${draftPlace}`}
                       country={draftGov}
+                      initialLat={gpsLocation?.lat}
+                      initialLng={gpsLocation?.lng}
                       initialCity={draftPlace}
                       onChange={setPickedLocation}
+                      onGpsCaptured={(coords) =>
+                        setGpsLocation((prev) => ({
+                          ...(prev || {}),
+                          lat: coords.lat,
+                          lng: coords.lng,
+                        }))
+                      }
                       quotaExceeded={quotaExceeded}
                     />
 
                     <div className="pt-2">
                       <button
                         type="button"
-                        disabled={savingLocation || Boolean(pickedLocation && !pickedLocation.withinZone)}
+                        disabled={
+                          savingLocation ||
+                          !gpsLocation ||
+                          !pickedLocation ||
+                          !pickedLocation.withinZone
+                        }
                         onClick={() => void handleFinishLocation()}
                         className="w-full h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                       >
@@ -1440,24 +1769,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   );
 };
 
-const LocationThreeStepPills: React.FC<{ activeStep: 1 | 2 | 3; isRtl: boolean }> = ({
+const LocationFourStepPills: React.FC<{ activeStep: 1 | 2 | 3 | 4; isRtl: boolean }> = ({
   activeStep,
   isRtl,
 }) => {
   const steps = [
-    { num: 1, label: isRtl ? '١. المحافظة' : '1. Governorate' },
-    { num: 2, label: isRtl ? '٢. البلد' : '2. Town / Village' },
-    { num: 3, label: isRtl ? '٣. الخريطة' : '3. Map Pin' },
+    { num: 1, label: isRtl ? '١. موقعك' : '1. GPS' },
+    { num: 2, label: isRtl ? '٢. المحافظة' : '2. Gov' },
+    { num: 3, label: isRtl ? '٣. البلد' : '3. Town' },
+    { num: 4, label: isRtl ? '٤. الخريطة' : '4. Map' },
   ];
   return (
-    <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+    <div className="grid grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
       {steps.map((s) => {
         const done = activeStep > s.num;
         const current = activeStep === s.num;
         return (
           <div
             key={s.num}
-            className={`py-2 px-2 rounded-xl text-center text-[11px] font-bold transition-colors truncate ${
+            className={`py-2 px-1.5 rounded-xl text-center text-[11px] font-bold transition-colors truncate ${
               current
                 ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
                 : done

@@ -57,6 +57,7 @@ interface LocationMapPickerProps {
   initialLandmark?: string;
   initialPostalCode?: string;
   onChange: (data: PickedLocationData) => void;
+  onGpsCaptured?: (coords: { lat: number; lng: number }) => void;
   quotaExceeded?: boolean;
 }
 
@@ -501,6 +502,7 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
   initialLandmark = '',
   initialPostalCode = '',
   onChange,
+  onGpsCaptured,
   quotaExceeded = false,
 }) => {
   const { lang, t, isRtl } = useStore();
@@ -689,8 +691,11 @@ export const LocationMapPicker: React.FC<LocationMapPickerProps> = ({
     setGpsConsentOpen(false);
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        setLat(Number(position.coords.latitude.toFixed(6)));
-        setLng(Number(position.coords.longitude.toFixed(6)));
+        const nextLat = Number(position.coords.latitude.toFixed(6));
+        const nextLng = Number(position.coords.longitude.toFixed(6));
+        setLat(nextLat);
+        setLng(nextLng);
+        onGpsCaptured?.({ lat: nextLat, lng: nextLng });
         setLocatingGps(false);
       },
       (err) => {
