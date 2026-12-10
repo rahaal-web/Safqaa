@@ -452,7 +452,8 @@ service cloud.firestore {
           'id', 'name', 'subtitle', 'description', 'category', 'categoryId',
           'subcategory', 'brand', 'sku', 'productType', 'attributes',
           'status', 'availability', 'sortOrder', 'seoTitle', 'seoDescription', 'seoKeywords',
-          'price', 'compareAtPrice', 'stock', 'images', 'colors', 'sizes',
+          'price', 'compareAtPrice', 'stock', 'images', 'youtube_url', 'youtubeVideoId',
+          'colors', 'sizes',
           'featured', 'bestSeller', 'active', 'rating', 'soldCount',
           'isDemo', 'merchantId', 'merchantName', 'merchantActive',
           'approvalStatus', 'rejectionReason', 'hasPendingEdit', 'pendingEdit',
@@ -470,6 +471,8 @@ service cloud.firestore {
         && data.stock is int && data.stock >= 0 && data.stock <= 100000
         && data.soldCount is int && data.soldCount >= 0 && data.soldCount <= 10000000
         && data.images is list && data.images.size() >= 1 && data.images.size() <= 8
+        && (!('youtube_url' in data) || (data.youtube_url is string && data.youtube_url.size() <= 500))
+        && (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.matches('^[A-Za-z0-9_-]{11}$')))
         && data.colors is list && data.colors.size() <= 10
         && data.sizes is list && data.sizes.size() <= 20
         && data.featured is bool && data.bestSeller is bool && data.active is bool

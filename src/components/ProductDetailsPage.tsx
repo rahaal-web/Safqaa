@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,12 +14,14 @@ import {
   MessageSquareReply,
   Minus,
   PackageX,
+  Play,
   Plus,
   RefreshCw,
   RotateCcw,
   ShoppingBag,
   Star,
   Truck,
+  X,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
@@ -36,6 +39,11 @@ import {
   resolveCategoryForProduct,
 } from '../utils/categoryFields';
 import { buildWhatsAppUrl, formatProductWhatsAppMessage } from '../utils/whatsapp';
+import {
+  getYouTubeEmbedUrl,
+  getYouTubeThumbnailUrl,
+  resolveProductYouTubeVideoId,
+} from '../utils/youtube';
 import { SneakerImage } from './SneakerImage';
 
 type DetailTab = 'description' | 'reviews' | 'shipping';
@@ -110,6 +118,7 @@ export const ProductDetailsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<DetailTab>('description');
   const [zoomOrigin, setZoomOrigin] = useState<string | undefined>(undefined);
   const [isMobileCtaVisible, setIsMobileCtaVisible] = useState(true);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
 
   const [approvedReviews, setApprovedReviews] = useState<ProductReview[]>([]);
   const [myReviews, setMyReviews] = useState<ProductReview[]>([]);
@@ -125,9 +134,30 @@ export const ProductDetailsPage: React.FC = () => {
   const similarCarouselRef = useRef<HTMLDivElement | null>(null);
   const mobileThumbRowRef = useRef<HTMLDivElement | null>(null);
   const mobileThumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const mobileVideoThumbRef = useRef<HTMLButtonElement | null>(null);
+  const desktopVideoThumbRef = useRef<HTMLButtonElement | null>(null);
+  const videoModalTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const videoModalCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const shouldScrollMobileThumbRef = useRef(false);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+
+  const youtubeVideoId = useMemo(
+    () => resolveProductYouTubeVideoId(product),
+    [product]
+  );
+
+  const openVideoModal = useCallback((triggerEl: HTMLButtonElement | null) => {
+    videoModalTriggerRef.current = triggerEl;
+    setIsVideoModalOpen(true);
+  }, []);
+
+  const closeVideoModal = useCallback(() => {
+    setIsVideoModalOpen(false);
+    window.requestAnimationFrame(() => {
+      videoModalTriggerRef.current?.focus();
+    });
+  }, []);
 
   useEffect(() => {
     if (!product) return;
@@ -141,9 +171,47 @@ export const ProductDetailsPage: React.FC = () => {
     setReviewRating(5);
     setReviewComment('');
     setIsMobileCtaVisible(true);
+    setIsVideoModalOpen(false);
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     mobileThumbRowRef.current?.scrollTo({ left: 0, behavior: 'auto' });
   }, [defaultVariant.size, product?.id]);
+
+  useEffect(() => {
+    if (!isVideoModalOpen) return;
+
+    const scrollEl = scrollContainerRef.current;
+    const prevContainerOverflow = scrollEl?.style.overflow ?? '';
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevDocOverflow = document.documentElement.style.overflow;
+
+    if (scrollEl) {
+      scrollEl.style.overflow = 'hidden';
+    }
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      videoModalCloseBtnRef.current?.focus();
+    }, 40);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeVideoModal();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (scrollEl) {
+        scrollEl.style.overflow = prevContainerOverflow;
+      }
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevDocOverflow;
+    };
+  }, [closeVideoModal, isVideoModalOpen]);
 
   useEffect(() => {
     if (!product?.id) return;
@@ -1608,8 +1676,8 @@ export const ProductDetailsPage: React.FC = () => {
           )}
         </div>
 
-        {/* Mobile Thumbnails Row (all images, hidden when only 1 image) */}
-        {galleryItems.length > 1 && (
+        {/* Mobile Thumbnails Row (all images + optional video thumbnail; hidden only when 1 image and no video) */}
+        {(galleryItems.length > 1 || Boolean(youtubeVideoId)) && (
           <div className="bg-[#f4f7f6] dark:bg-[#191921] px-4 pt-[10px] pb-[30px]">
             <div
               ref={mobileThumbRowRef}
@@ -1650,6 +1718,39 @@ export const ProductDetailsPage: React.FC = () => {
                   </button>
                 );
               })}
+
+              {youtubeVideoId && (
+                <button
+                  ref={mobileVideoThumbRef}
+                  type="button"
+                  onClick={() => openVideoModal(mobileVideoThumbRef.current)}
+                  aria-label={isRtl ? 'تشغيل فيديو المنتج' : 'Play product video'}
+                  className="group relative w-16 h-16 shrink-0 snap-center rounded-[12px] overflow-hidden bg-[#111114] border border-black/15 dark:border-white/20 hover:border-[#FEB401] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEB401] transition-all duration-150 cursor-pointer"
+                >
+                  <img
+                    src={getYouTubeThumbnailUrl(youtubeVideoId)}
+                    alt={isRtl ? `${product.name} - فيديو` : `${product.name} - Video`}
+                    className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-200"
+                    loading="lazy"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-black/25 group-hover:bg-black/35 transition-colors flex items-center justify-center"
+                  >
+                    <span className="w-7 h-7 rounded-full bg-black/70 border border-white/30 text-white group-hover:bg-[#FEB401] group-hover:text-[#111114] flex items-center justify-center shadow-sm transition-colors">
+                      <Play className="w-3.5 h-3.5 fill-current ms-0.5" />
+                    </span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-1 inset-x-1 flex justify-center pointer-events-none"
+                  >
+                    <span className="px-1.5 py-[1px] rounded bg-black/75 text-white text-[9px] font-bold leading-tight">
+                      {isRtl ? 'فيديو' : 'Video'}
+                    </span>
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1818,40 +1919,86 @@ export const ProductDetailsPage: React.FC = () => {
                 />
               </div>
 
-              {desktopThumbnails.length > 0 && (
-                <div className="grid grid-cols-4 gap-3">
-                  {desktopThumbnails.map((thumb, idx) => {
-                    const isColorPadded = hasColors && galleryItems.length < desktopThumbnails.length;
-                    const isSelected = isColorPadded
-                      ? selectedColorIdx === thumb.colorIdx
-                      : safeImageIdx === thumb.idx;
-                    return (
+              {desktopThumbnails.length > 0 && (() => {
+                const hasOverflowingDesktopThumbs =
+                  desktopThumbnails.length + (youtubeVideoId ? 1 : 0) > 4;
+                const desktopThumbWidthClass = hasOverflowingDesktopThumbs
+                  ? 'w-[calc((100%-2.25rem)/4)] min-w-[76px] shrink-0 snap-start'
+                  : '';
+                return (
+                  <div
+                    className={
+                      hasOverflowingDesktopThumbs
+                        ? 'flex items-center gap-3 overflow-x-auto snap-x snap-mandatory pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]'
+                        : 'grid grid-cols-4 gap-3'
+                    }
+                  >
+                    {desktopThumbnails.map((thumb, idx) => {
+                      const isColorPadded = hasColors && galleryItems.length < desktopThumbnails.length;
+                      const isSelected = isColorPadded
+                        ? selectedColorIdx === thumb.colorIdx
+                        : safeImageIdx === thumb.idx;
+                      return (
+                        <button
+                          key={`desk-thumb-${thumb.idx}-${idx}`}
+                          type="button"
+                          onClick={() => handleSelectThumbnail(thumb.idx, thumb.colorIdx)}
+                          aria-label={
+                            isRtl
+                              ? `عرض الصورة ${formatWesternNumber(idx + 1)}`
+                              : `View thumbnail ${formatWesternNumber(idx + 1)}`
+                          }
+                          aria-pressed={isSelected}
+                          className={`${desktopThumbWidthClass} aspect-square rounded-[14px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden border-2 transition-all duration-150 cursor-pointer ${
+                            isSelected
+                              ? 'border-[#0b7f73] dark:border-[#2dd4bf] ring-2 ring-[#0b7f73]/20'
+                              : 'border-transparent hover:border-black/15 dark:hover:border-white/20 opacity-80 hover:opacity-100'
+                          }`}
+                        >
+                          <SneakerImage
+                            src={thumb.src}
+                            alt={`${product.name} ${formatWesternNumber(idx + 1)}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      );
+                    })}
+
+                    {youtubeVideoId && (
                       <button
-                        key={`desk-thumb-${thumb.idx}-${idx}`}
+                        ref={desktopVideoThumbRef}
                         type="button"
-                        onClick={() => handleSelectThumbnail(thumb.idx, thumb.colorIdx)}
-                        aria-label={
-                          isRtl
-                            ? `عرض الصورة ${formatWesternNumber(idx + 1)}`
-                            : `View thumbnail ${formatWesternNumber(idx + 1)}`
-                        }
-                        aria-pressed={isSelected}
-                        className={`aspect-square rounded-[14px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden border-2 transition-all duration-150 cursor-pointer ${
-                          isSelected
-                            ? 'border-[#0b7f73] dark:border-[#2dd4bf] ring-2 ring-[#0b7f73]/20'
-                            : 'border-transparent hover:border-black/15 dark:hover:border-white/20 opacity-80 hover:opacity-100'
-                        }`}
+                        onClick={() => openVideoModal(desktopVideoThumbRef.current)}
+                        aria-label={isRtl ? 'تشغيل فيديو المنتج' : 'Play product video'}
+                        className={`${desktopThumbWidthClass} group relative aspect-square rounded-[14px] bg-[#111114] overflow-hidden border-2 border-black/15 dark:border-white/20 hover:border-[#FEB401] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEB401] transition-all duration-150 cursor-pointer`}
                       >
-                        <SneakerImage
-                          src={thumb.src}
-                          alt={`${product.name} ${formatWesternNumber(idx + 1)}`}
-                          className="w-full h-full object-cover"
+                        <img
+                          src={getYouTubeThumbnailUrl(youtubeVideoId)}
+                          alt={isRtl ? `${product.name} - فيديو` : `${product.name} - Video`}
+                          className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-200"
+                          loading="lazy"
                         />
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-black/25 group-hover:bg-black/35 transition-colors flex items-center justify-center"
+                        >
+                          <span className="w-9 h-9 rounded-full bg-black/70 border border-white/30 text-white group-hover:bg-[#FEB401] group-hover:text-[#111114] flex items-center justify-center shadow-md transition-colors">
+                            <Play className="w-4 h-4 fill-current ms-0.5" />
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="absolute bottom-1.5 inset-x-1.5 flex justify-center pointer-events-none"
+                        >
+                          <span className="px-2 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-bold leading-tight">
+                            {isRtl ? 'فيديو' : 'Video'}
+                          </span>
+                        </span>
                       </button>
-                    );
-                  })}
-                </div>
-              )}
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Column 2: Details */}
@@ -1948,6 +2095,73 @@ export const ProductDetailsPage: React.FC = () => {
         {/* Bottom: Similar Products Carousel */}
         {renderSimilarProducts()}
       </div>
+
+      {/* In-App Product YouTube Video Modal */}
+      <AnimatePresence>
+        {isVideoModalOpen && youtubeVideoId && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                closeVideoModal();
+              }
+            }}
+            className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-xs"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="product-video-modal-title"
+              dir={isRtl ? 'rtl' : 'ltr'}
+              initial={{ opacity: 0, scale: 0.94, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="w-full max-w-[900px] rounded-[20px] bg-[#141418] border border-white/15 shadow-2xl overflow-hidden"
+            >
+              <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10 bg-[#1B1B22]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-full bg-[#FEB401] text-[#111114] flex items-center justify-center shrink-0">
+                    <Play className="w-3.5 h-3.5 fill-current ms-0.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2
+                      id="product-video-modal-title"
+                      className="text-sm font-bold text-white truncate"
+                    >
+                      {isRtl ? 'فيديو المنتج على الطبيعة' : 'Product Video Preview'}
+                    </h2>
+                    <p className="text-[11px] text-white/65 truncate">{product.name}</p>
+                  </div>
+                </div>
+
+                <button
+                  ref={videoModalCloseBtnRef}
+                  type="button"
+                  onClick={closeVideoModal}
+                  aria-label={isRtl ? 'إغلاق الفيديو' : 'Close video'}
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#FEB401] text-white hover:text-[#111114] flex items-center justify-center shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEB401]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="relative w-full aspect-video bg-black">
+                <iframe
+                  src={getYouTubeEmbedUrl(youtubeVideoId)}
+                  title={isRtl ? `فيديو ${product.name}` : `${product.name} video`}
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  className="w-full h-full border-0"
+                />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

@@ -29,6 +29,7 @@ import {
   Package,
   Palette,
   Phone,
+  Play,
   Plus,
   RefreshCw,
   Search,
@@ -119,6 +120,7 @@ import {
   resolveCategoryFields,
 } from '../utils/categoryFields';
 import { CATEGORY_ICON_OPTIONS } from '../utils/categoryIcons';
+import { getCanonicalYouTubeUrl, parseYouTubeUrl } from '../utils/youtube';
 import {
   DEFAULT_CURRENCY_CODE,
   DEFAULT_CURRENCY_SYMBOL,
@@ -524,6 +526,9 @@ export const AdminDashboard: React.FC = () => {
   const [pImages, setPImages] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [pYoutubeUrl, setPYoutubeUrl] = useState('');
+  const [pYoutubeError, setPYoutubeError] = useState('');
+  const adminYoutubeInputRef = useRef<HTMLInputElement | null>(null);
   const [pStatus, setPStatus] = useState<'published' | 'draft'>('published');
   const [pAvailability, setPAvailability] = useState<'in_stock' | 'out_of_stock' | 'preorder'>(
     'in_stock'
@@ -1185,6 +1190,8 @@ export const AdminDashboard: React.FC = () => {
     setPComparePrice('');
     setPStock('25');
     setPImages([]);
+    setPYoutubeUrl('');
+    setPYoutubeError('');
     setPStatus('published');
     setPAvailability('in_stock');
     setPSortOrder(String(allProducts.length + 1));
@@ -1220,6 +1227,11 @@ export const AdminDashboard: React.FC = () => {
     setPSizes(p.sizes || []);
     setPColors(p.colors || []);
     setPImages(p.images || []);
+    setPYoutubeUrl(
+      p.youtube_url ||
+        (p.youtubeVideoId ? getCanonicalYouTubeUrl(p.youtubeVideoId) : '')
+    );
+    setPYoutubeError('');
     setPStatus(p.status || (p.active ? 'published' : 'draft'));
     setPAvailability(p.availability || (p.stock > 0 ? 'in_stock' : 'out_of_stock'));
     setPSortOrder(String(p.sortOrder ?? 10));
@@ -1258,6 +1270,20 @@ export const AdminDashboard: React.FC = () => {
       );
       return;
     }
+
+    const trimmedYoutubeUrl = pYoutubeUrl.trim();
+    const parsedYoutube = trimmedYoutubeUrl ? parseYouTubeUrl(trimmedYoutubeUrl) : null;
+    if (trimmedYoutubeUrl && !parsedYoutube?.valid) {
+      const ytErr = isAr
+        ? 'الرابط غير صحيح، تأكد إنه رابط يوتيوب'
+        : 'Invalid URL, please make sure it is a YouTube link';
+      setPYoutubeError(ytErr);
+      showToast(ytErr, 'error');
+      adminYoutubeInputRef.current?.focus();
+      adminYoutubeInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    setPYoutubeError('');
 
     const matchedCat = categories.find(
       (c) => c.id === pCategoryId || c.nameEn === pCategoryId
@@ -1375,6 +1401,8 @@ export const AdminDashboard: React.FC = () => {
           compareAtPrice: Math.max(0, Number(pComparePrice) || 0),
           stock: Math.max(0, Math.floor(Number(pStock) || 0)),
           images: pImages,
+          youtube_url: parsedYoutube?.valid ? parsedYoutube.normalizedUrl : '',
+          youtubeVideoId: parsedYoutube?.videoId || '',
           colors: finalColors,
           sizes: finalSizes,
           featured: pFeatured,
@@ -3511,6 +3539,113 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Optional Product YouTube Video URL */}
+              {(() => {
+                const ytPreview = pYoutubeUrl.trim()
+                  ? parseYouTubeUrl(pYoutubeUrl.trim())
+                  : null;
+                return (
+                  <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="admin-product-youtube-url"
+                        className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5"
+                      >
+                        <Play className="w-3.5 h-3.5 text-[#FEB401] fill-[#FEB401]" />
+                        <span>
+                          {isAr
+                            ? 'رابط فيديو يوتيوب للمنتج'
+                            : 'Product YouTube Video URL'}
+                        </span>
+                      </label>
+                      {pYoutubeUrl.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPYoutubeUrl('');
+                            setPYoutubeError('');
+                          }}
+                          className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                        >
+                          {isAr ? 'إزالة الفيديو' : 'Remove video'}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="flex-1 space-y-1">
+                        <input
+                          ref={adminYoutubeInputRef}
+                          id="admin-product-youtube-url"
+                          name="youtube_url"
+                          type="url"
+                          dir="ltr"
+                          value={pYoutubeUrl}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setPYoutubeUrl(val);
+                            if (!val.trim() || parseYouTubeUrl(val).valid) {
+                              setPYoutubeError('');
+                            }
+                          }}
+                          onBlur={() => {
+                            if (pYoutubeUrl.trim() && !parseYouTubeUrl(pYoutubeUrl).valid) {
+                              setPYoutubeError(
+                                isAr
+                                  ? 'الرابط غير صحيح، تأكد إنه رابط يوتيوب'
+                                  : 'Invalid URL, please make sure it is a YouTube link'
+                              );
+                            }
+                          }}
+                          placeholder="https://www.youtube.com/watch?v=... أو https://youtu.be/..."
+                          aria-invalid={Boolean(pYoutubeError)}
+                          className={`w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono transition-colors ${
+                            pYoutubeError
+                              ? 'border-red-500 ring-1 ring-red-500/30'
+                              : 'border-[var(--border-color)]'
+                          }`}
+                        />
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          {isAr
+                            ? 'اختياري - لو أضفته هيظهر زر فيديو في صفحة المنتج'
+                            : 'Optional - if added, a video button will appear on the product page'}
+                        </p>
+                        {pYoutubeError && (
+                          <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                            {pYoutubeError}
+                          </p>
+                        )}
+                      </div>
+
+                      {ytPreview?.valid && ytPreview.videoId && (
+                        <div className="flex items-center gap-2.5 shrink-0 rounded-xl bg-[var(--bg-card)] border border-[#FEB401]/50 p-1.5 pe-3">
+                          <div className="relative w-20 h-14 rounded-lg overflow-hidden bg-black shrink-0">
+                            <img
+                              src={ytPreview.thumbnailUrl}
+                              alt="YouTube preview"
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                              <span className="w-6 h-6 rounded-full bg-black/75 text-white flex items-center justify-center">
+                                <Play className="w-3 h-3 fill-current ms-0.5" />
+                              </span>
+                            </span>
+                          </div>
+                          <div className="space-y-0.5 text-start">
+                            <span className="inline-block px-1.5 py-0.5 rounded bg-[#FEB401]/20 text-[#9a6a00] dark:text-[#FEB401] text-[10px] font-bold">
+                              {isAr ? 'معاينة الفيديو' : 'Video ready'}
+                            </span>
+                            <p dir="ltr" className="text-[11px] font-mono text-[var(--text-secondary)]">
+                              {ytPreview.videoId}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* SEO Metadata & Sort */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-1">

@@ -12,6 +12,7 @@ import {
   ImagePlus,
   MapPin,
   Package,
+  Play,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -38,6 +39,7 @@ import {
   ProductColor,
 } from '../types/store';
 import { formatCartItemVariantParts, resolveCategoryFields } from '../utils/categoryFields';
+import { getCanonicalYouTubeUrl, parseYouTubeUrl } from '../utils/youtube';
 import { StatusLabel } from './OrdersPage';
 import { ProductDeleteConfirmModal } from './ProductDeleteConfirmModal';
 import { SneakerImage } from './SneakerImage';
@@ -141,6 +143,8 @@ export const MerchantDashboard: React.FC = () => {
   const [pImages, setPImages] = useState<string[]>([]);
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [pYoutubeUrl, setPYoutubeUrl] = useState('');
+  const [pYoutubeError, setPYoutubeError] = useState('');
   const [pDynamicAttrs, setPDynamicAttrs] = useState<Record<string, string>>({});
   const [savingProduct, setSavingProduct] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -197,6 +201,8 @@ export const MerchantDashboard: React.FC = () => {
     setPSizes(sizesField?.options?.slice(0, 3) || []);
     setPColors([]);
     setPImages([]);
+    setPYoutubeUrl('');
+    setPYoutubeError('');
     setPDynamicAttrs({});
     setShowProductForm(true);
     window.scrollTo(0, 0);
@@ -221,6 +227,11 @@ export const MerchantDashboard: React.FC = () => {
     setPSizes(source.sizes || []);
     setPColors(source.colors || []);
     setPImages(source.images || []);
+    setPYoutubeUrl(
+      source.youtube_url ||
+        (source.youtubeVideoId ? getCanonicalYouTubeUrl(source.youtubeVideoId) : '')
+    );
+    setPYoutubeError('');
     const nextAttrs: Record<string, string> = {};
     if (source.attributes) {
       Object.entries(source.attributes).forEach(([k, v]) => {
@@ -414,6 +425,18 @@ export const MerchantDashboard: React.FC = () => {
       return;
     }
 
+    const trimmedYoutubeUrl = pYoutubeUrl.trim();
+    const parsedYoutube = trimmedYoutubeUrl ? parseYouTubeUrl(trimmedYoutubeUrl) : null;
+    if (trimmedYoutubeUrl && !parsedYoutube?.valid) {
+      const ytErr = isRtl
+        ? 'الرابط غير صحيح، تأكد إنه رابط يوتيوب'
+        : 'Invalid URL, please make sure it is a YouTube link';
+      setPYoutubeError(ytErr);
+      reportFormError(ytErr);
+      return;
+    }
+    setPYoutubeError('');
+
     for (const field of activeFields) {
       if (!field.required) continue;
       if ((field.type === 'sizes' || field.id === 'sizes') && pSizes.length === 0) {
@@ -495,6 +518,8 @@ export const MerchantDashboard: React.FC = () => {
       compareAtPrice: parsedComparePrice,
       stock: parsedStock,
       images: pImages,
+      youtube_url: parsedYoutube?.valid ? parsedYoutube.normalizedUrl : '',
+      youtubeVideoId: parsedYoutube?.videoId || '',
       colors: pColors,
       sizes: pSizes,
       featured: false,
@@ -1249,6 +1274,101 @@ export const MerchantDashboard: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Optional Product YouTube Video URL */}
+              {(() => {
+                const ytPreview = pYoutubeUrl.trim()
+                  ? parseYouTubeUrl(pYoutubeUrl.trim())
+                  : null;
+                return (
+                  <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="merchant-product-youtube-url"
+                        className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5"
+                      >
+                        <Play className="w-3.5 h-3.5 text-[#FEB401] fill-[#FEB401]" />
+                        <span>
+                          {isRtl
+                            ? 'رابط فيديو يوتيوب للمنتج'
+                            : 'Product YouTube Video URL'}
+                        </span>
+                      </label>
+                      {pYoutubeUrl.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPYoutubeUrl('');
+                            setPYoutubeError('');
+                          }}
+                          className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer"
+                        >
+                          {isRtl ? 'إزالة الفيديو' : 'Remove video'}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="flex-1 space-y-1">
+                        <input
+                          id="merchant-product-youtube-url"
+                          name="youtube_url"
+                          type="url"
+                          dir="ltr"
+                          value={pYoutubeUrl}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setPYoutubeUrl(val);
+                            if (!val.trim() || parseYouTubeUrl(val).valid) {
+                              setPYoutubeError('');
+                            }
+                          }}
+                          onBlur={() => {
+                            if (pYoutubeUrl.trim() && !parseYouTubeUrl(pYoutubeUrl).valid) {
+                              setPYoutubeError(
+                                isRtl
+                                  ? 'الرابط غير صحيح، تأكد إنه رابط يوتيوب'
+                                  : 'Invalid URL, please make sure it is a YouTube link'
+                              );
+                            }
+                          }}
+                          placeholder="https://www.youtube.com/watch?v=... أو https://youtu.be/..."
+                          aria-invalid={Boolean(pYoutubeError)}
+                          className={`w-full px-3 py-2 rounded-xl bg-[var(--bg-input)] border text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono ${
+                            pYoutubeError ? 'border-red-500' : 'border-[var(--border-color)]'
+                          }`}
+                        />
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          {isRtl
+                            ? 'اختياري - لو أضفته هيظهر زر فيديو في صفحة المنتج'
+                            : 'Optional - if added, a video button will appear on the product page'}
+                        </p>
+                        {pYoutubeError && (
+                          <p className="text-xs font-semibold text-red-600 dark:text-red-400">
+                            {pYoutubeError}
+                          </p>
+                        )}
+                      </div>
+                      {ytPreview?.valid && ytPreview.videoId && (
+                        <div className="flex items-center gap-2 shrink-0 rounded-xl bg-[var(--bg-secondary)] border border-[#FEB401]/50 p-1.5 pe-2.5">
+                          <div className="relative w-16 h-12 rounded-lg overflow-hidden bg-black shrink-0">
+                            <img
+                              src={ytPreview.thumbnailUrl}
+                              alt="YouTube preview"
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                              <Play className="w-3.5 h-3.5 text-white fill-white" />
+                            </span>
+                          </div>
+                          <span dir="ltr" className="text-[11px] font-mono text-[var(--text-secondary)]">
+                            {ytPreview.videoId}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <button
                 type="submit"

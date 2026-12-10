@@ -52,6 +52,7 @@ import {
   DEFAULT_LOCAL_DIAL_CODE,
 } from '../utils/locations';
 import { normalizeAuthSettings } from '../utils/authSettings';
+import { isValidYouTubeVideoId, parseYouTubeUrl } from '../utils/youtube';
 import {
   Address,
   AdminGrant,
@@ -197,6 +198,10 @@ function buildCleanProductPayload(
     ? Math.min(5, Math.max(0, Number(product.rating)))
     : 4.8;
 
+  const rawYoutubeUrl =
+    typeof product.youtube_url === 'string' ? product.youtube_url.trim() : '';
+  const parsedYoutube = rawYoutubeUrl ? parseYouTubeUrl(rawYoutubeUrl) : null;
+
   return {
     id: clampString(product.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || product.id,
     name: clampString(product.name, 140),
@@ -220,6 +225,16 @@ function buildCleanProductPayload(
     compareAtPrice: safeCompare,
     stock: safeStock,
     images: cleanImages.length > 0 ? cleanImages : ['/assets/aistudio/image_bc422494.png'],
+    ...(parsedYoutube?.valid && parsedYoutube.videoId
+      ? {
+          youtube_url: clampString(parsedYoutube.normalizedUrl, 500),
+          youtubeVideoId: parsedYoutube.videoId,
+        }
+      : product.youtube_url === undefined && isValidYouTubeVideoId(product.youtubeVideoId)
+      ? {
+          youtubeVideoId: product.youtubeVideoId.trim(),
+        }
+      : {}),
     colors: cleanColors,
     sizes: (product.sizes || [])
       .slice(0, 20)
@@ -1189,7 +1204,15 @@ export async function saveProductAdmin(
     } else {
       const existingSnap = await getDoc(prodRef);
       if (existingSnap.exists()) {
-        await updateDoc(prodRef, cleanData);
+        const existingData = existingSnap.data();
+        const updatePayload: Record<string, unknown> = { ...cleanData };
+        if (!cleanData.youtube_url && existingData?.youtube_url !== undefined) {
+          updatePayload.youtube_url = deleteField();
+        }
+        if (!cleanData.youtubeVideoId && existingData?.youtubeVideoId !== undefined) {
+          updatePayload.youtubeVideoId = deleteField();
+        }
+        await updateDoc(prodRef, updatePayload);
       } else {
         await setDoc(prodRef, {
           ...cleanData,
@@ -2898,6 +2921,8 @@ export async function saveMerchantProduct(params: {
         images: cleanPayload.images as string[],
         colors: cleanPayload.colors as Product['colors'],
         sizes: cleanPayload.sizes as string[],
+        youtube_url: (cleanPayload.youtube_url as string) || '',
+        youtubeVideoId: (cleanPayload.youtubeVideoId as string) || '',
         submittedAt: new Date().toISOString(),
       };
       sentPayload = {
@@ -2947,6 +2972,8 @@ export async function saveMerchantProduct(params: {
       };
       await updateDoc(prodRef, {
         ...baseData,
+        ...(!baseData.youtube_url ? { youtube_url: deleteField() } : {}),
+        ...(!baseData.youtubeVideoId ? { youtubeVideoId: deleteField() } : {}),
         rejectionReason: deleteField(),
         pendingEdit: deleteField(),
         updatedAt: serverTimestamp(),
@@ -3227,6 +3254,15 @@ export async function approveMerchantProductAdmin(product: Product): Promise<voi
       if (Array.isArray(pe.images) && pe.images.length > 0) updates.images = pe.images.slice(0, 8);
       if (Array.isArray(pe.colors)) updates.colors = pe.colors.slice(0, 10);
       if (Array.isArray(pe.sizes)) updates.sizes = pe.sizes.slice(0, 20);
+      if (pe.youtube_url !== undefined) {
+        if (pe.youtube_url && pe.youtubeVideoId) {
+          updates.youtube_url = clampString(pe.youtube_url, 500);
+          updates.youtubeVideoId = pe.youtubeVideoId;
+        } else {
+          updates.youtube_url = deleteField();
+          updates.youtubeVideoId = deleteField();
+        }
+      }
     }
 
     await updateDoc(doc(db, 'products', product.id), updates);

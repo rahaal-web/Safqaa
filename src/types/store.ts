@@ -109,6 +109,8 @@ export interface ProductPendingEdit {
   images?: string[];
   colors?: ProductColor[];
   sizes?: string[];
+  youtube_url?: string;
+  youtubeVideoId?: string;
   submittedAt?: string;
 }
 
@@ -134,6 +136,8 @@ export interface Product {
   compareAtPrice?: number;
   stock: number;
   images: string[];
+  youtube_url?: string;
+  youtubeVideoId?: string;
   colors: ProductColor[];
   sizes: string[];
   featured: boolean;
