@@ -11,6 +11,7 @@ interface CategoryIconVisualProps {
   imgClassName?: string;
   fallbackClassName?: string;
   fallbackStyle?: React.CSSProperties;
+  loading?: 'lazy' | 'eager';
   onStatusChange?: (status: CategoryIconLoadStatus) => void;
 }
 
@@ -21,6 +22,7 @@ export const CategoryIconVisual: React.FC<CategoryIconVisualProps> = ({
   imgClassName = 'w-full h-full object-cover',
   fallbackClassName = 'w-5 h-5',
   fallbackStyle,
+  loading = 'lazy',
   onStatusChange,
 }) => {
   const rawUrl = (iconUrl || '').trim();
@@ -61,6 +63,8 @@ export const CategoryIconVisual: React.FC<CategoryIconVisualProps> = ({
         alt={alt}
         aria-hidden={alt ? undefined : true}
         className={imgClassName}
+        loading={loading}
+        decoding="async"
         onLoad={() => onStatusChangeRef.current?.('loaded')}
         onError={() => {
           setImgFailed(true);
@@ -84,6 +88,7 @@ interface CategoryIconBoxProps {
   imgClassName?: string;
   fallbackClassName?: string;
   fallbackStyle?: React.CSSProperties;
+  loading?: 'lazy' | 'eager';
   onStatusChange?: (status: CategoryIconLoadStatus) => void;
 }
 
@@ -98,6 +103,7 @@ export const CategoryIconBox: React.FC<CategoryIconBoxProps> = ({
   imgClassName = 'w-full h-full object-cover',
   fallbackClassName = 'w-5 h-5',
   fallbackStyle,
+  loading = 'lazy',
   onStatusChange,
 }) => {
   const [status, setStatus] = useState<CategoryIconLoadStatus>('empty');
@@ -123,6 +129,7 @@ export const CategoryIconBox: React.FC<CategoryIconBoxProps> = ({
         imgClassName={imgClassName}
         fallbackClassName={fallbackClassName}
         fallbackStyle={fallbackStyle}
+        loading={loading}
         onStatusChange={handleStatus}
       />
     </span>

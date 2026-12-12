@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getDocsFromServer,
   limit,
   orderBy,
   query,
@@ -269,6 +270,18 @@ export async function fetchProducts(): Promise<Product[]> {
   }
 }
 
+export async function fetchProductsFromServer(): Promise<Product[]> {
+  try {
+    const q = query(collection(db, 'products'), limit(500));
+    const snap = await getDocsFromServer(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as Product), id: d.id }))
+      .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'products');
+  }
+}
+
 export async function fetchCategories(): Promise<Category[]> {
   try {
     const q = query(collection(db, 'categories'), limit(80));
@@ -351,9 +364,20 @@ export async function fetchStoreConfig(): Promise<StoreConfig | null> {
   }
 }
 
+export async function fetchStoreConfigFromServer(): Promise<StoreConfig | null> {
+  try {
+    const snap = await getDocFromServer(doc(db, 'storeConfig', 'general'));
+    return snap.exists() ? (snap.data() as StoreConfig) : null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'storeConfig/general');
+  }
+}
+
 export async function seedInitialCatalog(force = false): Promise<void> {
-  const existingConfig = await fetchStoreConfig();
-  if (existingConfig?.seeded && !force) {
+  const existingConfig = force
+    ? await fetchStoreConfig()
+    : await fetchStoreConfigFromServer();
+  if ((existingConfig?.seeded || existingConfig?.demoSeeded) && !force) {
     return;
   }
 

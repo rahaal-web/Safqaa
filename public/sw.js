@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'safqah-static-v2';
-const RUNTIME_CACHE = 'safqah-runtime-v2';
+const STATIC_CACHE = 'safqah-static-v3';
+const RUNTIME_CACHE = 'safqah-runtime-v3';
 
 const PRECACHE_URLS = [
   '/',

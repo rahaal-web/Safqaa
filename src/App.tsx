@@ -1,21 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { AdminDashboard } from './components/AdminDashboard';
 import { AppShell } from './components/AppShell';
-import { AuthPage } from './components/AuthPage';
 import { BrandLogo } from './components/BrandLogo';
 import { CartPage } from './components/CartPage';
-import { CheckoutPage } from './components/CheckoutPage';
 import { CollectionsPage } from './components/CollectionsPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
-import { LocationSelectorPage } from './components/LocationSelectorPage';
-import { MerchantDashboard } from './components/MerchantDashboard';
 import { OfferDetailsPage } from './components/OfferDetailsPage';
 import { OrdersPage } from './components/OrdersPage';
 import { ProductDetailsPage } from './components/ProductDetailsPage';
-import { ProfilePage } from './components/ProfilePage';
 import { SafqahIntroSplash } from './components/SafqahIntroSplash';
 import { SearchPage } from './components/SearchPage';
 import { SellOnSafqaPage } from './components/SellOnSafqaPage';
@@ -23,6 +17,31 @@ import { SplashScreen } from './components/SplashScreen';
 import { WishlistPage } from './components/WishlistPage';
 import { StoreProvider, useStore } from './context/StoreContext';
 import { AppPage } from './types/store';
+
+const AdminDashboard = React.lazy(() =>
+  import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const MerchantDashboard = React.lazy(() =>
+  import('./components/MerchantDashboard').then((m) => ({ default: m.MerchantDashboard }))
+);
+const CheckoutPage = React.lazy(() =>
+  import('./components/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))
+);
+const ProfilePage = React.lazy(() =>
+  import('./components/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
+const LocationSelectorPage = React.lazy(() =>
+  import('./components/LocationSelectorPage').then((m) => ({ default: m.LocationSelectorPage }))
+);
+const AuthPage = React.lazy(() =>
+  import('./components/AuthPage').then((m) => ({ default: m.AuthPage }))
+);
+
+const LazyRouteFallback: React.FC = () => (
+  <div className="min-h-[60vh] flex items-center justify-center">
+    <div className="w-7 h-7 rounded-full border-2 border-[var(--border-strong)] border-t-[var(--brand-primary)] animate-spin" />
+  </div>
+);
 
 const StoreRouter: React.FC = () => {
   const {
@@ -127,7 +146,7 @@ const StoreRouter: React.FC = () => {
 
   return (
     <LayoutGroup>
-      {/* الشاشة الافتتاحية الحقيقية تظهر في كل مرة يُفتح فيها التطبيق قبل ظهور المحتوى */}
+      {/* الشاشة الافتتاحية الحقيقية تظهر عند فتح التطبيق قبل ظهور المحتوى */}
       <AnimatePresence>
         {showIntroSplash && (
           <SafqahIntroSplash onComplete={() => setShowIntroSplash(false)} />
@@ -169,7 +188,9 @@ const StoreRouter: React.FC = () => {
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               >
-                {renderPage(basePage)}
+                <Suspense fallback={<LazyRouteFallback />}>
+                  {renderPage(basePage)}
+                </Suspense>
               </motion.div>
             </AnimatePresence>
 

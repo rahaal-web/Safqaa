@@ -46,7 +46,9 @@ import {
   fetchMyMerchantApplication,
   fetchOffers,
   fetchProducts,
+  fetchProductsFromServer,
   fetchStoreConfig,
+  fetchStoreConfigFromServer,
   fetchUserCart,
   fetchUserNotifications,
   fetchUserOrders,
@@ -1541,11 +1543,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [categories]
   );
 
-  // Never re-seed demo products once demoSeeded is true (e.g. after Admin deletes them)
+  // Never re-seed demo products once demoSeeded is true or when data comes from stale local cache
   const autoSeededDeptsRef = useRef(false);
   useEffect(() => {
     if (autoSeededDeptsRef.current) return;
-    if (catalogLoading || !authReady) return;
+    if (catalogLoading || !authReady || catalogError) return;
     if (storeConfig.demoSeeded) return;
     const canSeedDemo =
       (isBootstrappedAdminEmail(user?.email) && Boolean(user?.emailVerified)) ||
@@ -1560,11 +1562,30 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     autoSeededDeptsRef.current = true;
     const runSeed = async () => {
-      if (!catalogSeeded) {
-        await seedInitialCatalog(false);
-        return missing.length;
+      // Always confirm authoritative server state so local persistent cache cannot trigger duplicate demo seeding
+      const [serverConfig, serverProducts] = await Promise.all([
+        fetchStoreConfigFromServer(),
+        fetchProductsFromServer(),
+      ]);
+      if (serverConfig?.demoSeeded) {
+        setStoreConfig((prev) => {
+          const updated = { ...prev, demoSeeded: true };
+          writeCachedStoreConfig(updated as unknown as Record<string, unknown>);
+          return updated;
+        });
+        return 0;
       }
-      return await seedMissingDepartmentProductsAdmin(persistedProducts, targetCategories);
+      const isServerSeeded = Boolean(serverConfig?.seeded) || serverProducts.length > 0;
+      const serverPersisted = isServerSeeded ? serverProducts : [];
+      const serverMissing = collectMissingDemoProducts(serverPersisted, targetCategories);
+      if (serverMissing.length === 0 && isServerSeeded) {
+        return 0;
+      }
+      if (!isServerSeeded) {
+        await seedInitialCatalog(false);
+        return serverMissing.length;
+      }
+      return await seedMissingDepartmentProductsAdmin(serverPersisted, targetCategories);
     };
 
     void runSeed()
@@ -1580,6 +1601,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       })
       .catch((err) => {
+        const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+        if (msg.includes('offline') || msg.includes('unavailable') || msg.includes('network')) {
+          autoSeededDeptsRef.current = false;
+          return;
+        }
         console.error('Demo auto-seed failed:', err);
         showToast(
           isRtl
@@ -1592,6 +1618,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     adminPermissions,
     allProducts,
     authReady,
+    catalogError,
     catalogLoading,
     catalogSeeded,
     categories,

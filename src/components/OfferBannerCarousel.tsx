@@ -65,8 +65,9 @@ const BannerSlideCard: React.FC<{
   isRtl: boolean;
   forceViewport?: 'mobile' | 'desktop';
   isInteractiveDisabled?: boolean;
+  imageLoading?: 'lazy' | 'eager';
   onCtaClick: (banner: Banner) => void;
-}> = ({ banner, isRtl, forceViewport, isInteractiveDisabled, onCtaClick }) => {
+}> = ({ banner, isRtl, forceViewport, isInteractiveDisabled, imageLoading = 'lazy', onCtaClick }) => {
   const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
   const showText = banner.showText !== false;
   const showCta = banner.showCta !== false;
@@ -292,12 +293,14 @@ const BannerSlideCard: React.FC<{
               alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
               className={`absolute inset-0 w-full h-full ${fullFitClass}`}
               style={fullImageStyle}
+              loading={imageLoading}
             />
           ) : isAutoNaturalHeight ? (
             <img
               src={resolvedFullImage}
               alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
-              loading="eager"
+              loading={imageLoading}
+              decoding="async"
               className="relative w-full h-auto block"
               style={fullImageStyle}
             />
@@ -305,7 +308,8 @@ const BannerSlideCard: React.FC<{
             <img
               src={resolvedFullImage}
               alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
-              loading="eager"
+              loading={imageLoading}
+              decoding="async"
               className={`absolute inset-0 w-full h-full ${fullFitClass}`}
               style={fullImageStyle}
             />
@@ -479,12 +483,14 @@ const BannerSlideCard: React.FC<{
                 alt={titleText}
                 className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
                 style={cutoutStyle}
+                loading={imageLoading}
               />
             ) : resolvedCutout ? (
               <img
                 src={resolvedCutout}
                 alt={titleText}
-                loading="eager"
+                loading={imageLoading}
+                decoding="async"
                 className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
                 style={cutoutStyle}
               />
@@ -508,12 +514,14 @@ const BannerSlideCard: React.FC<{
                 alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
                 className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
                 style={cutoutStyle}
+                loading={imageLoading}
               />
             ) : resolvedCutout ? (
               <img
                 src={resolvedCutout}
                 alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
-                loading="eager"
+                loading={imageLoading}
+                decoding="async"
                 className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
                 style={cutoutStyle}
               />
@@ -690,6 +698,7 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
               isRtl={isRtl}
               forceViewport={forceViewport}
               isInteractiveDisabled={Boolean(previewBanners)}
+              imageLoading={safeIndex === 0 ? 'eager' : 'lazy'}
               onCtaClick={handleCtaClick}
             />
           </motion.div>

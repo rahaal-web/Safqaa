@@ -4,10 +4,10 @@ import { useStore } from '../context/StoreContext';
 import { SafqahHandshakeTagIcon } from './BrandLogo';
 
 /**
- * مدة بقاء الشاشة الافتتاحية بالمللي ثانية (4 ثوانٍ = 4000).
+ * مدة بقاء الشاشة الافتتاحية بالمللي ثانية (1 ثانية = 1000).
  * يمكنك تعديل هذه القيمة بسهولة لتغيير مدة ظهور الشاشة.
  */
-export const SPLASH_DURATION_MS = 4000;
+export const SPLASH_DURATION_MS = 1000;
 
 interface SafqahIntroSplashProps {
   /** دالة يتم استدعاؤها عند انتهاء المدة أو عند الضغط على زر التخطي */

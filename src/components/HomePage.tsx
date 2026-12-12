@@ -92,7 +92,8 @@ const CategoryCardVisual: React.FC<{
   cat: Category;
   forceLightIcon?: boolean;
   sizeClass?: string;
-}> = ({ cat, forceLightIcon = false, sizeClass = 'w-10 h-10' }) => {
+  loading?: 'lazy' | 'eager';
+}> = ({ cat, forceLightIcon = false, sizeClass = 'w-10 h-10', loading = 'lazy' }) => {
   const iconColor = forceLightIcon
     ? '#FFFFFF'
     : isBrandAccentHex(cat.accentColor)
@@ -113,6 +114,7 @@ const CategoryCardVisual: React.FC<{
       imgClassName="w-full h-full object-cover"
       fallbackClassName="w-5 h-5"
       fallbackStyle={{ color: iconColor }}
+      loading={loading}
     />
   );
 };
@@ -122,8 +124,9 @@ const HomeCategoryTile: React.FC<{
   count: number;
   isRtl: boolean;
   itemsLabel: string;
+  loading?: 'lazy' | 'eager';
   onSelect: () => void;
-}> = ({ cat, count, isRtl, itemsLabel, onSelect }) => {
+}> = ({ cat, count, isRtl, itemsLabel, loading = 'lazy', onSelect }) => {
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const resolvedBgImg = useResolvedAssetUrl(
     cat.backgroundMode === 'image' ? cat.backgroundValue || cat.bannerImage : undefined
@@ -156,6 +159,8 @@ const HomeCategoryTile: React.FC<{
           <img
             src={resolvedBgImg}
             alt=""
+            loading={loading}
+            decoding="async"
             className="absolute inset-0 w-full h-full object-cover"
             style={{
               opacity: Math.min(1, Math.max(0.2, (cat.backgroundOpacity ?? 80) / 100)),
@@ -167,7 +172,7 @@ const HomeCategoryTile: React.FC<{
       )}
 
       <div className="relative z-10 flex items-center gap-3 min-w-0">
-        <CategoryCardVisual cat={cat} forceLightIcon={dark} sizeClass="w-11 h-11" />
+        <CategoryCardVisual cat={cat} forceLightIcon={dark} sizeClass="w-11 h-11" loading={loading} />
         <div className="min-w-0">
           <span
             className={`font-display font-bold text-sm block truncate ${
@@ -210,6 +215,7 @@ export const HomePage: React.FC = () => {
   const {
     products,
     offers,
+    banners,
     activeCategories,
     selectedCountry,
     userProfile,
@@ -368,6 +374,45 @@ export const HomePage: React.FC = () => {
       .sort((a, b) => a.sortOrder - b.sortOrder);
   }, [storeConfig.homeSections]);
 
+  const hasVisibleHomeBanner = useMemo(() => {
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+    return banners.some((b) => {
+      if (!b.active) return false;
+      const start = (b.startDate || '').trim();
+      const end = (b.endDate || '').trim();
+      if (start && todayIso < start) return false;
+      if (end && todayIso > end) return false;
+      return true;
+    });
+  }, [banners]);
+
+  const eagerFallbackSectionId = useMemo<HomeSectionId | null>(() => {
+    if (hasVisibleHomeBanner) return null;
+    for (const sec of orderedSections) {
+      if (sec.id === 'categories' && homeCategories.some((c) => Boolean(c.iconUrl || c.backgroundMode === 'image'))) {
+        return 'categories';
+      }
+      if (sec.id === 'todays_deals' && activeOffers.length > 0) return 'todays_deals';
+      if (sec.id === 'latest_products' && latestProducts.length > 0) return 'latest_products';
+      if (sec.id === 'best_sellers' && bestSellers.length > 0) return 'best_sellers';
+      if (sec.id === 'featured_products' && featuredProducts.length > 0) return 'featured_products';
+      if (sec.id === 'category_shelves' && activeProducts.length > 0) return 'category_shelves';
+    }
+    return null;
+  }, [
+    activeOffers.length,
+    activeProducts.length,
+    bestSellers.length,
+    featuredProducts.length,
+    hasVisibleHomeBanner,
+    homeCategories,
+    latestProducts.length,
+    orderedSections,
+  ]);
+
   const defaultAddr =
     userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
 
@@ -420,7 +465,7 @@ export const HomePage: React.FC = () => {
                 dir={isRtl ? 'rtl' : 'ltr'}
                 className="px-4 pt-1.5 pb-1 flex items-start gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
               >
-                {mobileHomeCategories.map(({ cat, count, iconName, tint }) => {
+                {mobileHomeCategories.map(({ cat, count, iconName, tint }, idx) => {
                   const catLabel = isRtl ? cat.nameAr : cat.nameEn;
                   const isSelected = selectedCategory === cat.id;
                   return (
@@ -450,6 +495,9 @@ export const HomePage: React.FC = () => {
                           }`}
                           imgClassName="w-full h-full object-cover"
                           fallbackClassName={`w-6 h-6 ${tint.icon}`}
+                          loading={
+                            idx === 0 && eagerFallbackSectionId === 'categories' ? 'eager' : 'lazy'
+                          }
                         />
 
                         {count > 0 && (
@@ -563,7 +611,7 @@ export const HomePage: React.FC = () => {
 
             {/* Desktop Category Grid */}
             <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {homeCategories.map((cat) => {
+              {homeCategories.map((cat, idx) => {
                 const count = activeProducts.filter((p) =>
                   productMatchesCategory(p, cat.id)
                 ).length;
@@ -574,6 +622,9 @@ export const HomePage: React.FC = () => {
                     count={count}
                     isRtl={isRtl}
                     itemsLabel={t.home.itemsCount}
+                    loading={
+                      idx === 0 && eagerFallbackSectionId === 'categories' ? 'eager' : 'lazy'
+                    }
                     onSelect={() => selectDepartment(cat.id, { navigateTo: 'collections' })}
                   />
                 );
@@ -613,7 +664,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {activeOffers.map((offer) => (
+              {activeOffers.map((offer, idx) => (
                 <button
                   key={offer.id}
                   type="button"
@@ -625,6 +676,9 @@ export const HomePage: React.FC = () => {
                       src={offer.bannerImage || ''}
                       alt={offer.title}
                       fallbackLabel={offer.title}
+                      loading={
+                        idx === 0 && eagerFallbackSectionId === 'todays_deals' ? 'eager' : 'lazy'
+                      }
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
@@ -685,13 +739,16 @@ export const HomePage: React.FC = () => {
               </div>
             ) : (
               <div className={gridClass}>
-                {latestProducts.map((product) => (
+                {latestProducts.map((product, idx) => (
                   <ProductCard
                     key={product.id}
                     product={product}
                     originId="home-latest"
                     viewMode={productDisplayMode}
                     dense={isDense}
+                    imageLoading={
+                      idx === 0 && eagerFallbackSectionId === 'latest_products' ? 'eager' : 'lazy'
+                    }
                   />
                 ))}
               </div>
@@ -720,13 +777,16 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className={gridClass}>
-              {bestSellers.map((product) => (
+              {bestSellers.map((product, idx) => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   originId="home-bestsellers"
                   viewMode={productDisplayMode}
                   dense={isDense}
+                  imageLoading={
+                    idx === 0 && eagerFallbackSectionId === 'best_sellers' ? 'eager' : 'lazy'
+                  }
                 />
               ))}
             </div>
@@ -754,13 +814,16 @@ export const HomePage: React.FC = () => {
               </button>
             </div>
             <div className={gridClass}>
-              {featuredProducts.map((product) => (
+              {featuredProducts.map((product, idx) => (
                 <ProductCard
                   key={product.id}
                   product={product}
                   originId="home-featured"
                   viewMode={productDisplayMode}
                   dense={isDense}
+                  imageLoading={
+                    idx === 0 && eagerFallbackSectionId === 'featured_products' ? 'eager' : 'lazy'
+                  }
                 />
               ))}
             </div>
@@ -799,13 +862,20 @@ export const HomePage: React.FC = () => {
                     </button>
                   </div>
                   <div className={gridClass}>
-                    {catProducts.map((product) => (
+                    {catProducts.map((product, idx) => (
                       <ProductCard
                         key={product.id}
                         product={product}
                         originId={`home-shelf-${cat.id}`}
                         viewMode={productDisplayMode}
                         dense={isDense}
+                        imageLoading={
+                          idx === 0 &&
+                          eagerFallbackSectionId === 'category_shelves' &&
+                          cat.id === activeCategories.find((c) => activeProducts.some((p) => productMatchesCategory(p, c.id)))?.id
+                            ? 'eager'
+                            : 'lazy'
+                        }
                       />
                     ))}
                   </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -34,16 +34,17 @@ import {
 } from '../utils/authSettings';
 import {
   DEFAULT_LOCAL_DIAL_CODE,
+  haversineDistanceKm,
   isPointInPolygonRing,
   parseGovernoratePlaces,
   resolveZonePolygon,
 } from '../utils/locations';
 import { BrandLogo } from './BrandLogo';
-import {
-  haversineDistanceKm,
-  LocationMapPicker,
-  PickedLocationData,
-} from './LocationMapPicker';
+import type { PickedLocationData } from './LocationMapPicker';
+
+const LazyLocationMapPicker = React.lazy(() =>
+  import('./LocationMapPicker').then((m) => ({ default: m.LocationMapPicker }))
+);
 
 interface AuthPageProps {
   quotaExceeded?: boolean;
@@ -2035,22 +2036,30 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                       </div>
                     </div>
 
-                    <LocationMapPicker
-                      key={`${draftGov.code}-${draftPlace}`}
-                      country={draftGov}
-                      initialLat={gpsLocation?.lat}
-                      initialLng={gpsLocation?.lng}
-                      initialCity={draftPlace}
-                      onChange={setPickedLocation}
-                      onGpsCaptured={(coords) =>
-                        setGpsLocation((prev) => ({
-                          ...(prev || {}),
-                          lat: coords.lat,
-                          lng: coords.lng,
-                        }))
+                    <Suspense
+                      fallback={
+                        <div className="h-72 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-color)] flex items-center justify-center">
+                          <Loader2 className="w-6 h-6 animate-spin text-[var(--brand-primary)]" />
+                        </div>
                       }
-                      quotaExceeded={quotaExceeded}
-                    />
+                    >
+                      <LazyLocationMapPicker
+                        key={`${draftGov.code}-${draftPlace}`}
+                        country={draftGov}
+                        initialLat={gpsLocation?.lat}
+                        initialLng={gpsLocation?.lng}
+                        initialCity={draftPlace}
+                        onChange={setPickedLocation}
+                        onGpsCaptured={(coords) =>
+                          setGpsLocation((prev) => ({
+                            ...(prev || {}),
+                            lat: coords.lat,
+                            lng: coords.lng,
+                          }))
+                        }
+                        quotaExceeded={quotaExceeded}
+                      />
+                    </Suspense>
 
                     <div className="pt-2">
                       {(() => {

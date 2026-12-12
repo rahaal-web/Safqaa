@@ -37,7 +37,13 @@ const ReceiptThumbnail: React.FC<{
       onClick={() => onPreview(resolved)}
       className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
     >
-      <img src={resolved} alt={label} className="w-6 h-6 rounded-md object-cover border border-[var(--border-color)]" />
+      <img
+        src={resolved}
+        alt={label}
+        loading="lazy"
+        decoding="async"
+        className="w-6 h-6 rounded-md object-cover border border-[var(--border-color)]"
+      />
       <Eye className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
       <span>{label}</span>
     </button>

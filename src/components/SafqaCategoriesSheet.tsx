@@ -30,6 +30,8 @@ const CategoryTileVisual: React.FC<{ cat: Category; defaultPrimary: string }> = 
         <img
           src={resolvedIcon}
           alt={cat.nameEn}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover"
           onError={() => setIconFailed(true)}
         />

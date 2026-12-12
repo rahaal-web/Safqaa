@@ -17,6 +17,7 @@ interface ProductCardProps {
   originId?: string;
   viewMode?: ProductDisplayMode;
   dense?: boolean;
+  imageLoading?: 'lazy' | 'eager';
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -24,6 +25,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   originId = 'grid',
   viewMode = 'grid',
   dense = false,
+  imageLoading = 'lazy',
 }) => {
   const {
     navigate,
@@ -90,6 +92,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               src={product.images[0] || ''}
               alt={product.name}
               fallbackLabel={product.name}
+              loading={imageLoading}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
           </motion.div>
@@ -299,6 +302,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             src={product.images[0] || ''}
             alt={product.name}
             fallbackLabel={product.name}
+            loading={imageLoading}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         </motion.div>

@@ -1633,6 +1633,7 @@ export const ProductDetailsPage: React.FC = () => {
                   src={item.src}
                   alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
                   fallbackLabel={product.name}
+                  loading={isActive ? 'eager' : 'lazy'}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -1732,6 +1733,7 @@ export const ProductDetailsPage: React.FC = () => {
                     alt={isRtl ? `${product.name} - فيديو` : `${product.name} - Video`}
                     className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-200"
                     loading="lazy"
+                    decoding="async"
                   />
                   <span
                     aria-hidden="true"
@@ -1914,6 +1916,7 @@ export const ProductDetailsPage: React.FC = () => {
                   src={activeImgSrc}
                   alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
                   fallbackLabel={product.name}
+                  loading="eager"
                   style={zoomOrigin ? { transformOrigin: zoomOrigin } : undefined}
                   className="w-full h-full object-cover transition-transform duration-200 ease-out group-hover:scale-110"
                 />
@@ -1977,6 +1980,7 @@ export const ProductDetailsPage: React.FC = () => {
                           alt={isRtl ? `${product.name} - فيديو` : `${product.name} - Video`}
                           className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-200"
                           loading="lazy"
+                          decoding="async"
                         />
                         <span
                           aria-hidden="true"
