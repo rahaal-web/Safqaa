@@ -9,7 +9,6 @@ import {
   getVisibleSpecsForProduct,
   resolveCategoryForProduct,
 } from '../utils/categoryFields';
-import { ImageLightbox } from './ImageLightbox';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerImage } from './SneakerImage';
 
@@ -39,13 +38,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     isRtl,
   } = useStore();
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-
-  const lightboxImages = product.images.filter(Boolean);
-  const openImageLightbox = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setLightboxOpen(true);
-  };
 
   const isWishlisted = wishlistIds.includes(product.id);
   const category = resolveCategoryForProduct(product, categories);
@@ -83,8 +75,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Thumbnail */}
         <motion.div
           layoutId={`${originId}-bg-${product.id}`}
-          onClick={openImageLightbox}
-          className="w-24 sm:w-28 aspect-square bg-white rounded-2xl overflow-hidden shrink-0 relative flex items-center justify-center cursor-zoom-in"
+          className="w-24 sm:w-28 aspect-square bg-white rounded-2xl overflow-hidden shrink-0 relative flex items-center justify-center"
         >
           {discountPct > 0 && (
             <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
@@ -196,14 +187,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             />
           </div>
         </div>
-
-        <ImageLightbox
-          isOpen={lightboxOpen}
-          images={lightboxImages}
-          initialIndex={0}
-          alt={product.name}
-          onClose={() => setLightboxOpen(false)}
-        />
       </motion.article>
     );
   }
@@ -301,10 +284,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       {/* Product Studio Visual */}
       <motion.div
         layoutId={`${originId}-bg-${product.id}`}
-        onClick={openImageLightbox}
         className={`${
           dense ? 'my-2' : 'my-3'
-        } bg-white rounded-2xl overflow-hidden aspect-square flex items-center justify-center relative cursor-zoom-in`}
+        } bg-white rounded-2xl overflow-hidden aspect-square flex items-center justify-center relative`}
       >
         {discountPct > 0 && (
           <span className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-bold">
@@ -360,14 +342,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           variant="light"
         />
       </div>
-
-      <ImageLightbox
-        isOpen={lightboxOpen}
-        images={lightboxImages}
-        initialIndex={0}
-        alt={product.name}
-        onClose={() => setLightboxOpen(false)}
-      />
     </motion.article>
   );
 };

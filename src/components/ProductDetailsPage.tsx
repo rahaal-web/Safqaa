@@ -121,7 +121,8 @@ export const ProductDetailsPage: React.FC = () => {
   const [isMobileCtaVisible, setIsMobileCtaVisible] = useState(true);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
-  const [similarLightboxProduct, setSimilarLightboxProduct] = useState<Product | null>(null);
+  const [galleryDragOffsetX, setGalleryDragOffsetX] = useState(0);
+  const [isGalleryDragging, setIsGalleryDragging] = useState(false);
 
   const [approvedReviews, setApprovedReviews] = useState<ProductReview[]>([]);
   const [myReviews, setMyReviews] = useState<ProductReview[]>([]);
@@ -142,8 +143,11 @@ export const ProductDetailsPage: React.FC = () => {
   const videoModalTriggerRef = useRef<HTMLButtonElement | null>(null);
   const videoModalCloseBtnRef = useRef<HTMLButtonElement | null>(null);
   const shouldScrollMobileThumbRef = useRef(false);
+  const mobileGalleryRef = useRef<HTMLDivElement | null>(null);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+  const touchStartTimeRef = useRef<number>(0);
+  const touchLockAxisRef = useRef<'x' | 'y' | null>(null);
   const didGallerySwipeRef = useRef(false);
 
   const youtubeVideoId = useMemo(
@@ -177,7 +181,8 @@ export const ProductDetailsPage: React.FC = () => {
     setIsMobileCtaVisible(true);
     setIsVideoModalOpen(false);
     setIsLightboxOpen(false);
-    setSimilarLightboxProduct(null);
+    setGalleryDragOffsetX(0);
+    setIsGalleryDragging(false);
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     mobileThumbRowRef.current?.scrollTo({ left: 0, behavior: 'auto' });
   }, [defaultVariant.size, product?.id]);
@@ -581,8 +586,6 @@ export const ProductDetailsPage: React.FC = () => {
   const maxOrderQty = Math.max(1, product.stock || 1);
   const clampedQty = Math.min(Math.max(1, quantity), maxOrderQty);
 
-  const activeImgSrc = galleryItems[safeImageIdx]?.src || product.images[0] || '';
-
   const pageUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}${window.location.pathname}?p=product&id=${encodeURIComponent(product.id)}`
@@ -725,32 +728,90 @@ export const ProductDetailsPage: React.FC = () => {
   };
 
   const handleGalleryTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    touchStartXRef.current = e.touches[0]?.clientX ?? null;
-    touchStartYRef.current = e.touches[0]?.clientY ?? null;
+    if (e.touches.length !== 1) return;
+    touchStartXRef.current = e.touches[0].clientX;
+    touchStartYRef.current = e.touches[0].clientY;
+    touchStartTimeRef.current = performance.now();
+    touchLockAxisRef.current = null;
     didGallerySwipeRef.current = false;
   };
 
-  const handleGalleryTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (touchStartXRef.current === null || touchStartYRef.current === null || galleryItems.length <= 1) {
-      touchStartXRef.current = null;
-      touchStartYRef.current = null;
+  const handleGalleryTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (
+      galleryItems.length <= 1 ||
+      touchStartXRef.current === null ||
+      touchStartYRef.current === null ||
+      e.touches.length !== 1
+    ) {
       return;
     }
-    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-    const endY = e.changedTouches[0]?.clientY ?? touchStartYRef.current;
-    const dx = endX - touchStartXRef.current;
-    const dy = endY - touchStartYRef.current;
+
+    const rawDx = e.touches[0].clientX - touchStartXRef.current;
+    const rawDy = e.touches[0].clientY - touchStartYRef.current;
+
+    if (!touchLockAxisRef.current) {
+      if (Math.abs(rawDx) < 7 && Math.abs(rawDy) < 7) return;
+      if (Math.abs(rawDx) > Math.abs(rawDy)) {
+        touchLockAxisRef.current = 'x';
+        setIsGalleryDragging(true);
+        didGallerySwipeRef.current = true;
+      } else {
+        touchLockAxisRef.current = 'y';
+        return;
+      }
+    }
+
+    if (touchLockAxisRef.current !== 'x') return;
+
+    const total = galleryItems.length;
+    const movingPastStart = safeImageIdx === 0 && (isRtl ? rawDx < 0 : rawDx > 0);
+    const movingPastEnd = safeImageIdx === total - 1 && (isRtl ? rawDx > 0 : rawDx < 0);
+    const dampedDx = movingPastStart || movingPastEnd ? rawDx * 0.25 : rawDx;
+    setGalleryDragOffsetX(dampedDx);
+  };
+
+  const handleGalleryTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    const startX = touchStartXRef.current;
+    const lockedAxis = touchLockAxisRef.current;
     touchStartXRef.current = null;
     touchStartYRef.current = null;
+    touchLockAxisRef.current = null;
 
-    if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return;
-    didGallerySwipeRef.current = true;
+    setIsGalleryDragging(false);
+    setGalleryDragOffsetX(0);
+
+    if (startX === null || lockedAxis !== 'x' || galleryItems.length <= 1) {
+      return;
+    }
+
+    const endX = e.changedTouches[0]?.clientX ?? startX;
+    const rawDx = endX - startX;
+    const elapsed = Math.max(16, performance.now() - touchStartTimeRef.current);
+    const velocity = rawDx / elapsed;
+    const width = mobileGalleryRef.current?.clientWidth || window.innerWidth || 360;
+    const distanceThreshold = Math.min(72, width * 0.18);
+    const isFastFlick = Math.abs(velocity) > 0.32 && Math.abs(rawDx) > 18;
+
+    if (Math.abs(rawDx) > distanceThreshold || isFastFlick) {
+      const deltaIdx = isRtl ? (rawDx > 0 ? 1 : -1) : rawDx < 0 ? 1 : -1;
+      const nextIdx = Math.max(0, Math.min(galleryItems.length - 1, safeImageIdx + deltaIdx));
+      if (nextIdx !== safeImageIdx) {
+        shouldScrollMobileThumbRef.current = true;
+        setSelectedImageIdx(nextIdx);
+        if (hasColors && galleryItems[nextIdx]) {
+          setSelectedColorIdx(galleryItems[nextIdx].colorIdx % meaningfulColors.length);
+        }
+      }
+    }
+
     window.setTimeout(() => {
       didGallerySwipeRef.current = false;
-    }, 120);
-    const step = isRtl ? (dx > 0 ? 1 : -1) : dx < 0 ? 1 : -1;
-    const nextIdx = (safeImageIdx + step + galleryItems.length) % galleryItems.length;
-    shouldScrollMobileThumbRef.current = true;
+    }, 140);
+  };
+
+  const stepDesktopGallery = (delta: number) => {
+    if (galleryItems.length <= 1) return;
+    const nextIdx = (safeImageIdx + delta + galleryItems.length) % galleryItems.length;
     setSelectedImageIdx(nextIdx);
     if (hasColors && galleryItems[nextIdx]) {
       setSelectedColorIdx(galleryItems[nextIdx].colorIdx % meaningfulColors.length);
@@ -1548,13 +1609,7 @@ export const ProductDetailsPage: React.FC = () => {
                 className="group w-[176px] sm:w-[224px] shrink-0 snap-start bg-white dark:bg-[#1D1D26] rounded-[18px] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_6px_20px_-8px_rgba(17,17,17,0.08)] dark:shadow-none p-3 text-start flex flex-col justify-between gap-2.5 overflow-hidden hover:border-[#0b7f73]/50 transition-all duration-150 cursor-pointer"
               >
                 <div className="space-y-2.5 w-full min-w-0">
-                  <div
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSimilarLightboxProduct(sim);
-                    }}
-                    className="relative w-full aspect-square rounded-[12px] bg-white overflow-hidden cursor-zoom-in"
-                  >
+                  <div className="relative w-full aspect-square rounded-[12px] bg-white overflow-hidden">
                     <SneakerImage
                       src={sim.images[0] || ''}
                       alt={sim.name}
@@ -1640,35 +1695,46 @@ export const ProductDetailsPage: React.FC = () => {
 
         {/* Mobile Full-Width Swipeable Gallery */}
         <div
+          ref={mobileGalleryRef}
           onTouchStart={handleGalleryTouchStart}
+          onTouchMove={handleGalleryTouchMove}
           onTouchEnd={handleGalleryTouchEnd}
+          onTouchCancel={handleGalleryTouchEnd}
           onClick={() => {
             if (didGallerySwipeRef.current) return;
             setIsLightboxOpen(true);
           }}
-          className="relative w-full aspect-square bg-white overflow-hidden select-none cursor-zoom-in"
+          className="relative w-full aspect-square bg-white overflow-hidden select-none touch-pan-y cursor-zoom-in"
         >
-          {galleryItems.map((item, idx) => {
-            const isActive = idx === safeImageIdx;
-            return (
-              <div
-                key={`mob-main-${item.idx}-${idx}`}
-                aria-hidden={!isActive}
-                className={`absolute inset-0 transition-opacity duration-200 ease-out ${
-                  isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
-                }`}
-              >
-                <SneakerImage
-                  src={item.src}
-                  alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
-                  fallbackLabel={product.name}
-                  loading={isActive ? 'eager' : 'lazy'}
-                  noDim
-                  className="w-full h-full object-contain"
-                />
-              </div>
-            );
-          })}
+          <div
+            style={{
+              transform: `translate3d(calc(${(isRtl ? 1 : -1) * safeImageIdx * 100}% + ${galleryDragOffsetX}px), 0, 0)`,
+              transition: isGalleryDragging
+                ? 'none'
+                : 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+              willChange: 'transform',
+            }}
+            className="flex w-full h-full"
+          >
+            {galleryItems.map((item, idx) => {
+              const isActive = idx === safeImageIdx;
+              return (
+                <div
+                  key={`mob-main-${item.idx}-${idx}`}
+                  className="w-full h-full shrink-0"
+                >
+                  <SneakerImage
+                    src={item.src}
+                    alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
+                    fallbackLabel={product.name}
+                    loading={isActive || Math.abs(idx - safeImageIdx) <= 1 ? 'eager' : 'lazy'}
+                    noDim
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              );
+            })}
+          </div>
 
           {/* Floating Round White Heart Button */}
           <button
@@ -1947,15 +2013,55 @@ export const ProductDetailsPage: React.FC = () => {
                 onClick={() => setIsLightboxOpen(true)}
                 className="group relative w-full max-w-[520px] mx-auto aspect-square rounded-[20px] bg-white overflow-hidden cursor-zoom-in"
               >
-                <SneakerImage
-                  src={activeImgSrc}
-                  alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
-                  fallbackLabel={product.name}
-                  loading="eager"
-                  noDim
-                  style={zoomOrigin ? { transformOrigin: zoomOrigin } : undefined}
-                  className="w-full h-full object-contain transition-transform duration-200 ease-out group-hover:scale-110"
-                />
+                <div
+                  style={{
+                    transform: `translate3d(${(isRtl ? 1 : -1) * safeImageIdx * 100}%, 0, 0)`,
+                    transition: 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    willChange: 'transform',
+                  }}
+                  className="flex w-full h-full"
+                >
+                  {galleryItems.map((item, idx) => (
+                    <div key={`desk-main-${item.idx}-${idx}`} className="w-full h-full shrink-0">
+                      <SneakerImage
+                        src={item.src}
+                        alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
+                        fallbackLabel={product.name}
+                        loading={idx === safeImageIdx ? 'eager' : 'lazy'}
+                        noDim
+                        style={zoomOrigin ? { transformOrigin: zoomOrigin } : undefined}
+                        className="w-full h-full object-contain transition-transform duration-200 ease-out group-hover:scale-110"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {galleryItems.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        stepDesktopGallery(-1);
+                      }}
+                      aria-label={isRtl ? 'الصورة السابقة' : 'Previous image'}
+                      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 absolute start-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-xs cursor-pointer"
+                    >
+                      {isRtl ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        stepDesktopGallery(1);
+                      }}
+                      aria-label={isRtl ? 'الصورة التالية' : 'Next image'}
+                      className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 absolute end-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-xs cursor-pointer"
+                    >
+                      {isRtl ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+                    </button>
+                  </>
+                )}
               </div>
 
               {desktopThumbnails.length > 0 && (() => {
@@ -2213,14 +2319,6 @@ export const ProductDetailsPage: React.FC = () => {
           shouldScrollMobileThumbRef.current = true;
           setSelectedImageIdx(idx);
         }}
-      />
-
-      <ImageLightbox
-        isOpen={Boolean(similarLightboxProduct)}
-        images={similarLightboxProduct ? similarLightboxProduct.images.filter(Boolean) : []}
-        initialIndex={0}
-        alt={similarLightboxProduct?.name || ''}
-        onClose={() => setSimilarLightboxProduct(null)}
       />
     </div>
   );

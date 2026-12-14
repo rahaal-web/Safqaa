@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -11,15 +11,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { CartItem } from '../types/store';
 import { formatCartItemVariantParts } from '../utils/categoryFields';
 import { buildWhatsAppUrl, formatCartWhatsAppMessage } from '../utils/whatsapp';
-import { ImageLightbox } from './ImageLightbox';
 import { SneakerImage } from './SneakerImage';
 
 export const CartPage: React.FC = () => {
   const {
-    products,
     cart,
     cartSubtotal,
     effectiveShippingFee,
@@ -40,26 +37,8 @@ export const CartPage: React.FC = () => {
     t,
     isRtl,
   } = useStore();
-  const [lightboxState, setLightboxState] = useState<{
-    images: string[];
-    initialIndex: number;
-    alt: string;
-  } | null>(null);
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
-
-  const openCartItemLightbox = (item: CartItem) => {
-    const fullProduct = products.find((p) => p.id === item.productId);
-    const productImages = fullProduct?.images?.filter(Boolean) || [];
-    const images =
-      productImages.length > 0 ? productImages : item.image ? [item.image] : [];
-    const matchedIdx = item.image ? images.indexOf(item.image) : -1;
-    setLightboxState({
-      images,
-      initialIndex: matchedIdx >= 0 ? matchedIdx : 0,
-      alt: item.name,
-    });
-  };
 
   const shippingFee =
     cart.length === 0
@@ -165,9 +144,8 @@ export const CartPage: React.FC = () => {
                   >
                     <button
                       type="button"
-                      onClick={() => openCartItemLightbox(item)}
-                      aria-label={isRtl ? `عرض صورة ${item.name}` : `View ${item.name} image`}
-                      className="w-20 h-20 sm:w-24 sm:h-24 aspect-square rounded-2xl bg-white overflow-hidden shrink-0 cursor-zoom-in"
+                      onClick={() => navigate('product', { productId: item.productId })}
+                      className="w-20 h-20 sm:w-24 sm:h-24 aspect-square rounded-2xl bg-white overflow-hidden shrink-0 cursor-pointer"
                     >
                       <SneakerImage
                         src={item.image}
@@ -379,14 +357,6 @@ export const CartPage: React.FC = () => {
           </div>
         </div>
       )}
-
-      <ImageLightbox
-        isOpen={Boolean(lightboxState)}
-        images={lightboxState?.images || []}
-        initialIndex={lightboxState?.initialIndex || 0}
-        alt={lightboxState?.alt || ''}
-        onClose={() => setLightboxState(null)}
-      />
     </div>
   );
 };

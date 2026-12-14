@@ -14,6 +14,56 @@ export interface ImageLightboxProps {
   onIndexChange?: (index: number) => void;
 }
 
+const LightboxSlideImage: React.FC<{
+  src: string;
+  alt: string;
+}> = ({ src, alt }) => {
+  const isVirtualVisual = src.startsWith('safqa-visual://');
+  const resolvedSrc = useResolvedAssetUrl(isVirtualVisual ? '' : src);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedSrc]);
+
+  const showFallback = isVirtualVisual || !resolvedSrc || imgFailed;
+
+  if (showFallback) {
+    return (
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-[min(85vw,420px)] aspect-square rounded-3xl overflow-hidden bg-white"
+      >
+        <SneakerImage
+          src={src}
+          alt={alt}
+          fallbackLabel={alt}
+          loading="eager"
+          noDim
+          className="w-full h-full object-contain"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={resolvedSrc}
+      alt={alt}
+      data-no-dim="true"
+      draggable={false}
+      referrerPolicy="no-referrer"
+      onError={() => setImgFailed(true)}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        maxWidth: '100vw',
+        maxHeight: '100dvh',
+      }}
+      className="max-w-[100vw] max-h-[100dvh] w-auto h-auto object-contain select-none"
+    />
+  );
+};
+
 export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   isOpen,
   images,
@@ -36,54 +86,50 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   const clampIndex = useCallback(
     (idx: number) => {
       if (total <= 1) return 0;
-      return ((idx % total) + total) % total;
+      return Math.max(0, Math.min(total - 1, idx));
     },
     [total]
   );
 
   const [activeIndex, setActiveIndex] = useState(() => clampIndex(initialIndex));
   const [dragOffsetX, setDragOffsetX] = useState(0);
-  const [imgFailed, setImgFailed] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const touchStartXRef = useRef<number | null>(null);
-  const touchStartYRef = useRef<number | null>(null);
+  const gestureStartXRef = useRef<number | null>(null);
+  const gestureStartYRef = useRef<number | null>(null);
+  const gestureStartTimeRef = useRef<number>(0);
+  const gestureLockRef = useRef<'x' | 'y' | null>(null);
+  const pointerActiveRef = useRef(false);
   const didSwipeRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setActiveIndex(clampIndex(initialIndex));
     setDragOffsetX(0);
-    setImgFailed(false);
+    setIsDragging(false);
   }, [clampIndex, initialIndex, isOpen]);
-
-  const currentSrc = displayImages[clampIndex(activeIndex)] || '';
-  const isVirtualVisual = currentSrc.startsWith('safqa-visual://');
-  const resolvedSrc = useResolvedAssetUrl(isVirtualVisual ? '' : currentSrc);
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [resolvedSrc]);
 
   // Close on mobile back button / browser popstate without navigating underlying route
   useHistoryOverlay(overlayId, isOpen, onClose);
 
   const goTo = useCallback(
-    (nextIdx: number) => {
+    (nextIdx: number, wrap = false) => {
       if (total <= 1) return;
-      const normalized = clampIndex(nextIdx);
-      setActiveIndex(normalized);
-      onIndexChange?.(normalized);
+      const target = wrap ? ((nextIdx % total) + total) % total : clampIndex(nextIdx);
+      setActiveIndex(target);
+      onIndexChange?.(target);
     },
     [clampIndex, onIndexChange, total]
   );
 
   const goPrev = useCallback(() => {
-    goTo(activeIndex - 1);
+    goTo(activeIndex - 1, true);
   }, [activeIndex, goTo]);
 
   const goNext = useCallback(() => {
-    goTo(activeIndex + 1);
+    goTo(activeIndex + 1, true);
   }, [activeIndex, goTo]);
 
   // Prevent background scrolling and support Escape / Arrow keys while open
@@ -137,71 +183,115 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
   const PrevIcon = isRtl ? ChevronRight : ChevronLeft;
   const NextIcon = isRtl ? ChevronLeft : ChevronRight;
 
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length !== 1) return;
-    touchStartXRef.current = e.touches[0].clientX;
-    touchStartYRef.current = e.touches[0].clientY;
+  const beginGesture = (x: number, y: number) => {
+    gestureStartXRef.current = x;
+    gestureStartYRef.current = y;
+    gestureStartTimeRef.current = performance.now();
+    gestureLockRef.current = null;
     didSwipeRef.current = false;
-    setDragOffsetX(0);
   };
 
-  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+  const moveGesture = (x: number, y: number) => {
     if (
       total <= 1 ||
-      touchStartXRef.current === null ||
-      touchStartYRef.current === null ||
-      e.touches.length !== 1
+      gestureStartXRef.current === null ||
+      gestureStartYRef.current === null
     ) {
       return;
     }
-    const dx = e.touches[0].clientX - touchStartXRef.current;
-    const dy = e.touches[0].clientY - touchStartYRef.current;
-    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      didSwipeRef.current = true;
-      setDragOffsetX(dx);
+
+    const rawDx = x - gestureStartXRef.current;
+    const rawDy = y - gestureStartYRef.current;
+
+    if (!gestureLockRef.current) {
+      if (Math.abs(rawDx) < 7 && Math.abs(rawDy) < 7) return;
+      if (Math.abs(rawDx) > Math.abs(rawDy)) {
+        gestureLockRef.current = 'x';
+        setIsDragging(true);
+        didSwipeRef.current = true;
+      } else {
+        gestureLockRef.current = 'y';
+        return;
+      }
     }
+
+    if (gestureLockRef.current !== 'x') return;
+
+    const movingPastStart = activeIndex === 0 && (isRtl ? rawDx < 0 : rawDx > 0);
+    const movingPastEnd = activeIndex === total - 1 && (isRtl ? rawDx > 0 : rawDx < 0);
+    const dampedDx = movingPastStart || movingPastEnd ? rawDx * 0.25 : rawDx;
+    setDragOffsetX(dampedDx);
+  };
+
+  const endGesture = (x: number) => {
+    const startX = gestureStartXRef.current;
+    const lockedAxis = gestureLockRef.current;
+    gestureStartXRef.current = null;
+    gestureStartYRef.current = null;
+    gestureLockRef.current = null;
+    pointerActiveRef.current = false;
+
+    setIsDragging(false);
+    setDragOffsetX(0);
+
+    if (startX === null || lockedAxis !== 'x' || total <= 1) {
+      return;
+    }
+
+    const rawDx = x - startX;
+    const elapsed = Math.max(16, performance.now() - gestureStartTimeRef.current);
+    const velocity = rawDx / elapsed;
+    const width = stageRef.current?.clientWidth || window.innerWidth || 360;
+    const distanceThreshold = Math.min(72, width * 0.18);
+    const isFastFlick = Math.abs(velocity) > 0.32 && Math.abs(rawDx) > 18;
+
+    if (Math.abs(rawDx) > distanceThreshold || isFastFlick) {
+      const deltaIdx = isRtl ? (rawDx > 0 ? 1 : -1) : rawDx < 0 ? 1 : -1;
+      goTo(activeIndex + deltaIdx, false);
+    }
+
+    window.setTimeout(() => {
+      didSwipeRef.current = false;
+    }, 140);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    beginGesture(e.touches[0].clientX, e.touches[0].clientY);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    moveGesture(e.touches[0].clientX, e.touches[0].clientY);
   };
 
   const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (touchStartXRef.current === null || touchStartYRef.current === null) {
-      setDragOffsetX(0);
-      return;
-    }
-    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-    const endY = e.changedTouches[0]?.clientY ?? touchStartYRef.current;
-    const dx = endX - touchStartXRef.current;
-    const dy = endY - touchStartYRef.current;
-
-    touchStartXRef.current = null;
-    touchStartYRef.current = null;
-    setDragOffsetX(0);
-
-    if (total > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-      didSwipeRef.current = true;
-      if (isRtl) {
-        if (dx > 0) goNext();
-        else goPrev();
-      } else {
-        if (dx < 0) goNext();
-        else goPrev();
-      }
-      window.setTimeout(() => {
-        didSwipeRef.current = false;
-      }, 120);
-      return;
-    }
-
-    if (didSwipeRef.current) {
-      window.setTimeout(() => {
-        didSwipeRef.current = false;
-      }, 120);
-    }
+    const endX = e.changedTouches[0]?.clientX ?? gestureStartXRef.current ?? 0;
+    endGesture(endX);
   };
 
-  const showFallback = isVirtualVisual || !resolvedSrc || imgFailed;
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || total <= 1) return;
+    pointerActiveRef.current = true;
+    beginGesture(e.clientX, e.clientY);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!pointerActiveRef.current) return;
+    moveGesture(e.clientX, e.clientY);
+  };
+
+  const handleMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!pointerActiveRef.current) return;
+    endGesture(e.clientX);
+  };
+
+  const safeIdx = clampIndex(activeIndex);
+  const basePct = (isRtl ? 1 : -1) * safeIdx * 100;
 
   return createPortal(
     <div
+      ref={stageRef}
       role="dialog"
       aria-modal="true"
       aria-label={alt || (isRtl ? 'معاينة الصورة' : 'Image preview')}
@@ -215,7 +305,13 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="fixed inset-0 z-[9999] bg-black flex items-center justify-center select-none touch-none overscroll-contain"
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={(e) => {
+        if (pointerActiveRef.current) endGesture(e.clientX);
+      }}
+      className="fixed inset-0 z-[9999] bg-black overflow-hidden select-none touch-none overscroll-contain"
     >
       {/* Image counter */}
       {total > 1 && (
@@ -224,7 +320,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="absolute top-[max(1.25rem,env(safe-area-inset-top))] start-4 z-20 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-bold tabular-nums backdrop-blur-xs"
         >
-          {clampIndex(activeIndex) + 1} / {total}
+          {safeIdx + 1} / {total}
         </div>
       )}
 
@@ -270,38 +366,57 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
         </>
       )}
 
-      {/* Fullscreen Image */}
-      {showFallback ? (
+      {/* Smooth Sliding Track */}
+      <div
+        style={{
+          transform: `translate3d(calc(${basePct}% + ${dragOffsetX}px), 0, 0)`,
+          transition: isDragging
+            ? 'none'
+            : 'transform 380ms cubic-bezier(0.22, 1, 0.36, 1)',
+          willChange: 'transform',
+        }}
+        className="flex w-full h-full"
+      >
+        {displayImages.map((imgSrc, idx) => (
+          <div
+            key={`${imgSrc}-${idx}`}
+            className="w-full h-full shrink-0 flex items-center justify-center"
+          >
+            <LightboxSlideImage src={imgSrc} alt={alt} />
+          </div>
+        ))}
+      </div>
+
+      {/* Subtle Progress Dots */}
+      {total > 1 && (
         <div
           onClick={(e) => e.stopPropagation()}
-          style={dragOffsetX ? { transform: `translateX(${dragOffsetX}px)` } : undefined}
-          className="w-[min(85vw,420px)] aspect-square rounded-3xl overflow-hidden bg-white transition-transform duration-150 ease-out"
+          className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] inset-x-0 z-20 flex items-center justify-center gap-1.5 pointer-events-none"
         >
-          <SneakerImage
-            src={currentSrc}
-            alt={alt}
-            fallbackLabel={alt}
-            loading="eager"
-            noDim
-            className="w-full h-full object-contain"
-          />
+          <div className="pointer-events-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-xs">
+            {displayImages.map((_, idx) => {
+              const isActive = idx === safeIdx;
+              return (
+                <button
+                  key={`lb-dot-${idx}`}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goTo(idx, false);
+                  }}
+                  aria-label={
+                    isRtl ? `الصورة ${idx + 1}` : `Image ${idx + 1}`
+                  }
+                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                    isActive
+                      ? 'w-5 bg-white'
+                      : 'w-1.5 bg-white/40 hover:bg-white/70'
+                  }`}
+                />
+              );
+            })}
+          </div>
         </div>
-      ) : (
-        <img
-          src={resolvedSrc}
-          alt={alt}
-          data-no-dim="true"
-          draggable={false}
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            maxWidth: '100vw',
-            maxHeight: '100dvh',
-            ...(dragOffsetX ? { transform: `translateX(${dragOffsetX}px)` } : {}),
-          }}
-          className="max-w-[100vw] max-h-[100dvh] w-auto h-auto object-contain select-none transition-transform duration-150 ease-out"
-        />
       )}
     </div>,
     document.body
