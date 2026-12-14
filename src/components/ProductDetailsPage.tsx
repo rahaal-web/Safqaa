@@ -49,7 +49,13 @@ import { SneakerImage } from './SneakerImage';
 
 type DetailTab = 'description' | 'reviews' | 'shipping';
 
-export const ProductDetailsPage: React.FC = () => {
+interface ProductDetailsPageProps {
+  productId?: string;
+}
+
+export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
+  productId: propProductId,
+}) => {
   const {
     products,
     categories,
@@ -79,12 +85,14 @@ export const ProductDetailsPage: React.FC = () => {
     isRtl,
   } = useStore();
 
+  const effectiveProductId = propProductId ?? selectedProductId;
+
   const product = useMemo(
     () =>
-      selectedProductId
-        ? products.find((p) => p.id === selectedProductId)
+      effectiveProductId
+        ? products.find((p) => p.id === effectiveProductId)
         : products[0],
-    [products, selectedProductId]
+    [effectiveProductId, products]
   );
 
   const category = useMemo(
@@ -388,7 +396,7 @@ export const ProductDetailsPage: React.FC = () => {
       <div
         ref={scrollContainerRef}
         style={cairoFontStyle}
-        className="fixed inset-0 md:top-[76px] z-50 bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto"
+        className="w-full h-full bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto"
         aria-busy="true"
         aria-label={isRtl ? 'جاري تحميل المنتج' : 'Loading product'}
       >
@@ -479,7 +487,7 @@ export const ProductDetailsPage: React.FC = () => {
       <div
         ref={scrollContainerRef}
         style={cairoFontStyle}
-        className="fixed inset-0 md:top-[76px] z-50 bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto flex flex-col"
+        className="w-full h-full bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto flex flex-col"
       >
         <div className="md:hidden h-14 px-3 bg-white dark:bg-[#1D1D26] border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
           <button
@@ -1655,7 +1663,7 @@ export const ProductDetailsPage: React.FC = () => {
     <div
       ref={scrollContainerRef}
       style={cairoFontStyle}
-      className="fixed inset-0 md:top-[76px] z-50 bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto text-[#111111] dark:text-[#EDEDED]"
+      className="w-full h-full bg-[#f4f7f6] dark:bg-[#121217] overflow-y-auto text-[#111111] dark:text-[#EDEDED]"
     >
       {/* ===================== MOBILE VIEW (< 768px) ===================== */}
       <div className="md:hidden min-h-full flex flex-col">

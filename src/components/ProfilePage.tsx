@@ -21,7 +21,7 @@ import {
 import { DEFAULT_PAYMENT_METHODS } from '../data/catalogSeed';
 import { useStore } from '../context/StoreContext';
 import { createSupportTicket } from '../services/firestoreService';
-import { Address, PaymentMethod } from '../types/store';
+import { Address, PaymentMethod, ProfileSubView } from '../types/store';
 import {
   DEFAULT_LOCAL_DIAL_CODE,
   parseGovernoratePlaces,
@@ -32,9 +32,13 @@ import { ThemeToggle } from './ThemeToggle';
 
 interface ProfilePageProps {
   quotaExceeded?: boolean;
+  subView?: ProfileSubView;
 }
 
-export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false }) => {
+export const ProfilePage: React.FC<ProfilePageProps> = ({
+  quotaExceeded = false,
+  subView: propSubView,
+}) => {
   const {
     user,
     userProfile,
@@ -63,6 +67,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
     isRtl,
     storeConfig,
   } = useStore();
+
+  const activeSubView = propSubView ?? profileSubView;
 
   const BackArrow = isRtl ? ArrowRight : ArrowLeft;
   const RowChevron = isRtl ? ChevronLeft : ChevronRight;
@@ -206,7 +212,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
     }
   };
 
-  if (profileSubView !== 'menu') {
+  if (activeSubView !== 'menu') {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         <button
@@ -218,7 +224,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
           <span>{t.profile.backProfile}</span>
         </button>
 
-        {profileSubView === 'addresses' && (
+        {activeSubView === 'addresses' && (
           <div className="space-y-6">
             <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
               {t.profile.savedAddresses}
@@ -344,7 +350,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
           </div>
         )}
 
-        {profileSubView === 'payments' && (
+        {activeSubView === 'payments' && (
           <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] space-y-4">
             <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
               {t.profile.defaultPayment}
@@ -390,7 +396,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
           </div>
         )}
 
-        {profileSubView === 'settings' && (
+        {activeSubView === 'settings' && (
           <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] space-y-5">
             <h1 className="font-display font-bold text-2xl text-[var(--text-primary)]">
               {t.profile.profileSettings}
@@ -525,7 +531,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ quotaExceeded = false 
           </div>
         )}
 
-        {profileSubView === 'support' && (
+        {activeSubView === 'support' && (
           <form
             onSubmit={handleSendTicket}
             className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] space-y-4"

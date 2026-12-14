@@ -158,6 +158,8 @@ interface NavSnapshot {
   scrollY: number;
 }
 
+export type NavTransitionDirection = 'push' | 'pop' | 'tab';
+
 interface NavigateOptions {
   productId?: string;
   offerId?: string;
@@ -168,6 +170,7 @@ interface NavigateOptions {
   adminTab?: string | null;
   replace?: boolean;
   layoutOrigin?: string;
+  transition?: NavTransitionDirection;
 }
 
 interface StoreContextValue {
@@ -182,6 +185,11 @@ interface StoreContextValue {
 
   // Navigation, History Overlay Stack & Filter Persistence
   currentPage: AppPage;
+  navKey: number;
+  navDirection: NavTransitionDirection;
+  navTransitionSeq: number;
+  outgoingScrollY: number;
+  getNavScrollY: (key: number) => number;
   selectedProductId: string | null;
   selectedOfferId: string | null;
   selectedCategory: 'All' | SneakerCategory;
@@ -657,6 +665,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const inAppDepthRef = useRef<number>(0);
   const overlayStackRef = useRef<Array<{ id: string; onClose: () => void }>>([]);
   const closingProgrammaticallyRef = useRef<number>(0);
+  const [navKey, setNavKey] = useState<number>(0);
+  const [navDirection, setNavDirection] = useState<NavTransitionDirection>('push');
+  const [navTransitionSeq, setNavTransitionSeq] = useState<number>(0);
+  const [outgoingScrollY, setOutgoingScrollY] = useState<number>(0);
+  const getNavScrollY = useCallback((key: number) => snapshotsRef.current[key]?.scrollY ?? 0, []);
 
   // Auth, Merchant & RBAC state
   const [authReady, setAuthReady] = useState(false);
@@ -877,12 +890,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
 
-      const navKey = typeof event.state?.navKey === 'number' ? event.state.navKey : null;
-      const saved = navKey !== null ? snapshotsRef.current[navKey] : undefined;
+      const exitingScrollY = window.scrollY;
+      const currentSnap = snapshotsRef.current[currentNavKeyRef.current];
+      if (currentSnap) {
+        currentSnap.scrollY = exitingScrollY;
+      }
+
+      const targetNavKey = typeof event.state?.navKey === 'number' ? event.state.navKey : null;
+      const saved = targetNavKey !== null ? snapshotsRef.current[targetNavKey] : undefined;
       inAppDepthRef.current = Math.max(0, inAppDepthRef.current - 1);
 
-      if (saved) {
-        currentNavKeyRef.current = navKey!;
+      if (saved && targetNavKey !== null) {
+        const dir: NavTransitionDirection =
+          targetNavKey > currentNavKeyRef.current ? 'push' : 'pop';
+        currentNavKeyRef.current = targetNavKey;
+        setOutgoingScrollY(exitingScrollY);
+        setNavDirection(dir);
+        setNavKey(targetNavKey);
+        setNavTransitionSeq((seq) => seq + 1);
         setCurrentPage(saved.page === 'splash' ? 'home' : saved.page);
         setSelectedProductId(saved.productId);
         setSelectedOfferId(saved.offerId);
@@ -896,26 +921,37 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setSearchSortBy(saved.searchSortBy);
         setProfileSubViewState(saved.profileSubView);
         setAdminTabState(saved.adminTab ?? null);
-
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            window.scrollTo({ top: saved.scrollY || 0, behavior: 'auto' });
-          });
-        });
       } else {
+        const fallbackKey = navKeyCounterRef.current++;
         const parsed = parseInitialUrl();
         const fallbackPage = parsed.page && parsed.page !== 'splash' ? parsed.page : 'home';
+        const fallbackSnap: NavSnapshot = {
+          ...latestSnapRef.current,
+          page: fallbackPage,
+          productId: parsed.productId !== undefined ? parsed.productId : null,
+          offerId: parsed.offerId !== undefined ? parsed.offerId : null,
+          category: parsed.category !== undefined ? parsed.category : 'All',
+          subcategory: parsed.subcategory !== undefined ? parsed.subcategory : 'All',
+          searchQuery: parsed.searchQuery !== undefined ? parsed.searchQuery : '',
+          profileSubView:
+            parsed.profileSubView !== undefined ? parsed.profileSubView : 'menu',
+          adminTab: parsed.adminTab ?? null,
+          scrollY: 0,
+        };
+        snapshotsRef.current[fallbackKey] = fallbackSnap;
+        currentNavKeyRef.current = fallbackKey;
+        setOutgoingScrollY(exitingScrollY);
+        setNavDirection('pop');
+        setNavKey(fallbackKey);
+        setNavTransitionSeq((seq) => seq + 1);
         setCurrentPage(fallbackPage);
-        if (parsed.productId !== undefined) setSelectedProductId(parsed.productId);
-        if (parsed.offerId !== undefined) setSelectedOfferId(parsed.offerId);
-        if (parsed.category !== undefined) setSelectedCategory(parsed.category);
-        if (parsed.subcategory !== undefined) setSelectedSubcategory(parsed.subcategory);
-        if (parsed.searchQuery !== undefined) setSearchQuery(parsed.searchQuery);
-        if (parsed.profileSubView !== undefined) setProfileSubViewState(parsed.profileSubView);
-        setAdminTabState(parsed.adminTab ?? null);
-        requestAnimationFrame(() => {
-          window.scrollTo({ top: 0, behavior: 'auto' });
-        });
+        setSelectedProductId(fallbackSnap.productId);
+        setSelectedOfferId(fallbackSnap.offerId);
+        setSelectedCategory(fallbackSnap.category);
+        setSelectedSubcategory(fallbackSnap.subcategory);
+        setSearchQuery(fallbackSnap.searchQuery);
+        setProfileSubViewState(fallbackSnap.profileSubView);
+        setAdminTabState(fallbackSnap.adminTab);
       }
     };
 
@@ -951,9 +987,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     overlayStackRef.current = [];
     setCategoriesSheetOpen(false);
 
+    const prevScrollY = window.scrollY;
     const outgoingSnap: NavSnapshot = {
       ...latestSnapRef.current,
-      scrollY: window.scrollY,
+      scrollY: prevScrollY,
     };
     snapshotsRef.current[currentNavKeyRef.current] = outgoingSnap;
 
@@ -1004,6 +1041,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setAdminTabState(null);
     }
 
+    const nextDirection: NavTransitionDirection =
+      opts?.transition ?? (outgoingSnap.page === 'splash' ? 'tab' : 'push');
+
     const nextSnap: NavSnapshot = {
       ...outgoingSnap,
       page: targetPage,
@@ -1014,15 +1054,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       searchQuery: nextSearch,
       profileSubView: nextProfileSub,
       adminTab: nextAdminTab,
-      scrollY: 0,
+      scrollY: targetPage === 'product' ? 0 : 0,
     };
 
     const nextUrl = buildUrlForSnapshot(nextSnap);
+    const hasViewIdentityChange =
+      targetPage !== outgoingSnap.page ||
+      nextDirection === 'pop' ||
+      nextProductId !== outgoingSnap.productId ||
+      nextOfferId !== outgoingSnap.offerId ||
+      nextProfileSub !== outgoingSnap.profileSubView;
+
+    let activeNavKey = currentNavKeyRef.current;
     if (opts?.replace || outgoingSnap.page === 'splash') {
-      snapshotsRef.current[currentNavKeyRef.current] = nextSnap;
+      if (hasViewIdentityChange) {
+        activeNavKey = navKeyCounterRef.current++;
+        currentNavKeyRef.current = activeNavKey;
+      }
+      snapshotsRef.current[activeNavKey] = nextSnap;
       try {
         window.history.replaceState(
-          { navKey: currentNavKeyRef.current, page: targetPage },
+          { navKey: activeNavKey, page: targetPage },
           '',
           nextUrl
         );
@@ -1030,12 +1082,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // ignore
       }
     } else {
-      const nextKey = navKeyCounterRef.current++;
-      snapshotsRef.current[nextKey] = nextSnap;
-      currentNavKeyRef.current = nextKey;
+      activeNavKey = navKeyCounterRef.current++;
+      snapshotsRef.current[activeNavKey] = nextSnap;
+      currentNavKeyRef.current = activeNavKey;
       inAppDepthRef.current += 1;
       try {
-        window.history.pushState({ navKey: nextKey, page: targetPage }, '', nextUrl);
+        window.history.pushState({ navKey: activeNavKey, page: targetPage }, '', nextUrl);
       } catch {
         // ignore
       }
@@ -1047,16 +1099,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setLayoutOrigin('carousel');
     }
 
+    setOutgoingScrollY(prevScrollY);
+    setNavDirection(nextDirection);
+    setNavKey(activeNavKey);
+    setNavTransitionSeq((seq) => seq + 1);
     setCurrentPage(targetPage);
-    if (targetPage !== 'product') {
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    }
   }, []);
 
   const setProfileSubView = useCallback(
     (view: ProfileSubView) => {
       if (latestSnapRef.current.page === 'profile' && latestSnapRef.current.profileSubView !== view) {
-        navigate('profile', { profileSubView: view });
+        navigate('profile', {
+          profileSubView: view,
+          transition: view === 'menu' ? 'pop' : 'push',
+        });
       } else {
         setProfileSubViewState(view);
       }
@@ -1068,7 +1124,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (tab: string | null, opts?: { replace?: boolean }) => {
       if (latestSnapRef.current.page === 'admin') {
         if (latestSnapRef.current.adminTab === tab) return;
-        navigate('admin', { adminTab: tab, replace: opts?.replace });
+        navigate('admin', { adminTab: tab, replace: opts?.replace, transition: 'tab' });
       } else {
         setAdminTabState(tab);
       }
@@ -1102,13 +1158,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const gate = authGateRef.current;
     if (gate.ready && gate.loggedIn && gate.needsRegion) {
       if (latestSnapRef.current.page !== 'auth') {
-        navigate('auth', { replace: true });
+        navigate('auth', { replace: true, transition: 'pop' });
       }
       return;
     }
     if (gate.ready && !gate.loggedIn && !gate.guest) {
       if (latestSnapRef.current.page !== 'splash') {
-        navigate('splash', { replace: true });
+        navigate('splash', { replace: true, transition: 'pop' });
       }
       return;
     }
@@ -1120,11 +1176,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const page = latestSnapRef.current.page;
     if (page === 'admin' && latestSnapRef.current.adminTab) {
-      navigate('admin', { adminTab: null, replace: true });
+      navigate('admin', { adminTab: null, replace: true, transition: 'pop' });
       return;
     }
     if (page === 'profile' && latestSnapRef.current.profileSubView !== 'menu') {
-      navigate('profile', { profileSubView: 'menu', replace: true });
+      navigate('profile', { profileSubView: 'menu', replace: true, transition: 'pop' });
       return;
     }
     const parentMap: Partial<Record<AppPage, AppPage>> = {
@@ -1143,7 +1199,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       auth: 'splash',
       profile: 'home',
     };
-    navigate(parentMap[page] || 'home', { replace: true });
+    navigate(parentMap[page] || 'home', { replace: true, transition: 'pop' });
   }, [navigate]);
 
   // حقن ألوان الثيم (الفاتح/الداكن) ولون الهوية قبل رسم الواجهة لتفادي الوميض
@@ -3021,6 +3077,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setTheme,
     toggleTheme,
     currentPage,
+    navKey,
+    navDirection,
+    navTransitionSeq,
+    outgoingScrollY,
+    getNavScrollY,
     selectedProductId,
     selectedOfferId,
     selectedCategory,

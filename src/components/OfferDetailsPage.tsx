@@ -11,7 +11,11 @@ import { useStore } from '../context/StoreContext';
 import { ProductCard } from './ProductCard';
 import { SneakerImage } from './SneakerImage';
 
-export const OfferDetailsPage: React.FC = () => {
+interface OfferDetailsPageProps {
+  offerId?: string;
+}
+
+export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({ offerId: propOfferId }) => {
   const {
     offers,
     products,
@@ -29,7 +33,8 @@ export const OfferDetailsPage: React.FC = () => {
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
 
-  const offer = offers.find((o) => o.id === selectedOfferId) || offers[0];
+  const effectiveOfferId = propOfferId ?? selectedOfferId;
+  const offer = offers.find((o) => o.id === effectiveOfferId) || offers[0];
 
   if (!offer) {
     return (

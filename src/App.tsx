@@ -1,6 +1,13 @@
-import React, { Suspense, useEffect, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
-import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion, useIsPresent } from 'motion/react';
 import { AppShell } from './components/AppShell';
 import { BrandLogo } from './components/BrandLogo';
 import { CartPage } from './components/CartPage';
@@ -15,8 +22,12 @@ import { SearchPage } from './components/SearchPage';
 import { SellOnSafqaPage } from './components/SellOnSafqaPage';
 import { SplashScreen } from './components/SplashScreen';
 import { WishlistPage } from './components/WishlistPage';
-import { StoreProvider, useStore } from './context/StoreContext';
-import { AppPage } from './types/store';
+import {
+  NavTransitionDirection,
+  StoreProvider,
+  useStore,
+} from './context/StoreContext';
+import { AppPage, ProfileSubView } from './types/store';
 
 const AdminDashboard = React.lazy(() =>
   import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
@@ -31,22 +42,239 @@ const ProfilePage = React.lazy(() =>
   import('./components/ProfilePage').then((m) => ({ default: m.ProfilePage }))
 );
 const LocationSelectorPage = React.lazy(() =>
-  import('./components/LocationSelectorPage').then((m) => ({ default: m.LocationSelectorPage }))
+  import('./components/LocationSelectorPage').then((m) => ({
+    default: m.LocationSelectorPage,
+  }))
 );
 const AuthPage = React.lazy(() =>
   import('./components/AuthPage').then((m) => ({ default: m.AuthPage }))
 );
 
 const LazyRouteFallback: React.FC = () => (
-  <div className="min-h-[60vh] flex items-center justify-center">
+  <div className="min-h-[calc(100dvh-76px)] bg-[var(--bg-primary)] flex items-center justify-center">
     <div className="w-7 h-7 rounded-full border-2 border-[var(--border-strong)] border-t-[var(--brand-primary)] animate-spin" />
   </div>
 );
 
+const PROTECTED_PAGES: AppPage[] = [
+  'checkout',
+  'orders',
+  'profile',
+  'sell',
+  'merchant',
+  'admin',
+];
+const MAX_STACK_DEPTH = 8;
+const SLIDE_EASE = [0.22, 1, 0.36, 1] as const;
+
+const pageVariants = {
+  initial: (mode: NavTransitionDirection) => {
+    if (mode === 'tab') {
+      return { opacity: 0, x: 0 };
+    }
+    if (mode === 'push') {
+      return { x: '100%', opacity: 1 };
+    }
+    return { x: 0, opacity: 1 };
+  },
+  animate: (mode: NavTransitionDirection) => {
+    if (mode === 'tab') {
+      return {
+        opacity: 1,
+        x: 0,
+        transition: { duration: 0.15, ease: 'easeOut' as const },
+      };
+    }
+    return {
+      x: 0,
+      opacity: 1,
+      transition: { duration: 0.28, ease: SLIDE_EASE },
+    };
+  },
+  exit: (mode: NavTransitionDirection) => {
+    if (mode === 'tab') {
+      return {
+        opacity: 0,
+        x: 0,
+        transition: { duration: 0.15, ease: 'easeOut' as const },
+      };
+    }
+    return {
+      x: '100%',
+      opacity: 1,
+      transition: { duration: 0.28, ease: SLIDE_EASE },
+    };
+  },
+};
+
+function getAppHeaderBottom(): number {
+  if (typeof document === 'undefined') return 0;
+  const headers = document.querySelectorAll<HTMLElement>('[data-app-header="true"]');
+  for (const el of headers) {
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 0) {
+      return Math.max(0, Math.round(rect.bottom));
+    }
+  }
+  return 0;
+}
+
+interface PageStackEntry {
+  instanceId: string;
+  navKey: number;
+  page: AppPage;
+  productId: string | null;
+  offerId: string | null;
+  profileSubView: ProfileSubView;
+  savedScrollY: number;
+  enterTransition: NavTransitionDirection;
+}
+
+interface RouterNavState {
+  lastSeq: number;
+  stack: PageStackEntry[];
+  transitionMode: NavTransitionDirection;
+  isAnimating: boolean;
+  targetScrollY: number | null;
+  exitingFrozenScrollY: number;
+  headerBottom: number;
+}
+
+interface PageSlideItemProps {
+  entry: PageStackEntry;
+  resolvedPage: AppPage;
+  topResolvedPage: AppPage;
+  isTop: boolean;
+  isImmediateUnderlay: boolean;
+  isAnimating: boolean;
+  transitionMode: NavTransitionDirection;
+  exitingFrozenScrollY: number;
+  headerBottom: number;
+  onEnterComplete: () => void;
+  children: React.ReactNode;
+}
+
+const pageTransformTemplate = ({ x }: { x?: string | number }) => {
+  if (x === undefined || x === 0 || x === '0px' || x === '0%') {
+    return 'none';
+  }
+  const xStr = typeof x === 'number' ? `${x}px` : x;
+  return `translate3d(${xStr}, 0, 0)`;
+};
+
+const PageSlideItem: React.FC<PageSlideItemProps> = ({
+  entry,
+  resolvedPage,
+  topResolvedPage,
+  isTop,
+  isImmediateUnderlay,
+  isAnimating,
+  transitionMode,
+  exitingFrozenScrollY,
+  headerBottom,
+  onEnterComplete,
+  children,
+}) => {
+  const isPresent = useIsPresent();
+  const isProduct = resolvedPage === 'product';
+  const isTransitioningIn = isPresent && isTop && isAnimating && transitionMode !== 'pop';
+  const isDormant =
+    isPresent &&
+    !isTop &&
+    !isImmediateUnderlay &&
+    !(topResolvedPage === 'product' && entry.page !== 'product' && isImmediateUnderlay);
+
+  let wrapperClassName = 'relative z-10 w-full bg-[var(--bg-primary)]';
+  let wrapperStyle: React.CSSProperties | undefined;
+  let innerOffsetY = 0;
+
+  if (!isPresent) {
+    if (isProduct) {
+      wrapperClassName =
+        'fixed inset-0 md:top-[76px] z-30 overflow-hidden pointer-events-none bg-[#f4f7f6] dark:bg-[#121217]';
+    } else {
+      wrapperClassName =
+        'fixed inset-x-0 bottom-0 z-30 overflow-hidden pointer-events-none bg-[var(--bg-primary)]';
+      wrapperStyle = { top: headerBottom };
+      innerOffsetY = exitingFrozenScrollY;
+    }
+  } else if (isTop) {
+    if (isProduct) {
+      wrapperClassName =
+        'fixed inset-0 md:top-[76px] z-20 overflow-hidden bg-[#f4f7f6] dark:bg-[#121217]';
+    } else if (isTransitioningIn) {
+      wrapperClassName =
+        'fixed inset-x-0 bottom-0 z-20 overflow-hidden bg-[var(--bg-primary)]';
+      wrapperStyle = { top: headerBottom };
+    } else {
+      wrapperClassName = 'relative z-10 w-full bg-[var(--bg-primary)]';
+    }
+  } else if (isImmediateUnderlay) {
+    if (isProduct) {
+      wrapperClassName =
+        'fixed inset-0 md:top-[76px] z-10 overflow-hidden pointer-events-none bg-[#f4f7f6] dark:bg-[#121217]';
+    } else if (topResolvedPage === 'product') {
+      wrapperClassName = 'relative z-10 w-full pointer-events-none bg-[var(--bg-primary)]';
+    } else {
+      wrapperClassName =
+        'fixed inset-x-0 bottom-0 z-10 overflow-hidden pointer-events-none bg-[var(--bg-primary)]';
+      wrapperStyle = { top: headerBottom };
+      innerOffsetY = entry.savedScrollY;
+    }
+  } else if (isDormant) {
+    wrapperClassName =
+      'fixed inset-0 -z-10 overflow-hidden pointer-events-none invisible';
+  }
+
+  const willChangeStyle =
+    !isPresent || isTransitioningIn ? 'transform, opacity' : undefined;
+
+  return (
+    <motion.div
+      custom={entry.enterTransition}
+      variants={pageVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+      transformTemplate={pageTransformTemplate}
+      onAnimationComplete={(definition) => {
+        if (definition === 'animate' && isPresent && isTop && isTransitioningIn) {
+          onEnterComplete();
+        }
+      }}
+      aria-hidden={isDormant || undefined}
+      style={{
+        ...wrapperStyle,
+        willChange: willChangeStyle,
+      }}
+      className={wrapperClassName}
+    >
+      {innerOffsetY > 0 ? (
+        <div
+          style={{
+            transform: `translate3d(0, -${innerOffsetY}px, 0)`,
+          }}
+        >
+          {children}
+        </div>
+      ) : (
+        children
+      )}
+    </motion.div>
+  );
+};
+
 const StoreRouter: React.FC = () => {
   const {
     currentPage,
+    navKey,
+    navDirection,
+    navTransitionSeq,
+    outgoingScrollY,
+    getNavScrollY,
     selectedProductId,
+    selectedOfferId,
+    profileSubView,
     clearCart,
     wishlistIds,
     toggleWishlist,
@@ -58,15 +286,163 @@ const StoreRouter: React.FC = () => {
   } = useStore();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [showIntroSplash, setShowIntroSplash] = useState(true);
-  const [basePage, setBasePage] = useState<AppPage>(
-    currentPage === 'product' ? 'home' : currentPage
-  );
+
+  const [navState, setNavState] = useState<RouterNavState>(() => ({
+    lastSeq: navTransitionSeq,
+    stack: [
+      {
+        instanceId: `page-${navKey}-0`,
+        navKey,
+        page: currentPage,
+        productId: selectedProductId,
+        offerId: selectedOfferId,
+        profileSubView,
+        savedScrollY: 0,
+        enterTransition: 'push',
+      },
+    ],
+    transitionMode: 'push',
+    isAnimating: false,
+    targetScrollY: null,
+    exitingFrozenScrollY: 0,
+    headerBottom: 0,
+  }));
+
+  const isWaitingForAuth = !authReady || (currentPage === 'splash' && Boolean(user));
+
+  if (navTransitionSeq !== navState.lastSeq) {
+    const prevStack = navState.stack;
+    const prevTop = prevStack[prevStack.length - 1];
+    const measuredHeaderBottom = getAppHeaderBottom();
+
+    const isSameAdminTabSwitch =
+      prevTop.page === 'admin' && currentPage === 'admin';
+    const isSameEntryNoop =
+      prevTop.navKey === navKey &&
+      prevTop.page === currentPage &&
+      prevTop.productId === selectedProductId &&
+      prevTop.offerId === selectedOfferId &&
+      prevTop.profileSubView === profileSubView;
+
+    if (isSameAdminTabSwitch || isSameEntryNoop) {
+      const updatedStack = prevStack.map((item, idx) =>
+        idx === prevStack.length - 1 ? { ...item, navKey } : item
+      );
+      setNavState({
+        ...navState,
+        lastSeq: navTransitionSeq,
+        stack: updatedStack,
+      });
+    } else if (prevTop.page === 'splash' && currentPage !== 'splash') {
+      setNavState({
+        lastSeq: navTransitionSeq,
+        stack: [
+          {
+            instanceId: `page-${navKey}-${navTransitionSeq}`,
+            navKey,
+            page: currentPage,
+            productId: selectedProductId,
+            offerId: selectedOfferId,
+            profileSubView,
+            savedScrollY: 0,
+            enterTransition: 'tab',
+          },
+        ],
+        transitionMode: 'tab',
+        isAnimating: !isWaitingForAuth,
+        targetScrollY: currentPage === 'product' ? null : 0,
+        exitingFrozenScrollY: 0,
+        headerBottom: measuredHeaderBottom,
+      });
+    } else if (navDirection === 'pop') {
+      const existingIdx = prevStack.findIndex((item) => item.navKey === navKey);
+      let nextStack: PageStackEntry[];
+      let restoredScrollY: number | null;
+
+      if (existingIdx !== -1) {
+        nextStack = prevStack.slice(0, existingIdx + 1);
+        const restoredEntry = nextStack[nextStack.length - 1];
+        restoredScrollY =
+          restoredEntry.page === 'product' ? null : getNavScrollY(navKey);
+      } else {
+        const restoredEntry: PageStackEntry = {
+          instanceId: `page-${navKey}-${navTransitionSeq}`,
+          navKey,
+          page: currentPage,
+          productId: selectedProductId,
+          offerId: selectedOfferId,
+          profileSubView,
+          savedScrollY: 0,
+          enterTransition: 'pop',
+        };
+        nextStack = [restoredEntry];
+        restoredScrollY = currentPage === 'product' ? null : 0;
+      }
+
+      setNavState({
+        lastSeq: navTransitionSeq,
+        stack: nextStack,
+        transitionMode: 'pop',
+        isAnimating: !isWaitingForAuth,
+        targetScrollY: restoredScrollY,
+        exitingFrozenScrollY: outgoingScrollY,
+        headerBottom: measuredHeaderBottom,
+      });
+    } else {
+      const updatedPrevStack = prevStack.map((item, idx) =>
+        idx === prevStack.length - 1 ? { ...item, savedScrollY: outgoingScrollY } : item
+      );
+      const nextEntry: PageStackEntry = {
+        instanceId: `page-${navKey}-${navTransitionSeq}`,
+        navKey,
+        page: currentPage,
+        productId: selectedProductId,
+        offerId: selectedOfferId,
+        profileSubView,
+        savedScrollY: 0,
+        enterTransition: navDirection,
+      };
+      let nextStack = [...updatedPrevStack, nextEntry];
+      if (nextStack.length > MAX_STACK_DEPTH) {
+        nextStack = [nextStack[0], ...nextStack.slice(-(MAX_STACK_DEPTH - 1))];
+      }
+
+      setNavState({
+        lastSeq: navTransitionSeq,
+        stack: nextStack,
+        transitionMode: navDirection,
+        isAnimating: !isWaitingForAuth,
+        targetScrollY: currentPage === 'product' ? null : 0,
+        exitingFrozenScrollY: outgoingScrollY,
+        headerBottom: measuredHeaderBottom,
+      });
+    }
+  }
+
+  const lastAppliedSeqRef = useRef<number>(navState.lastSeq);
+  useLayoutEffect(() => {
+    if (lastAppliedSeqRef.current === navState.lastSeq) return;
+    lastAppliedSeqRef.current = navState.lastSeq;
+    if (navState.targetScrollY !== null) {
+      window.scrollTo({
+        top: navState.targetScrollY,
+        behavior: 'instant' as ScrollBehavior,
+      });
+    }
+  }, [navState.lastSeq, navState.targetScrollY]);
 
   useEffect(() => {
-    if (currentPage !== 'product') {
-      setBasePage(currentPage);
-    }
-  }, [currentPage]);
+    if (!navState.isAnimating) return;
+    const timeoutMs = navState.transitionMode === 'tab' ? 220 : 360;
+    const timer = window.setTimeout(() => {
+      setNavState((prev) => (prev.isAnimating ? { ...prev, isAnimating: false } : prev));
+    }, timeoutMs);
+    return () => window.clearTimeout(timer);
+  }, [navState.isAnimating, navState.lastSeq, navState.transitionMode]);
+
+  const handleTransitionComplete = useCallback(() => {
+    setNavState((prev) => (prev.isAnimating ? { ...prev, isAnimating: false } : prev));
+  }, []);
 
   useEffect(() => {
     const onQuotaExceeded = () => setQuotaExceeded(true);
@@ -84,8 +460,6 @@ const StoreRouter: React.FC = () => {
     }
   };
 
-  const isWaitingForAuth = !authReady || (currentPage === 'splash' && Boolean(user));
-
   if (isWaitingForAuth && !showIntroSplash) {
     return (
       <div className="min-h-screen bg-[var(--bg-primary)] flex flex-col items-center justify-center gap-4">
@@ -95,25 +469,31 @@ const StoreRouter: React.FC = () => {
     );
   }
 
-  const protectedPages: AppPage[] = ['checkout', 'orders', 'profile', 'sell', 'merchant', 'admin'];
-
-  const renderPage = (page: AppPage) => {
+  const resolveEntryPage = (page: AppPage): AppPage => {
     if (page === 'splash') {
-      return user ? <HomePage /> : <SplashScreen />;
+      return user ? 'home' : 'splash';
     }
     if ((user && needsRegionSelection) || (!user && !guestMode)) {
-      return <AuthPage quotaExceeded={quotaExceeded} />;
+      return 'auth';
     }
-    if (!user && protectedPages.includes(page)) {
-      return <AuthPage quotaExceeded={quotaExceeded} />;
+    if (!user && PROTECTED_PAGES.includes(page)) {
+      return 'auth';
     }
-    switch (page) {
+    return page;
+  };
+
+  const renderEntryPage = (entry: PageStackEntry, resolvedPage: AppPage) => {
+    switch (resolvedPage) {
+      case 'splash':
+        return <SplashScreen />;
       case 'home':
         return <HomePage />;
       case 'collections':
         return <CollectionsPage />;
+      case 'product':
+        return <ProductDetailsPage productId={entry.productId || undefined} />;
       case 'offer':
-        return <OfferDetailsPage />;
+        return <OfferDetailsPage offerId={entry.offerId || undefined} />;
       case 'search':
         return <SearchPage />;
       case 'wishlist':
@@ -125,7 +505,9 @@ const StoreRouter: React.FC = () => {
       case 'orders':
         return <OrdersPage />;
       case 'profile':
-        return <ProfilePage quotaExceeded={quotaExceeded} />;
+        return (
+          <ProfilePage quotaExceeded={quotaExceeded} subView={entry.profileSubView} />
+        );
       case 'location':
         return <LocationSelectorPage quotaExceeded={quotaExceeded} />;
       case 'admin':
@@ -141,8 +523,8 @@ const StoreRouter: React.FC = () => {
     }
   };
 
-  const showProductOverlay =
-    currentPage === 'product' && (Boolean(user) || guestMode) && !needsRegionSelection;
+  const topEntry = navState.stack[navState.stack.length - 1];
+  const topResolvedPage = resolveEntryPage(topEntry.page);
 
   return (
     <LayoutGroup>
@@ -180,24 +562,39 @@ const StoreRouter: React.FC = () => {
           )}
 
           <AppShell onHeaderTrash={handleHeaderTrash}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={basePage}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <Suspense fallback={<LazyRouteFallback />}>
-                  {renderPage(basePage)}
-                </Suspense>
-              </motion.div>
-            </AnimatePresence>
+            <AnimatePresence
+              initial={false}
+              custom={navState.transitionMode}
+              onExitComplete={handleTransitionComplete}
+            >
+              {navState.stack.map((entry, idx) => {
+                const resolvedPage = resolveEntryPage(entry.page);
+                const isTop = idx === navState.stack.length - 1;
+                const isImmediateUnderlay =
+                  idx === navState.stack.length - 2 &&
+                  ((navState.isAnimating && navState.transitionMode !== 'pop') ||
+                    topResolvedPage === 'product');
 
-            <AnimatePresence>
-              {showProductOverlay && (
-                <ProductDetailsPage key={selectedProductId || 'product-detail'} />
-              )}
+                return (
+                  <PageSlideItem
+                    key={entry.instanceId}
+                    entry={entry}
+                    resolvedPage={resolvedPage}
+                    topResolvedPage={topResolvedPage}
+                    isTop={isTop}
+                    isImmediateUnderlay={isImmediateUnderlay}
+                    isAnimating={navState.isAnimating}
+                    transitionMode={navState.transitionMode}
+                    exitingFrozenScrollY={navState.exitingFrozenScrollY}
+                    headerBottom={navState.headerBottom}
+                    onEnterComplete={handleTransitionComplete}
+                  >
+                    <Suspense fallback={<LazyRouteFallback />}>
+                      {renderEntryPage(entry, resolvedPage)}
+                    </Suspense>
+                  </PageSlideItem>
+                );
+              })}
             </AnimatePresence>
           </AppShell>
         </>

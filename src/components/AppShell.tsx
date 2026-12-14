@@ -88,9 +88,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     currentPage === 'auth';
   if (isAuthLocked) {
     return (
-      <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] overflow-x-clip">
         <OfflineIndicator />
-        <header className="sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
+        <header data-app-header="true" className="sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
             <BrandLogo size="md" />
             <div className="flex items-center gap-2">
@@ -125,7 +125,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             </div>
           </div>
         </header>
-        <main className="flex-1">{children}</main>
+        <main className="flex-1 relative overflow-x-clip">{children}</main>
         <ToastBanner toast={isAdmin ? toast : null} onDismiss={dismissToast} />
       </div>
     );
@@ -165,11 +165,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   ).trim();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] relative">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] relative overflow-x-clip">
       <OfflineIndicator />
 
       {/* Desktop Header */}
-      <header className="hidden md:block sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
+      <header data-app-header="true" className="hidden md:block sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 h-[76px] flex items-center justify-between gap-6">
           {/* Zone 1: Brand Wordmark + Location Pill */}
           <div className="flex items-center gap-4 shrink-0">
@@ -348,7 +348,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       </header>
 
       {/* Mobile Header */}
-      <header className="md:hidden sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
+      <header data-app-header="true" className="md:hidden sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
         <div className="px-4 h-[68px] flex items-center justify-between gap-2">
           {isHome ? (
             <button
@@ -649,7 +649,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       )}
 
       {/* Main Content */}
-      <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12 relative z-10">{children}</main>
+      <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12 relative z-10 overflow-x-clip">{children}</main>
 
       {/* Clean Desktop Footer */}
       <footer className="hidden md:block relative z-10 border-t border-[var(--border-color)] bg-[var(--bg-secondary)]/95 backdrop-blur-xs mt-auto">

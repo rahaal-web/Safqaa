@@ -84,6 +84,7 @@ function buildNotchedBarPath(width: number): string {
 export const LiquidBottomNav: React.FC = () => {
   const {
     currentPage,
+    profileSubView,
     navigate,
     cartCount,
     isRtl,
@@ -123,7 +124,15 @@ export const LiquidBottomNav: React.FC = () => {
         type="button"
         onClick={() => {
           setCategoriesSheetOpen(false);
-          navigate(tab.page);
+          if (tab.page === currentPage) {
+            if (tab.page === 'profile' && profileSubView !== 'menu') {
+              navigate('profile', { profileSubView: 'menu', transition: 'tab' });
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+            return;
+          }
+          navigate(tab.page, { transition: 'tab' });
         }}
         whileTap={{ scale: 0.88 }}
         transition={{ type: 'spring', stiffness: 460, damping: 24 }}

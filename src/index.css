@@ -110,6 +110,7 @@
     background-color: var(--bg-primary);
     color: var(--text-primary);
     scroll-behavior: smooth;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
@@ -117,6 +118,7 @@
   body {
     background-color: var(--bg-primary);
     color: var(--text-primary);
+    overflow-x: clip;
     transition: background-color 0.3s ease, color 0.3s ease;
     padding-top: env(safe-area-inset-top);
     padding-right: env(safe-area-inset-right);
