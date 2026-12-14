@@ -44,6 +44,7 @@ import {
   getYouTubeThumbnailUrl,
   resolveProductYouTubeVideoId,
 } from '../utils/youtube';
+import { ImageLightbox } from './ImageLightbox';
 import { SneakerImage } from './SneakerImage';
 
 type DetailTab = 'description' | 'reviews' | 'shipping';
@@ -119,6 +120,8 @@ export const ProductDetailsPage: React.FC = () => {
   const [zoomOrigin, setZoomOrigin] = useState<string | undefined>(undefined);
   const [isMobileCtaVisible, setIsMobileCtaVisible] = useState(true);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [similarLightboxProduct, setSimilarLightboxProduct] = useState<Product | null>(null);
 
   const [approvedReviews, setApprovedReviews] = useState<ProductReview[]>([]);
   const [myReviews, setMyReviews] = useState<ProductReview[]>([]);
@@ -141,6 +144,7 @@ export const ProductDetailsPage: React.FC = () => {
   const shouldScrollMobileThumbRef = useRef(false);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+  const didGallerySwipeRef = useRef(false);
 
   const youtubeVideoId = useMemo(
     () => resolveProductYouTubeVideoId(product),
@@ -172,6 +176,8 @@ export const ProductDetailsPage: React.FC = () => {
     setReviewComment('');
     setIsMobileCtaVisible(true);
     setIsVideoModalOpen(false);
+    setIsLightboxOpen(false);
+    setSimilarLightboxProduct(null);
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     mobileThumbRowRef.current?.scrollTo({ left: 0, behavior: 'auto' });
   }, [defaultVariant.size, product?.id]);
@@ -388,7 +394,7 @@ export const ProductDetailsPage: React.FC = () => {
             <div className="w-20 h-5 rounded-lg bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
             <div className="w-11 h-11 rounded-full bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
           </div>
-          <div className="w-full aspect-[4/3] bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
+          <div className="w-full aspect-square bg-neutral-200 dark:bg-neutral-800 animate-pulse" />
           <div className="-mt-5 relative z-10 rounded-t-[24px] bg-white dark:bg-[#1D1D26] px-4 pt-6 pb-8 space-y-4">
             <div className="flex gap-2">
               <div className="w-20 h-6 rounded-xl bg-neutral-200 dark:bg-neutral-700 animate-pulse" />
@@ -721,6 +727,7 @@ export const ProductDetailsPage: React.FC = () => {
   const handleGalleryTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     touchStartXRef.current = e.touches[0]?.clientX ?? null;
     touchStartYRef.current = e.touches[0]?.clientY ?? null;
+    didGallerySwipeRef.current = false;
   };
 
   const handleGalleryTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -737,6 +744,10 @@ export const ProductDetailsPage: React.FC = () => {
     touchStartYRef.current = null;
 
     if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy)) return;
+    didGallerySwipeRef.current = true;
+    window.setTimeout(() => {
+      didGallerySwipeRef.current = false;
+    }, 120);
     const step = isRtl ? (dx > 0 ? 1 : -1) : dx < 0 ? 1 : -1;
     const nextIdx = (safeImageIdx + step + galleryItems.length) % galleryItems.length;
     shouldScrollMobileThumbRef.current = true;
@@ -1523,19 +1534,33 @@ export const ProductDetailsPage: React.FC = () => {
                 ? Math.round(((sim.compareAtPrice - sim.price) / sim.compareAtPrice) * 100)
                 : 0;
             return (
-              <button
+              <div
                 key={sim.id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 onClick={() => handleOpenSimilarProduct(sim)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleOpenSimilarProduct(sim);
+                  }
+                }}
                 className="group w-[176px] sm:w-[224px] shrink-0 snap-start bg-white dark:bg-[#1D1D26] rounded-[18px] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_6px_20px_-8px_rgba(17,17,17,0.08)] dark:shadow-none p-3 text-start flex flex-col justify-between gap-2.5 overflow-hidden hover:border-[#0b7f73]/50 transition-all duration-150 cursor-pointer"
               >
                 <div className="space-y-2.5 w-full min-w-0">
-                  <div className="relative w-full aspect-[4/3] rounded-[12px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden">
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSimilarLightboxProduct(sim);
+                    }}
+                    className="relative w-full aspect-square rounded-[12px] bg-white overflow-hidden cursor-zoom-in"
+                  >
                     <SneakerImage
                       src={sim.images[0] || ''}
                       alt={sim.name}
                       fallbackLabel={sim.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                      noDim
+                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
                     />
                     {simDiscount > 0 && (
                       <span className="absolute top-2 start-2 px-2 py-0.5 rounded-[8px] bg-[#0b7f73] text-white text-[10px] font-bold tabular-nums">
@@ -1563,7 +1588,7 @@ export const ProductDetailsPage: React.FC = () => {
                     </span>
                   )}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -1617,7 +1642,11 @@ export const ProductDetailsPage: React.FC = () => {
         <div
           onTouchStart={handleGalleryTouchStart}
           onTouchEnd={handleGalleryTouchEnd}
-          className="relative w-full aspect-[4/3] min-h-[300px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden select-none"
+          onClick={() => {
+            if (didGallerySwipeRef.current) return;
+            setIsLightboxOpen(true);
+          }}
+          className="relative w-full aspect-square bg-white overflow-hidden select-none cursor-zoom-in"
         >
           {galleryItems.map((item, idx) => {
             const isActive = idx === safeImageIdx;
@@ -1634,7 +1663,8 @@ export const ProductDetailsPage: React.FC = () => {
                   alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
                   fallbackLabel={product.name}
                   loading={isActive ? 'eager' : 'lazy'}
-                  className="w-full h-full object-cover"
+                  noDim
+                  className="w-full h-full object-contain"
                 />
               </div>
             );
@@ -1643,7 +1673,10 @@ export const ProductDetailsPage: React.FC = () => {
           {/* Floating Round White Heart Button */}
           <button
             type="button"
-            onClick={() => void toggleWishlist(product.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              void toggleWishlist(product.id);
+            }}
             aria-label={
               isWishlisted
                 ? isRtl
@@ -1705,7 +1738,7 @@ export const ProductDetailsPage: React.FC = () => {
                           )}`
                     }
                     aria-current={isSelected ? 'true' : undefined}
-                    className={`w-16 h-16 shrink-0 snap-center rounded-[12px] overflow-hidden bg-white dark:bg-[#252531] transition-all duration-150 cursor-pointer ${
+                    className={`w-16 h-16 aspect-square shrink-0 snap-center rounded-[12px] overflow-hidden bg-white transition-all duration-150 cursor-pointer ${
                       isSelected
                         ? 'border-2 border-[#0b7f73] dark:border-[#2dd4bf] opacity-100'
                         : 'border border-black/15 dark:border-white/15 opacity-70 hover:opacity-100'
@@ -1714,7 +1747,8 @@ export const ProductDetailsPage: React.FC = () => {
                     <SneakerImage
                       src={thumb.src}
                       alt={`${product.name} ${formatWesternNumber(idx + 1)}`}
-                      className="w-full h-full object-cover"
+                      noDim
+                      className="w-full h-full object-contain"
                     />
                   </button>
                 );
@@ -1910,15 +1944,17 @@ export const ProductDetailsPage: React.FC = () => {
               <div
                 onMouseMove={handleGalleryMouseMove}
                 onMouseLeave={() => setZoomOrigin(undefined)}
-                className="group relative w-full aspect-square max-h-[520px] rounded-[20px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden cursor-zoom-in"
+                onClick={() => setIsLightboxOpen(true)}
+                className="group relative w-full max-w-[520px] mx-auto aspect-square rounded-[20px] bg-white overflow-hidden cursor-zoom-in"
               >
                 <SneakerImage
                   src={activeImgSrc}
                   alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
                   fallbackLabel={product.name}
                   loading="eager"
+                  noDim
                   style={zoomOrigin ? { transformOrigin: zoomOrigin } : undefined}
-                  className="w-full h-full object-cover transition-transform duration-200 ease-out group-hover:scale-110"
+                  className="w-full h-full object-contain transition-transform duration-200 ease-out group-hover:scale-110"
                 />
               </div>
 
@@ -1952,7 +1988,7 @@ export const ProductDetailsPage: React.FC = () => {
                               : `View thumbnail ${formatWesternNumber(idx + 1)}`
                           }
                           aria-pressed={isSelected}
-                          className={`${desktopThumbWidthClass} aspect-square rounded-[14px] bg-[#f4f7f6] dark:bg-[#252531] overflow-hidden border-2 transition-all duration-150 cursor-pointer ${
+                          className={`${desktopThumbWidthClass} aspect-square rounded-[14px] bg-white overflow-hidden border-2 transition-all duration-150 cursor-pointer ${
                             isSelected
                               ? 'border-[#0b7f73] dark:border-[#2dd4bf] ring-2 ring-[#0b7f73]/20'
                               : 'border-transparent hover:border-black/15 dark:hover:border-white/20 opacity-80 hover:opacity-100'
@@ -1961,7 +1997,8 @@ export const ProductDetailsPage: React.FC = () => {
                           <SneakerImage
                             src={thumb.src}
                             alt={`${product.name} ${formatWesternNumber(idx + 1)}`}
-                            className="w-full h-full object-cover"
+                            noDim
+                            className="w-full h-full object-contain"
                           />
                         </button>
                       );
@@ -2166,6 +2203,25 @@ export const ProductDetailsPage: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      <ImageLightbox
+        isOpen={isLightboxOpen}
+        images={galleryItems.map((g) => g.src)}
+        initialIndex={safeImageIdx}
+        alt={hasColors ? `${product.name} — ${activeColor?.name}` : product.name}
+        onClose={() => setIsLightboxOpen(false)}
+        onIndexChange={(idx) => {
+          shouldScrollMobileThumbRef.current = true;
+          setSelectedImageIdx(idx);
+        }}
+      />
+
+      <ImageLightbox
+        isOpen={Boolean(similarLightboxProduct)}
+        images={similarLightboxProduct ? similarLightboxProduct.images.filter(Boolean) : []}
+        initialIndex={0}
+        alt={similarLightboxProduct?.name || ''}
+        onClose={() => setSimilarLightboxProduct(null)}
+      />
     </div>
   );
 };

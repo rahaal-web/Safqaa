@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, Heart, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { Product } from '../types/store';
 import {
   getDefaultCartVariant,
   getMeaningfulProductColors,
   resolveCategoryForProduct,
 } from '../utils/categoryFields';
+import { ImageLightbox } from './ImageLightbox';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerImage } from './SneakerImage';
 
@@ -21,6 +23,7 @@ export const WishlistPage: React.FC = () => {
     t,
     isRtl,
   } = useStore();
+  const [lightboxProduct, setLightboxProduct] = useState<Product | null>(null);
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
@@ -101,11 +104,28 @@ export const WishlistPage: React.FC = () => {
                 onClick={() => navigate('product', { productId: product.id })}
                 className="bg-[var(--bg-card)] rounded-3xl p-4 sm:p-5 border border-[var(--border-color)] shadow-[var(--shadow-card)] flex items-center gap-3.5 sm:gap-6 cursor-pointer hover:border-[var(--border-strong)] transition-all overflow-hidden"
               >
-                <div className="w-20 h-20 sm:w-32 sm:h-24 rounded-2xl bg-[var(--bg-elevated)] overflow-hidden shrink-0">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label={isRtl ? `عرض صورة ${product.name}` : `View ${product.name} image`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxProduct(product);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setLightboxProduct(product);
+                    }
+                  }}
+                  className="w-20 h-20 sm:w-24 sm:h-24 aspect-square rounded-2xl bg-white overflow-hidden shrink-0 cursor-zoom-in"
+                >
                   <SneakerImage
                     src={product.images[0] || ''}
                     alt={product.name}
-                    className="w-full h-full object-cover"
+                    noDim
+                    className="w-full h-full object-contain"
                   />
                 </div>
 
@@ -158,6 +178,14 @@ export const WishlistPage: React.FC = () => {
           })}
         </div>
       )}
+
+      <ImageLightbox
+        isOpen={Boolean(lightboxProduct)}
+        images={lightboxProduct ? lightboxProduct.images.filter(Boolean) : []}
+        initialIndex={0}
+        alt={lightboxProduct?.name || ''}
+        onClose={() => setLightboxProduct(null)}
+      />
     </div>
   );
 };

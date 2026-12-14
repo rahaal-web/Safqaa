@@ -9,6 +9,7 @@ interface SneakerImageProps {
   cutout?: boolean;
   style?: React.CSSProperties;
   loading?: 'lazy' | 'eager';
+  noDim?: boolean;
 }
 
 const VISUAL_PRESETS: Record<
@@ -638,6 +639,7 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
   fallbackLabel,
   style,
   loading = 'lazy',
+  noDim = false,
 }) => {
   const isVirtualVisual = (src || '').startsWith('safqa-visual://');
   const resolvedSrc = useResolvedAssetUrl(isVirtualVisual ? '' : src);
@@ -712,6 +714,7 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
       style={style}
       loading={loading}
       decoding="async"
+      data-no-dim={noDim ? 'true' : undefined}
     />
   );
 };

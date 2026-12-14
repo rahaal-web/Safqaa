@@ -5,6 +5,7 @@ import { useStore } from '../context/StoreContext';
 import { Product } from '../types/store';
 import { getContrastTextColor } from '../utils/brandTheme';
 import { getProductCardTheme } from '../utils/sneakerCutout';
+import { ImageLightbox } from './ImageLightbox';
 import { QuickAddButton } from './QuickAddButton';
 import { SneakerImage } from './SneakerImage';
 
@@ -28,6 +29,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [lightboxProduct, setLightboxProduct] = useState<Product | null>(null);
   const activeIdxRef = useRef(0);
   const rafIdRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
@@ -200,7 +202,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                 stiffness: 340,
                 damping: 30,
               }}
-              className="relative w-[78vw] max-w-[300px] sm:w-[296px] md:w-[310px] h-[332px] sm:h-[352px] shrink-0 snap-center select-none cursor-pointer flex flex-col justify-between"
+              className="relative w-[78vw] max-w-[300px] sm:w-[296px] md:w-[310px] min-h-[332px] sm:min-h-[352px] shrink-0 snap-center select-none cursor-pointer flex flex-col justify-between"
             >
               {/* Colored Card Surface (Morphs into Curved Hero) */}
               <motion.div
@@ -287,13 +289,19 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                     damping: 26,
                     mass: 0.85,
                   }}
-                  className="relative w-[106%] -ms-[3%] aspect-[4/3] rounded-[22px] bg-[#ECEEEF] dark:bg-[var(--bg-elevated)] overflow-hidden shadow-[0_16px_32px_rgba(0,0,0,0.22)] ring-2 ring-white/40 dark:ring-white/20"
+                  onClick={(e) => {
+                    if (movedDuringDragRef.current) return;
+                    e.stopPropagation();
+                    setLightboxProduct(product);
+                  }}
+                  className="relative w-[106%] -ms-[3%] aspect-square rounded-[22px] bg-white overflow-hidden shadow-[0_16px_32px_rgba(0,0,0,0.22)] ring-2 ring-white/40 dark:ring-white/20 cursor-zoom-in"
                 >
                   <SneakerImage
                     src={product.images[0] || ''}
                     alt={product.name}
                     fallbackLabel={product.name}
-                    className="w-full h-full object-cover select-none"
+                    noDim
+                    className="w-full h-full object-contain select-none"
                   />
                 </motion.div>
               </div>
@@ -328,6 +336,13 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
           ))}
         </div>
       )}
+      <ImageLightbox
+        isOpen={Boolean(lightboxProduct)}
+        images={lightboxProduct ? lightboxProduct.images.filter(Boolean) : []}
+        initialIndex={0}
+        alt={lightboxProduct?.name || ''}
+        onClose={() => setLightboxProduct(null)}
+      />
     </div>
   );
 };
