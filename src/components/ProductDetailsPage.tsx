@@ -1769,7 +1769,7 @@ export const ProductDetailsPage: React.FC = () => {
             <div
               dir="ltr"
               aria-live="polite"
-              className="absolute bottom-3 start-3 z-20 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-xs text-white text-xs font-bold tabular-nums pointer-events-none"
+              className="absolute bottom-3 start-3 z-20 px-2.5 py-1 rounded-full bg-white/95 border border-black/15 shadow-[0_2px_10px_rgba(0,0,0,0.12)] text-[#111111] text-xs font-extrabold tabular-nums pointer-events-none"
             >
               {formatWesternNumber(safeImageIdx + 1)} / {formatWesternNumber(galleryItems.length)}
             </div>
