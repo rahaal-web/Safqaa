@@ -1,1 +1,8 @@
-
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "dev.workers.rahaal712.safqah.twa",
+        "sha256_cert_fingerprints": ["22:D9:C2:0C:72:66:83:2F:1E:02:94:F0:FB:C0:81:D4:A2:51:B2:3A:FE:9E:71:18:4B:23:2B:25:B3:9A:D4:DF"]
+      }
+    }]
