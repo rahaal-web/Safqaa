@@ -15,7 +15,6 @@ import {
   onAuthStateChanged,
   sendEmailVerification,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signInWithRedirect,
   signOut,
   updateProfile,
@@ -32,7 +31,7 @@ import {
   LAUNCH_OFFERS,
   LAUNCH_PRODUCTS,
 } from '../data/catalogSeed';
-import { auth, googleProvider, isBootstrappedAdminEmail } from '../lib/firebase';
+import { auth, googleProvider, googleSignIn, isBootstrappedAdminEmail } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
   cancelPendingOrder,
@@ -2360,7 +2359,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return { ok: true };
         }
 
-        const cred = await signInWithPopup(auth, provider);
+        const cred = await googleSignIn(auth, provider);
         showToast(
           isRtl
             ? `أهلاً بك، ${cred.user.displayName || 'عضو صفقة'}!`
