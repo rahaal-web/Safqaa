@@ -1,13 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import {
-  type Auth,
-  type AuthProvider,
-  getAuth,
-  GoogleAuthProvider,
-  signInWithCredential,
-  signInWithPopup,
-  type UserCredential,
-} from 'firebase/auth';
+import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
   doc,
   getDocFromServer,
@@ -34,31 +26,6 @@ storage.maxUploadRetryTime = 2500;
 storage.maxOperationRetryTime = 2500;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-type AndroidWindow = Window & {
-  SafqahAndroid?: { googleSignIn: () => void };
-  onSafqahGoogle?: (idToken: string | null, error: string | null) => void;
-};
-
-/** Inside the Android app use the native account picker, elsewhere the popup. */
-export function googleSignIn(authInstance: Auth, provider: AuthProvider): Promise<UserCredential> {
-  const w = window as AndroidWindow;
-  const bridge = w.SafqahAndroid;
-  if (!bridge) return signInWithPopup(authInstance, provider);
-
-  return new Promise((resolve, reject) => {
-    w.onSafqahGoogle = (idToken, error) => {
-      w.onSafqahGoogle = undefined;
-      if (!idToken) {
-        const code = error === 'cancelled' ? 'auth/popup-closed-by-user' : 'auth/internal-error';
-        reject(Object.assign(new Error(error || code), { code }));
-        return;
-      }
-      signInWithCredential(authInstance, GoogleAuthProvider.credential(idToken)).then(resolve, reject);
-    };
-    bridge.googleSignIn();
-  });
-}
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'mfeshmeny2@gmail.com';
 export const BOOTSTRAPPED_ADMIN_EMAILS = [
