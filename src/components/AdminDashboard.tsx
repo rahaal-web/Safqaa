@@ -28,6 +28,7 @@ import {
   MessageCircle,
   Package,
   Palette,
+  Megaphone,
   Phone,
   Play,
   Plus,
@@ -149,6 +150,7 @@ import { AdminMerchantsTab } from './admin/AdminMerchantsTab';
 import { AdminPaymentsTab } from './admin/AdminPaymentsTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
 import { AdminAuthSettingsTab } from './admin/AdminAuthSettingsTab';
+import { AdminPushTab } from './admin/AdminPushTab';
 
 type AdminTab =
   | 'analytics'
@@ -164,6 +166,7 @@ type AdminTab =
   | 'customers'
   | 'countries'
   | 'auth_settings'
+  | 'push'
   | 'website';
 
 const EMPTY_POLYGON_POINTS: GeoLatLng[] = [];
@@ -424,6 +427,14 @@ export const AdminDashboard: React.FC = () => {
           badge: `${(storeConfig.authSettings?.registrationSteps || [1, 2, 3, 4]).filter((s) => typeof s === 'number' || s.enabled).length}`,
           alert: false,
           allowed: hasPermission('manageWebsiteSettings') || hasPermission('manageAdmins'),
+        },
+        {
+          id: 'push' as const,
+          label: isAr ? 'الإشعارات' : 'Notifications',
+          icon: Megaphone,
+          badge: '',
+          alert: false,
+          allowed: hasPermission('manageAdmins'),
         },
         {
           id: 'website' as const,
@@ -6043,6 +6054,8 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {tab === 'auth_settings' && <AdminAuthSettingsTab />}
+
+      {tab === 'push' && <AdminPushTab />}
 
       {/* TAB 8: WEBSITE SETTINGS, BRANDING, FAVICON, FONTS & HOMEPAGE LAYOUT */}
       {tab === 'website' && (
