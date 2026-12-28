@@ -22,7 +22,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { DEFAULT_PAYMENT_METHODS } from '../data/catalogSeed';
+import { DEFAULT_PAYMENT_METHODS } from '../data/storeDefaults';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { uploadReceiptImage } from '../services/firestoreService';

@@ -10,18 +10,9 @@ import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion, useIsPresent } from 'motion/react';
 import { AppShell } from './components/AppShell';
 import { BrandLogo } from './components/BrandLogo';
-import { CartPage } from './components/CartPage';
-import { CollectionsPage } from './components/CollectionsPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
-import { OfferDetailsPage } from './components/OfferDetailsPage';
-import { OrdersPage } from './components/OrdersPage';
-import { ProductDetailsPage } from './components/ProductDetailsPage';
 import { SafqahIntroSplash } from './components/SafqahIntroSplash';
-import { SearchPage } from './components/SearchPage';
-import { SellOnSafqaPage } from './components/SellOnSafqaPage';
-import { SplashScreen } from './components/SplashScreen';
-import { WishlistPage } from './components/WishlistPage';
 import {
   NavTransitionDirection,
   StoreProvider,
@@ -49,6 +40,35 @@ const LocationSelectorPage = React.lazy(() =>
 const AuthPage = React.lazy(() =>
   import('./components/AuthPage').then((m) => ({ default: m.AuthPage }))
 );
+const CartPage = React.lazy(() =>
+  import('./components/CartPage').then((m) => ({ default: m.CartPage }))
+);
+const CollectionsPage = React.lazy(() =>
+  import('./components/CollectionsPage').then((m) => ({ default: m.CollectionsPage }))
+);
+const OfferDetailsPage = React.lazy(() =>
+  import('./components/OfferDetailsPage').then((m) => ({ default: m.OfferDetailsPage }))
+);
+const OrdersPage = React.lazy(() =>
+  import('./components/OrdersPage').then((m) => ({ default: m.OrdersPage }))
+);
+const ProductDetailsPage = React.lazy(() =>
+  import('./components/ProductDetailsPage').then((m) => ({
+    default: m.ProductDetailsPage,
+  }))
+);
+const SearchPage = React.lazy(() =>
+  import('./components/SearchPage').then((m) => ({ default: m.SearchPage }))
+);
+const SellOnSafqaPage = React.lazy(() =>
+  import('./components/SellOnSafqaPage').then((m) => ({ default: m.SellOnSafqaPage }))
+);
+const SplashScreen = React.lazy(() =>
+  import('./components/SplashScreen').then((m) => ({ default: m.SplashScreen }))
+);
+const WishlistPage = React.lazy(() =>
+  import('./components/WishlistPage').then((m) => ({ default: m.WishlistPage }))
+);
 
 const LazyRouteFallback: React.FC = () => (
   <div className="min-h-[calc(100dvh-76px)] bg-[var(--bg-primary)] flex items-center justify-center">
@@ -64,6 +84,7 @@ const PROTECTED_PAGES: AppPage[] = [
   'merchant',
   'admin',
 ];
+const VERIFICATION_REQUIRED_PAGES: AppPage[] = ['admin', 'merchant', 'checkout'];
 const MAX_STACK_DEPTH = 8;
 const SLIDE_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -279,6 +300,7 @@ const StoreRouter: React.FC = () => {
     wishlistIds,
     toggleWishlist,
     authReady,
+    profileReady,
     user,
     guestMode,
     needsRegionSelection,
@@ -308,7 +330,9 @@ const StoreRouter: React.FC = () => {
     headerBottom: 0,
   }));
 
-  const isWaitingForAuth = !authReady || (currentPage === 'splash' && Boolean(user));
+  // Only wait for auth/profile verification on admin, merchant, and checkout pages
+  const isWaitingForAuth =
+    VERIFICATION_REQUIRED_PAGES.includes(currentPage) && (!authReady || !profileReady);
 
   if (navTransitionSeq !== navState.lastSeq) {
     const prevStack = navState.stack;
@@ -473,10 +497,13 @@ const StoreRouter: React.FC = () => {
     if (page === 'splash') {
       return user ? 'home' : 'splash';
     }
-    if ((user && needsRegionSelection) || (!user && !guestMode)) {
+    if (
+      (user && profileReady && needsRegionSelection) ||
+      (authReady && !user && !guestMode)
+    ) {
       return 'auth';
     }
-    if (!user && PROTECTED_PAGES.includes(page)) {
+    if (authReady && !user && PROTECTED_PAGES.includes(page)) {
       return 'auth';
     }
     return page;

@@ -7,7 +7,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { DEFAULT_HOME_SECTIONS, DEFAULT_PRODUCT_TYPES } from '../../data/catalogSeed';
+import { DEFAULT_HOME_SECTIONS, DEFAULT_PRODUCT_TYPES } from '../../data/storeDefaults';
 import { useStore } from '../../context/StoreContext';
 import { useResolvedAssetUrl } from '../../hooks/useResolvedAssetUrl';
 import { extractFirebaseErrorDetails } from '../../lib/firebase';

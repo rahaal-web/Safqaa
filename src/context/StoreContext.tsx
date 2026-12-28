@@ -21,16 +21,11 @@ import {
   User,
 } from 'firebase/auth';
 import {
-  collectMissingDemoProducts,
+  DEFAULT_COUNTRY_FALLBACK,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
-  LAUNCH_BANNERS,
-  LAUNCH_CATEGORIES,
-  LAUNCH_COUNTRIES,
-  LAUNCH_OFFERS,
-  LAUNCH_PRODUCTS,
-} from '../data/catalogSeed';
+} from '../data/storeDefaults';
 import { auth, googleProvider, googleSignIn, isBootstrappedAdminEmail } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
@@ -433,7 +428,13 @@ const DEFAULT_CONFIG: StoreConfig = {
   authSettings: DEFAULT_AUTH_SETTINGS,
 };
 
-const DEFAULT_COUNTRY_FALLBACK: CountrySetting = LAUNCH_COUNTRIES[0];
+let catalogSeedPromise: Promise<typeof import('../data/catalogSeed')> | null = null;
+function loadCatalogSeed() {
+  if (!catalogSeedPromise) {
+    catalogSeedPromise = import('../data/catalogSeed');
+  }
+  return catalogSeedPromise;
+}
 
 function parseInitialUrl(): Partial<NavSnapshot> {
   try {
@@ -698,20 +699,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogSeeded, setCatalogSeeded] = useState(false);
-  const [allProducts, setAllProducts] = useState<Product[]>(LAUNCH_PRODUCTS);
-  const [categories, setCategories] = useState<Category[]>(LAUNCH_CATEGORIES);
-  const [countries, setCountries] = useState<CountrySetting[]>(LAUNCH_COUNTRIES);
-  const [offers, setOffers] = useState<Offer[]>(LAUNCH_OFFERS);
-  const [banners, setBanners] = useState<Banner[]>(() => {
-    try {
-      if (localStorage.getItem('safqa_demo_banners_cleared_v1') === '1') {
-        return [];
-      }
-    } catch {
-      // ignore
-    }
-    return LAUNCH_BANNERS;
-  });
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [countries, setCountries] = useState<CountrySetting[]>([DEFAULT_COUNTRY_FALLBACK]);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [banners, setBanners] = useState<Banner[]>([]);
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(() => {
     const cached = readCachedStoreConfig<StoreConfig>();
     return cached ? { ...DEFAULT_CONFIG, ...cached } : DEFAULT_CONFIG;
@@ -753,7 +745,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return [];
     }
   });
-  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(GUEST_WISHLIST_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const cartRef = useRef<CartItem[]>(cart);
+  cartRef.current = cart;
+  const wishlistRef = useRef<string[]>(wishlistIds);
+  wishlistRef.current = wishlistIds;
+  const cartRevisionRef = useRef<number>(0);
+  const wishlistRevisionRef = useRef<number>(0);
+  const touchedCartIdsRef = useRef<Set<string>>(new Set());
+  const cartClearedInSessionRef = useRef<boolean>(false);
+  const touchedWishlistIdsRef = useRef<Set<string>>(new Set());
+  const authSyncSessionRef = useRef<number>(0);
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -1384,20 +1393,36 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           fetchCountries(),
         ]);
 
+      const needsLegacyCountryFallback =
+        remoteCountries.length === 0 ||
+        remoteCountries.every((c) => isLegacyCountrySeedDoc(c));
+      const needSeedFallback =
+        (remoteProducts.length === 0 && !(remoteConfig?.demoSeeded || remoteConfig?.seeded)) ||
+        remoteCategories.length === 0 ||
+        needsLegacyCountryFallback ||
+        remoteOffers.length === 0;
+      const seed = needSeedFallback ? await loadCatalogSeed() : null;
+
       if (remoteProducts.length > 0) {
         setAllProducts(remoteProducts);
         setCatalogSeeded(true);
       } else if (remoteConfig?.demoSeeded || remoteConfig?.seeded) {
         setAllProducts([]);
         setCatalogSeeded(true);
-      } else {
-        setAllProducts(LAUNCH_PRODUCTS);
+      } else if (seed) {
+        setAllProducts(seed.LAUNCH_PRODUCTS);
         setCatalogSeeded(false);
       }
 
-      setCategories(remoteCategories.length > 0 ? remoteCategories : LAUNCH_CATEGORIES);
-      setCountries(remoteCountries.length > 0 ? remoteCountries : LAUNCH_COUNTRIES);
-      setOffers(remoteOffers.length > 0 ? remoteOffers : LAUNCH_OFFERS);
+      setCategories(
+        remoteCategories.length > 0 ? remoteCategories : seed?.LAUNCH_CATEGORIES || []
+      );
+      setCountries(
+        !needsLegacyCountryFallback
+          ? remoteCountries
+          : seed?.LAUNCH_COUNTRIES || [DEFAULT_COUNTRY_FALLBACK]
+      );
+      setOffers(remoteOffers.length > 0 ? remoteOffers : seed?.LAUNCH_OFFERS || []);
 
       if (remoteConfig) {
         const rawRemoteSections =
@@ -1513,10 +1538,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch (err) {
       console.error('Failed to load catalog:', err);
       setCatalogError('Unable to load live catalog. Showing launch collection.');
-      setAllProducts(LAUNCH_PRODUCTS);
-      setCategories(LAUNCH_CATEGORIES);
-      setCountries(LAUNCH_COUNTRIES);
-      setOffers(LAUNCH_OFFERS);
+      try {
+        const seed = await loadCatalogSeed();
+        setAllProducts((prev) => (prev.length > 0 ? prev : seed.LAUNCH_PRODUCTS));
+        setCategories((prev) => (prev.length > 0 ? prev : seed.LAUNCH_CATEGORIES));
+        setCountries((prev) =>
+          prev.length > 0 && !prev.every((c) => isLegacyCountrySeedDoc(c))
+            ? prev
+            : seed.LAUNCH_COUNTRIES
+        );
+        setOffers((prev) => (prev.length > 0 ? prev : seed.LAUNCH_OFFERS));
+      } catch (seedErr) {
+        console.error('Failed to load fallback catalog seed:', seedErr);
+      }
     } finally {
       setCatalogLoading(false);
     }
@@ -1530,6 +1564,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         (adminPermissions.includes('manageOffers') ||
           adminPermissions.includes('manageWebsiteSettings') ||
           adminPermissions.includes('manageProducts')));
+
+    const loadFallbackBanners = async () => {
+      let demoCleared = false;
+      try {
+        demoCleared = localStorage.getItem('safqa_demo_banners_cleared_v1') === '1';
+      } catch {
+        // ignore
+      }
+      if (demoCleared) {
+        setBanners([]);
+        return;
+      }
+      try {
+        const seed = await loadCatalogSeed();
+        setBanners(seed.LAUNCH_BANNERS);
+      } catch {
+        setBanners([]);
+      }
+    };
 
     try {
       let remoteBanners: Banner[] = [];
@@ -1546,22 +1599,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (remoteBanners.length > 0) {
         setBanners(remoteBanners);
       } else {
-        let demoCleared = false;
-        try {
-          demoCleared = localStorage.getItem('safqa_demo_banners_cleared_v1') === '1';
-        } catch {
-          // ignore
-        }
-        setBanners(demoCleared ? [] : LAUNCH_BANNERS);
+        await loadFallbackBanners();
       }
     } catch {
-      let demoCleared = false;
-      try {
-        demoCleared = localStorage.getItem('safqa_demo_banners_cleared_v1') === '1';
-      } catch {
-        // ignore
-      }
-      setBanners(demoCleared ? [] : LAUNCH_BANNERS);
+      await loadFallbackBanners();
     }
   }, [adminPermissions, isAdmin, isSuperAdmin, user?.email, user?.emailVerified]);
 
@@ -1610,13 +1651,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       (isAdmin && adminPermissions.includes('manageProducts'));
     if (!canSeedDemo) return;
 
-    const targetCategories = categories.length > 0 ? categories : LAUNCH_CATEGORIES;
-    const persistedProducts = catalogSeeded ? allProducts : [];
-    const missing = collectMissingDemoProducts(persistedProducts, targetCategories);
-    if (missing.length === 0 && catalogSeeded) return;
-
     autoSeededDeptsRef.current = true;
     const runSeed = async () => {
+      const { collectMissingDemoProducts, LAUNCH_CATEGORIES } = await loadCatalogSeed();
+      const targetCategories = categories.length > 0 ? categories : LAUNCH_CATEGORIES;
+      const persistedProducts = catalogSeeded ? allProducts : [];
+      const missing = collectMissingDemoProducts(persistedProducts, targetCategories);
+      if (missing.length === 0 && catalogSeeded) return 0;
+
       // Always confirm authoritative server state so local persistent cache cannot trigger duplicate demo seeding
       const [serverConfig, serverProducts] = await Promise.all([
         fetchStoreConfigFromServer(),
@@ -1733,7 +1775,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const activeCountries = useMemo(() => {
     const usesOnlyLegacyCountrySeeds =
       countries.length > 0 && countries.every((c) => isLegacyCountrySeedDoc(c));
-    const source = usesOnlyLegacyCountrySeeds ? LAUNCH_COUNTRIES : countries;
+    const source = usesOnlyLegacyCountrySeeds ? [DEFAULT_COUNTRY_FALLBACK] : countries;
     return source
       .filter((c) => c.active && !isLegacyForeignSeedDoc(c))
       .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -1806,11 +1848,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   };
 
   useEffect(() => {
-    if (!authReady || !profileReady) return;
+    if (!authReady) return;
     if (user && currentPage === 'splash') {
-      navigate(needsRegionSelection ? 'auth' : 'home', { replace: true });
+      navigate('home', { replace: true });
       return;
     }
+    if (!profileReady) return;
     if (user && needsRegionSelection && currentPage !== 'auth') {
       navigate('auth', { replace: true });
       return;
@@ -2007,9 +2050,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     await markNotificationRead(uid, notifId);
   }, []);
 
-  // Auth listener & Firestore user sync
+  // Auth listener & non-blocking background Firestore user sync
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      const sessionId = ++authSyncSessionRef.current;
+      touchedCartIdsRef.current.clear();
+      cartClearedInSessionRef.current = false;
+      touchedWishlistIdsRef.current.clear();
+
       if (!fbUser) {
         setUser(null);
         setUserProfile(null);
@@ -2026,7 +2074,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
 
-      setProfileReady(false);
+      // Immediately unblock the UI and route logged-in users to home without awaiting Firestore
       setUser(fbUser);
       setGuestMode(false);
       try {
@@ -2034,113 +2082,241 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch {
         // ignore
       }
+      setProfileReady(false);
+      setAuthReady(true);
 
       const verified = isAccountVerified(fbUser);
-      try {
-        const access = await getAdminAccess(fbUser.uid, fbUser.email);
-        const verifiedForAdmin = verified && access.isAdmin;
-        setIsAdmin(verifiedForAdmin);
-        setIsSuperAdmin(verified && access.isSuperAdmin);
-        setAdminPermissions(verifiedForAdmin ? access.permissions : []);
 
-        if (verified) {
-          let pendingPhone = '';
-          try {
-            pendingPhone = localStorage.getItem(PENDING_PHONE_KEY) || '';
-            if (pendingPhone) localStorage.removeItem(PENDING_PHONE_KEY);
-          } catch {
-            pendingPhone = '';
+      // Background task 1: verify admin access & load/upsert user profile (gates only admin/merchant/checkout/region check)
+      void (async () => {
+        try {
+          const accessPromise = getAdminAccess(fbUser.uid, fbUser.email);
+          let profilePromise: Promise<UserProfile | null> = Promise.resolve(null);
+
+          if (verified) {
+            let pendingPhone = '';
+            try {
+              pendingPhone = localStorage.getItem(PENDING_PHONE_KEY) || '';
+              if (pendingPhone) localStorage.removeItem(PENDING_PHONE_KEY);
+            } catch {
+              pendingPhone = '';
+            }
+
+            const synthetic = isSyntheticPhoneEmail(fbUser.email);
+            const cleanEmail = synthetic ? '' : fbUser.email || '';
+            const cleanPhone = fbUser.phoneNumber || pendingPhone || '';
+
+            const fallbackName =
+              fbUser.displayName ||
+              (cleanEmail ? cleanEmail.split('@')[0] : '') ||
+              cleanPhone ||
+              'Safqa Member';
+
+            profilePromise = upsertUserProfile({
+              uid: fbUser.uid,
+              displayName: fallbackName,
+              email: cleanEmail,
+              phone: cleanPhone,
+              countryCode: '',
+              countryName: '',
+              selectedZone: '',
+              photoURL: fbUser.photoURL || '',
+            }).then(async (prof) => {
+              if (cleanPhone && !prof.phone) {
+                try {
+                  await updateUserProfile(fbUser.uid, { phone: cleanPhone });
+                  prof.phone = cleanPhone;
+                } catch {
+                  // ignore phone backfill error
+                }
+              }
+              return prof;
+            });
           }
 
-          const synthetic = isSyntheticPhoneEmail(fbUser.email);
-          const cleanEmail = synthetic ? '' : fbUser.email || '';
-          const cleanPhone = fbUser.phoneNumber || pendingPhone || '';
+          const [access, profile] = await Promise.all([accessPromise, profilePromise]);
+          if (authSyncSessionRef.current !== sessionId) return;
 
-          const fallbackName =
-            fbUser.displayName ||
-            (cleanEmail ? cleanEmail.split('@')[0] : '') ||
-            cleanPhone ||
-            'Safqa Member';
-          const profile = await upsertUserProfile({
-            uid: fbUser.uid,
-            displayName: fallbackName,
-            email: cleanEmail,
-            phone: cleanPhone,
-            countryCode: '',
-            countryName: '',
-            selectedZone: '',
-            photoURL: fbUser.photoURL || '',
+          const verifiedForAdmin = verified && access.isAdmin;
+          setIsAdmin(verifiedForAdmin);
+          setIsSuperAdmin(verified && access.isSuperAdmin);
+          setAdminPermissions(verifiedForAdmin ? access.permissions : []);
+
+          if (profile) {
+            setUserProfile(profile);
+            if (profile.countryCode) {
+              setSelectedCountryCode(profile.countryCode);
+              try {
+                localStorage.setItem(COUNTRY_STORAGE_KEY, profile.countryCode);
+              } catch {
+                // ignore
+              }
+            }
+            if (profile.selectedZone) {
+              setSelectedZone(profile.selectedZone);
+              try {
+                localStorage.setItem(ZONE_STORAGE_KEY, profile.selectedZone);
+              } catch {
+                // ignore
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Auth profile/access sync error:', err);
+        } finally {
+          if (authSyncSessionRef.current === sessionId) {
+            setProfileReady(true);
+          }
+        }
+      })();
+
+      if (!verified) return;
+
+      // Background task 2: sync cart safely without clearing local data before save or overwriting user edits
+      void (async () => {
+        const startCartRev = cartRevisionRef.current;
+        let localSnapshot: CartItem[] = [];
+        try {
+          const raw = localStorage.getItem(GUEST_CART_KEY);
+          localSnapshot = raw ? JSON.parse(raw) : [];
+        } catch {
+          localSnapshot = [];
+        }
+
+        const failedLocalIds = new Set<string>();
+        if (localSnapshot.length > 0) {
+          const saveResults = await Promise.allSettled(
+            localSnapshot.map((item) =>
+              saveCartItem(fbUser.uid, {
+                ...item,
+                userId: fbUser.uid,
+              })
+            )
+          );
+          saveResults.forEach((res, idx) => {
+            if (res.status === 'rejected') {
+              failedLocalIds.add(localSnapshot[idx].id);
+            }
           });
+        }
 
-          if (cleanPhone && !profile.phone) {
-            await updateUserProfile(fbUser.uid, { phone: cleanPhone });
-            profile.phone = cleanPhone;
+        if (authSyncSessionRef.current !== sessionId) return;
+
+        try {
+          const remoteCart = await fetchUserCart(fbUser.uid);
+          if (authSyncSessionRef.current !== sessionId) return;
+          if (cartClearedInSessionRef.current) return;
+
+          const currentCart = cartRef.current;
+          const touched = touchedCartIdsRef.current;
+          const userEdited = cartRevisionRef.current !== startCartRev;
+
+          let nextCart: CartItem[];
+          if (!userEdited) {
+            const byId = new Map<string, CartItem>();
+            remoteCart.forEach((item) => byId.set(item.id, item));
+            localSnapshot.forEach((item) => {
+              if (failedLocalIds.has(item.id) || !byId.has(item.id)) {
+                byId.set(item.id, { ...item, userId: fbUser.uid });
+              }
+            });
+            nextCart = Array.from(byId.values());
+          } else {
+            const byId = new Map<string, CartItem>();
+            currentCart.forEach((item) => byId.set(item.id, item));
+            remoteCart.forEach((item) => {
+              if (!touched.has(item.id) && !byId.has(item.id)) {
+                byId.set(item.id, item);
+              }
+            });
+            localSnapshot.forEach((item) => {
+              if (failedLocalIds.has(item.id) && !touched.has(item.id) && !byId.has(item.id)) {
+                byId.set(item.id, { ...item, userId: fbUser.uid });
+              }
+            });
+            nextCart = Array.from(byId.values());
           }
 
-          setUserProfile(profile);
-          if (profile.countryCode) {
-            setSelectedCountryCode(profile.countryCode);
-            try {
-              localStorage.setItem(COUNTRY_STORAGE_KEY, profile.countryCode);
-            } catch {
-              // ignore
-            }
-          }
-          if (profile.selectedZone) {
-            setSelectedZone(profile.selectedZone);
-            try {
-              localStorage.setItem(ZONE_STORAGE_KEY, profile.selectedZone);
-            } catch {
-              // ignore
-            }
-          }
-
-          let guestCart: CartItem[] = [];
-          let guestWish: string[] = [];
+          setCart(nextCart);
           try {
-            guestCart = JSON.parse(localStorage.getItem(GUEST_CART_KEY) || '[]');
-            guestWish = JSON.parse(localStorage.getItem(GUEST_WISHLIST_KEY) || '[]');
-          } catch {
-            guestCart = [];
-            guestWish = [];
-          }
-
-          if (guestCart.length > 0) {
-            await Promise.all(
-              guestCart.map((item) =>
-                saveCartItem(fbUser.uid, {
-                  ...item,
-                  userId: fbUser.uid,
-                })
-              )
-            );
-            localStorage.removeItem(GUEST_CART_KEY);
-          }
-
-          if (guestWish.length > 0) {
-            await Promise.all(guestWish.map((pid) => toggleWishlistDoc(fbUser.uid, pid, true)));
-            localStorage.removeItem(GUEST_WISHLIST_KEY);
-          }
-
-          const [remoteCart, remoteWish, remoteOrders, mAcc, mApp, notifs] =
-            await Promise.all([
-              fetchUserCart(fbUser.uid),
-              fetchUserWishlist(fbUser.uid),
-              fetchUserOrders(fbUser.uid),
-              fetchMyMerchantAccount(fbUser.uid),
-              fetchMyMerchantApplication(fbUser.uid),
-              fetchUserNotifications(fbUser.uid),
-            ]);
-          setCart(remoteCart);
-          try {
-            localStorage.setItem(GUEST_CART_KEY, JSON.stringify(remoteCart));
+            localStorage.setItem(GUEST_CART_KEY, JSON.stringify(nextCart));
           } catch {
             // ignore
           }
-          setWishlistIds(remoteWish);
-          setMerchantAccount(mAcc);
-          setMerchantApplication(mApp);
-          setUserNotifications(notifs);
+        } catch (err) {
+          console.warn('Background cart sync failed; keeping local cart:', err);
+        }
+      })();
+
+      // Background task 3: sync wishlist safely without clearing local data before save or overwriting user edits
+      void (async () => {
+        const startWishRev = wishlistRevisionRef.current;
+        let localWishSnapshot: string[] = [];
+        try {
+          const raw = localStorage.getItem(GUEST_WISHLIST_KEY);
+          localWishSnapshot = raw ? JSON.parse(raw) : [];
+        } catch {
+          localWishSnapshot = [];
+        }
+
+        const failedWishIds = new Set<string>();
+        if (localWishSnapshot.length > 0) {
+          const wishResults = await Promise.allSettled(
+            localWishSnapshot.map((pid) => toggleWishlistDoc(fbUser.uid, pid, true))
+          );
+          wishResults.forEach((res, idx) => {
+            if (res.status === 'rejected') {
+              failedWishIds.add(localWishSnapshot[idx]);
+            }
+          });
+        }
+
+        if (authSyncSessionRef.current !== sessionId) return;
+
+        try {
+          const remoteWish = await fetchUserWishlist(fbUser.uid);
+          if (authSyncSessionRef.current !== sessionId) return;
+
+          const currentWish = wishlistRef.current;
+          const touched = touchedWishlistIdsRef.current;
+          const userEdited = wishlistRevisionRef.current !== startWishRev;
+
+          let nextWish: string[];
+          if (!userEdited) {
+            const set = new Set<string>(remoteWish);
+            failedWishIds.forEach((id) => set.add(id));
+            nextWish = Array.from(set);
+          } else {
+            const set = new Set<string>(currentWish);
+            remoteWish.forEach((id) => {
+              if (!touched.has(id)) {
+                set.add(id);
+              }
+            });
+            failedWishIds.forEach((id) => {
+              if (!touched.has(id)) {
+                set.add(id);
+              }
+            });
+            nextWish = Array.from(set);
+          }
+
+          setWishlistIds(nextWish);
+          try {
+            localStorage.setItem(GUEST_WISHLIST_KEY, JSON.stringify(nextWish));
+          } catch {
+            // ignore
+          }
+        } catch (err) {
+          console.warn('Background wishlist sync failed; keeping local wishlist:', err);
+        }
+      })();
+
+      // Background task 4: load orders
+      setOrdersLoading(true);
+      void fetchUserOrders(fbUser.uid)
+        .then((remoteOrders) => {
+          if (authSyncSessionRef.current !== sessionId) return;
           try {
             const localOrdersRaw = localStorage.getItem('safqa_local_orders_v1');
             const localOrders: Order[] = localOrdersRaw ? JSON.parse(localOrdersRaw) : [];
@@ -2152,13 +2328,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           } catch {
             setOrders(remoteOrders);
           }
-        }
-      } catch (err) {
-        console.error('Auth sync error:', err);
-      } finally {
-        setProfileReady(true);
-        setAuthReady(true);
-      }
+        })
+        .catch((err) => {
+          console.warn('Background orders load failed:', err);
+        })
+        .finally(() => {
+          if (authSyncSessionRef.current === sessionId) {
+            setOrdersLoading(false);
+          }
+        });
+
+      // Background task 5: load merchant account, merchant application & notifications independently
+      void fetchMyMerchantAccount(fbUser.uid)
+        .then((mAcc) => {
+          if (authSyncSessionRef.current === sessionId) setMerchantAccount(mAcc);
+        })
+        .catch((err) => console.warn('Background merchant account load failed:', err));
+
+      void fetchMyMerchantApplication(fbUser.uid)
+        .then((mApp) => {
+          if (authSyncSessionRef.current === sessionId) setMerchantApplication(mApp);
+        })
+        .catch((err) => console.warn('Background merchant application load failed:', err));
+
+      void fetchUserNotifications(fbUser.uid)
+        .then((notifs) => {
+          if (authSyncSessionRef.current === sessionId) setUserNotifications(notifs);
+        })
+        .catch((err) => console.warn('Background notifications load failed:', err));
     });
 
     return () => unsub();
@@ -2677,6 +2874,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const signOutUser = useCallback(async () => {
     try {
+      authSyncSessionRef.current += 1;
+      cartRevisionRef.current += 1;
+      wishlistRevisionRef.current += 1;
+      touchedCartIdsRef.current.clear();
+      cartClearedInSessionRef.current = false;
+      touchedWishlistIdsRef.current.clear();
       await signOut(auth);
       setCart([]);
       setWishlistIds([]);
@@ -2764,6 +2967,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const updatedCart = existing
         ? cart.map((c) => (c.id === itemId ? nextItem : c))
         : [...cart, nextItem];
+      cartRevisionRef.current += 1;
+      cartClearedInSessionRef.current = false;
+      touchedCartIdsRef.current.add(itemId);
+      cartRef.current = updatedCart;
       setCart(updatedCart);
 
       try {
@@ -2803,6 +3010,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const updatedItem = { ...target, quantity: clampedQty };
       const updatedCart = cart.map((c) => (c.id === itemId ? updatedItem : c));
+      cartRevisionRef.current += 1;
+      touchedCartIdsRef.current.add(itemId);
+      cartRef.current = updatedCart;
       setCart(updatedCart);
 
       try {
@@ -2825,6 +3035,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const removeFromCart = useCallback(
     async (itemId: string) => {
       const filtered = cart.filter((c) => c.id !== itemId);
+      cartRevisionRef.current += 1;
+      touchedCartIdsRef.current.add(itemId);
+      cartRef.current = filtered;
       setCart(filtered);
       try {
         localStorage.setItem(GUEST_CART_KEY, JSON.stringify(filtered));
@@ -2845,6 +3058,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const clearCart = useCallback(async () => {
     const ids = cart.map((c) => c.id);
+    cartRevisionRef.current += 1;
+    cartClearedInSessionRef.current = true;
+    touchedCartIdsRef.current.clear();
+    cartRef.current = [];
     setCart([]);
     try {
       localStorage.removeItem(GUEST_CART_KEY);
@@ -2866,12 +3083,23 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const next = exists
         ? wishlistIds.filter((id) => id !== productId)
         : [...wishlistIds, productId];
+      wishlistRevisionRef.current += 1;
+      touchedWishlistIdsRef.current.add(productId);
+      wishlistRef.current = next;
       setWishlistIds(next);
 
-      if (user && isAccountVerified(user)) {
-        await toggleWishlistDoc(user.uid, productId, !exists);
-      } else {
+      try {
         localStorage.setItem(GUEST_WISHLIST_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+
+      if (user && isAccountVerified(user)) {
+        try {
+          await toggleWishlistDoc(user.uid, productId, !exists);
+        } catch (err) {
+          console.warn('Firestore wishlist sync fallback to localStorage:', err);
+        }
       }
 
       showToast(

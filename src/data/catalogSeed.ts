@@ -169,27 +169,27 @@ export const DEFAULT_PRODUCT_TYPES: ProductTypeDefinition[] = [
 export const STUDIO_SNEAKER_IMAGES = [
   {
     label: 'JMDA Max Lift 001 (Crimson / Carbon / Ice)',
-    url: '/src/assets/images/jmda_max_lift_001_1796546386172.jpg',
+    url: '/src/assets/images/jmda_max_lift_001_1796546386172.webp',
   },
   {
     label: 'JMDA Air (Silver / Cobalt)',
-    url: '/src/assets/images/jmda_air_silver_1796546387061.jpg',
+    url: '/src/assets/images/jmda_air_silver_1796546387061.webp',
   },
   {
     label: 'JMDA Fly (White / Crimson / Gold)',
-    url: '/src/assets/images/jmda_fly_street_1796546387121.jpg',
+    url: '/src/assets/images/jmda_fly_street_1796546387121.webp',
   },
   {
     label: 'JMDA Sport (White / Crimson)',
-    url: '/src/assets/images/jmda_sport_crimson_1796546386414.jpg',
+    url: '/src/assets/images/jmda_sport_crimson_1796546386414.webp',
   },
   {
     label: 'JMDA Run (Obsidian / Violet)',
-    url: '/src/assets/images/jmda_run_obsidian_1796546388961.jpg',
+    url: '/src/assets/images/jmda_run_obsidian_1796546388961.webp',
   },
   {
     label: 'JMDA Max (Charcoal / Volt Amber)',
-    url: '/src/assets/images/jmda_max_volt_1796546388117.jpg',
+    url: '/src/assets/images/jmda_max_volt_1796546388117.webp',
   },
 ];
 
@@ -211,7 +211,7 @@ export const LAUNCH_CATEGORIES: Omit<Category, 'createdAt' | 'updatedAt'>[] = [
     descriptionAr: 'ملابس عصرية، أزياء رياضية وكاجوال',
     iconName: 'Shirt',
     iconUrl: '',
-    bannerImage: '/src/assets/images/hero_fashion_model_1796741708118.jpg',
+    bannerImage: '/src/assets/images/hero_fashion_model_1796741708118.webp',
     accentColor: '#2E4057',
     productType: 'clothing',
     designVariant: 'layout_2',
@@ -230,7 +230,7 @@ export const LAUNCH_CATEGORIES: Omit<Category, 'createdAt' | 'updatedAt'>[] = [
     descriptionAr: 'المقاضي اليومية والمواد الغذائية والمشروبات',
     iconName: 'ShoppingBasket',
     iconUrl: '',
-    bannerImage: '/src/assets/images/hero_supermarket_basket_1796741707911.jpg',
+    bannerImage: '/src/assets/images/hero_supermarket_basket_1796741707911.webp',
     accentColor: '#16A34A',
     productType: 'supermarket',
     designVariant: 'layout_1',
@@ -249,7 +249,7 @@ export const LAUNCH_CATEGORIES: Omit<Category, 'createdAt' | 'updatedAt'>[] = [
     descriptionAr: 'أحذية الجري واللايف ستايل والجيم الأصلية',
     iconName: 'Footprints',
     iconUrl: '',
-    bannerImage: '/src/assets/images/hero_athletic_sneaker_1796741708899.jpg',
+    bannerImage: '/src/assets/images/hero_athletic_sneaker_1796741708899.webp',
     accentColor: '#FEB401',
     productType: 'shoes',
     designVariant: 'layout_1',
@@ -268,7 +268,7 @@ export const LAUNCH_CATEGORIES: Omit<Category, 'createdAt' | 'updatedAt'>[] = [
     descriptionAr: 'موبايلات حديثة، سماعات ذكية وأجهزة تقنية',
     iconName: 'Smartphone',
     iconUrl: '',
-    bannerImage: '/src/assets/images/hero_modern_smartphones_1796741708569.jpg',
+    bannerImage: '/src/assets/images/hero_modern_smartphones_1796741708569.webp',
     accentColor: '#2563EB',
     productType: 'electronics',
     designVariant: 'layout_3',
@@ -563,8 +563,8 @@ export const LAUNCH_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     compareAtPrice: 3400,
     stock: 28,
     images: [
-      '/src/assets/images/jmda_max_lift_001_1796546386172.jpg',
-      '/src/assets/images/jmda_sport_crimson_1796546386414.jpg',
+      '/src/assets/images/jmda_max_lift_001_1796546386172.webp',
+      '/src/assets/images/jmda_sport_crimson_1796546386414.webp',
     ],
     colors: [
       { name: 'أحمر', hex: '#DC2626' },
@@ -600,7 +600,7 @@ export const LAUNCH_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     price: 2450,
     compareAtPrice: 2950,
     stock: 22,
-    images: ['/src/assets/images/jmda_air_silver_1796546387061.jpg'],
+    images: ['/src/assets/images/jmda_air_silver_1796546387061.webp'],
     colors: [
       { name: 'فضي', hex: '#94A3B8' },
       { name: 'أزرق', hex: '#2563EB' },
@@ -635,7 +635,7 @@ export const LAUNCH_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     price: 2600,
     compareAtPrice: 3100,
     stock: 19,
-    images: ['/src/assets/images/jmda_fly_street_1796546387121.jpg'],
+    images: ['/src/assets/images/jmda_fly_street_1796546387121.webp'],
     colors: [
       { name: 'أبيض', hex: '#F8FAFC' },
       { name: 'أحمر', hex: '#DC2626' },
@@ -670,7 +670,7 @@ export const LAUNCH_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     price: 2150,
     compareAtPrice: 2500,
     stock: 30,
-    images: ['/src/assets/images/jmda_sport_crimson_1796546386414.jpg'],
+    images: ['/src/assets/images/jmda_sport_crimson_1796546386414.webp'],
     colors: [
       { name: 'أبيض/أحمر', hex: '#DC2626' },
       { name: 'رمادي', hex: '#64748B' },
@@ -704,7 +704,7 @@ export const LAUNCH_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     attributes: { material: 'نسيج طارد للرطوبة' },
     price: 2350,
     stock: 25,
-    images: ['/src/assets/images/jmda_run_obsidian_1796546388961.jpg'],
+    images: ['/src/assets/images/jmda_run_obsidian_1796546388961.webp'],
     colors: [
       { name: 'أسود', hex: '#111114' },
       { name: 'بنفسجي', hex: '#7C3AED' },
@@ -739,7 +739,7 @@ export const LAUNCH_PRODUCTS: Omit<Product, 'createdAt' | 'updatedAt'>[] = [
     price: 2700,
     compareAtPrice: 3150,
     stock: 18,
-    images: ['/src/assets/images/jmda_max_volt_1796546388117.jpg'],
+    images: ['/src/assets/images/jmda_max_volt_1796546388117.webp'],
     colors: [
       { name: 'فحمي', hex: '#27272A' },
       { name: 'أصفر فولت', hex: '#EAB308' },
@@ -3001,7 +3001,7 @@ export const LAUNCH_OFFERS: Omit<Offer, 'createdAt' | 'updatedAt'>[] = [
     discountPercent: 15,
     productId: 'demo-shoe-01',
     productIds: ['demo-shoe-01', 'demo-shoe-04'],
-    bannerImage: '/src/assets/images/jmda_max_lift_001_1796546386172.jpg',
+    bannerImage: '/src/assets/images/jmda_max_lift_001_1796546386172.webp',
     category: 'Running',
     sortOrder: 1,
     active: true,
@@ -3029,7 +3029,7 @@ export const LAUNCH_OFFERS: Omit<Offer, 'createdAt' | 'updatedAt'>[] = [
     discountPercent: 20,
     productId: 'demo-shoe-03',
     productIds: ['demo-shoe-03', 'demo-fash-01', 'demo-acc-01'],
-    bannerImage: '/src/assets/images/jmda_fly_street_1796546387121.jpg',
+    bannerImage: '/src/assets/images/jmda_fly_street_1796546387121.webp',
     category: 'Lifestyle',
     sortOrder: 3,
     active: true,
@@ -3038,10 +3038,10 @@ export const LAUNCH_OFFERS: Omit<Offer, 'createdAt' | 'updatedAt'>[] = [
 
 const DEMO_FALLBACK_VISUALS: Record<ProductType, string[]> = {
   shoes: [
-    '/src/assets/images/jmda_max_lift_001_1796546386172.jpg',
-    '/src/assets/images/jmda_air_silver_1796546387061.jpg',
-    '/src/assets/images/jmda_fly_street_1796546387121.jpg',
-    '/src/assets/images/jmda_run_obsidian_1796546388961.jpg',
+    '/src/assets/images/jmda_max_lift_001_1796546386172.webp',
+    '/src/assets/images/jmda_air_silver_1796546387061.webp',
+    '/src/assets/images/jmda_fly_street_1796546387121.webp',
+    '/src/assets/images/jmda_run_obsidian_1796546388961.webp',
   ],
   clothing: [
     'safqa-visual://clothing/hoodie',
@@ -3263,44 +3263,44 @@ export function collectMissingDemoProducts(
 
 const DEMO_BANNER_IMAGES_BY_TYPE: Record<ProductType, [string, string, string]> = {
   clothing: [
-    '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
-    '/src/assets/images/banner_accessories_watch_1796824764760.jpg',
-    '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
+    '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
+    '/src/assets/images/banner_accessories_watch_1796824764760.webp',
+    '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
   ],
   supermarket: [
-    '/src/assets/images/banner_supermarket_groceries_1796824763006.jpg',
-    '/src/assets/images/banner_supermarket_groceries_1796824763006.jpg',
-    '/src/assets/images/banner_home_appliances_1796824764584.jpg',
+    '/src/assets/images/banner_supermarket_groceries_1796824763006.webp',
+    '/src/assets/images/banner_supermarket_groceries_1796824763006.webp',
+    '/src/assets/images/banner_home_appliances_1796824764584.webp',
   ],
   shoes: [
-    '/src/assets/images/jmda_max_lift_001_1796546386172.jpg',
-    '/src/assets/images/jmda_max_volt_1796546388117.jpg',
-    '/src/assets/images/jmda_fly_street_1796546387121.jpg',
+    '/src/assets/images/jmda_max_lift_001_1796546386172.webp',
+    '/src/assets/images/jmda_max_volt_1796546388117.webp',
+    '/src/assets/images/jmda_fly_street_1796546387121.webp',
   ],
   electronics: [
-    '/src/assets/images/banner_electronics_gadget_1796824764102.jpg',
-    '/src/assets/images/banner_electronics_gadget_1796824764102.jpg',
-    '/src/assets/images/banner_accessories_watch_1796824764760.jpg',
+    '/src/assets/images/banner_electronics_gadget_1796824764102.webp',
+    '/src/assets/images/banner_electronics_gadget_1796824764102.webp',
+    '/src/assets/images/banner_accessories_watch_1796824764760.webp',
   ],
   home: [
-    '/src/assets/images/banner_home_appliances_1796824764584.jpg',
-    '/src/assets/images/banner_home_appliances_1796824764584.jpg',
-    '/src/assets/images/banner_supermarket_groceries_1796824763006.jpg',
+    '/src/assets/images/banner_home_appliances_1796824764584.webp',
+    '/src/assets/images/banner_home_appliances_1796824764584.webp',
+    '/src/assets/images/banner_supermarket_groceries_1796824763006.webp',
   ],
   beauty: [
-    '/src/assets/images/banner_beauty_skincare_1796824765941.jpg',
-    '/src/assets/images/banner_beauty_skincare_1796824765941.jpg',
-    '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
+    '/src/assets/images/banner_beauty_skincare_1796824765941.webp',
+    '/src/assets/images/banner_beauty_skincare_1796824765941.webp',
+    '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
   ],
   accessories: [
-    '/src/assets/images/banner_accessories_watch_1796824764760.jpg',
-    '/src/assets/images/banner_accessories_watch_1796824764760.jpg',
-    '/src/assets/images/jmda_fly_street_1796546387121.jpg',
+    '/src/assets/images/banner_accessories_watch_1796824764760.webp',
+    '/src/assets/images/banner_accessories_watch_1796824764760.webp',
+    '/src/assets/images/jmda_fly_street_1796546387121.webp',
   ],
   general: [
-    '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
-    '/src/assets/images/banner_electronics_gadget_1796824764102.jpg',
-    '/src/assets/images/banner_home_appliances_1796824764584.jpg',
+    '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
+    '/src/assets/images/banner_electronics_gadget_1796824764102.webp',
+    '/src/assets/images/banner_home_appliances_1796824764584.webp',
   ],
 };
 
@@ -3309,7 +3309,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-fashion-1',
     categoryId: 'cat-fashion',
-    imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
+    imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
     badgeAr: 'عرض محدود',
     badgeEn: 'Limited Offer',
     titleAr: 'خصم حتى 35% على أزياء الموسم',
@@ -3329,7 +3329,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-fashion-2',
     categoryId: 'cat-fashion',
-    imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.jpg',
+    imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
     badgeAr: 'إصدار حصري',
     badgeEn: 'Exclusive Drop',
     titleAr: 'ستايل جديد لكل يوم من صفقة',
@@ -3349,7 +3349,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-fashion-3',
     categoryId: 'cat-fashion',
-    imageUrl: '/src/assets/images/banner_accessories_watch_1796824764760.jpg',
+    imageUrl: '/src/assets/images/banner_accessories_watch_1796824764760.webp',
     badgeAr: 'توفير إضافي',
     badgeEn: 'Extra Savings',
     titleAr: 'خصم 20% مع كود FLY20',
@@ -3371,7 +3371,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-supermarket-1',
     categoryId: 'cat-supermarket',
-    imageUrl: '/src/assets/images/banner_supermarket_groceries_1796824763006.jpg',
+    imageUrl: '/src/assets/images/banner_supermarket_groceries_1796824763006.webp',
     badgeAr: 'عرض محدود',
     badgeEn: 'Limited Offer',
     titleAr: 'مقاضي بيتك طازجة لبابك',
@@ -3391,7 +3391,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-supermarket-2',
     categoryId: 'cat-supermarket',
-    imageUrl: '/src/assets/images/banner_supermarket_groceries_1796824763006.jpg',
+    imageUrl: '/src/assets/images/banner_supermarket_groceries_1796824763006.webp',
     badgeAr: 'سوبر توفير',
     badgeEn: 'Super Saver',
     titleAr: 'القهوة والعسل وزيت الزيتون بأقوى خصم',
@@ -3411,7 +3411,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-supermarket-3',
     categoryId: 'cat-supermarket',
-    imageUrl: '/src/assets/images/banner_supermarket_groceries_1796824763006.jpg',
+    imageUrl: '/src/assets/images/banner_supermarket_groceries_1796824763006.webp',
     badgeAr: 'توصيل سريع',
     badgeEn: 'Fast Delivery',
     titleAr: 'شحن مجاني لطلبات السوبر ماركت الكبيرة',
@@ -3433,7 +3433,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-shoes-1',
     categoryId: 'cat-shoes',
-    imageUrl: '/src/assets/images/jmda_max_lift_001_1796546386172.jpg',
+    imageUrl: '/src/assets/images/jmda_max_lift_001_1796546386172.webp',
     badgeAr: 'عرض محدود',
     badgeEn: 'Limited Offer',
     titleAr: 'تشكيلة JMDA الرياضية بخصم 15%',
@@ -3453,7 +3453,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-shoes-2',
     categoryId: 'cat-shoes',
-    imageUrl: '/src/assets/images/jmda_max_volt_1796546388117.jpg',
+    imageUrl: '/src/assets/images/jmda_max_volt_1796546388117.webp',
     badgeAr: 'الأكثر مبيعاً',
     badgeEn: 'Best Seller',
     titleAr: 'سنيكرز ماكس فولت للتمارين القوية',
@@ -3473,7 +3473,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-shoes-3',
     categoryId: 'cat-shoes',
-    imageUrl: '/src/assets/images/jmda_fly_street_1796546387121.jpg',
+    imageUrl: '/src/assets/images/jmda_fly_street_1796546387121.webp',
     badgeAr: 'وصول حديث',
     badgeEn: 'New Arrival',
     titleAr: 'أحذية لايف ستايل لكل مشاويرك',
@@ -3495,7 +3495,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-electronics-1',
     categoryId: 'cat-electronics',
-    imageUrl: '/src/assets/images/banner_electronics_gadget_1796824764102.jpg',
+    imageUrl: '/src/assets/images/banner_electronics_gadget_1796824764102.webp',
     badgeAr: 'عرض محدود',
     badgeEn: 'Limited Offer',
     titleAr: 'أحدث الموبايلات والسماعات بأسعار منافسة',
@@ -3515,7 +3515,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-electronics-2',
     categoryId: 'cat-electronics',
-    imageUrl: '/src/assets/images/banner_electronics_gadget_1796824764102.jpg',
+    imageUrl: '/src/assets/images/banner_electronics_gadget_1796824764102.webp',
     badgeAr: 'باقة التكنولوجيا',
     badgeEn: 'Tech Bundle',
     titleAr: 'ساعات ذكية وسماعات عزل ضوضاء',
@@ -3535,7 +3535,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-electronics-3',
     categoryId: 'cat-electronics',
-    imageUrl: '/src/assets/images/banner_electronics_gadget_1796824764102.jpg',
+    imageUrl: '/src/assets/images/banner_electronics_gadget_1796824764102.webp',
     badgeAr: 'كود TECH10',
     badgeEn: 'Code TECH10',
     titleAr: 'استخدم كود TECH10 لخصم فوري',
@@ -3557,7 +3557,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-home-1',
     categoryId: 'cat-home',
-    imageUrl: '/src/assets/images/banner_home_appliances_1796824764584.jpg',
+    imageUrl: '/src/assets/images/banner_home_appliances_1796824764584.webp',
     badgeAr: 'عرض محدود',
     badgeEn: 'Limited Offer',
     titleAr: 'جدّد مطبخك بأجهزة عصرية بخصم 30%',
@@ -3577,7 +3577,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-home-2',
     categoryId: 'cat-home',
-    imageUrl: '/src/assets/images/banner_home_appliances_1796824764584.jpg',
+    imageUrl: '/src/assets/images/banner_home_appliances_1796824764584.webp',
     badgeAr: 'اختيار المحررين',
     badgeEn: 'Home Picks',
     titleAr: 'ركن القهوة المنزلي بلمسة فاخرة',
@@ -3597,7 +3597,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-home-3',
     categoryId: 'cat-home',
-    imageUrl: '/src/assets/images/banner_home_appliances_1796824764584.jpg',
+    imageUrl: '/src/assets/images/banner_home_appliances_1796824764584.webp',
     badgeAr: 'تجهيز المنزل',
     badgeEn: 'Living Essentials',
     titleAr: 'ديكور وإضاءة دافئة لكل ركن',
@@ -3619,7 +3619,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-beauty-1',
     categoryId: 'cat-beauty',
-    imageUrl: '/src/assets/images/banner_beauty_skincare_1796824765941.jpg',
+    imageUrl: '/src/assets/images/banner_beauty_skincare_1796824765941.webp',
     badgeAr: 'عرض محدود',
     badgeEn: 'Limited Offer',
     titleAr: 'روتين العناية بالبشرة والعطور الفاخرة',
@@ -3639,7 +3639,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-beauty-2',
     categoryId: 'cat-beauty',
-    imageUrl: '/src/assets/images/banner_beauty_skincare_1796824765941.jpg',
+    imageUrl: '/src/assets/images/banner_beauty_skincare_1796824765941.webp',
     badgeAr: 'أصلي 100%',
     badgeEn: '100% Authentic',
     titleAr: 'عطور شرقية وفرنسية مختارة لك',
@@ -3659,7 +3659,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-beauty-3',
     categoryId: 'cat-beauty',
-    imageUrl: '/src/assets/images/banner_beauty_skincare_1796824765941.jpg',
+    imageUrl: '/src/assets/images/banner_beauty_skincare_1796824765941.webp',
     badgeAr: 'نضارة يومية',
     badgeEn: 'Daily Glow',
     titleAr: 'وفر حتى 25% على باقات العناية',
@@ -3681,7 +3681,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-accessories-1',
     categoryId: 'cat-accessories',
-    imageUrl: '/src/assets/images/banner_accessories_watch_1796824764760.jpg',
+    imageUrl: '/src/assets/images/banner_accessories_watch_1796824764760.webp',
     badgeAr: 'عرض محدود',
     badgeEn: 'Limited Offer',
     titleAr: 'ساعات ونظارات شمسية بتصميم فاخر',
@@ -3701,7 +3701,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-accessories-2',
     categoryId: 'cat-accessories',
-    imageUrl: '/src/assets/images/banner_accessories_watch_1796824764760.jpg',
+    imageUrl: '/src/assets/images/banner_accessories_watch_1796824764760.webp',
     badgeAr: 'إصدار محدود',
     badgeEn: 'Limited Edition',
     titleAr: 'ساعات كرونوغراف مقاومة للخدش',
@@ -3721,7 +3721,7 @@ export const LAUNCH_BANNERS: Omit<Banner, 'createdAt' | 'updatedAt'>[] = [
   {
     id: 'demo-banner-accessories-3',
     categoryId: 'cat-accessories',
-    imageUrl: '/src/assets/images/banner_accessories_watch_1796824764760.jpg',
+    imageUrl: '/src/assets/images/banner_accessories_watch_1796824764760.webp',
     badgeAr: 'عرض خاص',
     badgeEn: 'Special Deal',
     titleAr: 'حقائب ومحافظ جلد طبيعي بخصم 20%',

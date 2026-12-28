@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { resolveStoreAssetUrl } from '../services/firestoreService';
+import { rewriteConvertedAssetUrl } from '../utils/convertedImages';
 
 function normalizeRelativeBaseUrl(url: string): string {
-  if (url.startsWith('/src/assets/') || url.startsWith('/assets/')) {
+  const mapped = rewriteConvertedAssetUrl(url);
+  if (mapped.startsWith('/src/assets/') || mapped.startsWith('/assets/')) {
     const base = import.meta.env.BASE_URL || '/';
     const cleanBase = base.endsWith('/') ? base : `${base}/`;
-    return `${cleanBase}${url.slice(1)}`;
+    return `${cleanBase}${mapped.slice(1)}`;
   }
-  return url;
+  return mapped;
 }
 
 export function useResolvedAssetUrl(rawUrl: string | undefined): string {

@@ -19,17 +19,11 @@ import {
 import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
-  buildDemoBannersForCategories,
-  collectMissingDemoProducts,
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
-  LAUNCH_BANNERS,
-  LAUNCH_CATEGORIES,
-  LAUNCH_COUNTRIES,
-  LAUNCH_OFFERS,
-  LAUNCH_PRODUCTS,
-} from '../data/catalogSeed';
+} from '../data/storeDefaults';
+import { rewriteConvertedAssetUrl } from '../utils/convertedImages';
 import {
   auth,
   db,
@@ -225,7 +219,7 @@ function buildCleanProductPayload(
     price: safePrice,
     compareAtPrice: safeCompare,
     stock: safeStock,
-    images: cleanImages.length > 0 ? cleanImages : ['/assets/aistudio/image_bc422494.png'],
+    images: cleanImages.length > 0 ? cleanImages : ['/assets/aistudio/image_bc422494.webp'],
     ...(parsedYoutube?.valid && parsedYoutube.videoId
       ? {
           youtube_url: clampString(parsedYoutube.normalizedUrl, 500),
@@ -381,6 +375,14 @@ export async function seedInitialCatalog(force = false): Promise<void> {
     return;
   }
 
+  const {
+    LAUNCH_BANNERS,
+    LAUNCH_CATEGORIES,
+    LAUNCH_COUNTRIES,
+    LAUNCH_OFFERS,
+    LAUNCH_PRODUCTS,
+  } = await import('../data/catalogSeed');
+
   const shouldWriteDemoProducts = !existingConfig?.demoSeeded || force;
 
   if (shouldWriteDemoProducts) {
@@ -524,6 +526,7 @@ export async function seedInitialCatalog(force = false): Promise<void> {
 }
 
 export async function seedCategoriesAndCountriesAdmin(): Promise<void> {
+  const { LAUNCH_CATEGORIES, LAUNCH_COUNTRIES } = await import('../data/catalogSeed');
   const batch = writeBatch(db);
   for (const cat of LAUNCH_CATEGORIES) {
     batch.set(doc(db, 'categories', cat.id), {
@@ -598,9 +601,11 @@ async function markDemoSeededAdmin(demoSeeded: boolean): Promise<void> {
 
 export async function seedMissingDepartmentProductsAdmin(
   existingProducts: Product[],
-  targetCategories: Category[] = LAUNCH_CATEGORIES
+  targetCategories?: Category[]
 ): Promise<number> {
-  const missing = collectMissingDemoProducts(existingProducts, targetCategories);
+  const { collectMissingDemoProducts, LAUNCH_CATEGORIES } = await import('../data/catalogSeed');
+  const resolvedCategories = targetCategories ?? LAUNCH_CATEGORIES;
+  const missing = collectMissingDemoProducts(existingProducts, resolvedCategories);
   if (missing.length === 0) {
     try {
       await markDemoSeededAdmin(true);
@@ -1943,6 +1948,7 @@ export async function deleteCountryAdmin(countryId: string): Promise<void> {
 export async function migrateLegacyCountriesToGovernoratesAdmin(
   legacyIdsToDelete: string[]
 ): Promise<void> {
+  const { LAUNCH_COUNTRIES } = await import('../data/catalogSeed');
   const batch = writeBatch(db);
   for (const id of legacyIdsToDelete) {
     batch.delete(doc(db, 'countries', id));
@@ -2241,9 +2247,11 @@ export async function deleteBannerAdmin(bannerId: string): Promise<void> {
 }
 
 export async function seedDemoBannersAdmin(
-  targetCategories: Category[] = LAUNCH_CATEGORIES
+  targetCategories?: Category[]
 ): Promise<number> {
-  const demoBanners = buildDemoBannersForCategories(targetCategories);
+  const { buildDemoBannersForCategories, LAUNCH_CATEGORIES } = await import('../data/catalogSeed');
+  const resolvedCategories = targetCategories ?? LAUNCH_CATEGORIES;
+  const demoBanners = buildDemoBannersForCategories(resolvedCategories);
   if (demoBanners.length === 0) return 0;
 
   const existingCreatedAtMap = new Map<string, unknown>();
@@ -3544,12 +3552,13 @@ export async function resolveStoreAssetUrl(rawUrl: string | undefined): Promise<
   const url = (rawUrl ?? '').trim();
   if (!url) return '';
   if (!url.startsWith(FIRESTORE_ASSET_PREFIX)) {
-    if (url.startsWith('/src/assets/') || url.startsWith('/assets/')) {
+    const mapped = rewriteConvertedAssetUrl(url);
+    if (mapped.startsWith('/src/assets/') || mapped.startsWith('/assets/')) {
       const base = import.meta.env.BASE_URL || '/';
       const cleanBase = base.endsWith('/') ? base : `${base}/`;
-      return `${cleanBase}${url.slice(1)}`;
+      return `${cleanBase}${mapped.slice(1)}`;
     }
-    return url;
+    return mapped;
   }
 
   const cached = resolvedAssetCache.get(url);

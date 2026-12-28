@@ -18,7 +18,7 @@ import {
   Store,
   Trash2,
 } from 'lucide-react';
-import { DEFAULT_PAYMENT_METHODS } from '../data/catalogSeed';
+import { DEFAULT_PAYMENT_METHODS } from '../data/storeDefaults';
 import { useStore } from '../context/StoreContext';
 import { createSupportTicket } from '../services/firestoreService';
 import { Address, PaymentMethod, ProfileSubView } from '../types/store';

@@ -17,7 +17,7 @@ import {
   DEFAULT_HOME_SECTIONS,
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
-} from '../../data/catalogSeed';
+} from '../../data/storeDefaults';
 import { useHistoryOverlay, useStore } from '../../context/StoreContext';
 import { updateStoreConfigAdmin } from '../../services/firestoreService';
 import { PaymentMethodConfig, PaymentMethodType } from '../../types/store';

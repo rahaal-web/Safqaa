@@ -10,7 +10,7 @@ import {
   Sparkles,
   Tag,
 } from 'lucide-react';
-import { DEFAULT_HOME_SECTIONS } from '../data/catalogSeed';
+import { DEFAULT_HOME_SECTIONS } from '../data/storeDefaults';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category, HomeSectionId } from '../types/store';
