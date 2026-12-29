@@ -10,6 +10,7 @@ export const AdminPushTab: React.FC = () => {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [image, setImage] = useState('');
+  const [link, setLink] = useState('');
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState('');
 
@@ -60,12 +61,13 @@ export const AdminPushTab: React.FC = () => {
       const res = await fetch(PUSH_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ title: title.trim(), body: body.trim(), image: image.split(',')[1] }),
+        body: JSON.stringify({ title: title.trim(), body: body.trim(), image: image.split(',')[1], link: link.trim() }),
       });
       if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
       setStatus('اتبعت ✅');
       setTitle('');
       setBody('');
+      setLink('');
       setImage('');
       loadStats();
     } catch (e) {
@@ -82,6 +84,7 @@ export const AdminPushTab: React.FC = () => {
       <h3 className="text-lg font-bold">إرسال إشعار</h3>
       <input className={field} placeholder="العنوان" maxLength={65} value={title} onChange={(e) => setTitle(e.target.value)} />
       <textarea className={field} placeholder="نص الإشعار" rows={4} maxLength={240} value={body} onChange={(e) => setBody(e.target.value)} />
+      <input className={field} dir="ltr" placeholder="رابط يفتح عند الضغط (اختياري) https://..." value={link} onChange={(e) => setLink(e.target.value)} />
       <label className="block text-sm">
         صورة (اختياري)
         <input key={image ? 'picked' : 'empty'} type="file" accept="image/*" className="block mt-1" onChange={(e) => pickImage(e.target.files?.[0])} />
