@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { auth } from '../../lib/firebase';
+import { PushTargetPicker } from './PushTargetPicker';
 
 const PUSH_URL = 'https://safqah-push.rahaal712.workers.dev';
 
@@ -84,7 +85,7 @@ export const AdminPushTab: React.FC = () => {
       <h3 className="text-lg font-bold">إرسال إشعار</h3>
       <input className={field} placeholder="العنوان" maxLength={65} value={title} onChange={(e) => setTitle(e.target.value)} />
       <textarea className={field} placeholder="نص الإشعار" rows={4} maxLength={240} value={body} onChange={(e) => setBody(e.target.value)} />
-      <input className={field} dir="ltr" placeholder="رابط يفتح عند الضغط (اختياري) https://..." value={link} onChange={(e) => setLink(e.target.value)} />
+      <PushTargetPicker link={link} onChange={setLink} />
       <label className="block text-sm">
         صورة (اختياري)
         <input key={image ? 'picked' : 'empty'} type="file" accept="image/*" className="block mt-1" onChange={(e) => pickImage(e.target.files?.[0])} />
