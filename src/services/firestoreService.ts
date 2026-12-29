@@ -2530,6 +2530,33 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
   }
 }
 
+export async function updateSplashSettingsAdmin(
+  splashSettings: NonNullable<StoreConfig['splashSettings']>,
+  fallbackConfig: Omit<StoreConfig, 'updatedAt'>
+): Promise<void> {
+  const clean = normalizeSplashSettings(splashSettings);
+  try {
+    await updateDoc(doc(db, 'storeConfig', 'general'), {
+      splashSettings: clean,
+      updatedAt: serverTimestamp(),
+    });
+    writeCachedStoreConfig({
+      ...(fallbackConfig as unknown as Record<string, unknown>),
+      splashSettings: clean,
+    });
+  } catch (err) {
+    const { code } = extractFirebaseErrorDetails(err);
+    if (code === 'not-found' || code === 'firestore/not-found') {
+      await updateStoreConfigAdmin({
+        ...fallbackConfig,
+        splashSettings: clean,
+      });
+      return;
+    }
+    handleFirestoreError(err, OperationType.UPDATE, 'storeConfig/general');
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Notifications, Merchant System & Product Moderation
 // ---------------------------------------------------------------------------

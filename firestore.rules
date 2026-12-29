@@ -715,29 +715,28 @@ service cloud.firestore {
     }
 
     function isValidSplashSettings(s) {
-      let keys = s.keys().toSet();
-      let allowed = [
-        'enabled', 'mode', 'durationMs', 'fadeOutMs',
-        'showSkipButton', 'skipDelayMs', 'showProgressBar', 'progressBarColor',
-        'frequency', 'mediaUrl', 'mediaType', 'mediaFit', 'mediaWidthPercent',
-        'mediaBgColor', 'mediaBgDarkColor', 'mediaTitleAr', 'mediaTitleEn',
-        'mediaSubtitleAr', 'mediaSubtitleEn', 'customHtml', 'customBgColor'
-      ].toSet();
       return s is map
-        && keys.difference(allowed).size() == 0
+        && s.size() <= 25
+        && s.keys().hasOnly([
+          'enabled', 'mode', 'durationMs', 'fadeOutMs',
+          'showSkipButton', 'skipDelayMs', 'showProgressBar', 'progressBarColor',
+          'frequency', 'mediaUrl', 'mediaType', 'mediaFit', 'mediaWidthPercent',
+          'mediaBgColor', 'mediaBgDarkColor', 'mediaTitleAr', 'mediaTitleEn',
+          'mediaSubtitleAr', 'mediaSubtitleEn', 'customHtml', 'customBgColor'
+        ])
         && (!('enabled' in s) || s.enabled is bool)
         && (!('mode' in s) || s.mode in ['default', 'image', 'code'])
-        && (!('durationMs' in s) || (s.durationMs is int && s.durationMs >= 500 && s.durationMs <= 15000))
-        && (!('fadeOutMs' in s) || (s.fadeOutMs is int && s.fadeOutMs >= 150 && s.fadeOutMs <= 1500))
+        && (!('durationMs' in s) || (s.durationMs is number && s.durationMs >= 500 && s.durationMs <= 15000))
+        && (!('fadeOutMs' in s) || (s.fadeOutMs is number && s.fadeOutMs >= 150 && s.fadeOutMs <= 1500))
         && (!('showSkipButton' in s) || s.showSkipButton is bool)
-        && (!('skipDelayMs' in s) || (s.skipDelayMs is int && s.skipDelayMs >= 0 && s.skipDelayMs <= 15000))
+        && (!('skipDelayMs' in s) || (s.skipDelayMs is number && s.skipDelayMs >= 0 && s.skipDelayMs <= 15000))
         && (!('showProgressBar' in s) || s.showProgressBar is bool)
         && (!('progressBarColor' in s) || (s.progressBarColor is string && s.progressBarColor.size() >= 4 && s.progressBarColor.size() <= 24))
         && (!('frequency' in s) || s.frequency in ['always', 'session', 'daily'])
         && (!('mediaUrl' in s) || (s.mediaUrl is string && s.mediaUrl.size() <= 1000))
         && (!('mediaType' in s) || s.mediaType in ['image', 'video'])
         && (!('mediaFit' in s) || s.mediaFit in ['cover', 'contain', 'auto'])
-        && (!('mediaWidthPercent' in s) || (s.mediaWidthPercent is int && s.mediaWidthPercent >= 20 && s.mediaWidthPercent <= 100))
+        && (!('mediaWidthPercent' in s) || (s.mediaWidthPercent is number && s.mediaWidthPercent >= 20 && s.mediaWidthPercent <= 100))
         && (!('mediaBgColor' in s) || (s.mediaBgColor is string && s.mediaBgColor.size() >= 4 && s.mediaBgColor.size() <= 24))
         && (!('mediaBgDarkColor' in s) || (s.mediaBgDarkColor is string && s.mediaBgDarkColor.size() >= 4 && s.mediaBgDarkColor.size() <= 24))
         && (!('mediaTitleAr' in s) || (s.mediaTitleAr is string && s.mediaTitleAr.size() <= 100))

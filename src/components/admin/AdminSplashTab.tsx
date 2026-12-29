@@ -24,7 +24,7 @@ import {
 import { useResolvedAssetUrl } from '../../hooks/useResolvedAssetUrl';
 import {
   formatFirestoreRealError,
-  updateStoreConfigAdmin,
+  updateSplashSettingsAdmin,
   uploadStoreAsset,
 } from '../../services/firestoreService';
 import {
@@ -194,7 +194,7 @@ export const AdminSplashTab: React.FC = () => {
         return;
       }
       setDraft(clean);
-      await updateStoreConfigAdmin({
+      await updateSplashSettingsAdmin(clean, {
         ...storeConfig,
         shippingFee: storeConfig.shippingFee,
         freeShippingThreshold: storeConfig.freeShippingThreshold,
