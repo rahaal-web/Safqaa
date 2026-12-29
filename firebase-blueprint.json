@@ -891,6 +891,10 @@
           "type": "object",
           "description": "Admin-configurable login, registration, guest browsing, enabled authentication methods, and dynamic registration step ordering."
         },
+        "splashSettings": {
+          "type": "object",
+          "description": "Admin-configurable intro splash screen mode (default, image/video, custom HTML/CSS code), timing, skip button, progress bar, and display frequency."
+        },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shippingFee", "freeShippingThreshold", "seeded", "updatedAt"]

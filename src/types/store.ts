@@ -594,6 +594,34 @@ export interface AuthSettingsConfig {
   registrationSteps: RegistrationStepConfig[];
 }
 
+export type SplashMode = 'default' | 'image' | 'code';
+export type SplashMediaFit = 'cover' | 'contain' | 'auto';
+export type SplashFrequency = 'always' | 'session' | 'daily';
+
+export interface SplashSettingsConfig {
+  enabled: boolean;
+  mode: SplashMode;
+  durationMs: number;
+  fadeOutMs: number;
+  showSkipButton: boolean;
+  skipDelayMs: number;
+  showProgressBar: boolean;
+  progressBarColor: string;
+  frequency: SplashFrequency;
+  mediaUrl: string;
+  mediaType?: 'image' | 'video';
+  mediaFit: SplashMediaFit;
+  mediaWidthPercent: number;
+  mediaBgColor: string;
+  mediaBgDarkColor: string;
+  mediaTitleAr?: string;
+  mediaTitleEn?: string;
+  mediaSubtitleAr?: string;
+  mediaSubtitleEn?: string;
+  customHtml: string;
+  customBgColor: string;
+}
+
 export interface StoreConfig {
   shippingFee: number;
   freeShippingThreshold: number;
@@ -636,6 +664,7 @@ export interface StoreConfig {
   bannerCarouselLimit?: number;
   bannerAutoSlideSeconds?: number;
   authSettings?: AuthSettingsConfig;
+  splashSettings?: SplashSettingsConfig;
   updatedAt?: unknown;
 }
 

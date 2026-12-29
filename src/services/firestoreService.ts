@@ -47,6 +47,7 @@ import {
   DEFAULT_LOCAL_DIAL_CODE,
 } from '../utils/locations';
 import { normalizeAuthSettings } from '../utils/authSettings';
+import { normalizeSplashSettings } from '../utils/splashSettings';
 import { isValidYouTubeVideoId, parseYouTubeUrl } from '../utils/youtube';
 import {
   Address,
@@ -516,6 +517,7 @@ export async function seedInitialCatalog(force = false): Promise<void> {
         ? Math.min(30, Math.max(2, Math.floor(existingConfig.bannerAutoSlideSeconds)))
         : 5,
     authSettings: normalizeAuthSettings(existingConfig?.authSettings),
+    splashSettings: normalizeSplashSettings(existingConfig?.splashSettings),
     updatedAt: serverTimestamp(),
   });
   try {
@@ -2309,10 +2311,12 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
     let existingBannerLimit: number | undefined;
     let existingBannerSpeed: number | undefined;
     let existingAuthSettings = config.authSettings;
+    let existingSplashSettings = config.splashSettings;
     if (
       config.bannerCarouselLimit === undefined ||
       config.bannerAutoSlideSeconds === undefined ||
-      config.authSettings === undefined
+      config.authSettings === undefined ||
+      config.splashSettings === undefined
     ) {
       try {
         const snap = await getDoc(doc(db, 'storeConfig', 'general'));
@@ -2322,6 +2326,9 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
           existingBannerSpeed = data.bannerAutoSlideSeconds;
           if (existingAuthSettings === undefined) {
             existingAuthSettings = data.authSettings;
+          }
+          if (existingSplashSettings === undefined) {
+            existingSplashSettings = data.splashSettings;
           }
         }
       } catch {
@@ -2486,6 +2493,9 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       ...(existingAuthSettings !== undefined
         ? { authSettings: normalizeAuthSettings(existingAuthSettings) }
         : {}),
+      ...(existingSplashSettings !== undefined
+        ? { splashSettings: normalizeSplashSettings(existingSplashSettings) }
+        : {}),
       updatedAt: serverTimestamp(),
     };
 
@@ -2510,6 +2520,9 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       ...(config as unknown as Record<string, unknown>),
       ...(existingAuthSettings !== undefined
         ? { authSettings: normalizeAuthSettings(existingAuthSettings) }
+        : {}),
+      ...(existingSplashSettings !== undefined
+        ? { splashSettings: normalizeSplashSettings(existingSplashSettings) }
         : {}),
     });
   } catch (error) {
@@ -3380,6 +3393,11 @@ function inferAssetMimeType(file: File): string {
   if (lower.endsWith('.otf')) return 'font/otf';
   if (lower.endsWith('.svg')) return 'image/svg+xml';
   if (lower.endsWith('.ico')) return 'image/x-icon';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.apng')) return 'image/apng';
+  if (lower.endsWith('.mp4')) return 'video/mp4';
+  if (lower.endsWith('.webm')) return 'video/webm';
   return file.type || 'application/octet-stream';
 }
 
@@ -3402,7 +3420,9 @@ async function compressImageFile(
   if (
     !mime.startsWith('image/') ||
     mime === 'image/svg+xml' ||
-    mime === 'image/x-icon'
+    mime === 'image/x-icon' ||
+    mime === 'image/gif' ||
+    mime === 'image/apng'
   ) {
     return { file, buffer: await file.arrayBuffer(), mimeType: mime };
   }
@@ -3461,7 +3481,7 @@ async function compressImageFile(
 
 async function saveAssetToFirestore(
   file: File,
-  folder: 'branding' | 'fonts' | 'products' | 'categories' | 'offers' | 'banners' | 'receipts',
+  folder: 'branding' | 'fonts' | 'products' | 'categories' | 'offers' | 'banners' | 'receipts' | 'splash',
   onProgress?: (pct: number) => void
 ): Promise<string> {
   onProgress?.(20);
@@ -3476,7 +3496,7 @@ async function saveAssetToFirestore(
       ? 1280
       : 1000;
   const { buffer, mimeType } =
-    folder === 'fonts' || folder === 'banners'
+    folder === 'fonts' || folder === 'banners' || folder === 'splash'
       ? { buffer: await file.arrayBuffer(), mimeType: inferAssetMimeType(file) }
       : await compressImageFile(file, maxDim);
 
@@ -3671,12 +3691,12 @@ function tryUploadToFirebaseStorage(
 
 export async function uploadStoreAsset(
   file: File,
-  folder: 'branding' | 'fonts' | 'categories' | 'offers' | 'banners',
+  folder: 'branding' | 'fonts' | 'categories' | 'offers' | 'banners' | 'splash',
   onProgress?: (pct: number) => void
 ): Promise<string> {
   const maxDim = folder === 'branding' ? 600 : folder === 'banners' ? 800 : 1280;
   const preparedFile =
-    folder === 'fonts' || folder === 'banners'
+    folder === 'fonts' || folder === 'banners' || folder === 'splash'
       ? file
       : (await compressImageFile(file, maxDim, 0.82)).file;
   const safeName = preparedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -3687,7 +3707,17 @@ export async function uploadStoreAsset(
       onProgress
     );
   } catch {
-    return await saveAssetToFirestore(preparedFile, folder, onProgress);
+    try {
+      return await saveAssetToFirestore(preparedFile, folder, onProgress);
+    } catch (assetErr) {
+      if (folder === 'splash') {
+        const { code } = extractFirebaseErrorDetails(assetErr);
+        if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+          return await saveAssetToFirestore(preparedFile, 'banners', onProgress);
+        }
+      }
+      throw assetErr;
+    }
   }
 }
 

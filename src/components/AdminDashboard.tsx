@@ -15,6 +15,7 @@ import {
   Edit3,
   ExternalLink,
   Eye,
+  Film,
   Globe,
   Grid,
   ImagePlus,
@@ -151,6 +152,7 @@ import { AdminPaymentsTab } from './admin/AdminPaymentsTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
 import { AdminAuthSettingsTab } from './admin/AdminAuthSettingsTab';
 import { AdminPushTab } from './admin/AdminPushTab';
+import { AdminSplashTab } from './admin/AdminSplashTab';
 
 type AdminTab =
   | 'analytics'
@@ -166,6 +168,7 @@ type AdminTab =
   | 'customers'
   | 'countries'
   | 'auth_settings'
+  | 'splash_settings'
   | 'push'
   | 'website';
 
@@ -425,6 +428,14 @@ export const AdminDashboard: React.FC = () => {
           label: isAr ? 'تسجيل الدخول والتسجيل' : 'Auth & Onboarding',
           icon: KeyRound,
           badge: `${(storeConfig.authSettings?.registrationSteps || [1, 2, 3, 4]).filter((s) => typeof s === 'number' || s.enabled).length}`,
+          alert: false,
+          allowed: hasPermission('manageWebsiteSettings') || hasPermission('manageAdmins'),
+        },
+        {
+          id: 'splash_settings' as const,
+          label: isAr ? 'شاشة الدخول' : 'Splash Screen',
+          icon: Film,
+          badge: '',
           alert: false,
           allowed: hasPermission('manageWebsiteSettings') || hasPermission('manageAdmins'),
         },
@@ -6054,6 +6065,8 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {tab === 'auth_settings' && <AdminAuthSettingsTab />}
+
+      {tab === 'splash_settings' && <AdminSplashTab />}
 
       {tab === 'push' && <AdminPushTab />}
 

@@ -77,6 +77,10 @@ import {
 } from '../utils/brandTheme';
 import { NO_COLOR_SENTINEL, NO_SIZE_SENTINEL } from '../utils/categoryFields';
 import {
+  DEFAULT_SPLASH_SETTINGS,
+  normalizeSplashSettings,
+} from '../utils/splashSettings';
+import {
   DEFAULT_CURRENCY_SYMBOL,
   DEFAULT_LOCAL_DIAL_CODE,
   getAllVillageZonesForGovernorate,
@@ -426,6 +430,7 @@ const DEFAULT_CONFIG: StoreConfig = {
   bannerCarouselLimit: 5,
   bannerAutoSlideSeconds: 5,
   authSettings: DEFAULT_AUTH_SETTINGS,
+  splashSettings: DEFAULT_SPLASH_SETTINGS,
 };
 
 let catalogSeedPromise: Promise<typeof import('../data/catalogSeed')> | null = null;
@@ -706,7 +711,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [banners, setBanners] = useState<Banner[]>([]);
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(() => {
     const cached = readCachedStoreConfig<StoreConfig>();
-    return cached ? { ...DEFAULT_CONFIG, ...cached } : DEFAULT_CONFIG;
+    if (!cached) return DEFAULT_CONFIG;
+    return {
+      ...DEFAULT_CONFIG,
+      ...cached,
+      splashSettings: normalizeSplashSettings(cached.splashSettings),
+    };
   });
 
   const products = useMemo(
@@ -1531,6 +1541,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               ? Math.min(30, Math.max(2, Math.floor(remoteConfig.bannerAutoSlideSeconds)))
               : 5,
           authSettings: normalizeAuthSettings(remoteConfig.authSettings),
+          splashSettings: normalizeSplashSettings(remoteConfig.splashSettings),
         };
         writeCachedStoreConfig(nextMergedConfig as unknown as Record<string, unknown>);
         setStoreConfig(nextMergedConfig);

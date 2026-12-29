@@ -714,6 +714,40 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSplashSettings(s) {
+      let keys = s.keys().toSet();
+      let allowed = [
+        'enabled', 'mode', 'durationMs', 'fadeOutMs',
+        'showSkipButton', 'skipDelayMs', 'showProgressBar', 'progressBarColor',
+        'frequency', 'mediaUrl', 'mediaType', 'mediaFit', 'mediaWidthPercent',
+        'mediaBgColor', 'mediaBgDarkColor', 'mediaTitleAr', 'mediaTitleEn',
+        'mediaSubtitleAr', 'mediaSubtitleEn', 'customHtml', 'customBgColor'
+      ].toSet();
+      return s is map
+        && keys.difference(allowed).size() == 0
+        && (!('enabled' in s) || s.enabled is bool)
+        && (!('mode' in s) || s.mode in ['default', 'image', 'code'])
+        && (!('durationMs' in s) || (s.durationMs is int && s.durationMs >= 500 && s.durationMs <= 15000))
+        && (!('fadeOutMs' in s) || (s.fadeOutMs is int && s.fadeOutMs >= 150 && s.fadeOutMs <= 1500))
+        && (!('showSkipButton' in s) || s.showSkipButton is bool)
+        && (!('skipDelayMs' in s) || (s.skipDelayMs is int && s.skipDelayMs >= 0 && s.skipDelayMs <= 15000))
+        && (!('showProgressBar' in s) || s.showProgressBar is bool)
+        && (!('progressBarColor' in s) || (s.progressBarColor is string && s.progressBarColor.size() >= 4 && s.progressBarColor.size() <= 24))
+        && (!('frequency' in s) || s.frequency in ['always', 'session', 'daily'])
+        && (!('mediaUrl' in s) || (s.mediaUrl is string && s.mediaUrl.size() <= 1000))
+        && (!('mediaType' in s) || s.mediaType in ['image', 'video'])
+        && (!('mediaFit' in s) || s.mediaFit in ['cover', 'contain', 'auto'])
+        && (!('mediaWidthPercent' in s) || (s.mediaWidthPercent is int && s.mediaWidthPercent >= 20 && s.mediaWidthPercent <= 100))
+        && (!('mediaBgColor' in s) || (s.mediaBgColor is string && s.mediaBgColor.size() >= 4 && s.mediaBgColor.size() <= 24))
+        && (!('mediaBgDarkColor' in s) || (s.mediaBgDarkColor is string && s.mediaBgDarkColor.size() >= 4 && s.mediaBgDarkColor.size() <= 24))
+        && (!('mediaTitleAr' in s) || (s.mediaTitleAr is string && s.mediaTitleAr.size() <= 100))
+        && (!('mediaTitleEn' in s) || (s.mediaTitleEn is string && s.mediaTitleEn.size() <= 100))
+        && (!('mediaSubtitleAr' in s) || (s.mediaSubtitleAr is string && s.mediaSubtitleAr.size() <= 180))
+        && (!('mediaSubtitleEn' in s) || (s.mediaSubtitleEn is string && s.mediaSubtitleEn.size() <= 180))
+        && (!('customHtml' in s) || (s.customHtml is string && s.customHtml.size() <= 20000))
+        && (!('customBgColor' in s) || (s.customBgColor is string && s.customBgColor.size() >= 4 && s.customBgColor.size() <= 24));
+    }
+
     function isValidStoreConfig(data) {
       let keySet = data.keys().toSet();
       let allowedKeys = [
@@ -731,7 +765,7 @@ service cloud.firestore {
         'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
         'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
         'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
-        'merchantCommissionPercent', 'bannerCarouselLimit', 'bannerAutoSlideSeconds', 'authSettings', 'updatedAt'
+        'merchantCommissionPercent', 'bannerCarouselLimit', 'bannerAutoSlideSeconds', 'authSettings', 'splashSettings', 'updatedAt'
       ].toSet());
       return keySet.hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
         && keySet.difference(allowedKeys).size() == 0
@@ -776,6 +810,7 @@ service cloud.firestore {
         && (!('bannerCarouselLimit' in data) || (data.bannerCarouselLimit is int && data.bannerCarouselLimit >= 1 && data.bannerCarouselLimit <= 20))
         && (!('bannerAutoSlideSeconds' in data) || (data.bannerAutoSlideSeconds is int && data.bannerAutoSlideSeconds >= 2 && data.bannerAutoSlideSeconds <= 30))
         && (!('authSettings' in data) || (data.authSettings is map && data.authSettings.size() <= 12))
+        && (!('splashSettings' in data) || isValidSplashSettings(data.splashSettings))
         && data.updatedAt is timestamp;
     }
 
@@ -828,7 +863,7 @@ service cloud.firestore {
           'chunkIndex', 'chunkCount', 'data', 'createdAt'
         ])
         && isValidId(data.id)
-        && data.folder in ['branding', 'fonts', 'products', 'categories', 'offers', 'banners', 'receipts']
+        && data.folder in ['branding', 'fonts', 'products', 'categories', 'offers', 'banners', 'receipts', 'splash']
         && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() <= 128))
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
         && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80

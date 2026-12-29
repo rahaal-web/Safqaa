@@ -14,6 +14,10 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
 import { SafqahIntroSplash } from './components/SafqahIntroSplash';
 import {
+  markIntroSplashSeen,
+  shouldShowIntroSplash,
+} from './utils/splashSettings';
+import {
   NavTransitionDirection,
   StoreProvider,
   useStore,
@@ -304,10 +308,13 @@ const StoreRouter: React.FC = () => {
     user,
     guestMode,
     needsRegionSelection,
+    storeConfig,
     isRtl,
   } = useStore();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
-  const [showIntroSplash, setShowIntroSplash] = useState(true);
+  const [showIntroSplash, setShowIntroSplash] = useState(() =>
+    shouldShowIntroSplash(storeConfig.splashSettings)
+  );
 
   const [navState, setNavState] = useState<RouterNavState>(() => ({
     lastSeq: navTransitionSeq,
@@ -558,7 +565,12 @@ const StoreRouter: React.FC = () => {
       {/* الشاشة الافتتاحية الحقيقية تظهر عند فتح التطبيق قبل ظهور المحتوى */}
       <AnimatePresence>
         {showIntroSplash && (
-          <SafqahIntroSplash onComplete={() => setShowIntroSplash(false)} />
+          <SafqahIntroSplash
+            onComplete={() => {
+              markIntroSplashSeen();
+              setShowIntroSplash(false);
+            }}
+          />
         )}
       </AnimatePresence>
 
