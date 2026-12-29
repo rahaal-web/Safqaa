@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import {
+  AlertTriangle,
+  Check,
   Clock,
   Code2,
+  Copy,
   Eye,
   Film,
   Image as ImageIcon,
@@ -14,6 +17,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import {
@@ -22,7 +26,9 @@ import {
   DEFAULT_PRODUCT_TYPES,
 } from '../../data/storeDefaults';
 import { useResolvedAssetUrl } from '../../hooks/useResolvedAssetUrl';
+import { extractFirebaseErrorDetails } from '../../lib/firebase';
 import {
+  diagnoseStoreConfigWriteFailure,
   formatFirestoreRealError,
   updateSplashSettingsAdmin,
   uploadStoreAsset,
@@ -85,6 +91,12 @@ export const AdminSplashTab: React.FC = () => {
   const [uploadPct, setUploadPct] = useState(0);
   const [showLivePreview, setShowLivePreview] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
+  const [saveDiagnostic, setSaveDiagnostic] = useState<{
+    causeAr: string;
+    causeEn: string;
+    details: string;
+  } | null>(null);
+  const [copiedDetails, setCopiedDetails] = useState(false);
 
   useEffect(() => {
     setDraft(normalizeSplashSettings(storeConfig.splashSettings));
@@ -181,8 +193,10 @@ export const AdminSplashTab: React.FC = () => {
 
   const handleSave = async () => {
     setSaving(true);
+    setSaveDiagnostic(null);
+    setCopiedDetails(false);
+    const clean = normalizeSplashSettings(draft);
     try {
-      const clean = normalizeSplashSettings(draft);
       if (clean.mode === 'image' && draft.mediaUrl.trim() && !clean.mediaUrl) {
         showToast(
           isAr
@@ -221,9 +235,28 @@ export const AdminSplashTab: React.FC = () => {
         'success'
       );
     } catch (err) {
-      showToast(formatFirestoreRealError(err, isAr), 'error');
+      const { code } = extractFirebaseErrorDetails(err);
+      if (code.toLowerCase().includes('permission-denied')) {
+        const diag = await diagnoseStoreConfigWriteFailure(clean);
+        setSaveDiagnostic(diag);
+        showToast(isAr ? diag.causeAr : diag.causeEn, 'error');
+      } else {
+        showToast(formatFirestoreRealError(err, isAr), 'error');
+      }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCopyDiagnostic = async () => {
+    if (!saveDiagnostic) return;
+    const text = `${isAr ? saveDiagnostic.causeAr : saveDiagnostic.causeEn}\n${saveDiagnostic.details}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedDetails(true);
+      window.setTimeout(() => setCopiedDetails(false), 2000);
+    } catch {
+      showToast(isAr ? 'تعذر النسخ التلقائي.' : 'Could not copy automatically.', 'error');
     }
   };
 
@@ -343,6 +376,54 @@ export const AdminSplashTab: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {saveDiagnostic && (
+        <div className="rounded-3xl p-4 sm:p-5 bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-900/60 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-xs sm:text-sm font-bold text-red-900 dark:text-red-100 leading-relaxed">
+                  {isAr ? saveDiagnostic.causeAr : saveDiagnostic.causeEn}
+                </p>
+                <p
+                  dir="ltr"
+                  className="text-[11px] font-mono text-red-800/90 dark:text-red-200/90 break-all leading-relaxed select-all"
+                >
+                  {saveDiagnostic.details}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label={isAr ? 'إغلاق' : 'Close'}
+              onClick={() => setSaveDiagnostic(null)}
+              className="p-1.5 rounded-full text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => void handleCopyDiagnostic()}
+              className="min-h-[36px] px-3.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              {copiedDetails ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'تم النسخ' : 'Copied'}</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'نسخ التفاصيل' : 'Copy details'}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Master Enable & Mode Picker */}
       <div className="bg-[var(--bg-card)] rounded-3xl p-5 sm:p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5">

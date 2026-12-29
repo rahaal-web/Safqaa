@@ -2535,11 +2535,31 @@ export async function updateSplashSettingsAdmin(
   fallbackConfig: Omit<StoreConfig, 'updatedAt'>
 ): Promise<void> {
   const clean = normalizeSplashSettings(splashSettings);
-  try {
-    await updateDoc(doc(db, 'storeConfig', 'general'), {
+  const runUpdate = () =>
+    updateDoc(doc(db, 'storeConfig', 'general'), {
       splashSettings: clean,
       updatedAt: serverTimestamp(),
     });
+
+  try {
+    try {
+      await runUpdate();
+    } catch (firstErr) {
+      const { code: firstCode } = extractFirebaseErrorDetails(firstErr);
+      if (
+        (firstCode === 'permission-denied' || firstCode === 'firestore/permission-denied') &&
+        auth.currentUser
+      ) {
+        try {
+          await auth.currentUser.getIdTokenResult(true);
+        } catch {
+          // ignore refresh failure and retry once or throw original
+        }
+        await runUpdate();
+      } else {
+        throw firstErr;
+      }
+    }
     writeCachedStoreConfig({
       ...(fallbackConfig as unknown as Record<string, unknown>),
       splashSettings: clean,
@@ -2555,6 +2575,275 @@ export async function updateSplashSettingsAdmin(
     }
     handleFirestoreError(err, OperationType.UPDATE, 'storeConfig/general');
   }
+}
+
+export async function diagnoseStoreConfigWriteFailure(
+  attemptedSplash?: NonNullable<StoreConfig['splashSettings']>
+): Promise<{
+  causeAr: string;
+  causeEn: string;
+  details: string;
+}> {
+  const user = auth.currentUser;
+  const projectId = firebaseConfig.projectId;
+  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  let signInProvider: string | null = null;
+  let emailVerifiedClaim = false;
+  let emailClaim = '';
+
+  try {
+    const tokenRes = await user?.getIdTokenResult(true);
+    if (tokenRes) {
+      signInProvider = tokenRes.signInProvider || null;
+      const claims = tokenRes.claims as Record<string, unknown>;
+      emailVerifiedClaim = claims.email_verified === true;
+      emailClaim = typeof claims.email === 'string' ? claims.email : '';
+    }
+  } catch {
+    // ignore
+  }
+
+  let adminExists = false;
+  let adminRole: string | null = null;
+  let adminPerms: unknown = null;
+  if (user?.uid) {
+    try {
+      const aSnap = await getDocFromServer(doc(db, 'admins', user.uid));
+      if (aSnap.exists()) {
+        adminExists = true;
+        const aData = aSnap.data() as Record<string, unknown>;
+        adminRole = typeof aData.role === 'string' ? aData.role : null;
+        adminPerms = aData.permissions ?? null;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const ALLOWED_STORE_CONFIG_KEYS = new Set([
+    'shippingFee', 'freeShippingThreshold', 'seeded', 'demoSeeded',
+    'brandNameEn', 'brandNameAr',
+    'browserTitleEn', 'browserTitleAr',
+    'defaultPageTitleEn', 'defaultPageTitleAr',
+    'siteDescriptionEn', 'siteDescriptionAr',
+    'logoUrl', 'darkLogoUrl', 'faviconUrl', 'primaryColor',
+    'contactEmail', 'contactPhone', 'contactAddress',
+    'socialLinks', 'homeSections',
+    'defaultCountryCode',
+    'arabicFontName', 'arabicFontUrl', 'englishFontName', 'englishFontUrl',
+    'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
+    'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
+    'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
+    'merchantCommissionPercent', 'bannerCarouselLimit', 'bannerAutoSlideSeconds',
+    'authSettings', 'splashSettings', 'updatedAt',
+  ]);
+  const REQUIRED_KEYS = ['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'];
+
+  let docExists = false;
+  let cfgData: Record<string, unknown> | null = null;
+  let fetchErr = '';
+  try {
+    const snap = await getDocFromServer(doc(db, 'storeConfig', 'general'));
+    if (snap.exists()) {
+      docExists = true;
+      cfgData = snap.data() as Record<string, unknown>;
+    }
+  } catch (e) {
+    fetchErr = e instanceof Error ? e.message : String(e);
+  }
+
+  const serverKeys = cfgData ? Object.keys(cfgData) : [];
+  const strayKeys = serverKeys.filter((k) => !ALLOWED_STORE_CONFIG_KEYS.has(k));
+  const missingRequired = cfgData ? REQUIRED_KEYS.filter((k) => !(k in cfgData)) : [];
+  const nullKeys = cfgData
+    ? Object.entries(cfgData)
+        .filter(([, v]) => v === null)
+        .map(([k]) => k)
+    : [];
+
+  const fieldIssues: string[] = [];
+  if (cfgData) {
+    const checkStrLen = (key: string, max: number, min = 0) => {
+      if (!(key in cfgData!)) return;
+      const v = cfgData![key];
+      if (typeof v !== 'string') fieldIssues.push(`${key}:${typeof v}`);
+      else if (v.length < min || v.length > max) fieldIssues.push(`${key}:len=${v.length}`);
+    };
+    const checkIntRange = (key: string, min: number, max: number) => {
+      if (!(key in cfgData!)) return;
+      const v = cfgData![key];
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {
+        fieldIssues.push(`${key}=${String(v)}(${typeof v})`);
+      }
+    };
+    const checkNumRange = (key: string, min: number, max: number) => {
+      if (!(key in cfgData!)) return;
+      const v = cfgData![key];
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
+        fieldIssues.push(`${key}=${String(v)}(${typeof v})`);
+      }
+    };
+    checkNumRange('shippingFee', 0, 10000);
+    checkNumRange('freeShippingThreshold', 0, 100000);
+    checkNumRange('merchantCommissionPercent', 0, 100);
+    checkIntRange('gridColsMobile', 2, 3);
+    checkIntRange('gridColsDesktop', 3, 6);
+    checkIntRange('bannerCarouselLimit', 1, 20);
+    checkIntRange('bannerAutoSlideSeconds', 2, 30);
+    checkStrLen('logoUrl', 1000);
+    checkStrLen('darkLogoUrl', 1000);
+    checkStrLen('faviconUrl', 1000);
+    checkStrLen('primaryColor', 24, 4);
+    checkStrLen('arabicFontUrl', 1000);
+    checkStrLen('englishFontUrl', 1000);
+    checkStrLen('siteDescriptionEn', 320);
+    checkStrLen('siteDescriptionAr', 320);
+    if ('seeded' in cfgData && typeof cfgData.seeded !== 'boolean') {
+      fieldIssues.push(`seeded:${typeof cfgData.seeded}`);
+    }
+    if ('socialLinks' in cfgData) {
+      const s = cfgData.socialLinks;
+      if (!s || typeof s !== 'object' || Array.isArray(s)) {
+        fieldIssues.push(`socialLinks:${typeof s}`);
+      } else if (Object.keys(s as Record<string, unknown>).length > 10) {
+        fieldIssues.push(`socialLinks:keys=${Object.keys(s as Record<string, unknown>).length}`);
+      }
+    }
+    if ('homeSections' in cfgData) {
+      if (!Array.isArray(cfgData.homeSections)) fieldIssues.push('homeSections:notArray');
+      else if (cfgData.homeSections.length > 20) fieldIssues.push(`homeSections:len=${cfgData.homeSections.length}`);
+    }
+    if ('productTypes' in cfgData) {
+      if (!Array.isArray(cfgData.productTypes)) fieldIssues.push('productTypes:notArray');
+      else if (cfgData.productTypes.length > 40) fieldIssues.push(`productTypes:len=${cfgData.productTypes.length}`);
+    }
+    if ('paymentMethods' in cfgData) {
+      if (!Array.isArray(cfgData.paymentMethods)) fieldIssues.push('paymentMethods:notArray');
+      else if (cfgData.paymentMethods.length > 20) fieldIssues.push(`paymentMethods:len=${cfgData.paymentMethods.length}`);
+    }
+    if ('authSettings' in cfgData) {
+      const a = cfgData.authSettings;
+      if (!a || typeof a !== 'object' || Array.isArray(a)) {
+        fieldIssues.push(`authSettings:${typeof a}`);
+      } else if (Object.keys(a as Record<string, unknown>).length > 12) {
+        fieldIssues.push(`authSettings:keys=${Object.keys(a as Record<string, unknown>).length}`);
+      }
+    }
+    if (
+      'categoriesBtnStyle' in cfgData &&
+      !['accent', 'dark', 'soft', 'solid', 'glass', 'outline'].includes(String(cfgData.categoriesBtnStyle))
+    ) {
+      fieldIssues.push(`categoriesBtnStyle=${String(cfgData.categoriesBtnStyle)}`);
+    }
+    if ('defaultLanguage' in cfgData && !['ar', 'en'].includes(String(cfgData.defaultLanguage))) {
+      fieldIssues.push(`defaultLanguage=${String(cfgData.defaultLanguage)}`);
+    }
+    if (
+      'defaultProductView' in cfgData &&
+      !['list', 'grid'].includes(String(cfgData.defaultProductView))
+    ) {
+      fieldIssues.push(`defaultProductView=${String(cfgData.defaultProductView)}`);
+    }
+  }
+
+  const splashIssues: string[] = [];
+  if (attemptedSplash) {
+    const clean = normalizeSplashSettings(attemptedSplash);
+    const keys = Object.keys(clean);
+    if (keys.length > 25) splashIssues.push(`keys=${keys.length}`);
+    if ((clean.customHtml || '').length > 20000) splashIssues.push(`customHtml=${clean.customHtml.length}`);
+    if ((clean.mediaUrl || '').length > 1000) splashIssues.push(`mediaUrl=${clean.mediaUrl.length}`);
+  }
+
+  let probeUpdatedAt = 'skipped';
+  if (docExists && user) {
+    try {
+      await updateDoc(doc(db, 'storeConfig', 'general'), {
+        updatedAt: serverTimestamp(),
+      });
+      probeUpdatedAt = 'ok';
+    } catch (e) {
+      const { code } = extractFirebaseErrorDetails(e);
+      probeUpdatedAt = `denied(${code})`;
+    }
+  }
+
+  const requiredPerms = [
+    'manageWebsiteSettings',
+    'manageProducts',
+    'managePayments',
+    'manageMerchants',
+  ];
+  const isBootstrapped = isBootstrappedAdminEmail(emailClaim) && emailVerifiedClaim;
+  const hasPermInDoc =
+    adminExists &&
+    (adminRole === 'super_admin' ||
+      !Array.isArray(adminPerms) ||
+      requiredPerms.some((p) => (adminPerms as unknown[]).includes(p)));
+
+  const details = [
+    `db=${projectId}/${dbId}`,
+    `uid=${user?.uid || 'none'}`,
+    `provider=${signInProvider || 'none'}`,
+    `email=${emailClaim || 'none'}`,
+    `emailVerified=${String(emailVerifiedClaim)}`,
+    `adminDoc=${adminExists}(role=${adminRole || 'none'},perms=${Array.isArray(adminPerms) ? adminPerms.join('+') : String(adminPerms)})`,
+    `docExists=${String(docExists)}`,
+    `probeUpdatedAt=${probeUpdatedAt}`,
+    `missingReq=${missingRequired.join('+') || 'none'}`,
+    `strayKeys=${strayKeys.join('+') || 'none'}`,
+    `nullKeys=${nullKeys.join('+') || 'none'}`,
+    `fieldIssues=${fieldIssues.join(' | ') || 'none'}`,
+    `splashIssues=${splashIssues.join(' | ') || 'none'}`,
+    `splashCustomLen=${attemptedSplash?.customHtml?.length ?? 0}`,
+    `splashMediaLen=${attemptedSplash?.mediaUrl?.length ?? 0}`,
+    fetchErr ? `fetchErr=${fetchErr}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  if (!user || user.isAnonymous) {
+    return {
+      causeAr: 'الحساب الحالي غير مسجّل الدخول أو مجهول ولا يملك صلاحيات الإدارة.',
+      causeEn: 'Not signed in with a verified admin account.',
+      details,
+    };
+  }
+  if (!isBootstrapped && !hasPermInDoc) {
+    return {
+      causeAr:
+        !emailVerifiedClaim && isBootstrappedAdminEmail(user.email)
+          ? 'حساب الأدمن مسجّل الدخول بطريقة لا توثّق البريد الإلكتروني في التوكن (emailVerified=false). سجّل الدخول عبر Google أو أضف صلاحية manageWebsiteSettings في مستند admins.'
+          : 'حسابك الحالي لا يملك صلاحية manageWebsiteSettings في مستند admins على الخادم.',
+      causeEn:
+        'Your current account lacks verified bootstrapped admin status or manageWebsiteSettings permission in admins/{uid}.',
+      details,
+    };
+  }
+  if (strayKeys.length > 0 || missingRequired.length > 0 || fieldIssues.length > 0 || nullKeys.length > 0) {
+    return {
+      causeAr: `مستند storeConfig/general الحالي في قاعدة البيانات يحتوي على حقول غير مطابقة لقواعد Firestore (${[
+        ...strayKeys.map((k) => `غريب:${k}`),
+        ...missingRequired.map((k) => `ناقص:${k}`),
+        ...nullKeys.map((k) => `فارغ:${k}`),
+        ...fieldIssues,
+      ].join('، ')}).`,
+      causeEn: `Existing storeConfig/general doc violates rules: ${details}`,
+      details,
+    };
+  }
+  if (probeUpdatedAt === 'ok') {
+    return {
+      causeAr: `صلاحية الأدمن ومستند الإعدادات سليمان تماماً! السبب الأكيد أن القواعد المنشورة في قاعدة البيانات "${dbId}" ترفض الحقل "splashSettings" نفسه (لم يُضَف 'splashSettings' إلى allowedKeys أو دالة isValidSplashSettings لم تُنشر على هذه القاعدة بالتحديد).`,
+      causeEn: `Admin permission and existing doc are valid! The live rules on "${dbId}" specifically rejected the splashSettings field (check allowedKeys & isValidSplashSettings on that exact database).`,
+      details,
+    };
+  }
+  return {
+    causeAr: `تم رفض حتى تحديث updatedAt وحده على "${dbId}". تأكد من نشر القواعد على نفس قاعدة البيانات، أو انسخ التفاصيل وأرسلها.`,
+    causeEn: `Even updating updatedAt alone was denied on "${dbId}". Copy the details below to investigate.`,
+    details,
+  };
 }
 
 // ---------------------------------------------------------------------------
