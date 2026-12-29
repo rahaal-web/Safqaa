@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -63,6 +63,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     selectDepartment,
     setCategoriesSheetOpen,
     storeConfig,
+    searchQuery,
+    setSearchQuery,
     toast,
     dismissToast,
     cartToast,
@@ -70,7 +72,56 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   } = useStore();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
+  const [headerSearchQuery, setHeaderSearchQuery] = useState(searchQuery || '');
+  const desktopSearchInputRef = useRef<HTMLInputElement>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   useHistoryOverlay('mobile-drawer', drawerOpen, () => setDrawerOpen(false));
+
+  const canSwapHeaderToSearch = currentPage === 'home' || currentPage === 'collections';
+  const showSearchHeader = canSwapHeaderToSearch && headerScrolled;
+
+  useEffect(() => {
+    setHeaderSearchQuery(searchQuery || '');
+  }, [searchQuery]);
+
+  useEffect(() => {
+    if (!canSwapHeaderToSearch) {
+      setHeaderScrolled(false);
+      return;
+    }
+
+    let rafId: number | null = null;
+    const syncScrollState = () => {
+      rafId = null;
+      const y = window.scrollY || window.pageYOffset || 0;
+      setHeaderScrolled((prev) => {
+        if (!prev && y > 120) return true;
+        if (prev && y < 70) return false;
+        return prev;
+      });
+    };
+
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncScrollState);
+    };
+
+    syncScrollState();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [canSwapHeaderToSearch]);
+
+  const handleHeaderSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    desktopSearchInputRef.current?.blur();
+    mobileSearchInputRef.current?.blur();
+    setSearchQuery(headerSearchQuery);
+    navigate('search', { search: headerSearchQuery });
+  };
 
   if (currentPage === 'splash') {
     return (
@@ -169,8 +220,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       <OfflineIndicator />
 
       {/* Desktop Header */}
-      <header data-app-header="true" className="hidden md:block sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 h-[76px] flex items-center justify-between gap-6">
+      <header data-app-header="true" className="hidden md:block sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)] overflow-hidden">
+        <div className="relative h-[76px] overflow-hidden">
+          <div
+            className={`h-[200%] w-full transform-gpu will-change-transform transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              showSearchHeader ? '-translate-y-1/2' : 'translate-y-0'
+            }`}
+          >
+          <div
+            aria-hidden={showSearchHeader || undefined}
+            className={`max-w-7xl mx-auto px-6 lg:px-8 h-1/2 flex items-center justify-between gap-6 ${
+              showSearchHeader ? 'pointer-events-none' : 'pointer-events-auto'
+            }`}
+          >
           {/* Zone 1: Brand Wordmark + Location Pill */}
           <div className="flex items-center gap-4 shrink-0">
             <button
@@ -344,12 +406,60 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               </span>
             </button>
           </div>
+          </div>
+
+          {/* Scrolled Desktop Search Bar (follows directly behind main header) */}
+          <div
+            aria-hidden={!showSearchHeader || undefined}
+            className={`max-w-7xl mx-auto px-6 lg:px-8 h-1/2 flex items-center ${
+              showSearchHeader ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
+          >
+            <form onSubmit={handleHeaderSearchSubmit} className="relative w-full">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={desktopSearchInputRef}
+                type="search"
+                tabIndex={showSearchHeader ? 0 : -1}
+                value={headerSearchQuery}
+                onChange={(e) => setHeaderSearchQuery(e.target.value)}
+                placeholder={t.home.searchPlaceholder}
+                className="w-full h-11 ps-11 pe-10 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
+              />
+              {headerSearchQuery && (
+                <button
+                  type="button"
+                  tabIndex={showSearchHeader ? 0 : -1}
+                  onClick={() => {
+                    setHeaderSearchQuery('');
+                    desktopSearchInputRef.current?.focus();
+                  }}
+                  aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
+                  className="absolute end-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </form>
+          </div>
+          </div>
         </div>
       </header>
 
       {/* Mobile Header */}
-      <header data-app-header="true" className="md:hidden sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)]">
-        <div className="px-4 h-[68px] flex items-center justify-between gap-2">
+      <header data-app-header="true" className="md:hidden sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)] overflow-hidden">
+        <div className="relative h-[68px] overflow-hidden">
+          <div
+            className={`h-[200%] w-full transform-gpu will-change-transform transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              showSearchHeader ? '-translate-y-1/2' : 'translate-y-0'
+            }`}
+          >
+          <div
+            aria-hidden={showSearchHeader || undefined}
+            className={`px-4 h-1/2 flex items-center justify-between gap-2 ${
+              showSearchHeader ? 'pointer-events-none' : 'pointer-events-auto'
+            }`}
+          >
           {isHome ? (
             <button
               type="button"
@@ -430,6 +540,43 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 )}
               </button>
             )}
+          </div>
+          </div>
+
+          {/* Scrolled Mobile Search Bar (follows directly behind main header) */}
+          <div
+            aria-hidden={!showSearchHeader || undefined}
+            className={`px-4 h-1/2 flex items-center ${
+              showSearchHeader ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
+          >
+            <form onSubmit={handleHeaderSearchSubmit} className="relative w-full">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                ref={mobileSearchInputRef}
+                type="search"
+                tabIndex={showSearchHeader ? 0 : -1}
+                value={headerSearchQuery}
+                onChange={(e) => setHeaderSearchQuery(e.target.value)}
+                placeholder={t.home.searchPlaceholder}
+                className="w-full h-11 ps-11 pe-10 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
+              />
+              {headerSearchQuery && (
+                <button
+                  type="button"
+                  tabIndex={showSearchHeader ? 0 : -1}
+                  onClick={() => {
+                    setHeaderSearchQuery('');
+                    mobileSearchInputRef.current?.focus();
+                  }}
+                  aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
+                  className="absolute end-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </form>
+          </div>
           </div>
         </div>
       </header>
