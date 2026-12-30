@@ -14,7 +14,9 @@ import { SafqahHandshakeTagIcon } from './BrandLogo';
 /**
  * Default fallback duration (ms). Controlled live from Admin Dashboard -> Splash Screen.
  */
-export const SPLASH_DURATION_MS = 1000;
+export const SPLASH_DURATION_MS = 3000;
+
+const SILKY_EASE = [0.22, 1, 0.36, 1] as const;
 
 interface SafqahIntroSplashProps {
   /** Called when the configured duration completes or the user clicks Skip */
@@ -45,10 +47,15 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
   const resolvedMediaUrl = useResolvedAssetUrl(safeMediaUrl);
   const effectiveMediaType = inferSplashMediaType(safeMediaUrl, settings.mediaType);
 
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  const startedAtRef = useRef<number>(Date.now());
   const timerRef = useRef<number | null>(null);
   const skipDelayTimerRef = useRef<number | null>(null);
   const completedRef = useRef<boolean>(false);
 
+  const [codeReady, setCodeReady] = useState(false);
   const [skipVisible, setSkipVisible] = useState<boolean>(() => {
     if (isPreview && !settings.showSkipButton) return true;
     return settings.showSkipButton && settings.skipDelayMs <= 0;
@@ -65,22 +72,38 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
       window.clearTimeout(skipDelayTimerRef.current);
       skipDelayTimerRef.current = null;
     }
-    onComplete();
-  }, [onComplete]);
+    onCompleteRef.current();
+  }, []);
 
-  // Reset completion guard when previewing again
+  // Reset timers only when admin launches a fresh preview snapshot
   useEffect(() => {
+    if (!previewSettings) return;
     completedRef.current = false;
+    startedAtRef.current = Date.now();
+    setCodeReady(false);
   }, [previewSettings]);
 
-  // Auto-dismiss timer controlled by admin durationMs
+  // Keep total splash visible time (including fade-out) accurate to durationMs
+  const effectiveFadeOutMs = Math.min(
+    settings.fadeOutMs,
+    Math.round(settings.durationMs * 0.35)
+  );
+  const holdDurationMs = Math.max(200, settings.durationMs - effectiveFadeOutMs);
+  const holdDurationSeconds = holdDurationMs / 1000;
+  const durationSeconds = settings.durationMs / 1000;
+  const fadeOutSeconds = effectiveFadeOutMs / 1000;
+
+  // Auto-dismiss timer anchored to startedAtRef so parent re-renders never reset it
   useEffect(() => {
+    if (completedRef.current) return;
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
     }
+    const elapsed = Date.now() - startedAtRef.current;
+    const remaining = Math.max(0, holdDurationMs - elapsed);
     timerRef.current = window.setTimeout(() => {
       finishSplash();
-    }, settings.durationMs);
+    }, remaining);
 
     return () => {
       if (timerRef.current !== null) {
@@ -88,9 +111,9 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
         timerRef.current = null;
       }
     };
-  }, [finishSplash, settings.durationMs]);
+  }, [finishSplash, holdDurationMs]);
 
-  // Delayed skip button visibility
+  // Delayed skip button anchored to startedAtRef so it always appears at exact skipDelayMs
   useEffect(() => {
     if (skipDelayTimerRef.current !== null) {
       window.clearTimeout(skipDelayTimerRef.current);
@@ -104,10 +127,16 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
       setSkipVisible(true);
       return;
     }
+    const elapsed = Date.now() - startedAtRef.current;
+    const remaining = settings.skipDelayMs - elapsed;
+    if (remaining <= 0) {
+      setSkipVisible(true);
+      return;
+    }
     setSkipVisible(false);
     skipDelayTimerRef.current = window.setTimeout(() => {
       setSkipVisible(true);
-    }, settings.skipDelayMs);
+    }, remaining);
 
     return () => {
       if (skipDelayTimerRef.current !== null) {
@@ -117,8 +146,13 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
     };
   }, [isPreview, settings.showSkipButton, settings.skipDelayMs]);
 
-  const durationSeconds = settings.durationMs / 1000;
-  const fadeOutSeconds = settings.fadeOutMs / 1000;
+  // Smooth fade-in safety timer for sandboxed custom HTML/CSS iframe
+  useEffect(() => {
+    if (settings.mode !== 'code') return;
+    const id = window.setTimeout(() => setCodeReady(true), 180);
+    return () => window.clearTimeout(id);
+  }, [settings.mode, settings.customHtml]);
+
   const progressColor = settings.progressBarColor || '#FFB800';
 
   const mediaTitle = isRtl ? settings.mediaTitleAr : settings.mediaTitleEn;
@@ -153,9 +187,9 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
     <motion.div
       key="safqah-intro-splash-overlay"
       dir={isRtl ? 'rtl' : 'ltr'}
-      initial={{ opacity: 1 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: fadeOutSeconds, ease: 'easeOut' } }}
+      initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: 0.28, ease: SILKY_EASE } }}
+      exit={{ opacity: 0, transition: { duration: fadeOutSeconds, ease: SILKY_EASE } }}
       style={containerStyle}
       className={`fixed inset-0 z-[100] w-full h-full overflow-hidden flex flex-col justify-between select-none transition-colors duration-300 ${
         activeMode === 'default'
@@ -174,12 +208,12 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
             initial={
               prefersReducedMotion
                 ? { opacity: 1 }
-                : { opacity: 0, scale: 0.35, x: 44, y: -44 }
+                : { opacity: 0, scale: 0.72, x: 24, y: -24 }
             }
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            transition={{ duration: 0.8, ease: 'easeOut' }}
+            transition={{ duration: 0.75, ease: SILKY_EASE }}
             style={{ transformOrigin: 'top right' }}
-            className="pointer-events-none absolute top-0 right-0 w-32 h-32 sm:w-44 sm:h-44 lg:w-52 lg:h-52 rounded-bl-full bg-[#FFB800]"
+            className="pointer-events-none will-change-transform absolute top-0 right-0 w-32 h-32 sm:w-44 sm:h-44 lg:w-52 lg:h-52 rounded-bl-full bg-[#FFB800]"
           />
 
           <motion.div
@@ -187,48 +221,33 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
             initial={
               prefersReducedMotion
                 ? { opacity: 1 }
-                : { opacity: 0, scale: 0.35, x: -64, y: 64 }
+                : { opacity: 0, scale: 0.72, x: -28, y: 28 }
             }
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-            transition={{ duration: 0.8, ease: 'easeOut' }}
+            transition={{ duration: 0.75, ease: SILKY_EASE }}
             style={{ transformOrigin: 'bottom left' }}
-            className="pointer-events-none absolute bottom-0 left-0 w-36 h-36 sm:w-56 sm:h-56 lg:w-72 lg:h-72 rounded-tr-full bg-[#FFB800]"
+            className="pointer-events-none will-change-transform absolute bottom-0 left-0 w-36 h-36 sm:w-56 sm:h-56 lg:w-72 lg:h-72 rounded-tr-full bg-[#FFB800]"
           />
 
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 pb-14 sm:pb-12 order-2">
             <motion.div
               initial={
                 prefersReducedMotion
-                  ? { opacity: 1, scale: 1 }
-                  : { opacity: 0, scale: 0.55 }
+                  ? { opacity: 1, scale: 1, y: 0 }
+                  : { opacity: 0, scale: 0.86, y: 12 }
               }
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{
-                type: 'spring',
-                stiffness: 300,
-                damping: 15,
-                mass: 0.85,
-                delay: 0.18,
-              }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.06, ease: SILKY_EASE }}
+              className="will-change-transform"
             >
-              <motion.div
-                animate={prefersReducedMotion ? undefined : { scale: [1, 1.08, 1] }}
-                transition={{
-                  duration: 0.45,
-                  delay: 0.92,
-                  times: [0, 0.5, 1],
-                  ease: 'easeInOut',
-                }}
-              >
-                <SafqahHandshakeTagIcon className="w-36 sm:w-40 h-auto" />
-              </motion.div>
+              <SafqahHandshakeTagIcon className="w-36 sm:w-40 h-auto" />
             </motion.div>
 
             <motion.div
-              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
+              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.55, delay: 0.5, ease: 'easeOut' }}
-              className="relative mt-2 flex flex-col items-center"
+              transition={{ duration: 0.58, delay: 0.16, ease: SILKY_EASE }}
+              className="relative mt-2 flex flex-col items-center will-change-transform"
             >
               <div className="relative inline-flex items-center justify-center" dir="rtl">
                 <span
@@ -245,21 +264,21 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
             </motion.div>
 
             <motion.span
-              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.82, ease: 'easeOut' }}
+              transition={{ duration: 0.54, delay: 0.26, ease: SILKY_EASE }}
               style={{ fontFamily: "'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif" }}
-              className="mt-2 text-xs sm:text-[13px] font-bold tracking-[0.42em] text-[var(--text-primary)] uppercase ps-[0.42em]"
+              className="mt-2 text-xs sm:text-[13px] font-bold tracking-[0.42em] text-[var(--text-primary)] uppercase ps-[0.42em] will-change-transform"
             >
               {(storeConfig.brandNameEn || 'SAFQAH').trim()}
             </motion.span>
 
             <motion.div
               dir="rtl"
-              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 1.05, ease: 'easeOut' }}
-              className="mt-4 flex flex-col items-center gap-2"
+              transition={{ duration: 0.54, delay: 0.36, ease: SILKY_EASE }}
+              className="mt-4 flex flex-col items-center gap-2 will-change-transform"
             >
               <p
                 style={{ fontFamily: "'Tajawal', 'Cairo', system-ui, sans-serif" }}
@@ -285,24 +304,29 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
         >
           {resolvedMediaUrl ? (
             effectiveMediaType === 'video' ? (
-              <video
+              <motion.video
                 src={resolvedMediaUrl}
                 autoPlay
                 muted
                 loop
                 playsInline
+                initial={
+                  prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.97 }
+                }
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.55, ease: SILKY_EASE }}
                 style={
                   settings.mediaFit === 'cover'
                     ? undefined
                     : { width: `${settings.mediaWidthPercent}%` }
                 }
-                className={
+                className={`will-change-transform ${
                   settings.mediaFit === 'cover'
                     ? 'w-full h-full object-cover'
                     : settings.mediaFit === 'auto'
                     ? 'max-w-full max-h-[72dvh] w-auto h-auto object-contain'
                     : 'max-h-[70dvh] object-contain rounded-2xl'
-                }
+                }`}
               />
             ) : (
               <motion.img
@@ -310,22 +334,22 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
                 alt={mediaTitle || (isRtl ? 'شاشة الدخول' : 'Splash media')}
                 data-no-dim="true"
                 initial={
-                  prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96 }
+                  prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.97 }
                 }
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.4, ease: 'easeOut' }}
+                transition={{ duration: 0.55, ease: SILKY_EASE }}
                 style={
                   settings.mediaFit === 'cover'
                     ? undefined
                     : { width: `${settings.mediaWidthPercent}%` }
                 }
-                className={
+                className={`will-change-transform ${
                   settings.mediaFit === 'cover'
                     ? 'w-full h-full object-cover'
                     : settings.mediaFit === 'auto'
                     ? 'max-w-full max-h-[72dvh] w-auto h-auto object-contain'
                     : 'max-h-[70dvh] object-contain rounded-2xl'
-                }
+                }`}
               />
             )
           ) : (
@@ -333,8 +357,11 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
           )}
 
           {(mediaTitle || mediaSubtitle) && (
-            <div
-              className={`z-10 text-center space-y-1.5 px-6 ${
+            <motion.div
+              initial={prefersReducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.14, ease: SILKY_EASE }}
+              className={`z-10 text-center space-y-1.5 px-6 will-change-transform ${
                 settings.mediaFit === 'cover'
                   ? 'absolute inset-x-0 bottom-20 drop-shadow-[0_2px_12px_rgba(0,0,0,0.65)] text-white'
                   : 'mt-5 text-[var(--text-primary)]'
@@ -364,18 +391,22 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
                   {mediaSubtitle}
                 </p>
               )}
-            </div>
+            </motion.div>
           )}
         </div>
       )}
 
       {/* ==================== SANDBOXED CUSTOM HTML/CSS CODE SPLASH ==================== */}
       {activeMode === 'code' && (
-        <iframe
+        <motion.iframe
           sandbox=""
           srcDoc={customSrcDoc}
           title={isRtl ? 'معاينة كود شاشة الدخول' : 'Custom splash screen'}
-          className="absolute inset-0 z-0 w-full h-full border-0 pointer-events-none"
+          onLoad={() => setCodeReady(true)}
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.99 }}
+          animate={{ opacity: codeReady ? 1 : 0, scale: codeReady ? 1 : 0.99 }}
+          transition={{ duration: 0.45, ease: SILKY_EASE }}
+          className="absolute inset-0 z-0 w-full h-full border-0 pointer-events-none will-change-transform"
         />
       )}
 
@@ -385,11 +416,13 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
           {skipVisible && (
             <motion.button
               type="button"
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.2 }}
+              initial={
+                prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -6, scale: 0.96 }
+              }
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.35, ease: SILKY_EASE }}
               onClick={finishSplash}
-              className={`pointer-events-auto min-h-[44px] px-4 rounded-full text-xs sm:text-sm font-bold transition-colors cursor-pointer active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] border ${
+              className={`pointer-events-auto min-h-[44px] px-4 rounded-full text-xs sm:text-sm font-bold transition-colors cursor-pointer active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] border will-change-transform ${
                 activeMode === 'default'
                   ? 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border-[var(--border-color)]'
                   : 'bg-black/45 hover:bg-black/65 text-white border-white/20 backdrop-blur-md'
@@ -416,7 +449,12 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
       </div>
 
       {/* ==================== BOTTOM PROGRESS BAR ==================== */}
-      <div className="relative z-20 px-8 pb-6 sm:pb-8 flex flex-col items-center order-3 pointer-events-none">
+      <motion.div
+        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3, delay: 0.1, ease: SILKY_EASE }}
+        className="relative z-20 px-8 pb-6 sm:pb-8 flex flex-col items-center order-3 pointer-events-none"
+      >
         {settings.showProgressBar && (
           <div
             className={`w-full max-w-[220px] h-1 rounded-full overflow-hidden ${
@@ -430,19 +468,19 @@ export const SafqahIntroSplash: React.FC<SafqahIntroSplashProps> = ({
             aria-label={isRtl ? 'جارٍ تحميل التطبيق' : 'Loading application'}
           >
             <motion.div
-              key={`progress-${settings.durationMs}-${settings.mode}`}
+              key="splash-progress-fill"
               initial={{ scaleX: prefersReducedMotion ? 1 : 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ duration: durationSeconds, ease: 'linear' }}
+              transition={{ duration: holdDurationSeconds, ease: 'linear' }}
               style={{
                 transformOrigin: isRtl ? 'right center' : 'left center',
                 backgroundColor: progressColor,
               }}
-              className="h-full w-full rounded-full"
+              className="h-full w-full rounded-full will-change-transform"
             />
           </div>
         )}
-      </div>
+      </motion.div>
     </motion.div>
   );
 };
