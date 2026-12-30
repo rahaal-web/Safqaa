@@ -250,10 +250,10 @@ export const SPLASH_CODE_PRESETS: Array<{
 export const DEFAULT_SPLASH_SETTINGS: SplashSettingsConfig = {
   enabled: true,
   mode: 'default',
-  durationMs: 1000,
+  durationMs: 3000,
   fadeOutMs: 450,
   showSkipButton: true,
-  skipDelayMs: 0,
+  skipDelayMs: 1000,
   showProgressBar: true,
   progressBarColor: '#FFB800',
   frequency: 'always',
@@ -362,7 +362,12 @@ export function normalizeSplashSettings(
       ? raw.showSkipButton
       : DEFAULT_SPLASH_SETTINGS.showSkipButton;
 
-  const skipDelayMs = clampInt(raw?.skipDelayMs, 0, Math.min(durationMs, 10000), 0);
+  const skipDelayMs = clampInt(
+    raw?.skipDelayMs,
+    0,
+    Math.min(durationMs, 10000),
+    Math.min(durationMs, DEFAULT_SPLASH_SETTINGS.skipDelayMs)
+  );
 
   const showProgressBar =
     typeof raw?.showProgressBar === 'boolean'
