@@ -563,6 +563,7 @@ export interface HomeSectionConfig {
   defaultLanguage?: AppLanguage;
   allowLanguageSwitch?: boolean;
   productTypes?: ProductTypeDefinition[];
+  splashSettings?: SplashSettingsConfig;
 }
 
 export interface SocialLinks {

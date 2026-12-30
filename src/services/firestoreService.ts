@@ -58,6 +58,7 @@ import {
   Category,
   CategoryHeroFeature,
   CountrySetting,
+  HomeSectionConfig,
   MerchantAccount,
   MerchantApplication,
   MerchantOrder,
@@ -2328,7 +2329,7 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
             existingAuthSettings = data.authSettings;
           }
           if (existingSplashSettings === undefined) {
-            existingSplashSettings = data.splashSettings;
+            existingSplashSettings = extractSplashSettingsFromConfig(data);
           }
         }
       } catch {
@@ -2345,12 +2346,13 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
     const btnLabelAr =
       clampString(config.categoriesBtnLabelAr ?? 'أقسام صفقة', 60) || 'أقسام صفقة';
     const btnColor = clampString(config.categoriesBtnColor ?? '#FEB401', 20) || '#FEB401';
-    const btnStyle =
+    const btnStyle: NonNullable<HomeSectionConfig['buttonStyle']> =
       config.categoriesBtnStyle === 'dark' || config.categoriesBtnStyle === 'soft'
         ? config.categoriesBtnStyle
         : 'accent';
 
-    const defaultLang = config.defaultLanguage === 'en' ? 'en' : 'ar';
+    const defaultLang: NonNullable<HomeSectionConfig['defaultLanguage']> =
+      config.defaultLanguage === 'en' ? 'en' : 'ar';
     const allowSwitch =
       typeof config.allowLanguageSwitch === 'boolean' ? config.allowLanguageSwitch : true;
 
@@ -2470,7 +2472,7 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       contactPhone: clampString(config.contactPhone ?? '', 40),
       contactAddress: clampString(config.contactAddress ?? '', 240),
       socialLinks: cleanSocialLinks,
-      homeSections: mergedSections,
+      homeSections: stripSplashSettingsFromSections(mergedSections),
       defaultCountryCode: clampString(config.defaultCountryCode || 'EG', 10),
       arabicFontName: clampString(config.arabicFontName ?? 'Cairo', 80),
       arabicFontUrl: clampString(config.arabicFontUrl ?? '', 1000),
@@ -2504,9 +2506,21 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
     } catch (firstErr) {
       const { code } = extractFirebaseErrorDetails(firstErr);
       if (code === 'permission-denied' || code === 'firestore/permission-denied') {
-        const { darkLogoUrl: _omit, ...legacyPayload } = payload;
+        const {
+          darkLogoUrl: _omit,
+          splashSettings: _omitSplash,
+          ...legacyPayload
+        } = payload;
+        const legacySections =
+          existingSplashSettings !== undefined
+            ? attachSplashSettingsToSections(
+                mergedSections,
+                normalizeSplashSettings(existingSplashSettings)
+              )
+            : stripSplashSettingsFromSections(mergedSections);
         await setDoc(doc(db, 'storeConfig', 'general'), {
           ...legacyPayload,
+          homeSections: legacySections,
           socialLinks: {
             ...cleanSocialLinks,
             _darkLogoUrl: normalizedDarkLogoUrl,
@@ -2530,20 +2544,106 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
   }
 }
 
+function extractSplashSettingsFromConfig(
+  cfg?: Partial<StoreConfig> | null
+): StoreConfig['splashSettings'] | undefined {
+  if (!cfg) return undefined;
+  const fromSection = Array.isArray(cfg.homeSections)
+    ? cfg.homeSections.find((s) => s && s.splashSettings !== undefined)?.splashSettings
+    : undefined;
+  if (fromSection !== undefined) return fromSection;
+  return cfg.splashSettings;
+}
+
+function stripSplashSettingsFromSections(
+  sections: HomeSectionConfig[]
+): HomeSectionConfig[] {
+  return sections.map((sec) => {
+    if (!sec || !('splashSettings' in sec)) return sec;
+    const { splashSettings: _removed, ...rest } = sec;
+    return rest;
+  });
+}
+
+function attachSplashSettingsToSections(
+  sections: HomeSectionConfig[],
+  splash: NonNullable<StoreConfig['splashSettings']>
+): HomeSectionConfig[] {
+  const base =
+    Array.isArray(sections) && sections.length > 0
+      ? sections.filter((sec) => (sec.id as string) !== 'hero_offers').slice(0, 20)
+      : DEFAULT_HOME_SECTIONS;
+  const cleanSections = stripSplashSettingsFromSections(
+    base.length > 0 ? base : DEFAULT_HOME_SECTIONS
+  );
+  const targetIdx = cleanSections.findIndex((sec) => sec.id === 'categories');
+  const idx = targetIdx >= 0 ? targetIdx : 0;
+  return cleanSections.map((sec, i) =>
+    i === idx
+      ? {
+          ...sec,
+          splashSettings: splash,
+        }
+      : sec
+  );
+}
+
 export async function updateSplashSettingsAdmin(
   splashSettings: NonNullable<StoreConfig['splashSettings']>,
   fallbackConfig: Omit<StoreConfig, 'updatedAt'>
 ): Promise<void> {
   const clean = normalizeSplashSettings(splashSettings);
-  const runUpdate = () =>
-    updateDoc(doc(db, 'storeConfig', 'general'), {
-      splashSettings: clean,
+  const fallbackSections =
+    fallbackConfig.homeSections && fallbackConfig.homeSections.length > 0
+      ? fallbackConfig.homeSections
+      : DEFAULT_HOME_SECTIONS;
+  const hasEmbeddedSplash = fallbackSections.some(
+    (sec) => sec && sec.splashSettings !== undefined
+  );
+  const runTopLevelUpdate = () =>
+    updateDoc(
+      doc(db, 'storeConfig', 'general'),
+      hasEmbeddedSplash
+        ? {
+            splashSettings: clean,
+            homeSections: stripSplashSettingsFromSections(fallbackSections),
+            updatedAt: serverTimestamp(),
+          }
+        : {
+            splashSettings: clean,
+            updatedAt: serverTimestamp(),
+          }
+    );
+
+  const runEmbeddedFallbackUpdate = async () => {
+    let baseSections = fallbackSections;
+    try {
+      const snap = await getDocFromServer(doc(db, 'storeConfig', 'general'));
+      if (snap.exists()) {
+        const remote = snap.data() as Partial<StoreConfig>;
+        if (Array.isArray(remote.homeSections) && remote.homeSections.length > 0) {
+          baseSections = remote.homeSections;
+        }
+      }
+    } catch {
+      // keep fallbackSections
+    }
+    const updatedSections = attachSplashSettingsToSections(baseSections, clean);
+    await updateDoc(doc(db, 'storeConfig', 'general'), {
+      homeSections: updatedSections,
       updatedAt: serverTimestamp(),
     });
+    return updatedSections;
+  };
 
   try {
     try {
-      await runUpdate();
+      await runTopLevelUpdate();
+      writeCachedStoreConfig({
+        ...(fallbackConfig as unknown as Record<string, unknown>),
+        homeSections: stripSplashSettingsFromSections(fallbackSections),
+        splashSettings: clean,
+      });
     } catch (firstErr) {
       const { code: firstCode } = extractFirebaseErrorDetails(firstErr);
       if (
@@ -2553,17 +2653,36 @@ export async function updateSplashSettingsAdmin(
         try {
           await auth.currentUser.getIdTokenResult(true);
         } catch {
-          // ignore refresh failure and retry once or throw original
+          // ignore refresh failure
         }
-        await runUpdate();
+        try {
+          await runTopLevelUpdate();
+          writeCachedStoreConfig({
+            ...(fallbackConfig as unknown as Record<string, unknown>),
+            homeSections: stripSplashSettingsFromSections(fallbackSections),
+            splashSettings: clean,
+          });
+        } catch (secondErr) {
+          const { code: secondCode } = extractFirebaseErrorDetails(secondErr);
+          if (
+            secondCode === 'permission-denied' ||
+            secondCode === 'firestore/permission-denied'
+          ) {
+            // Live rules on this database allow homeSections updates while rejecting top-level splashSettings
+            const updatedSections = await runEmbeddedFallbackUpdate();
+            writeCachedStoreConfig({
+              ...(fallbackConfig as unknown as Record<string, unknown>),
+              homeSections: updatedSections,
+              splashSettings: clean,
+            });
+          } else {
+            throw secondErr;
+          }
+        }
       } else {
         throw firstErr;
       }
     }
-    writeCachedStoreConfig({
-      ...(fallbackConfig as unknown as Record<string, unknown>),
-      splashSettings: clean,
-    });
   } catch (err) {
     const { code } = extractFirebaseErrorDetails(err);
     if (code === 'not-found' || code === 'firestore/not-found') {

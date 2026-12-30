@@ -712,10 +712,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(() => {
     const cached = readCachedStoreConfig<StoreConfig>();
     if (!cached) return DEFAULT_CONFIG;
+    const cachedSections = Array.isArray(cached.homeSections) ? cached.homeSections : [];
+    const cachedSplashFromSection = cachedSections.find(
+      (s) => s && s.splashSettings !== undefined
+    )?.splashSettings;
     return {
       ...DEFAULT_CONFIG,
       ...cached,
-      splashSettings: normalizeSplashSettings(cached.splashSettings),
+      splashSettings: normalizeSplashSettings(
+        cachedSplashFromSection ?? cached.splashSettings
+      ),
     };
   });
 
@@ -1491,6 +1497,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ? legacyDarkLogo
             : DEFAULT_DARK_BRAND_LOGO_URL;
 
+        const splashSec =
+          remoteSections.find((s) => s && s.splashSettings !== undefined) || catSec;
+
         const nextMergedConfig: StoreConfig = {
           ...DEFAULT_CONFIG,
           ...remoteConfig,
@@ -1541,7 +1550,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               ? Math.min(30, Math.max(2, Math.floor(remoteConfig.bannerAutoSlideSeconds)))
               : 5,
           authSettings: normalizeAuthSettings(remoteConfig.authSettings),
-          splashSettings: normalizeSplashSettings(remoteConfig.splashSettings),
+          splashSettings: normalizeSplashSettings(
+            splashSec?.splashSettings ?? remoteConfig.splashSettings
+          ),
         };
         writeCachedStoreConfig(nextMergedConfig as unknown as Record<string, unknown>);
         setStoreConfig(nextMergedConfig);
