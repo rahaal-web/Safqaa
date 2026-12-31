@@ -25,6 +25,7 @@ import {
 import { CartToastData, useHistoryOverlay, useStore } from '../context/StoreContext';
 import { useSearchPlaceholder } from '../lib/useSearchPlaceholder';
 import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
+import { isPublicLegalPage, LEGAL_NAV_ITEMS } from '../utils/legalInfo';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
 import { LiquidBottomNav } from './LiquidBottomNav';
@@ -136,9 +137,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   }
 
   const isAuthLocked =
-    (Boolean(user) && needsRegionSelection) ||
-    (!user && !guestMode) ||
-    currentPage === 'auth';
+    !isPublicLegalPage(currentPage) &&
+    ((Boolean(user) && needsRegionSelection) ||
+      (!user && !guestMode) ||
+      currentPage === 'auth');
   if (isAuthLocked) {
     return (
       <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] overflow-x-clip">
@@ -209,6 +211,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     sell: t.profile.sellOnSafqa,
     merchant: t.profile.merchantDashboard,
     auth: t.nav.account,
+    privacy: isRtl ? 'سياسة الخصوصية' : 'Privacy Policy',
+    terms: isRtl ? 'شروط الاستخدام' : 'Terms of Use',
+    returns: isRtl ? 'الاستبدال والاسترجاع' : 'Returns & Refunds',
+    contact: isRtl ? 'عن المتجر والتواصل' : 'About & Contact',
+    'delete-account': isRtl ? 'حذف الحساب' : 'Delete Account',
   };
 
   const isHome = currentPage === 'home';
@@ -805,6 +812,31 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                   </button>
                 </div>
               )}
+
+              {/* Legal & Policies Links */}
+              <div className="pt-3 border-t border-[var(--border-color)] space-y-1">
+                <p className="px-2 text-[11px] font-bold text-[var(--text-muted)]">
+                  {isRtl ? 'السياسات والتواصل' : 'Policies & Contact'}
+                </p>
+                {LEGAL_NAV_ITEMS.map((item) => (
+                  <a
+                    key={item.page}
+                    href={item.href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setDrawerOpen(false);
+                      navigate(item.page);
+                    }}
+                    className={`block px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--bg-hover)] transition-colors ${
+                      item.page === 'delete-account'
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {isRtl ? item.labelAr : item.labelEn}
+                  </a>
+                ))}
+              </div>
             </div>
 
             <div className="pt-4 border-t border-[var(--border-color)]">
@@ -836,7 +868,22 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       )}
 
       {/* Main Content */}
-      <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12 relative z-10 overflow-x-clip">{children}</main>
+      <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12 relative z-10 overflow-x-clip">
+        {userProfile?.blocked && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-3">
+            <div className="rounded-2xl border border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>
+                {isRtl
+                  ? 'تم تقييد هذا الحساب. لا يمكنك إنشاء طلبات أو إرسال تقييمات أو بلاغات جديدة حالياً. تواصل مع الدعم للمساعدة.'
+                  : 'This account is restricted. You cannot place orders or submit new reviews or reports right now. Please contact support.'}
+                {userProfile.blockedReason ? ` (${userProfile.blockedReason})` : ''}
+              </span>
+            </div>
+          </div>
+        )}
+        {children}
+      </main>
 
       {/* Clean Desktop Footer */}
       <footer className="hidden md:block relative z-10 border-t border-[var(--border-color)] bg-[var(--bg-secondary)]/95 backdrop-blur-xs mt-auto">
@@ -880,6 +927,23 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             >
               {t.nav.support}
             </button>
+            {LEGAL_NAV_ITEMS.map((item) => (
+              <a
+                key={item.page}
+                href={item.href}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(item.page);
+                }}
+                className={`hover:text-[var(--text-primary)] transition-colors ${
+                  item.page === 'delete-account'
+                    ? 'text-red-600/90 dark:text-red-400/90 hover:text-red-600'
+                    : ''
+                }`}
+              >
+                {isRtl ? item.labelAr : item.labelEn}
+              </a>
+            ))}
           </div>
 
           <div className="flex items-center gap-4 text-xs text-[var(--text-muted)]">

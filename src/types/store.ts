@@ -350,6 +350,8 @@ export interface UserProfile {
   savedCardHint?: string;
   notificationsEnabled?: boolean;
   addresses?: Address[];
+  blocked?: boolean;
+  blockedReason?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -542,6 +544,33 @@ export interface ProductReview {
   updatedAt?: unknown;
 }
 
+export type ReportTargetType = 'review' | 'product' | 'merchant';
+export type ReportReason =
+  | 'spam'
+  | 'harassment'
+  | 'inappropriate'
+  | 'fraud'
+  | 'counterfeit'
+  | 'other';
+export type ReportStatus = 'open' | 'resolved' | 'dismissed';
+
+export interface ContentReport {
+  id: string;
+  targetType: ReportTargetType;
+  targetId: string;
+  targetLabel: string;
+  targetOwnerId?: string;
+  productId?: string;
+  reason: ReportReason;
+  details?: string;
+  reporterId: string;
+  status: ReportStatus;
+  actionTaken?: string;
+  resolvedBy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export type AppLanguage = 'en' | 'ar';
 
 export type HomeSectionId =
@@ -685,7 +714,12 @@ export type AppPage =
   | 'admin'
   | 'sell'
   | 'merchant'
-  | 'auth';
+  | 'auth'
+  | 'privacy'
+  | 'terms'
+  | 'returns'
+  | 'contact'
+  | 'delete-account';
 
 export type ProfileSubView =
   | 'menu'

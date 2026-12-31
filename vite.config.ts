@@ -20,7 +20,8 @@ const GH_PAGES_404_HTML = `<!doctype html>
         var validRoutes = [
           'home', 'collections', 'product', 'offer', 'search',
           'wishlist', 'cart', 'checkout', 'orders', 'profile',
-          'location', 'admin', 'sell', 'merchant', 'auth'
+          'location', 'admin', 'sell', 'merchant', 'auth',
+          'privacy', 'terms', 'returns', 'contact', 'delete-account'
         ];
         var basePath = '/' + (baseSegments.length ? baseSegments.join('/') + '/' : '');
         var params = new URLSearchParams(l.search);

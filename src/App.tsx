@@ -12,17 +12,18 @@ import { AppShell } from './components/AppShell';
 import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
-import { SafqahIntroSplash } from './components/SafqahIntroSplash';
 import {
-  markIntroSplashSeen,
-  shouldShowIntroSplash,
-} from './utils/splashSettings';
+  markVideoIntroSplashSeen,
+  shouldShowVideoIntroSplash,
+  VideoIntroSplash,
+} from './components/VideoIntroSplash';
 import {
   NavTransitionDirection,
   StoreProvider,
   useStore,
 } from './context/StoreContext';
 import { AppPage, ProfileSubView } from './types/store';
+import { isPublicLegalPage } from './utils/legalInfo';
 
 const AdminDashboard = React.lazy(() =>
   import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
@@ -72,6 +73,9 @@ const SplashScreen = React.lazy(() =>
 );
 const WishlistPage = React.lazy(() =>
   import('./components/WishlistPage').then((m) => ({ default: m.WishlistPage }))
+);
+const LegalPages = React.lazy(() =>
+  import('./components/LegalPages').then((m) => ({ default: m.LegalPages }))
 );
 
 const LazyRouteFallback: React.FC = () => (
@@ -308,12 +312,11 @@ const StoreRouter: React.FC = () => {
     user,
     guestMode,
     needsRegionSelection,
-    storeConfig,
     isRtl,
   } = useStore();
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [showIntroSplash, setShowIntroSplash] = useState(() =>
-    shouldShowIntroSplash(storeConfig.splashSettings)
+    shouldShowVideoIntroSplash()
   );
 
   const [navState, setNavState] = useState<RouterNavState>(() => ({
@@ -501,6 +504,9 @@ const StoreRouter: React.FC = () => {
   }
 
   const resolveEntryPage = (page: AppPage): AppPage => {
+    if (isPublicLegalPage(page)) {
+      return page;
+    }
     if (page === 'splash') {
       return user ? 'home' : 'splash';
     }
@@ -552,6 +558,12 @@ const StoreRouter: React.FC = () => {
         return <MerchantDashboard />;
       case 'auth':
         return <AuthPage quotaExceeded={quotaExceeded} />;
+      case 'privacy':
+      case 'terms':
+      case 'returns':
+      case 'contact':
+      case 'delete-account':
+        return <LegalPages page={resolvedPage} />;
       default:
         return <HomePage />;
     }
@@ -563,16 +575,14 @@ const StoreRouter: React.FC = () => {
   return (
     <LayoutGroup>
       {/* الشاشة الافتتاحية الحقيقية تظهر عند فتح التطبيق قبل ظهور المحتوى */}
-      <AnimatePresence>
-        {showIntroSplash && (
-          <SafqahIntroSplash
-            onComplete={() => {
-              markIntroSplashSeen();
-              setShowIntroSplash(false);
-            }}
-          />
-        )}
-      </AnimatePresence>
+      {showIntroSplash && (
+        <VideoIntroSplash
+          onComplete={() => {
+            markVideoIntroSplashSeen();
+            setShowIntroSplash(false);
+          }}
+        />
+      )}
 
       {!isWaitingForAuth && (
         <>

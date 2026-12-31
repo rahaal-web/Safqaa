@@ -129,6 +129,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       ? 'email'
       : 'phone'
   );
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const effectiveMode = getEffectiveAuthMode(authSettings, mode);
 
@@ -484,10 +485,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     }
   };
 
+  const requireTermsConsent = () => {
+    if (effectiveMode === 'register' && !acceptedTerms) {
+      setErrorMsg(
+        isRtl
+          ? 'يرجى الموافقة على شروط الاستخدام وسياسة الخصوصية لإنشاء الحساب.'
+          : 'Please accept the Terms of Use and Privacy Policy to create an account.'
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleGoogleAuth = async (preferRedirect = false) => {
     setErrorMsg(null);
     setRetryRedirectProvider(null);
     clearAuthError();
+    if (!requireTermsConsent()) return;
     const res = await signInWithGoogle(preferRedirect);
     if (!res.ok && res.error) {
       setErrorMsg(res.error);
@@ -537,6 +551,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       const res = await signInWithPhonePassword(DEFAULT_LOCAL_DIAL_CODE, phoneInput, password);
       if (!res.ok && res.error) setErrorMsg(res.error);
     } else {
+      if (!requireTermsConsent()) return;
       const res = await signUpWithPhonePassword(name, DEFAULT_LOCAL_DIAL_CODE, phoneInput, password);
       if (!res.ok && res.error) setErrorMsg(res.error);
     }
@@ -560,6 +575,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       const res = await signInWithEmail(email, password);
       if (!res.ok && res.error) setErrorMsg(res.error);
     } else {
+      if (!requireTermsConsent()) return;
       const res = await signUpWithEmail(name, email, password);
       if (!res.ok && res.error) setErrorMsg(res.error);
     }
@@ -1257,6 +1273,43 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                                 : 'No registration methods are currently enabled.'}
                             </div>
                           )}
+
+                        {(authSettings.registerMethods.phone ||
+                          authSettings.registerMethods.email ||
+                          authSettings.registerMethods.google) && (
+                          <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs text-[var(--text-secondary)] leading-relaxed cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={acceptedTerms}
+                              onChange={(e) => {
+                                setAcceptedTerms(e.target.checked);
+                                if (e.target.checked) setErrorMsg(null);
+                              }}
+                              className="mt-0.5 w-4 h-4 accent-[var(--brand-primary)] shrink-0 cursor-pointer"
+                            />
+                            <span>
+                              {isRtl ? 'أوافق على ' : 'I agree to the '}
+                              <a
+                                href="?p=terms"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-bold text-[var(--text-primary)] underline underline-offset-2"
+                              >
+                                {isRtl ? 'شروط الاستخدام' : 'Terms of Use'}
+                              </a>
+                              {isRtl ? ' و' : ' and '}
+                              <a
+                                href="?p=privacy"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-bold text-[var(--text-primary)] underline underline-offset-2"
+                              >
+                                {isRtl ? 'سياسة الخصوصية' : 'Privacy Policy'}
+                              </a>
+                              {isRtl ? '.' : '.'}
+                            </span>
+                          </label>
+                        )}
                       </div>
                     )}
 
@@ -1408,6 +1461,41 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         </button>
                       </div>
                     </div>
+
+                    {mode === 'register' && (
+                      <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs text-[var(--text-secondary)] leading-relaxed cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={acceptedTerms}
+                          onChange={(e) => {
+                            setAcceptedTerms(e.target.checked);
+                            if (e.target.checked) setErrorMsg(null);
+                          }}
+                          className="mt-0.5 w-4 h-4 accent-[var(--brand-primary)] shrink-0 cursor-pointer"
+                        />
+                        <span>
+                          {isRtl ? 'أوافق على ' : 'I agree to the '}
+                          <a
+                            href="?p=terms"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-[var(--text-primary)] underline underline-offset-2"
+                          >
+                            {isRtl ? 'شروط الاستخدام' : 'Terms of Use'}
+                          </a>
+                          {isRtl ? ' و' : ' and '}
+                          <a
+                            href="?p=privacy"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-[var(--text-primary)] underline underline-offset-2"
+                          >
+                            {isRtl ? 'سياسة الخصوصية' : 'Privacy Policy'}
+                          </a>
+                          {isRtl ? '.' : '.'}
+                        </span>
+                      </label>
+                    )}
 
                     <button
                       type="submit"
@@ -1568,6 +1656,41 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                         </button>
                       </div>
                     </div>
+
+                    {mode === 'register' && (
+                      <label className="flex items-start gap-2.5 p-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs text-[var(--text-secondary)] leading-relaxed cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={acceptedTerms}
+                          onChange={(e) => {
+                            setAcceptedTerms(e.target.checked);
+                            if (e.target.checked) setErrorMsg(null);
+                          }}
+                          className="mt-0.5 w-4 h-4 accent-[var(--brand-primary)] shrink-0 cursor-pointer"
+                        />
+                        <span>
+                          {isRtl ? 'أوافق على ' : 'I agree to the '}
+                          <a
+                            href="?p=terms"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-[var(--text-primary)] underline underline-offset-2"
+                          >
+                            {isRtl ? 'شروط الاستخدام' : 'Terms of Use'}
+                          </a>
+                          {isRtl ? ' و' : ' and '}
+                          <a
+                            href="?p=privacy"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-[var(--text-primary)] underline underline-offset-2"
+                          >
+                            {isRtl ? 'سياسة الخصوصية' : 'Privacy Policy'}
+                          </a>
+                          {isRtl ? '.' : '.'}
+                        </span>
+                      </label>
+                    )}
 
                     <button
                       type="submit"

@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Eye,
   Film,
+  Flag,
   Globe,
   Grid,
   ImagePlus,
@@ -68,6 +69,7 @@ import {
   deleteOfferAdmin,
   deleteProductAdmin,
   fetchAllOrdersAdmin,
+  fetchAllReportsAdmin,
   fetchAllReviewsAdmin,
   fetchAllUsersAdmin,
   fetchSupportTicketsAdmin,
@@ -90,6 +92,7 @@ import {
   Category,
   CategoryFieldDefinition,
   CategoryFieldType,
+  ContentReport,
   CountrySetting,
   GeoLatLng,
   HomeSectionConfig,
@@ -152,6 +155,7 @@ import { AdminPaymentsTab } from './admin/AdminPaymentsTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
 import { AdminAuthSettingsTab } from './admin/AdminAuthSettingsTab';
 import { AdminPushTab } from './admin/AdminPushTab';
+import { AdminReportsTab } from './admin/AdminReportsTab';
 import { AdminSplashTab } from './admin/AdminSplashTab';
 
 type AdminTab =
@@ -165,6 +169,7 @@ type AdminTab =
   | 'payments'
   | 'merchants'
   | 'reviews'
+  | 'reports'
   | 'customers'
   | 'countries'
   | 'auth_settings'
@@ -279,6 +284,7 @@ export const AdminDashboard: React.FC = () => {
   const [adminOrders, setAdminOrders] = useState<Order[]>([]);
   const [adminUsers, setAdminUsers] = useState<UserProfile[]>([]);
   const [adminReviews, setAdminReviews] = useState<ProductReview[]>([]);
+  const [adminReports, setAdminReports] = useState<ContentReport[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loadingAdminData, setLoadingAdminData] = useState(false);
 
@@ -308,6 +314,10 @@ export const AdminDashboard: React.FC = () => {
   const pendingReviewsCount = useMemo(
     () => adminReviews.filter((r) => r.status === 'pending').length,
     [adminReviews]
+  );
+  const openReportsCount = useMemo(
+    () => adminReports.filter((r) => r.status === 'open').length,
+    [adminReports]
   );
   const awaitingOrdersCount = useMemo(
     () =>
@@ -384,6 +394,17 @@ export const AdminDashboard: React.FC = () => {
             hasPermission('manageMerchants'),
         },
         {
+          id: 'reports' as const,
+          label: isAr ? 'البلاغات' : 'Reports',
+          icon: Flag,
+          badge: openReportsCount > 0 ? `${openReportsCount}` : '',
+          alert: openReportsCount > 0,
+          allowed:
+            hasPermission('manageCustomers') ||
+            hasPermission('manageMerchants') ||
+            hasPermission('manageProducts'),
+        },
+        {
           id: 'banners' as const,
           label: isAr ? 'البانرات' : 'Banners',
           icon: Layers,
@@ -458,6 +479,7 @@ export const AdminDashboard: React.FC = () => {
       ].filter((x) => x.allowed),
     [
       adminOrders.length,
+      adminReports.length,
       adminReviews.length,
       adminUsers.length,
       allProducts.length,
@@ -468,6 +490,7 @@ export const AdminDashboard: React.FC = () => {
       hasPermission,
       isAr,
       offers.length,
+      openReportsCount,
       pendingMerchantReviewsCount,
       pendingReviewsCount,
       storeConfig.authSettings,
@@ -803,6 +826,11 @@ export const AdminDashboard: React.FC = () => {
           fetchAllReviewsAdmin()
             .then(setAdminReviews)
             .catch(() => setAdminReviews([]))
+        );
+        promises.push(
+          fetchAllReportsAdmin()
+            .then(setAdminReports)
+            .catch(() => setAdminReports([]))
         );
       }
       await Promise.all(promises);
@@ -5109,6 +5137,16 @@ export const AdminDashboard: React.FC = () => {
             const list = await fetchAllReviewsAdmin();
             setAdminReviews(list);
           }}
+        />
+      )}
+
+      {/* TAB: CONTENT REPORTS & MODERATION */}
+      {tab === 'reports' && (
+        <AdminReportsTab
+          reports={adminReports}
+          adminUsers={adminUsers}
+          loading={loadingAdminData}
+          onRefresh={loadAdminRecords}
         />
       )}
 

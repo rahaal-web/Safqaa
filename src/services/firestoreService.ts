@@ -16,7 +16,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
+import { deleteObject, getDownloadURL, listAll, ref, uploadBytesResumable } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
   DEFAULT_HOME_SECTIONS,
@@ -56,6 +56,7 @@ import {
   CartItem,
   Category,
   CategoryHeroFeature,
+  ContentReport,
   CountrySetting,
   HomeSectionConfig,
   MerchantAccount,
@@ -72,6 +73,9 @@ import {
   ProductPendingEdit,
   ProductReview,
   ProductTypeDefinition,
+  ReportReason,
+  ReportStatus,
+  ReportTargetType,
   ReviewStatus,
   StoreConfig,
   SupportTicket,
@@ -4456,3 +4460,242 @@ export async function deleteReviewAdmin(reviewId: string, productId: string): Pr
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Content Reporting & User Moderation                                        */
+/* -------------------------------------------------------------------------- */
+
+export async function createContentReport(params: {
+  targetType: ReportTargetType;
+  targetId: string;
+  targetLabel: string;
+  targetOwnerId?: string;
+  productId?: string;
+  reason: ReportReason;
+  details?: string;
+  reporterId: string;
+}): Promise<ContentReport> {
+  const reportId = `rep-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const path = `reports/${reportId}`;
+  const cleanTargetId = clampString(params.targetId.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || 'unknown';
+  const payload: Record<string, unknown> = {
+    id: reportId,
+    targetType: params.targetType,
+    targetId: cleanTargetId,
+    targetLabel: clampString(params.targetLabel || cleanTargetId, 140) || cleanTargetId,
+    reason: params.reason,
+    reporterId: params.reporterId,
+    status: 'open' as ReportStatus,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (params.targetOwnerId && params.targetOwnerId.trim() && params.targetOwnerId !== 'store') {
+    payload.targetOwnerId = clampString(params.targetOwnerId.trim(), 128);
+  }
+  if (params.productId && params.productId.trim()) {
+    payload.productId = clampString(params.productId.trim(), 128);
+  }
+  if (params.details && params.details.trim()) {
+    payload.details = clampString(params.details.trim(), 500);
+  }
+
+  try {
+    await setDoc(doc(db, 'reports', reportId), payload);
+    return {
+      ...(payload as unknown as ContentReport),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchAllReportsAdmin(): Promise<ContentReport[]> {
+  try {
+    const q = query(collection(db, 'reports'), limit(250));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as ContentReport), id: d.id }))
+      .sort((a, b) => toTimestampMillis(b.createdAt) - toTimestampMillis(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'reports');
+  }
+}
+
+export async function updateContentReportStatusAdmin(params: {
+  reportId: string;
+  status: ReportStatus;
+  actionTaken?: string;
+  resolvedBy?: string;
+}): Promise<void> {
+  const path = `reports/${params.reportId}`;
+  try {
+    const updates: Record<string, unknown> = {
+      status: params.status,
+      updatedAt: serverTimestamp(),
+    };
+    if (params.actionTaken) {
+      updates.actionTaken = clampString(params.actionTaken, 80);
+    }
+    if (params.resolvedBy) {
+      updates.resolvedBy = clampString(params.resolvedBy, 128);
+    }
+    await updateDoc(doc(db, 'reports', params.reportId), updates);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function setUserBlockedAdmin(
+  userId: string,
+  blocked: boolean,
+  reason?: string
+): Promise<void> {
+  const path = `users/${userId}`;
+  try {
+    const updates: Record<string, unknown> = {
+      blocked,
+      updatedAt: serverTimestamp(),
+    };
+    if (blocked && reason && reason.trim()) {
+      updates.blockedReason = clampString(reason.trim(), 400);
+    } else if (!blocked) {
+      updates.blockedReason = deleteField();
+    }
+    await updateDoc(doc(db, 'users', userId), updates);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Account Deletion & Data Anonymization                                      */
+/* -------------------------------------------------------------------------- */
+
+async function deleteStoragePrefixBestEffort(prefixPath: string): Promise<void> {
+  try {
+    const folderRef = ref(storage, prefixPath);
+    const res = await listAll(folderRef);
+    await Promise.all([
+      ...res.items.map((itemRef) => deleteObject(itemRef).catch(() => {})),
+      ...res.prefixes.map((subRef) => deleteStoragePrefixBestEffort(subRef.fullPath)),
+    ]);
+  } catch {
+    // Prefix may not exist or Storage may not be populated for this user
+  }
+}
+
+export async function deleteAccountData(uid: string): Promise<void> {
+  // 1. Delete user subcollections: cartItems, wishlist, notifications
+  const subcollections = ['cartItems', 'wishlist', 'notifications'] as const;
+  for (const sub of subcollections) {
+    try {
+      const snap = await getDocs(query(collection(db, 'users', uid, sub), limit(500)));
+      await Promise.all(snap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+    } catch {
+      // continue cleanup even if subcollection is empty/unavailable
+    }
+  }
+
+  // 2. Delete user support tickets
+  try {
+    const ticketsSnap = await getDocs(
+      query(collection(db, 'supportTickets'), where('userId', '==', uid), limit(250))
+    );
+    await Promise.all(ticketsSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+  } catch {
+    // ignore
+  }
+
+  // 3. Delete user reviews (and recalculate affected products best-effort)
+  try {
+    const reviewsSnap = await getDocs(
+      query(collection(db, 'reviews'), where('userId', '==', uid), limit(250))
+    );
+    await Promise.all(reviewsSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+  } catch {
+    // ignore
+  }
+
+  // 4. Delete user-uploaded storeAssets (e.g., transfer receipts or merchant images)
+  try {
+    const assetsSnap = await getDocs(
+      query(collection(db, 'storeAssets'), where('ownerId', '==', uid), limit(500))
+    );
+    await Promise.all(assetsSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+  } catch {
+    // ignore
+  }
+
+  // 5. Delete Firebase Storage files belonging to this user
+  await Promise.all([
+    deleteStoragePrefixBestEffort(`users/${uid}`),
+    deleteStoragePrefixBestEffort(`receipts/${uid}`),
+  ]);
+
+  // 6. Anonymize order records (retain non-PII transaction totals/items for accounting/legal obligations)
+  try {
+    const ordersSnap = await getDocs(
+      query(collection(db, 'orders'), where('userId', '==', uid), limit(250))
+    );
+    await Promise.all(
+      ordersSnap.docs.map(async (d) => {
+        const data = d.data() as Order;
+        const addr = data.shippingAddress;
+        const anonymizedAddress: Record<string, unknown> = {
+          fullName: 'Deleted User',
+          phone: '',
+          street: 'Removed',
+          city: addr?.city || '',
+          country: addr?.country || '',
+        };
+        if (addr?.countryCode) anonymizedAddress.countryCode = addr.countryCode;
+        await updateDoc(d.ref, {
+          customerName: 'Deleted User',
+          customerEmail: '',
+          customerPhone: '',
+          shippingAddress: anonymizedAddress,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      })
+    );
+  } catch {
+    // ignore
+  }
+
+  // 7. Anonymize merchant order copies linked to this customer
+  try {
+    const mOrdersSnap = await getDocs(
+      query(collection(db, 'merchantOrders'), where('customerId', '==', uid), limit(250))
+    );
+    await Promise.all(
+      mOrdersSnap.docs.map((d) =>
+        updateDoc(d.ref, {
+          customerName: 'Deleted User',
+          customerPhone: '',
+          street: 'Removed',
+          building: '',
+          apartment: '',
+          landmark: '',
+          lat: deleteField(),
+          lng: deleteField(),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {})
+      )
+    );
+  } catch {
+    // ignore
+  }
+
+  // 8. Delete merchant application / merchant record if present
+  await deleteDoc(doc(db, 'merchantApplications', uid)).catch(() => {});
+  await deleteDoc(doc(db, 'merchants', uid)).catch(() => {});
+
+  // 9. Delete main user profile document last
+  try {
+    await deleteDoc(doc(db, 'users', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
+  }
+}

@@ -58,6 +58,7 @@ import {
   updateUserProfile,
   upsertUserProfile,
 } from '../services/firestoreService';
+import { isPublicLegalPage } from '../utils/legalInfo';
 import { getTranslations, TranslationBundle } from '../i18n/translations';
 import {
   applyBrandThemeToDocument,
@@ -384,6 +385,11 @@ const VALID_PAGES: AppPage[] = [
   'sell',
   'merchant',
   'auth',
+  'privacy',
+  'terms',
+  'returns',
+  'contact',
+  'delete-account',
 ];
 
 const DEFAULT_CONFIG: StoreConfig = {
@@ -1871,6 +1877,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     if (!authReady) return;
+    if (isPublicLegalPage(currentPage)) return;
     if (user && currentPage === 'splash') {
       navigate('home', { replace: true });
       return;

@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  FileText,
   Heart,
   HelpCircle,
   Languages,
@@ -26,7 +27,9 @@ import {
   DEFAULT_LOCAL_DIAL_CODE,
   parseGovernoratePlaces,
 } from '../utils/locations';
+import { LEGAL_NAV_ITEMS } from '../utils/legalInfo';
 import { isSyntheticPhoneEmail } from '../utils/whatsapp';
+import { DeleteAccountSection } from './DeleteAccountSection';
 import { LocationMapPicker, PickedLocationData } from './LocationMapPicker';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -528,6 +531,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             >
               {t.profile.saveSettings}
             </button>
+
+            <div className="pt-4 border-t border-[var(--border-color)]">
+              <DeleteAccountSection />
+            </div>
           </div>
         )}
 
@@ -748,6 +755,32 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           <LogOut className="w-5 h-5" />
           <span>{t.profile.logOut}</span>
         </button>
+      </div>
+
+      {/* Legal & Policies Links */}
+      <div className="bg-[var(--bg-card)] rounded-3xl border border-[var(--border-color)] shadow-[0_6px_24px_rgba(0,0,0,0.04)] dark:shadow-none overflow-hidden divide-y divide-[var(--border-color)]">
+        <div className="px-5 py-3 bg-[var(--bg-secondary)]/60 flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)]">
+          <FileText className="w-3.5 h-3.5" />
+          <span>{isRtl ? 'السياسات والمساعدة' : 'Policies & Help'}</span>
+        </div>
+        {LEGAL_NAV_ITEMS.map((item) => (
+          <a
+            key={item.page}
+            href={item.href}
+            onClick={(e) => {
+              e.preventDefault();
+              navigate(item.page);
+            }}
+            className={`w-full px-5 py-3.5 flex items-center justify-between text-start hover:bg-[var(--bg-hover)] transition-colors text-sm font-medium ${
+              item.page === 'delete-account'
+                ? 'text-red-600 dark:text-red-400'
+                : 'text-[var(--text-primary)]'
+            }`}
+          >
+            <span>{isRtl ? item.labelAr : item.labelEn}</span>
+            <RowChevron className="w-4 h-4 text-[var(--text-muted)]" />
+          </a>
+        ))}
       </div>
 
       {/* Recent Notifications */}

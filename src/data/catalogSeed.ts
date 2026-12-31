@@ -39,13 +39,13 @@ export const DEFAULT_PAYMENT_METHODS: PaymentMethodConfig[] = [
     nameAr: 'فودافون كاش',
     iconName: 'Smartphone',
     type: 'manual_transfer',
-    accountNumber: '01000000000',
+    accountNumber: '',
     instructionsEn:
       'Transfer the order total to the Vodafone Cash wallet above, then upload your transfer receipt screenshot.',
     instructionsAr:
       'حوّل إجمالي الطلب على رقم محفظة فودافون كاش الموضح، ثم ارفع صورة إيصال أو رسالة التحويل.',
     requiresReceipt: true,
-    enabled: true,
+    enabled: false,
     sortOrder: 2,
     isBuiltIn: true,
   },
@@ -55,13 +55,13 @@ export const DEFAULT_PAYMENT_METHODS: PaymentMethodConfig[] = [
     nameAr: 'إنستاباي',
     iconName: 'Zap',
     type: 'manual_transfer',
-    accountNumber: 'safqa@instapay',
+    accountNumber: '',
     instructionsEn:
       'Send the order total via InstaPay to the IPA address above, then attach your transfer confirmation screenshot.',
     instructionsAr:
       'أرسل قيمة الطلب عبر تطبيق إنستاباي إلى العنوان الموضح، ثم أرفق صورة إشعار التحويل لتأكيد الطلب.',
     requiresReceipt: true,
-    enabled: true,
+    enabled: false,
     sortOrder: 3,
     isBuiltIn: true,
   },

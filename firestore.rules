@@ -78,6 +78,11 @@ service cloud.firestore {
       );
     }
 
+    function isBlockedUser() {
+      let uPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && exists(uPath) && get(uPath).data.get('blocked', false) == true;
+    }
+
     function merchantDocAllowsCategory(mData, catId) {
       return catId is string && catId in mData.get('allowedCategoryIds', []);
     }
@@ -217,6 +222,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'displayName', 'email', 'phone', 'countryCode', 'countryName', 'selectedZone',
           'photoURL', 'role', 'permissions', 'isMerchant', 'merchantStatus',
+          'blocked', 'blockedReason',
           'preferredPayment', 'savedCardHint', 'notificationsEnabled', 'addresses',
           'createdAt', 'updatedAt'
         ])
@@ -232,6 +238,8 @@ service cloud.firestore {
         && (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 20))
         && (!('isMerchant' in data) || data.isMerchant is bool)
         && (!('merchantStatus' in data) || data.merchantStatus in ['pending', 'active', 'suspended', 'revoked'])
+        && (!('blocked' in data) || data.blocked is bool)
+        && (!('blockedReason' in data) || (data.blockedReason is string && data.blockedReason.size() <= 400))
         && (!('preferredPayment' in data) || (data.preferredPayment is string && data.preferredPayment.size() <= 60))
         && (!('savedCardHint' in data) || (data.savedCardHint is string && data.savedCardHint.size() <= 40))
         && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
@@ -872,6 +880,34 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidContentReport(data) {
+      return data.keys().hasAll([
+          'id', 'reporterId', 'targetType', 'targetId', 'reason',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'reporterId', 'reporterName', 'targetType', 'targetId',
+          'targetLabel', 'targetOwnerId', 'productId', 'reason', 'details',
+          'status', 'actionTaken', 'adminNote', 'resolvedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.reporterId)
+        && (!('reporterName' in data) || (data.reporterName is string && data.reporterName.size() <= 120))
+        && data.targetType in ['review', 'product', 'merchant']
+        && isValidId(data.targetId)
+        && (!('targetLabel' in data) || (data.targetLabel is string && data.targetLabel.size() <= 200))
+        && (!('targetOwnerId' in data) || (data.targetOwnerId is string && data.targetOwnerId.size() <= 128))
+        && (!('productId' in data) || (data.productId is string && data.productId.size() <= 128))
+        && data.reason in ['spam', 'harassment', 'inappropriate', 'fraud', 'counterfeit', 'other']
+        && (!('details' in data) || (data.details is string && data.details.size() <= 500))
+        && data.status in ['open', 'resolved', 'dismissed']
+        && (!('actionTaken' in data) || (data.actionTaken is string && data.actionTaken.size() <= 80))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500))
+        && (!('resolvedBy' in data) || (data.resolvedBy is string && data.resolvedBy.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -892,6 +928,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && !('isMerchant' in incoming())
         && !('merchantStatus' in incoming())
+        && !('blocked' in incoming())
+        && !('blockedReason' in incoming())
         && (
           (incoming().role == 'customer' && !('permissions' in incoming())) ||
           isSuperAdmin()
@@ -908,7 +946,7 @@ service cloud.firestore {
             hasPermission('manageMerchants') &&
             incoming().role == existing().role &&
             !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions']) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['isMerchant', 'merchantStatus', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['isMerchant', 'merchantStatus', 'blocked', 'blockedReason', 'updatedAt'])
           ) ||
           (
             hasPermission('manageCustomers') &&
@@ -921,7 +959,7 @@ service cloud.firestore {
           (
             isOwner(userId) &&
             incoming().role == existing().role &&
-            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions', 'isMerchant', 'merchantStatus']) &&
+            !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions', 'isMerchant', 'merchantStatus', 'blocked', 'blockedReason']) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'email', 'phone', 'countryCode', 'countryName', 'selectedZone',
               'photoURL', 'preferredPayment', 'savedCardHint',
@@ -929,7 +967,7 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if isValidId(userId) && isSuperAdmin();
+      allow delete: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
 
       match /cartItems/{itemId} {
         allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
@@ -1037,7 +1075,7 @@ service cloud.firestore {
             !('reviewedBy' in incoming())
           )
         );
-      allow delete: if hasPermission('manageMerchants') && isValidId(userId);
+      allow delete: if (hasPermission('manageMerchants') || isOwner(userId)) && isValidId(userId);
     }
 
     match /merchants/{userId} {
@@ -1055,7 +1093,7 @@ service cloud.firestore {
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if hasPermission('manageMerchants') && isValidId(userId);
+      allow delete: if (hasPermission('manageMerchants') || isOwner(userId)) && isValidId(userId);
     }
 
     match /categories/{categoryId} {
@@ -1159,6 +1197,7 @@ service cloud.firestore {
         hasAnyPermission(['manageOrders', 'manageMerchants', 'viewAnalytics'])
       );
       allow create: if isVerifiedUser()
+        && !isBlockedUser()
         && isValidId(orderId)
         && isValidOrder(incoming())
         && incoming().id == orderId
@@ -1181,6 +1220,16 @@ service cloud.firestore {
             existing().status in ['Pending', 'AwaitingConfirmation'] &&
             incoming().status == 'Cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().userId == request.auth.uid &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerName', 'customerEmail', 'customerPhone', 'shippingAddress', 'updatedAt'
+            ]) &&
+            incoming().customerName == 'Deleted User' &&
+            incoming().get('customerEmail', '') == '' &&
+            incoming().get('customerPhone', '') == ''
           )
         );
       allow delete: if hasPermission('manageOrders') && isValidId(orderId);
@@ -1194,6 +1243,7 @@ service cloud.firestore {
       );
       allow list: if isSignedIn() && (
         (isActiveMerchant() && resource.data.merchantId == request.auth.uid) ||
+        resource.data.customerId == request.auth.uid ||
         hasAnyPermission(['manageOrders', 'manageMerchants', 'viewAnalytics'])
       );
       allow create: if isVerifiedUser()
@@ -1221,6 +1271,16 @@ service cloud.firestore {
             existing().status in ['Pending', 'AwaitingConfirmation'] &&
             incoming().status == 'Cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            existing().customerId == request.auth.uid &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerName', 'customerPhone', 'street', 'building',
+              'apartment', 'landmark', 'lat', 'lng', 'updatedAt'
+            ]) &&
+            incoming().customerName == 'Deleted User' &&
+            incoming().get('customerPhone', '') == ''
           )
         );
       allow delete: if hasPermission('manageOrders') && isValidId(merchantOrderId);
@@ -1244,7 +1304,7 @@ service cloud.firestore {
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if hasPermission('manageCustomers') && isValidId(ticketId);
+      allow delete: if (hasPermission('manageCustomers') || (isSignedIn() && existing().userId == request.auth.uid)) && isValidId(ticketId);
     }
 
     match /storeConfig/{configId} {
@@ -1267,6 +1327,7 @@ service cloud.firestore {
         || (isSignedIn() && resource.data.userId == request.auth.uid)
         || hasAnyPermission(['manageProducts', 'manageCustomers', 'manageMerchants']);
       allow create: if isVerifiedUser()
+        && !isBlockedUser()
         && isValidId(reviewId)
         && isValidReview(incoming())
         && incoming().id == reviewId
@@ -1293,8 +1354,38 @@ service cloud.firestore {
         && incoming().comment == existing().comment
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if hasAnyPermission(['manageProducts', 'manageCustomers', 'manageMerchants'])
-        && isValidId(reviewId);
+      allow delete: if (
+        hasAnyPermission(['manageProducts', 'manageCustomers', 'manageMerchants']) ||
+        (isSignedIn() && existing().userId == request.auth.uid)
+      ) && isValidId(reviewId);
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && hasAnyPermission(['manageCustomers', 'manageMerchants', 'manageProducts']);
+      allow list: if hasAnyPermission(['manageCustomers', 'manageMerchants', 'manageProducts']);
+      allow create: if isVerifiedUser()
+        && !isBlockedUser()
+        && isValidId(reportId)
+        && isValidContentReport(incoming())
+        && incoming().id == reportId
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'open'
+        && !('actionTaken' in incoming())
+        && !('adminNote' in incoming())
+        && !('resolvedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if hasAnyPermission(['manageCustomers', 'manageMerchants', 'manageProducts'])
+        && isValidId(reportId)
+        && isValidContentReport(incoming())
+        && incoming().id == existing().id
+        && incoming().reporterId == existing().reporterId
+        && incoming().targetType == existing().targetType
+        && incoming().targetId == existing().targetId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if hasAnyPermission(['manageCustomers', 'manageMerchants', 'manageProducts'])
+        && isValidId(reportId);
     }
 
     match /storeAssets/{assetId} {
@@ -1326,7 +1417,7 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isValidId(assetId) && (
         isAdmin() ||
-        (isActiveMerchant() && existing().folder == 'products' && existing().get('ownerId', '') == request.auth.uid)
+        (isSignedIn() && existing().get('ownerId', '') == request.auth.uid)
       );
     }
   }

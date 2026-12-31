@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Flag,
   Heart,
   MessageCircle,
   MessageSquareReply,
@@ -20,6 +21,7 @@ import {
   RotateCcw,
   ShoppingBag,
   Star,
+  Store,
   Truck,
   X,
 } from 'lucide-react';
@@ -45,6 +47,7 @@ import {
   resolveProductYouTubeVideoId,
 } from '../utils/youtube';
 import { ImageLightbox } from './ImageLightbox';
+import { ReportModal, ReportTarget } from './ReportModal';
 import { SneakerImage } from './SneakerImage';
 
 type DetailTab = 'description' | 'reviews' | 'shipping';
@@ -138,6 +141,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const tabsSectionRef = useRef<HTMLElement | null>(null);
@@ -1492,6 +1496,25 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                         </div>
                       </div>
                     )}
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReportTarget({
+                            targetType: 'review',
+                            targetId: rev.id,
+                            targetLabel: `${rev.customerName}: ${rev.comment.slice(0, 80)}`,
+                            targetOwnerId: rev.userId,
+                            productId: rev.productId,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#71717A] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+                      >
+                        <Flag className="w-3 h-3" />
+                        <span>{isRtl ? 'إبلاغ عن التقييم' : 'Report review'}</span>
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -1920,6 +1943,50 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           )}
 
           {renderTrustStrip()}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+            {product.merchantId && product.merchantId !== 'store' ? (
+              <div className="flex items-center gap-2 text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                <Store className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-semibold text-[#111111] dark:text-[#EDEDED]">
+                  {product.merchantName || (isRtl ? 'تاجر' : 'Merchant')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReportTarget({
+                      targetType: 'merchant',
+                      targetId: product.merchantId!,
+                      targetLabel: product.merchantName || product.merchantId!,
+                      targetOwnerId: product.merchantId,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#71717A] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+                >
+                  <Flag className="w-3 h-3" />
+                  <span>{isRtl ? 'إبلاغ عن التاجر' : 'Report merchant'}</span>
+                </button>
+              </div>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setReportTarget({
+                  targetType: 'product',
+                  targetId: product.id,
+                  targetLabel: product.name,
+                  targetOwnerId: product.merchantId,
+                  productId: product.id,
+                })
+              }
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#71717A] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+            >
+              <Flag className="w-3 h-3" />
+              <span>{isRtl ? 'إبلاغ عن المنتج' : 'Report product'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Mobile Tabs + Similar Products */}
@@ -2240,6 +2307,50 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
               )}
 
               {renderTrustStrip()}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+                {product.merchantId && product.merchantId !== 'store' ? (
+                  <div className="flex items-center gap-2 text-xs text-[#52525B] dark:text-[#A1A1AA]">
+                    <Store className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-semibold text-[#111111] dark:text-[#EDEDED]">
+                      {product.merchantName || (isRtl ? 'تاجر' : 'Merchant')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReportTarget({
+                          targetType: 'merchant',
+                          targetId: product.merchantId!,
+                          targetLabel: product.merchantName || product.merchantId!,
+                          targetOwnerId: product.merchantId,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#71717A] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+                    >
+                      <Flag className="w-3 h-3" />
+                      <span>{isRtl ? 'إبلاغ عن التاجر' : 'Report merchant'}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReportTarget({
+                      targetType: 'product',
+                      targetId: product.id,
+                      targetLabel: product.name,
+                      targetOwnerId: product.merchantId,
+                      productId: product.id,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#71717A] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+                >
+                  <Flag className="w-3 h-3" />
+                  <span>{isRtl ? 'إبلاغ عن المنتج' : 'Report product'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -2328,6 +2439,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
           setSelectedImageIdx(idx);
         }}
       />
+      <ReportModal target={reportTarget} onClose={() => setReportTarget(null)} />
     </div>
   );
 };

@@ -55,6 +55,13 @@
           "type": "string",
           "enum": ["pending", "active", "suspended", "revoked"]
         },
+        "blocked": {
+          "type": "boolean"
+        },
+        "blockedReason": {
+          "type": "string",
+          "maxLength": 400
+        },
         "preferredPayment": {
           "type": "string",
           "maxLength": 60
@@ -1083,6 +1090,30 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "categoryId", "bgColor", "textColor", "destinationType", "destinationValue", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "User-submitted report flagging a review, product, or merchant for moderation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "enum": ["review", "product", "merchant"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetLabel": { "type": "string", "maxLength": 200 },
+        "targetOwnerId": { "type": "string", "maxLength": 128 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "enum": ["spam", "harassment", "inappropriate", "fraud", "counterfeit", "other"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "actionTaken": { "type": "string", "maxLength": 80 },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "resolvedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterId", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1157,6 +1188,10 @@
     "/banners/{bannerId}": {
       "schema": { "$ref": "#/entities/Banner" },
       "description": "Active promotional offer banners readable by all; admin-managed."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "User-submitted content moderation reports readable and managed only by permitted admins."
     }
   }
 }
