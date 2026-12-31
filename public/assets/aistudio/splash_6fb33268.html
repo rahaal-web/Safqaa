@@ -10,10 +10,14 @@ function img(n,o={}){const s=S[n],a=o.a??1,k=o.s??1;if(a<=0||k<=0)return;
  g.drawImage(s.i,-s.w/2,-s.h/2,s.w,s.h);g.restore()}
 function tri(x,y,r,a){g.save();g.translate(x,y);g.rotate(a);g.beginPath();for(let i=0;i<3;i++){const q=i*2.094;g[i?'lineTo':'moveTo'](Math.cos(q)*r,Math.sin(q)*r)}
  g.closePath();g.fillStyle=g.strokeStyle='#0C0C0C';g.lineJoin='round';g.lineWidth=r*.7;g.fill();g.stroke();g.restore()}
-function draw(t){
+function draw(t,x=0){
  const k=Math.min(cv.width/720,cv.height/1280);
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+ g.setTransform(1,0,0,1,0,0);g.globalAlpha=1-P(x,.4,1);g.fillStyle='#F6F2EA';g.fillRect(0,0,cv.width,cv.height);g.globalAlpha=1;
  g.setTransform(k,0,0,k,(cv.width-720*k)/2,(cv.height-1280*k)/2);
+ // الخروج: اللوجو كله بيتلم في نقطة
+ const e=P(x,0,.65),z=1-e*e*e;
+ g.save();g.translate(360,640);g.scale(z,z);g.rotate(e*e*.5);g.translate(360*-1,-640);
  if(t<.45)for(let i=0;i<6;i++){const q=i*1.047+t*3,d=mix(160,0,P(t,.08,.38)**2);
   tri(360+Math.cos(q)*d,640+Math.sin(q)*d,(8+(i%3)*3)*(.3+2*P(t,0,.35)),q*2)}
  const dp=P(t,.85,1.25);
@@ -30,10 +34,16 @@ function draw(t){
  const h=P(t,2.93,3.3);
  if(h)img('hand',{s:back(h),r:t>3.3?Math.sin((t-3.3)*7)*4*Math.exp(-(t-3.3)*.5):-10*(1-h)});
  for(let i=0;i<6;i++){const p=P(t,3+i*.07,3.25+i*.07),s=S['l'+i];if(p)img('l'+i,{s:back(p),y:s.y+s.h/2+(1-back(p))*30})}
+ g.restore();
+ const r=26*out(P(x,.4,.65))*(1-P(x,.72,1)**2);
+ if(r>0){g.fillStyle='#FEB401';g.beginPath();g.arc(360,640,r,0,7);g.fill()}
 }
+let now_t=0,leaving=false;
+function exit(){if(leaving)return;leaving=true;document.body.style.background=document.documentElement.style.background='transparent';
+ let s;requestAnimationFrame(function f(n){s??=n;const x=cl((n-s)/650);draw(now_t,x);if(x<1)requestAnimationFrame(f)})}
 let t0;
 function size(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio}
-function loop(now){t0??=now;const t=(now-t0)/1000;draw(Math.min(t,4.7));if(t<4.7)requestAnimationFrame(loop)}
-function play(){size();t0=undefined;requestAnimationFrame(loop)}
+function loop(now){t0??=now;if(leaving)return;const t=(now-t0)/1000;now_t=Math.min(t,4.7);draw(now_t);if(t<4.7)requestAnimationFrame(loop)}
+function play(){leaving=false;document.body.style.background=document.documentElement.style.background='';size();t0=undefined;requestAnimationFrame(loop)}
 Promise.all(Object.values(S).map(s=>{s.i=new Image();s.i.src=s.u;return s.i.decode()})).then(()=>{if(!window.manual){play();cv.onclick=play}window.ready=1});
 </script>
