@@ -13,6 +13,7 @@ import {
 import { DEFAULT_HOME_SECTIONS } from '../data/storeDefaults';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
+import { useSearchPlaceholder } from '../lib/useSearchPlaceholder';
 import { Category, HomeSectionId } from '../types/store';
 import {
   getPresetConfig,
@@ -424,6 +425,8 @@ export const HomePage: React.FC = () => {
       setPublishing(false);
     }
   };
+
+  const searchPlaceholder = useSearchPlaceholder();
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -916,14 +919,33 @@ export const HomePage: React.FC = () => {
         </div>
 
         <form onSubmit={handleSearchSubmit} className="relative flex-1">
-          <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
           <input
             type="search"
             value={homeQuery}
             onChange={(e) => setHomeQuery(e.target.value)}
-            placeholder={t.home.searchPlaceholder}
+            aria-label={searchPlaceholder}
             className="w-full h-11 ps-11 pe-4 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
           />
+          {!homeQuery && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 start-11 end-4 flex items-center overflow-hidden"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={searchPlaceholder}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  className="block w-full truncate text-xs sm:text-sm text-[var(--text-muted)]"
+                >
+                  {searchPlaceholder}
+                </motion.span>
+              </AnimatePresence>
+            </div>
+          )}
         </form>
       </div>
 

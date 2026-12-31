@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { CartToastData, useHistoryOverlay, useStore } from '../context/StoreContext';
+import { useSearchPlaceholder } from '../lib/useSearchPlaceholder';
 import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
@@ -76,6 +77,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   const [headerSearchQuery, setHeaderSearchQuery] = useState(searchQuery || '');
   const desktopSearchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
+  const searchPlaceholder = useSearchPlaceholder();
   useHistoryOverlay('mobile-drawer', drawerOpen, () => setDrawerOpen(false));
 
   const canSwapHeaderToSearch = currentPage === 'home' || currentPage === 'collections';
@@ -416,16 +418,35 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             }`}
           >
             <form onSubmit={handleHeaderSearchSubmit} className="relative w-full">
-              <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
               <input
                 ref={desktopSearchInputRef}
                 type="search"
                 tabIndex={showSearchHeader ? 0 : -1}
                 value={headerSearchQuery}
                 onChange={(e) => setHeaderSearchQuery(e.target.value)}
-                placeholder={t.home.searchPlaceholder}
+                aria-label={searchPlaceholder}
                 className="w-full h-11 ps-11 pe-10 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
               />
+              {!headerSearchQuery && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 start-11 end-10 flex items-center overflow-hidden"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={searchPlaceholder}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="block w-full truncate text-sm text-[var(--text-muted)]"
+                    >
+                      {searchPlaceholder}
+                    </motion.span>
+                  </AnimatePresence>
+                </div>
+              )}
               {headerSearchQuery && (
                 <button
                   type="button"
@@ -551,16 +572,35 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
             }`}
           >
             <form onSubmit={handleHeaderSearchSubmit} className="relative w-full">
-              <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
               <input
                 ref={mobileSearchInputRef}
                 type="search"
                 tabIndex={showSearchHeader ? 0 : -1}
                 value={headerSearchQuery}
                 onChange={(e) => setHeaderSearchQuery(e.target.value)}
-                placeholder={t.home.searchPlaceholder}
+                aria-label={searchPlaceholder}
                 className="w-full h-11 ps-11 pe-10 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
               />
+              {!headerSearchQuery && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 start-11 end-10 flex items-center overflow-hidden"
+                >
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={searchPlaceholder}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="block w-full truncate text-xs sm:text-sm text-[var(--text-muted)]"
+                    >
+                      {searchPlaceholder}
+                    </motion.span>
+                  </AnimatePresence>
+                </div>
+              )}
               {headerSearchQuery && (
                 <button
                   type="button"
