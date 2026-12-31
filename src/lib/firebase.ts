@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import {
   type Auth,
   type AuthProvider,
+  onAuthStateChanged,
   getAuth,
   GoogleAuthProvider,
   signInWithCredential,
@@ -36,7 +37,7 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 type AndroidWindow = Window & {
-  SafqahAndroid?: { googleSignIn: () => void };
+  SafqahAndroid?: { googleSignIn: () => void; setUser?: (idToken: string) => void };
   onSafqahGoogle?: (idToken: string | null, error: string | null) => void;
 };
 
@@ -179,5 +180,26 @@ export async function testConnection(): Promise<boolean> {
       console.error('Please check your Firebase configuration.');
     }
     return false;
+  }
+}
+
+// ربط موبايل التطبيق بالمستخدم عشان إشعارات الطلبات توصله
+onAuthStateChanged(auth, async (user) => {
+  const bridge = (window as AndroidWindow).SafqahAndroid;
+  if (bridge?.setUser) bridge.setUser(user ? await user.getIdToken() : '');
+});
+
+export async function notifyOrder(orderId: string): Promise<void> {
+  try {
+    const idToken = await auth.currentUser?.getIdToken();
+    if (!idToken) return;
+    await fetch('https://safqah-push.rahaal712.workers.dev/order', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ orderId }),
+    });
+  } catch {
+    // فشل الإشعار ما يأثرش على الطلب
   }
 }
