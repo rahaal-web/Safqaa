@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Product } from '../types/store';
@@ -35,9 +34,11 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
   const dragScrollLeftRef = useRef(0);
   const movedDuringDragRef = useRef(false);
 
+  const showcaseProducts = useMemo(() => products.slice(0, 12), [products]);
+
   const measureActiveCard = useCallback(() => {
     const track = trackRef.current;
-    if (!track || products.length === 0) return;
+    if (!track || showcaseProducts.length === 0) return;
 
     const trackRect = track.getBoundingClientRect();
     const focusX = isRtl
@@ -47,8 +48,9 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
     let closestIdx = 0;
     let closestDist = Infinity;
 
-    cardRefs.current.forEach((el, idx) => {
-      if (!el) return;
+    for (let idx = 0; idx < showcaseProducts.length; idx++) {
+      const el = cardRefs.current[idx];
+      if (!el) continue;
       const rect = el.getBoundingClientRect();
       const center = rect.left + rect.width / 2;
       const d = Math.abs(center - focusX);
@@ -56,13 +58,13 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
         closestDist = d;
         closestIdx = idx;
       }
-    });
+    }
 
     if (closestIdx !== activeIdxRef.current) {
       activeIdxRef.current = closestIdx;
       setActiveIdx(closestIdx);
     }
-  }, [isRtl, products.length]);
+  }, [isRtl, showcaseProducts.length]);
 
   const handleScroll = useCallback(() => {
     if (rafIdRef.current !== null) return;
@@ -83,13 +85,14 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
   useEffect(() => {
     activeIdxRef.current = 0;
     setActiveIdx(0);
+    cardRefs.current.length = showcaseProducts.length;
     if (trackRef.current) {
       trackRef.current.scrollTo({ left: 0, behavior: 'auto' });
     }
-  }, [products.length]);
+  }, [showcaseProducts.length]);
 
   const scrollToIndex = (idx: number) => {
-    const clamped = Math.max(0, Math.min(products.length - 1, idx));
+    const clamped = Math.max(0, Math.min(showcaseProducts.length - 1, idx));
     const el = cardRefs.current[clamped];
     if (el) {
       el.scrollIntoView({
@@ -125,12 +128,12 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
     isDraggingRef.current = false;
   };
 
-  if (products.length === 0) return null;
+  if (showcaseProducts.length === 0) return null;
 
   return (
     <div className="relative group/carousel">
       {/* Desktop Carousel Controls */}
-      {products.length > 1 && (
+      {showcaseProducts.length > 1 && (
         <div className="hidden md:flex items-center gap-2 absolute -top-12 end-0 z-10">
           <button
             type="button"
@@ -144,7 +147,7 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
           <button
             type="button"
             onClick={() => scrollToIndex(activeIdx + 1)}
-            disabled={activeIdx >= products.length - 1}
+            disabled={activeIdx >= showcaseProducts.length - 1}
             aria-label="Next product"
             className="w-9 h-9 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-primary)] flex items-center justify-center hover:border-[var(--text-primary)] disabled:opacity-35 transition-colors cursor-pointer"
           >
@@ -167,19 +170,14 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
           msOverflowStyle: 'none',
         }}
       >
-        {products.map((product, idx) => {
+        {showcaseProducts.map((product, idx) => {
           const isActive = idx === activeIdx;
           const theme = getProductCardTheme(product, idx);
           const isLightCard = getContrastTextColor(theme.bg) === '#121211';
           const isWishlisted = wishlistIds.includes(product.id);
 
-          const cardBgLayoutId = `${originId}-bg-${product.id}`;
-          const cardImgLayoutId = `${originId}-img-${product.id}`;
-          const cardTitleLayoutId = `${originId}-title-${product.id}`;
-          const cardPriceLayoutId = `${originId}-price-${product.id}`;
-
           return (
-            <motion.div
+            <div
               key={product.id}
               ref={(el) => {
                 cardRefs.current[idx] = el;
@@ -191,31 +189,19 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                   layoutOrigin: originId,
                 });
               }}
-              animate={{
-                scale: isActive ? 1 : 0.94,
+              style={{
+                transform: isActive ? 'scale(1)' : 'scale(0.94)',
                 opacity: isActive ? 1 : 0.9,
               }}
-              transition={{
-                type: 'spring',
-                stiffness: 340,
-                damping: 30,
-              }}
-              className="relative w-[78vw] max-w-[300px] sm:w-[296px] md:w-[310px] min-h-[332px] sm:min-h-[352px] shrink-0 snap-center select-none cursor-pointer flex flex-col justify-between"
+              className="relative w-[78vw] max-w-[300px] sm:w-[296px] md:w-[310px] min-h-[332px] sm:min-h-[352px] shrink-0 snap-center select-none cursor-pointer flex flex-col justify-between transition-[transform,opacity] duration-200 ease-out"
             >
-              {/* Colored Card Surface (Morphs into Curved Hero) */}
-              <motion.div
-                layoutId={cardBgLayoutId}
+              {/* Colored Card Surface */}
+              <div
                 style={{
                   background: theme.bgGradient,
                   boxShadow: isActive
                     ? `0 20px 38px -12px ${theme.ring}`
                     : '0 10px 22px -10px rgba(0,0,0,0.14)',
-                }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 300,
-                  damping: 28,
-                  mass: 0.85,
                 }}
                 className="absolute inset-0 rounded-[28px] overflow-hidden"
               >
@@ -223,27 +209,25 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                   className="absolute -top-14 -end-14 w-44 h-44 rounded-full bg-white/10 pointer-events-none"
                   aria-hidden="true"
                 />
-              </motion.div>
+              </div>
 
               {/* Upper-Left Title & Price + Upper-Right Wishlist */}
               <div className="relative z-10 p-5 pb-2 flex items-start justify-between gap-2 min-w-0">
                 <div className="flex-1 min-w-0 text-start">
-                  <motion.h3
-                    layoutId={cardTitleLayoutId}
+                  <h3
                     className={`font-display font-extrabold text-lg sm:text-xl tracking-tight leading-snug line-clamp-2 break-words ${
                       isLightCard ? 'text-[#121211]' : 'text-white'
                     }`}
                   >
                     {product.name}
-                  </motion.h3>
-                  <motion.p
-                    layoutId={cardPriceLayoutId}
+                  </h3>
+                  <p
                     className={`font-display font-bold text-base sm:text-lg mt-0.5 tabular-nums ${
                       isLightCard ? 'text-[#121211]/85' : 'text-white/95'
                     }`}
                   >
                     {formatPrice(product.price)}
-                  </motion.p>
+                  </p>
                 </div>
 
                 <button
@@ -275,19 +259,13 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
 
               {/* Clean Studio Sneaker Window Overlapping Card Edges */}
               <div className="relative z-20 px-2.5 pb-4 mt-auto">
-                <motion.div
-                  layoutId={cardImgLayoutId}
-                  animate={{
-                    scale: isActive ? 1.03 : 0.96,
-                    y: isActive ? -3 : 3,
+                <div
+                  style={{
+                    transform: isActive
+                      ? 'scale(1.03) translateY(-3px)'
+                      : 'scale(0.96) translateY(3px)',
                   }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 300,
-                    damping: 26,
-                    mass: 0.85,
-                  }}
-                  className="relative w-[106%] -ms-[3%] aspect-square rounded-[22px] bg-white overflow-hidden shadow-[0_16px_32px_rgba(0,0,0,0.22)] ring-2 ring-white/40 dark:ring-white/20"
+                  className="relative w-[106%] -ms-[3%] aspect-square rounded-[22px] bg-white overflow-hidden shadow-[0_16px_32px_rgba(0,0,0,0.22)] ring-2 ring-white/40 dark:ring-white/20 transition-transform duration-200 ease-out"
                 >
                   <SneakerImage
                     src={product.images[0] || ''}
@@ -296,14 +274,14 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
                     noDim
                     className="w-full h-full object-contain select-none"
                   />
-                </motion.div>
+                </div>
               </div>
 
               {/* Quick Add (+) Pill in Bottom-End Corner */}
               <div className="absolute bottom-6 end-4 z-30">
                 <QuickAddButton product={product} variant="card" />
               </div>
-            </motion.div>
+            </div>
           );
         })}
 
@@ -312,9 +290,9 @@ export const SneakerCarouselShowcase: React.FC<SneakerCarouselShowcaseProps> = (
       </div>
 
       {/* Subtle Carousel Dots */}
-      {products.length > 1 && (
+      {showcaseProducts.length > 1 && (
         <div className="flex items-center justify-center gap-1.5 -mt-2">
-          {products.map((p, idx) => (
+          {showcaseProducts.map((p, idx) => (
             <button
               key={p.id}
               type="button"

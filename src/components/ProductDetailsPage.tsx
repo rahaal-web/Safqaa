@@ -240,20 +240,24 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     if (!product?.id) return;
     let active = true;
     setLoadingReviews(true);
-    void Promise.all([
-      fetchApprovedProductReviews(product.id),
-      user?.uid ? fetchUserProductReviews(user.uid) : Promise.resolve([]),
-    ])
-      .then(([pubList, userList]) => {
-        if (!active) return;
-        setApprovedReviews(pubList);
-        setMyReviews(userList.filter((r) => r.productId === product.id));
-      })
-      .finally(() => {
-        if (active) setLoadingReviews(false);
-      });
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      void Promise.all([
+        fetchApprovedProductReviews(product.id),
+        user?.uid ? fetchUserProductReviews(user.uid) : Promise.resolve([]),
+      ])
+        .then(([pubList, userList]) => {
+          if (!active) return;
+          setApprovedReviews(pubList);
+          setMyReviews(userList.filter((r) => r.productId === product.id));
+        })
+        .finally(() => {
+          if (active) setLoadingReviews(false);
+        });
+    }, 220);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [product?.id, user?.uid]);
 
@@ -1691,7 +1695,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
       {/* ===================== MOBILE VIEW (< 768px) ===================== */}
       <div className="md:hidden min-h-full flex flex-col">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-30 h-14 px-3 bg-white/95 dark:bg-[#1D1D26]/95 backdrop-blur-md border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+        <header className="sticky top-0 z-30 h-14 px-3 bg-white/[0.98] dark:bg-[#1D1D26]/[0.98] border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
           <button
             type="button"
             onClick={goBack}
@@ -1997,7 +2001,7 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
 
         {/* Mobile Sticky Bottom Bar (shown when in-card Add to Bag scrolls out of view) */}
         {!isMobileCtaVisible && (
-          <div className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-white/95 dark:bg-[#1D1D26]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.1] px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
+          <div className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-white/[0.98] dark:bg-[#1D1D26]/[0.98] border-t border-black/[0.08] dark:border-white/[0.1] px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
             <div className="flex flex-col flex-1 min-w-0">
               <span className="text-[11px] font-semibold text-[#52525B] dark:text-[#A1A1AA] truncate">
                 {product.name}

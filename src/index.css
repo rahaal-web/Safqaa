@@ -160,8 +160,8 @@
     user-select: text;
   }
 
-  /* انتقال سلس للألوان والخلفيات والحدود لمدة 0.3 ثانية عند التبديل */
-  body :is(header, footer, nav, aside, main, section, article, button, input, select, textarea) {
+  /* انتقال سلس للألوان والخلفيات والحدود لمدة 0.3 ثانية عند التبديل فقط */
+  html.theme-transitioning :is(header, footer, nav, aside, main, section, article, button, input, select, textarea) {
     transition-property: background-color, color, border-color, box-shadow;
     transition-duration: 0.3s;
     transition-timing-function: ease;

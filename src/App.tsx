@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
-import { AnimatePresence, LayoutGroup, motion, useIsPresent } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { AppShell } from './components/AppShell';
 import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -93,7 +93,7 @@ const PROTECTED_PAGES: AppPage[] = [
   'admin',
 ];
 const VERIFICATION_REQUIRED_PAGES: AppPage[] = ['admin', 'merchant', 'checkout'];
-const MAX_STACK_DEPTH = 8;
+const MAX_STACK_DEPTH = 3;
 const SLIDE_EASE = [0.22, 1, 0.36, 1] as const;
 
 const pageVariants = {
@@ -111,13 +111,13 @@ const pageVariants = {
       return {
         opacity: 1,
         x: 0,
-        transition: { duration: 0.15, ease: 'easeOut' as const },
+        transition: { duration: 0.12, ease: 'easeOut' as const },
       };
     }
     return {
       x: 0,
       opacity: 1,
-      transition: { duration: 0.28, ease: SLIDE_EASE },
+      transition: { duration: 0.22, ease: SLIDE_EASE },
     };
   },
   exit: (mode: NavTransitionDirection) => {
@@ -125,13 +125,13 @@ const pageVariants = {
       return {
         opacity: 0,
         x: 0,
-        transition: { duration: 0.15, ease: 'easeOut' as const },
+        transition: { duration: 0.12, ease: 'easeOut' as const },
       };
     }
     return {
       x: '100%',
       opacity: 1,
-      transition: { duration: 0.28, ease: SLIDE_EASE },
+      transition: { duration: 0.22, ease: SLIDE_EASE },
     };
   },
 };
@@ -221,20 +221,22 @@ const PageSlideItem: React.FC<PageSlideItemProps> = ({
     if (isProduct) {
       wrapperClassName =
         'fixed inset-0 md:top-[76px] z-30 overflow-hidden pointer-events-none bg-[#f4f7f6] dark:bg-[#121217]';
+      wrapperStyle = { contain: 'layout style' };
     } else {
       wrapperClassName =
         'fixed inset-x-0 bottom-0 z-30 overflow-hidden pointer-events-none bg-[var(--bg-primary)]';
-      wrapperStyle = { top: headerBottom };
+      wrapperStyle = { top: headerBottom, contain: 'layout style' };
       innerOffsetY = exitingFrozenScrollY;
     }
   } else if (isTop) {
     if (isProduct) {
       wrapperClassName =
         'fixed inset-0 md:top-[76px] z-20 overflow-hidden bg-[#f4f7f6] dark:bg-[#121217]';
+      wrapperStyle = { contain: 'layout style' };
     } else if (isTransitioningIn) {
       wrapperClassName =
         'fixed inset-x-0 bottom-0 z-20 overflow-hidden bg-[var(--bg-primary)]';
-      wrapperStyle = { top: headerBottom };
+      wrapperStyle = { top: headerBottom, contain: 'layout style' };
     } else {
       wrapperClassName = 'relative z-10 w-full bg-[var(--bg-primary)]';
     }
@@ -242,21 +244,29 @@ const PageSlideItem: React.FC<PageSlideItemProps> = ({
     if (isProduct) {
       wrapperClassName =
         'fixed inset-0 md:top-[76px] z-10 overflow-hidden pointer-events-none bg-[#f4f7f6] dark:bg-[#121217]';
+      wrapperStyle = { contain: 'layout style' };
     } else if (topResolvedPage === 'product') {
       wrapperClassName = 'relative z-10 w-full pointer-events-none bg-[var(--bg-primary)]';
+      wrapperStyle = { contain: 'layout style' };
     } else {
       wrapperClassName =
         'fixed inset-x-0 bottom-0 z-10 overflow-hidden pointer-events-none bg-[var(--bg-primary)]';
-      wrapperStyle = { top: headerBottom };
+      wrapperStyle = { top: headerBottom, contain: 'layout style' };
       innerOffsetY = entry.savedScrollY;
     }
   } else if (isDormant) {
     wrapperClassName =
       'fixed inset-0 -z-10 overflow-hidden pointer-events-none invisible';
+    wrapperStyle = { contain: 'layout style' };
   }
 
+  const activeMode = !isPresent ? transitionMode : entry.enterTransition;
   const willChangeStyle =
-    !isPresent || isTransitioningIn ? 'transform, opacity' : undefined;
+    !isPresent || isTransitioningIn
+      ? activeMode === 'tab'
+        ? 'opacity'
+        : 'transform'
+      : undefined;
 
   return (
     <motion.div
@@ -573,7 +583,7 @@ const StoreRouter: React.FC = () => {
   const topResolvedPage = resolveEntryPage(topEntry.page);
 
   return (
-    <LayoutGroup>
+    <>
       {/* الشاشة الافتتاحية الحقيقية تظهر عند فتح التطبيق قبل ظهور المحتوى */}
       {showIntroSplash && (
         <VideoIntroSplash
@@ -648,7 +658,7 @@ const StoreRouter: React.FC = () => {
           </AppShell>
         </>
       )}
-    </LayoutGroup>
+    </>
   );
 };
 

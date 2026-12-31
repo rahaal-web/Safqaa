@@ -60,9 +60,25 @@ export function getInitialTheme(): AppTheme {
   return 'light';
 }
 
+let themeTransitionTimer: number | null = null;
+
 export function applyThemeToDocument(theme: AppTheme): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  const prevTheme = root.getAttribute('data-theme');
+  const shouldAnimate = prevTheme !== null && prevTheme !== theme;
+
+  if (shouldAnimate) {
+    root.classList.add('theme-transitioning');
+    if (themeTransitionTimer !== null) {
+      window.clearTimeout(themeTransitionTimer);
+    }
+    themeTransitionTimer = window.setTimeout(() => {
+      root.classList.remove('theme-transitioning');
+      themeTransitionTimer = null;
+    }, 320);
+  }
+
   root.setAttribute('data-theme', theme);
   root.classList.toggle('dark', theme === 'dark');
   root.style.colorScheme = theme;

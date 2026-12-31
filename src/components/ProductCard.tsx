@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
 import { Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Product, ProductDisplayMode } from '../types/store';
@@ -62,19 +61,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   if (viewMode === 'list') {
     return (
-      <motion.article
+      <article
         onClick={() =>
           navigate('product', {
             productId: product.id,
             layoutOrigin: originId,
           })
         }
-        whileTap={{ scale: 0.992 }}
-        className="group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-shadow duration-200 cursor-pointer flex items-center gap-3.5 sm:gap-5 overflow-hidden"
+        className="group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] active:scale-[0.992] transition-[transform,box-shadow] duration-150 cursor-pointer flex items-center gap-3.5 sm:gap-5 overflow-hidden"
       >
         {/* Thumbnail */}
-        <motion.div
-          layoutId={`${originId}-bg-${product.id}`}
+        <div
           className="w-24 sm:w-28 aspect-square bg-white rounded-2xl overflow-hidden shrink-0 relative flex items-center justify-center"
         >
           {discountPct > 0 && (
@@ -82,7 +79,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               -{discountPct}%
             </span>
           )}
-          <motion.div layoutId={`${originId}-img-${product.id}`} className="w-full h-full">
+          <div className="w-full h-full">
             <SneakerImage
               src={product.images[0] || ''}
               alt={product.name}
@@ -91,18 +88,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               noDim
               className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
             />
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
 
         {/* Details */}
         <div className="flex-1 min-w-0 space-y-1">
           <div className="flex items-start justify-between gap-2 min-w-0">
-            <motion.h3
-              layoutId={`${originId}-title-${product.id}`}
+            <h3
               className="flex-1 min-w-0 font-display font-bold text-sm sm:text-base leading-snug text-[var(--text-primary)] line-clamp-2 break-words group-hover:underline decoration-[var(--brand-primary)] decoration-2 underline-offset-4 transition-colors"
             >
               {product.name}
-            </motion.h3>
+            </h3>
             <button
               type="button"
               onClick={handleWishlist}
@@ -137,12 +133,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <div className="flex items-center justify-between gap-3 pt-1">
             <div className="flex items-center gap-3 flex-wrap min-w-0">
               <div className="flex items-baseline gap-2">
-                <motion.span
-                  layoutId={`${originId}-price-${product.id}`}
+                <span
                   className="font-display font-extrabold text-sm sm:text-lg text-[var(--text-primary)] tabular-nums"
                 >
                   {formatPrice(product.price)}
-                </motion.span>
+                </span>
                 {product.compareAtPrice && product.compareAtPrice > product.price && (
                   <span className="text-[11px] sm:text-xs text-[var(--text-muted)] line-through tabular-nums">
                     {formatPrice(product.compareAtPrice)}
@@ -182,22 +177,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             />
           </div>
         </div>
-      </motion.article>
+      </article>
     );
   }
 
   return (
-    <motion.article
+    <article
       onClick={() =>
         navigate('product', {
           productId: product.id,
           layoutOrigin: originId,
         })
       }
-      whileHover={{ y: -3 }}
-      whileTap={{ scale: 0.985 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-      className={`group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-shadow duration-200 cursor-pointer flex flex-col justify-between overflow-hidden ${
+      className={`group bg-[var(--bg-card)] rounded-2xl sm:rounded-3xl border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] hover:-translate-y-[3px] active:scale-[0.985] transition-[transform,box-shadow] duration-150 cursor-pointer flex flex-col justify-between overflow-hidden ${
         dense ? 'p-2.5 sm:p-3.5' : 'p-3.5 sm:p-5'
       }`}
     >
@@ -205,14 +197,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-1.5 min-w-0">
           <div className="flex-1 min-w-0">
-            <motion.h3
-              layoutId={`${originId}-title-${product.id}`}
+            <h3
               className={`font-display font-bold text-[var(--text-primary)] leading-snug ${
                 dense ? 'text-xs sm:text-sm truncate' : 'text-sm sm:text-base line-clamp-2 break-words'
               }`}
             >
               {product.name}
-            </motion.h3>
+            </h3>
             <p className="text-[10px] sm:text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
               {product.brand ? `${product.brand} · ` : ''}
               {getCategoryLabel(product.categoryId || product.category)}
@@ -277,8 +268,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Product Studio Visual */}
-      <motion.div
-        layoutId={`${originId}-bg-${product.id}`}
+      <div
         className={`${
           dense ? 'my-2' : 'my-3'
         } bg-white rounded-2xl overflow-hidden aspect-square flex items-center justify-center relative`}
@@ -288,7 +278,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             -{discountPct}%
           </span>
         )}
-        <motion.div layoutId={`${originId}-img-${product.id}`} className="w-full h-full">
+        <div className="w-full h-full">
           <SneakerImage
             src={product.images[0] || ''}
             alt={product.name}
@@ -297,21 +287,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             noDim
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
           />
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
 
       {/* Bottom Row: Price + Quick Add (+) */}
       <div className="flex items-end justify-between gap-1.5 pt-1">
         <div className="min-w-0">
           <div className="flex items-baseline gap-1.5 flex-wrap">
-            <motion.span
-              layoutId={`${originId}-price-${product.id}`}
+            <span
               className={`font-display font-extrabold text-[var(--text-primary)] tabular-nums ${
                 dense ? 'text-xs sm:text-sm' : 'text-sm sm:text-base'
               }`}
             >
               {formatPrice(product.price)}
-            </motion.span>
+            </span>
             {product.compareAtPrice && product.compareAtPrice > product.price && !dense && (
               <span className="text-[11px] text-[var(--text-muted)] line-through tabular-nums">
                 {formatPrice(product.compareAtPrice)}
@@ -332,6 +321,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           variant="light"
         />
       </div>
-    </motion.article>
+    </article>
   );
 };
