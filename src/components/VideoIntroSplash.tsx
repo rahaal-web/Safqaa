@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../context/StoreContext';
 
-const VIDEO_SPLASH_FADE_MS = 300;
-const VIDEO_SPLASH_MAX_MS = 5000;
-const VIDEO_SPLASH_SKIP_DELAY_MS = 1000;
+const SPLASH_SRC = '/assets/aistudio/splash_6fb33268.html';
+const SPLASH_FADE_MS = 300;
+const SPLASH_DURATION_MS = 4800;
+const SPLASH_MAX_MS = 5500;
+const SPLASH_SKIP_DELAY_MS = 1000;
 
 // Capture the initial URL before StoreContext's history.replaceState adds ?p=home
 const INITIAL_URL_HAS_PAGE_PARAM = (() => {
@@ -31,12 +33,12 @@ interface VideoIntroSplashProps {
 
 export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }) => {
   const { isRtl } = useStore();
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
   const doneRef = useRef(false);
   const unmountedRef = useRef(false);
+  const endTimerRef = useRef<number | null>(null);
   const maxTimerRef = useRef<number | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
   const skipTimerRef = useRef<number | null>(null);
@@ -44,123 +46,109 @@ export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }
   const [fadingOut, setFadingOut] = useState(false);
   const [showSkip, setShowSkip] = useState(false);
 
-  const finish = useCallback((immediate: boolean) => {
-    if (doneRef.current) return;
-    doneRef.current = true;
-    markVideoIntroSplashSeen();
-
-    if (maxTimerRef.current !== null) {
-      window.clearTimeout(maxTimerRef.current);
-      maxTimerRef.current = null;
-    }
-    if (skipTimerRef.current !== null) {
-      window.clearTimeout(skipTimerRef.current);
-      skipTimerRef.current = null;
-    }
-
-    if (immediate) {
-      if (fadeTimerRef.current !== null) {
-        window.clearTimeout(fadeTimerRef.current);
-        fadeTimerRef.current = null;
+  const clearTimers = useCallback(() => {
+    [endTimerRef, maxTimerRef, skipTimerRef].forEach((ref) => {
+      if (ref.current !== null) {
+        window.clearTimeout(ref.current);
+        ref.current = null;
       }
-      onCompleteRef.current();
-      return;
-    }
-
-    setFadingOut(true);
-    fadeTimerRef.current = window.setTimeout(() => {
-      fadeTimerRef.current = null;
-      if (!unmountedRef.current) {
-        onCompleteRef.current();
-      }
-    }, VIDEO_SPLASH_FADE_MS);
+    });
   }, []);
+
+  const finish = useCallback(
+    (immediate = false) => {
+      if (doneRef.current) return;
+      doneRef.current = true;
+      clearTimers();
+
+      if (immediate) {
+        if (fadeTimerRef.current !== null) {
+          window.clearTimeout(fadeTimerRef.current);
+          fadeTimerRef.current = null;
+        }
+        onCompleteRef.current();
+        return;
+      }
+
+      setFadingOut(true);
+      fadeTimerRef.current = window.setTimeout(() => {
+        fadeTimerRef.current = null;
+        if (!unmountedRef.current) {
+          onCompleteRef.current();
+        }
+      }, SPLASH_FADE_MS);
+    },
+    [clearTimers]
+  );
+
+  const handleLoad = useCallback(() => {
+    if (doneRef.current || unmountedRef.current) return;
+    if (endTimerRef.current !== null) {
+      window.clearTimeout(endTimerRef.current);
+    }
+    endTimerRef.current = window.setTimeout(() => {
+      finish(false);
+    }, SPLASH_DURATION_MS);
+  }, [finish]);
 
   useEffect(() => {
     unmountedRef.current = false;
-
-    maxTimerRef.current = window.setTimeout(() => {
-      finish(false);
-    }, VIDEO_SPLASH_MAX_MS);
 
     skipTimerRef.current = window.setTimeout(() => {
       if (!unmountedRef.current && !doneRef.current) {
         setShowSkip(true);
       }
-    }, VIDEO_SPLASH_SKIP_DELAY_MS);
+    }, SPLASH_SKIP_DELAY_MS);
 
-    const videoEl = videoRef.current;
-    if (videoEl) {
-      // Ensure DOM muted/playsInline flags are set before play() for reliable autoplay
-      videoEl.muted = true;
-      videoEl.defaultMuted = true;
-      videoEl.playsInline = true;
-      const playPromise = videoEl.play();
-      if (playPromise !== undefined) {
-        playPromise.catch((err) => {
-          if (unmountedRef.current || doneRef.current) return;
-          // Ignore AbortError caused by StrictMode remount or rapid interruption
-          if (err && typeof err === 'object' && 'name' in err && err.name === 'AbortError') {
-            return;
-          }
-          finish(true);
-        });
-      }
-    }
+    maxTimerRef.current = window.setTimeout(() => {
+      finish(false);
+    }, SPLASH_MAX_MS);
 
     return () => {
       unmountedRef.current = true;
-      if (maxTimerRef.current !== null) {
-        window.clearTimeout(maxTimerRef.current);
-        maxTimerRef.current = null;
-      }
-      if (skipTimerRef.current !== null) {
-        window.clearTimeout(skipTimerRef.current);
-        skipTimerRef.current = null;
-      }
+      clearTimers();
       if (fadeTimerRef.current !== null) {
         window.clearTimeout(fadeTimerRef.current);
         fadeTimerRef.current = null;
       }
     };
-  }, [finish]);
-
-  const videoSrc = `${import.meta.env.BASE_URL}assets/aistudio/safqah-splash-v5_a08586ec.mp4`;
+  }, [clearTimers, finish]);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Safqah intro"
+      aria-label={isRtl ? 'مقدمة صفقة' : 'Safqah intro'}
       onClick={() => finish(false)}
-      className={`fixed inset-0 z-[9999] bg-[#F6A905] flex items-center justify-center overflow-hidden select-none cursor-pointer transition-opacity duration-300 ease-out ${
+      className={`fixed inset-0 z-[9999] bg-[#F6F2EA] overflow-hidden select-none cursor-pointer transition-opacity duration-300 ease-out ${
         fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
+      {/* Top-right Skip button appearing after 1 second */}
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
           finish(false);
         }}
-        className={`fixed top-[max(1rem,env(safe-area-inset-top))] end-4 z-[10000] min-h-[40px] px-4 rounded-full bg-black/45 hover:bg-black/65 text-white border border-white/20 backdrop-blur-md text-xs sm:text-sm font-bold transition-all duration-300 cursor-pointer active:scale-95 ${
-          showSkip ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'
+        className={`fixed top-[max(1rem,env(safe-area-inset-top))] right-4 z-[10000] min-h-[40px] px-4 rounded-full bg-[#151513]/80 hover:bg-[#151513] text-white border border-black/10 backdrop-blur-md text-xs sm:text-sm font-bold transition-all duration-300 cursor-pointer active:scale-95 ${
+          showSkip
+            ? 'opacity-100 translate-y-0'
+            : 'opacity-0 -translate-y-2 pointer-events-none'
         }`}
       >
         {isRtl ? 'تخطي' : 'Skip'}
       </button>
 
-      <video
-        ref={videoRef}
-        src={videoSrc}
-        autoPlay
-        muted
-        playsInline
-        preload="auto"
-        onPlaying={() => markVideoIntroSplashSeen()}
-        onEnded={() => finish(false)}
+      {/* Self-contained HTML/Canvas splash animation */}
+      <iframe
+        src={SPLASH_SRC}
+        title={isRtl ? 'شاشة بداية صفقة' : 'Safqah splash animation'}
+        tabIndex={-1}
+        aria-hidden="true"
+        onLoad={handleLoad}
         onError={() => finish(true)}
-        className="w-full h-full object-cover md:object-contain"
+        className="w-full h-full border-0 bg-[#F6F2EA] pointer-events-none"
       />
     </div>
   );
