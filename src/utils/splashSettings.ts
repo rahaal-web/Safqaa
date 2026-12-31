@@ -256,7 +256,7 @@ export const DEFAULT_SPLASH_SETTINGS: SplashSettingsConfig = {
   skipDelayMs: 1000,
   showProgressBar: true,
   progressBarColor: '#FFB800',
-  frequency: 'always',
+  frequency: 'session',
   mediaUrl: '',
   mediaType: 'image',
   mediaFit: 'contain',
@@ -382,7 +382,7 @@ export function normalizeSplashSettings(
   const frequency: SplashFrequency =
     raw?.frequency === 'session' || raw?.frequency === 'daily' || raw?.frequency === 'always'
       ? raw.frequency
-      : 'always';
+      : 'session';
 
   const mediaUrl = sanitizeSplashMediaUrl(raw?.mediaUrl);
   const mediaType = inferSplashMediaType(mediaUrl, raw?.mediaType);

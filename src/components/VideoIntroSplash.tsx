@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../context/StoreContext';
+import { SPLASH_SEEN_SESSION_KEY } from '../utils/splashSettings';
 
 const SPLASH_SRC = './assets/aistudio/splash_6fb33268.html';
 const SPLASH_FADE_MS = 700;
@@ -20,11 +21,20 @@ const INITIAL_URL_HAS_PAGE_PARAM = (() => {
 export function shouldShowVideoIntroSplash(): boolean {
   if (typeof window === 'undefined') return false;
   if (INITIAL_URL_HAS_PAGE_PARAM) return false;
-  return true;
+  try {
+    return window.sessionStorage.getItem(SPLASH_SEEN_SESSION_KEY) !== '1';
+  } catch {
+    return true;
+  }
 }
 
 export function markVideoIntroSplashSeen(): void {
-  // No-op: splash is configured to show on every visit
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(SPLASH_SEEN_SESSION_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
 }
 
 interface VideoIntroSplashProps {
@@ -97,6 +107,7 @@ export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }
 
   useEffect(() => {
     unmountedRef.current = false;
+    markVideoIntroSplashSeen();
 
     skipTimerRef.current = window.setTimeout(() => {
       if (!unmountedRef.current && !doneRef.current) {

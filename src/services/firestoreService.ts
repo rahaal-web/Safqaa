@@ -16,7 +16,6 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { deleteObject, getDownloadURL, listAll, ref, uploadBytesResumable } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
   DEFAULT_HOME_SECTIONS,
@@ -31,11 +30,9 @@ import {
   handleFirestoreError,
   isBootstrappedAdminEmail,
   OperationType,
-  storage, notifyOrder } from '../lib/firebase';
-import {
-  compressFullBannerImage,
-  cropAndCompressBannerImage,
-} from '../utils/bannerImage';
+  getStorageInstance,
+  notifyOrder,
+} from '../lib/firebase';
 import {
   DEFAULT_DARK_BRAND_LOGO_URL,
   writeCachedStoreConfig,
@@ -4079,11 +4076,15 @@ export async function resolveStoreAssetUrl(rawUrl: string | undefined): Promise<
   return loader;
 }
 
-function tryUploadToFirebaseStorage(
+async function tryUploadToFirebaseStorage(
   file: File,
   storagePath: string,
   onProgress?: (pct: number) => void
 ): Promise<string> {
+  const [{ getDownloadURL, ref, uploadBytesResumable }, storage] = await Promise.all([
+    import('firebase/storage'),
+    getStorageInstance(),
+  ]);
   return new Promise((resolve, reject) => {
     let settled = false;
     const storageRef = ref(storage, storagePath);
@@ -4167,6 +4168,7 @@ export async function uploadBannerImage(
   onProgress?: (pct: number) => void
 ): Promise<{ url: string; width: number; height: number; wasCropped: boolean }> {
   onProgress?.(10);
+  const { cropAndCompressBannerImage } = await import('../utils/bannerImage');
   const cropped = await cropAndCompressBannerImage(file);
   const safeName = cropped.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   let url: string;
@@ -4192,6 +4194,7 @@ export async function uploadFullBannerImage(
   onProgress?: (pct: number) => void
 ): Promise<{ url: string; width: number; height: number }> {
   onProgress?.(10);
+  const { compressFullBannerImage } = await import('../utils/bannerImage');
   const compressed = await compressFullBannerImage(file);
   const safeName = compressed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   let url: string;
@@ -4575,6 +4578,10 @@ export async function setUserBlockedAdmin(
 
 async function deleteStoragePrefixBestEffort(prefixPath: string): Promise<void> {
   try {
+    const [{ deleteObject, listAll, ref }, storage] = await Promise.all([
+      import('firebase/storage'),
+      getStorageInstance(),
+    ]);
     const folderRef = ref(storage, prefixPath);
     const res = await listAll(folderRef);
     await Promise.all([

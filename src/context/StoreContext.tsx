@@ -33,7 +33,6 @@ import {
   clearUserCart,
   createOrderWithStockUpdate,
   fetchActiveBanners,
-  fetchAllBannersAdmin,
   fetchCategories,
   fetchCountries,
   fetchMyMerchantAccount,
@@ -52,8 +51,6 @@ import {
   removeCartItem,
   resolveStoreAssetUrl,
   saveCartItem,
-  seedInitialCatalog,
-  seedMissingDepartmentProductsAdmin,
   toggleWishlistDoc,
   updateUserProfile,
   upsertUserProfile,
@@ -1616,6 +1613,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       let remoteBanners: Banner[] = [];
       if (canViewAllAdminBanners) {
         try {
+          const { fetchAllBannersAdmin } = await import('../services/firestoreService');
           remoteBanners = await fetchAllBannersAdmin();
         } catch {
           remoteBanners = await fetchActiveBanners();
@@ -1644,6 +1642,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const publishLaunchCatalog = useCallback(async () => {
     try {
+      const { seedInitialCatalog } = await import('../services/firestoreService');
       await seedInitialCatalog(true);
       await refreshCatalog();
       showToast(
@@ -1707,9 +1706,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return 0;
       }
       if (!isServerSeeded) {
+        const { seedInitialCatalog } = await import('../services/firestoreService');
         await seedInitialCatalog(false);
         return serverMissing.length;
       }
+      const { seedMissingDepartmentProductsAdmin } = await import('../services/firestoreService');
       return await seedMissingDepartmentProductsAdmin(serverPersisted, targetCategories);
     };
 

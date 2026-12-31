@@ -16,7 +16,7 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
 } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+import type { FirebaseStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
@@ -30,9 +30,18 @@ export const db = initializeFirestore(
   firebaseConfig.firestoreDatabaseId
 );
 export const auth = getAuth(app);
-export const storage = getStorage(app);
-storage.maxUploadRetryTime = 2500;
-storage.maxOperationRetryTime = 2500;
+let storagePromise: Promise<FirebaseStorage> | null = null;
+export function getStorageInstance(): Promise<FirebaseStorage> {
+  if (!storagePromise) {
+    storagePromise = import('firebase/storage').then(({ getStorage }) => {
+      const instance = getStorage(app);
+      instance.maxUploadRetryTime = 2500;
+      instance.maxOperationRetryTime = 2500;
+      return instance;
+    });
+  }
+  return storagePromise;
+}
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
