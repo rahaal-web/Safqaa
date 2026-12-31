@@ -31,8 +31,7 @@ import {
   handleFirestoreError,
   isBootstrappedAdminEmail,
   OperationType,
-  storage,
-} from '../lib/firebase';
+  storage, notifyOrder } from '../lib/firebase';
 import {
   compressFullBannerImage,
   cropAndCompressBannerImage,
@@ -1093,6 +1092,7 @@ export async function createOrderWithStockUpdate(
     });
 
     await batch.commit();
+    void notifyOrder(orderId);
     return orderData as unknown as Order;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -1133,6 +1133,7 @@ export async function cancelPendingOrder(orderId: string, merchantIds?: string[]
       });
     }
     await batch.commit();
+    void notifyOrder(orderId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1992,6 +1993,7 @@ export async function updateOrderStatusAdmin(orderId: string, status: OrderStatu
       // Ignore if no merchant sub-orders exist
     }
     await batch.commit();
+    void notifyOrder(orderId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
