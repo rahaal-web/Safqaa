@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../context/StoreContext';
 
-const SPLASH_SRC = '/assets/aistudio/splash_6fb33268.html';
-const SPLASH_FADE_MS = 300;
-const SPLASH_DURATION_MS = 4800;
+const SPLASH_SRC = './assets/aistudio/splash_6fb33268.html';
+const SPLASH_FADE_MS = 700;
+const SPLASH_DURATION_MS = 4200;
 const SPLASH_MAX_MS = 5500;
 const SPLASH_SKIP_DELAY_MS = 1000;
 
@@ -36,6 +36,7 @@ export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const doneRef = useRef(false);
   const unmountedRef = useRef(false);
   const endTimerRef = useRef<number | null>(null);
@@ -70,6 +71,9 @@ export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }
         return;
       }
 
+      // حركة الخروج: اللوجو يتلم في نقطة والموقع يبان من وراه
+      const frame = iframeRef.current?.contentWindow as (Window & { exit?: () => void }) | null | undefined;
+      frame?.exit?.();
       setFadingOut(true);
       fadeTimerRef.current = window.setTimeout(() => {
         fadeTimerRef.current = null;
@@ -120,8 +124,8 @@ export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }
       aria-modal="true"
       aria-label={isRtl ? 'مقدمة صفقة' : 'Safqah intro'}
       onClick={() => finish(false)}
-      className={`fixed inset-0 z-[9999] bg-[#F6F2EA] overflow-hidden select-none cursor-pointer transition-opacity duration-300 ease-out ${
-        fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      className={`fixed inset-0 z-[9999] overflow-hidden select-none cursor-pointer ${
+        fadingOut ? 'pointer-events-none' : 'bg-[#F6F2EA]'
       }`}
     >
       {/* Top-right Skip button appearing after 1 second */}
@@ -132,7 +136,7 @@ export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }
           finish(false);
         }}
         className={`fixed top-[max(1rem,env(safe-area-inset-top))] right-4 z-[10000] min-h-[40px] px-4 rounded-full bg-[#151513]/80 hover:bg-[#151513] text-white border border-black/10 backdrop-blur-md text-xs sm:text-sm font-bold transition-all duration-300 cursor-pointer active:scale-95 ${
-          showSkip
+          showSkip && !fadingOut
             ? 'opacity-100 translate-y-0'
             : 'opacity-0 -translate-y-2 pointer-events-none'
         }`}
@@ -142,13 +146,14 @@ export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }
 
       {/* Self-contained HTML/Canvas splash animation */}
       <iframe
+        ref={iframeRef}
         src={SPLASH_SRC}
         title={isRtl ? 'شاشة بداية صفقة' : 'Safqah splash animation'}
         tabIndex={-1}
         aria-hidden="true"
         onLoad={handleLoad}
         onError={() => finish(true)}
-        className="w-full h-full border-0 bg-[#F6F2EA] pointer-events-none"
+        className="w-full h-full border-0 pointer-events-none"
       />
     </div>
   );
