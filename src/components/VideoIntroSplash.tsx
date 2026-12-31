@@ -125,7 +125,7 @@ export const VideoIntroSplash: React.FC<VideoIntroSplashProps> = ({ onComplete }
       aria-label={isRtl ? 'مقدمة صفقة' : 'Safqah intro'}
       onClick={() => finish(false)}
       className={`fixed inset-0 z-[9999] overflow-hidden select-none cursor-pointer ${
-        fadingOut ? 'pointer-events-none' : 'bg-[#F6F2EA]'
+        fadingOut ? 'pointer-events-none' : 'bg-white dark:bg-[#121217]'
       }`}
     >
       {/* Top-right Skip button appearing after 1 second */}
