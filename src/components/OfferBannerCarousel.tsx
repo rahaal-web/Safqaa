@@ -93,9 +93,9 @@ const BannerSlideCard: React.FC<{
   const resolvedCutout = useBannerCutoutUrl(
     bannerType === 'designed' ? banner.imageUrl : undefined
   );
-  const resolvedFullImage = useResolvedAssetUrl(
-    bannerType === 'full_image' ? banner.fullImageUrl || banner.imageUrl : undefined
-  );
+  const rawFullImage =
+    bannerType === 'full_image' ? (banner.fullImageUrl || banner.imageUrl || '').trim() : '';
+  const resolvedFullImage = useResolvedAssetUrl(rawFullImage || undefined);
 
   const badgeText = isRtl ? banner.badgeAr?.trim() : banner.badgeEn?.trim();
   const titleText =
@@ -314,13 +314,18 @@ const BannerSlideCard: React.FC<{
               style={fullImageStyle}
             />
           )
-        ) : (
+        ) : isInteractiveDisabled && !rawFullImage ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]">
             <ImagePlus className="w-7 h-7 opacity-60" />
             <span className="text-xs font-semibold">
               {isRtl ? 'ارفع صورة البانر الكاملة' : 'Upload full banner image'}
             </span>
           </div>
+        ) : (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 animate-pulse bg-gradient-to-r from-[var(--bg-secondary)] via-[var(--bg-hover)] to-[var(--bg-secondary)]"
+          />
         )}
 
         {showText && (
