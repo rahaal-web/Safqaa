@@ -992,6 +992,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
       <CartToastBanner
         cartToast={cartToast}
+        cartCount={cartCount}
+        hasBottomNav={currentPage !== 'product' && currentPage !== 'checkout'}
         onDismiss={dismissCartToast}
         onViewCart={() => {
           dismissCartToast();
@@ -1011,77 +1013,89 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
 
 const CartToastBanner: React.FC<{
   cartToast: CartToastData | null;
+  cartCount: number;
+  hasBottomNav: boolean;
   onDismiss: () => void;
   onViewCart: () => void;
   isRtl: boolean;
-}> = ({ cartToast, onDismiss, onViewCart, isRtl }) => {
+}> = ({ cartToast, cartCount, hasBottomNav, onDismiss, onViewCart, isRtl }) => {
+  const formattedCount = cartCount.toLocaleString(isRtl ? 'ar-EG' : 'en-US');
+
   return (
     <AnimatePresence>
       {cartToast && (
         <motion.div
           key={cartToast.id}
-          initial={{ opacity: 0, y: 40, scale: 0.94 }}
+          initial={{ opacity: 0, y: 36, scale: 0.94 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 28, scale: 0.94 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-6 inset-x-4 md:inset-x-auto md:end-6 z-[60] md:w-[410px] pointer-events-none flex justify-center md:justify-end"
+          exit={{ opacity: 0, y: 48, scale: 0.94 }}
+          transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+          drag="y"
+          dragSnapToOrigin
+          dragConstraints={{ top: 0, bottom: 140 }}
+          dragElastic={{ top: 0.04, bottom: 0.55 }}
+          onDragEnd={(_, info) => {
+            if (info.offset.y > 42 || info.velocity.y > 300) {
+              onDismiss();
+            }
+          }}
+          className={`fixed inset-x-3 md:inset-x-auto ${
+            isRtl ? 'md:left-6' : 'md:right-6'
+          } md:w-[390px] z-[60] pointer-events-none flex justify-center ${
+            hasBottomNav
+              ? 'bottom-[calc(98px+env(safe-area-inset-bottom))] md:bottom-6'
+              : 'bottom-[calc(16px+env(safe-area-inset-bottom))] md:bottom-6'
+          }`}
         >
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-auto w-full bg-[#16161D] dark:bg-[#1D1D26] text-white rounded-3xl p-3.5 shadow-[0_18px_44px_rgba(0,0,0,0.38)] border border-white/15 flex items-center gap-3"
+            className={`pointer-events-auto w-full rounded-full bg-white dark:bg-[#1D1D26] border border-black/10 dark:border-white/12 shadow-[0_14px_34px_rgba(18,18,17,0.16)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.55)] flex items-center gap-3 touch-pan-x select-none ${
+              isRtl ? 'pr-2 pl-1.5' : 'pl-2 pr-1.5'
+            } py-1.5`}
           >
-            {/* Product Thumbnail */}
-            <div className="relative w-12 h-12 rounded-2xl bg-[var(--bg-elevated)] shrink-0 overflow-hidden">
+            {/* Round 48px Product Thumbnail */}
+            <div className="w-12 h-12 rounded-full bg-white shrink-0 overflow-hidden border border-black/8 dark:border-white/15">
               <SneakerImage
                 src={cartToast.productImage}
                 alt={cartToast.productName}
-                className="w-full h-full object-cover"
+                fallbackLabel=""
+                hideBadge
+                noDim
+                className="w-full h-full object-contain"
               />
-              <motion.span
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 520, damping: 20, delay: 0.08 }}
-                className="absolute bottom-0.5 end-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-[#111114]"
-              >
-                <Check className="w-2.5 h-2.5 stroke-[3]" />
-              </motion.span>
             </div>
 
-            {/* Product Details & Confirmation */}
+            {/* Confirmation & Product Name */}
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-semibold text-emerald-400 truncate">
-                {cartToast.message}
+              <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 leading-tight truncate">
+                {isRtl ? 'اتضاف للسلة' : 'Added to cart'}
               </p>
-              <div className="flex items-center gap-2 mt-0.5 min-w-0">
-                <span className="flex-1 min-w-0 font-display font-bold text-xs sm:text-sm text-white truncate">
-                  {cartToast.productName}
-                </span>
-                <span className="text-xs font-extrabold text-white/80 tabular-nums shrink-0">
-                  {cartToast.formattedPrice}
-                </span>
-              </div>
+              <p className="font-display font-bold text-xs sm:text-sm text-[#121211] dark:text-[#EDEDED] truncate leading-snug mt-0.5">
+                {cartToast.productName}
+              </p>
             </div>
 
-            {/* Action & Dismiss */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={onViewCart}
-                className="px-3.5 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer"
+            {/* Round 56px #FEB401 Cart Button with Black Count Badge */}
+            <motion.button
+              type="button"
+              onClick={onViewCart}
+              aria-label={isRtl ? 'فتح السلة' : 'Open cart'}
+              initial={{ scale: 0.55 }}
+              animate={{ scale: [0.55, 1.14, 0.96, 1] }}
+              transition={{ duration: 0.45, ease: 'easeOut', delay: 0.08 }}
+              whileTap={{ scale: 0.9 }}
+              className="relative w-14 h-14 rounded-full bg-[#FEB401] hover:bg-[#E5A100] text-[#121211] shrink-0 flex items-center justify-center shadow-md cursor-pointer transition-colors"
+            >
+              <ShoppingBag className="w-5 h-5" strokeWidth={2.4} />
+              <span
+                className={`absolute -top-0.5 ${
+                  isRtl ? '-left-0.5' : '-right-0.5'
+                } min-w-[20px] h-[20px] px-1 rounded-full bg-[#121211] text-white text-[10px] font-extrabold flex items-center justify-center tabular-nums ring-2 ring-[#FEB401] leading-none`}
               >
-                {isRtl ? 'عرض السلة' : 'View Cart'}
-              </motion.button>
-              <button
-                type="button"
-                onClick={onDismiss}
-                aria-label="Dismiss notification"
-                className="w-8 h-8 rounded-full hover:bg-white/10 text-white/60 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                {formattedCount}
+              </span>
+            </motion.button>
           </div>
         </motion.div>
       )}

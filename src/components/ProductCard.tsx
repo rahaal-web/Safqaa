@@ -79,10 +79,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <div className="w-24 sm:w-28 aspect-square bg-white rounded-[12px] overflow-hidden shrink-0 relative flex items-center justify-center">
           {showDiscountBadge && (
             <span
-              dir="ltr"
-              className="absolute top-1.5 start-1.5 z-10 px-1.5 py-0.5 rounded-md bg-[#FEB401] text-[#121211] text-[10px] font-extrabold leading-tight tabular-nums shadow-xs"
+              className={`absolute top-1.5 ${
+                isRtl ? 'right-1.5' : 'left-1.5'
+              } z-10 max-w-[calc(100%-2.75rem)] truncate px-1.5 py-0.5 rounded-md bg-[#FEB401] text-[#121211] text-[10px] font-extrabold leading-tight tabular-nums shadow-xs`}
             >
-              -{formatDigits(discountPct)}%
+              <span dir="ltr">-{formatDigits(discountPct)}%</span>
             </span>
           )}
           <button
@@ -93,7 +94,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 ? `Remove ${product.name} from wishlist`
                 : `Save ${product.name} to wishlist`
             }
-            className="absolute top-1.5 end-1.5 z-10 w-7 h-7 rounded-full bg-white border border-black/8 shadow-xs flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+            className={`absolute top-1.5 ${
+              isRtl ? 'left-1.5' : 'right-1.5'
+            } z-10 w-7 h-7 rounded-full bg-white border border-black/8 shadow-xs flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer`}
           >
             <Heart
               className={`w-3.5 h-3.5 transition-colors ${
@@ -196,10 +199,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div className="w-full aspect-square bg-white relative overflow-hidden shrink-0">
         {showDiscountBadge && (
           <span
-            dir="ltr"
-            className="absolute top-2 start-2 z-10 px-2 py-0.5 rounded-full bg-[#FEB401] text-[#121211] text-[11px] font-extrabold leading-tight tabular-nums shadow-xs"
+            className={`absolute top-2 ${
+              isRtl ? 'right-2' : 'left-2'
+            } z-10 max-w-[calc(100%-3rem)] truncate px-2 py-0.5 rounded-full bg-[#FEB401] text-[#121211] text-[11px] font-extrabold leading-tight tabular-nums shadow-xs`}
           >
-            -{formatDigits(discountPct)}%
+            <span dir="ltr">-{formatDigits(discountPct)}%</span>
           </span>
         )}
         <button
@@ -210,7 +214,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               ? `Remove ${product.name} from wishlist`
               : `Save ${product.name} to wishlist`
           }
-          className="absolute top-2 end-2 z-10 w-8 h-8 rounded-full bg-white border border-black/8 shadow-xs flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          className={`absolute top-2 ${
+            isRtl ? 'left-2' : 'right-2'
+          } z-10 w-8 h-8 rounded-full bg-white border border-black/8 shadow-xs flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer`}
         >
           <Heart
             className={`w-4 h-4 transition-colors ${
