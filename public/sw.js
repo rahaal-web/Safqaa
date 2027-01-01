@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'safqah-static-v4';
-const RUNTIME_CACHE = 'safqah-runtime-v4';
+const STATIC_CACHE = 'safqah-static-v5';
+const RUNTIME_CACHE = 'safqah-runtime-v5';
 const SPLASH_HTML_PATH = '/assets/aistudio/splash_6fb33268.html';
 
 const PRECACHE_URLS = [
@@ -11,7 +11,6 @@ const PRECACHE_URLS = [
   '/icon-512.png',
   '/icon-maskable-192.png',
   '/icon-maskable-512.png',
-  SPLASH_HTML_PATH,
 ];
 
 const BYPASS_HOSTS = [
@@ -121,25 +120,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Intro splash page (iframe HTML): Cache-First so it loads instantly without re-downloading
-  if (url.pathname === SPLASH_HTML_PATH || url.pathname.endsWith(SPLASH_HTML_PATH)) {
-    event.respondWith(
-      caches.open(STATIC_CACHE).then(async (cache) => {
-        const cached =
-          (await cache.match(request, { ignoreSearch: true })) ||
-          (await cache.match(SPLASH_HTML_PATH));
-        if (cached) return cached;
-        try {
-          const networkResponse = await fetch(request);
-          if (networkResponse && networkResponse.ok) {
-            cache.put(SPLASH_HTML_PATH, networkResponse.clone()).catch(() => undefined);
-          }
-          return networkResponse;
-        } catch {
-          return Response.error();
-        }
-      })
-    );
+  // Do not intercept the intro splash iframe HTML (avoids net::ERR_FAILED on hosts with redirects/clean URLs)
+  if (
+    url.pathname === SPLASH_HTML_PATH ||
+    url.pathname.endsWith(SPLASH_HTML_PATH) ||
+    request.destination === 'iframe' ||
+    request.destination === 'frame'
+  ) {
     return;
   }
 
