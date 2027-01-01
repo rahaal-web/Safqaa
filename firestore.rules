@@ -522,7 +522,7 @@ service cloud.firestore {
     function isValidBanner(data) {
       let keySet = data.keys().toSet();
       let allowedKeys = [
-        'id', 'categoryId', 'bannerType', 'productIds', 'imageUrl', 'fullImageUrl', 'mobileImageUrl',
+        'id', 'categoryId', 'bannerType', 'imageUrl', 'fullImageUrl', 'mobileImageUrl',
         'bannerHeight', 'imageFit', 'imageScale', 'imagePosX', 'imagePosY',
         'showText', 'showCta',
         'badgeAr', 'badgeEn', 'titleAr', 'titleEn',
@@ -541,8 +541,7 @@ service cloud.firestore {
         && keySet.difference(allowedKeys).size() == 0
         && isValidId(data.id)
         && data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 80
-        && (!('bannerType' in data) || data.bannerType in ['designed', 'full_image', 'products'])
-        && (!('productIds' in data) || (data.productIds is list && data.productIds.size() <= 4 && (data.productIds.size() == 0 || (data.productIds[0] is string && data.productIds[0].size() >= 1 && data.productIds[0].size() <= 128))))
+        && (!('bannerType' in data) || data.bannerType in ['designed', 'full_image'])
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000))
         && (!('fullImageUrl' in data) || (data.fullImageUrl is string && data.fullImageUrl.size() <= 1000))
         && (!('mobileImageUrl' in data) || (data.mobileImageUrl is string && data.mobileImageUrl.size() <= 1000))
@@ -554,7 +553,6 @@ service cloud.firestore {
         && (!('showText' in data) || data.showText is bool)
         && (!('showCta' in data) || data.showCta is bool)
         && (
-          ('bannerType' in data && data.bannerType == 'products') ||
           (('bannerType' in data && data.bannerType == 'full_image') && ('fullImageUrl' in data) && data.fullImageUrl.size() >= 1) ||
           ((!('bannerType' in data) || data.bannerType == 'designed') && ('imageUrl' in data) && data.imageUrl.size() >= 1)
         )

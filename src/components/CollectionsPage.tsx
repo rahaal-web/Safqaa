@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpDown, LayoutGrid, LayoutList } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { getResponsiveProductGridClass } from '../utils/categoryDesign';
-import { CategoryBannerRow } from './CategoryBannerRow';
 import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
@@ -152,16 +151,12 @@ export const CollectionsPage: React.FC = () => {
         })}
       </div>
 
-      {/* Category Offer Banners */}
-      {selectedCategory === 'All' ? (
-        <OfferBannerCarousel categoryId="all" />
-      ) : (
-        <CategoryBannerRow
-          categoryId={currentCatObj?.id || selectedCategory}
-          includeGlobal={false}
-          exactCategoryOnly
-        />
-      )}
+      {/* Category Offer Banners Carousel */}
+      <OfferBannerCarousel
+        categoryId={
+          currentCatObj?.id || (selectedCategory === 'All' ? 'all' : selectedCategory)
+        }
+      />
 
       {/* Subcategory Chips */}
       {availableSubcategories.length > 0 && (

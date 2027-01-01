@@ -22,7 +22,6 @@ import {
 } from '../utils/categoryDesign';
 import { CATEGORY_ICON_OPTIONS } from '../utils/categoryIcons';
 import { CategoryIconBox } from './CategoryIconVisual';
-import { CategoryBannerRow } from './CategoryBannerRow';
 import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
@@ -865,11 +864,6 @@ export const HomePage: React.FC = () => {
                       <ArrowIcon className="w-4 h-4" />
                     </button>
                   </div>
-                  <CategoryBannerRow
-                    categoryId={cat.id}
-                    exactCategoryOnly
-                    className="mb-5"
-                  />
                   <div className={gridClass}>
                     {catProducts.map((product, idx) => (
                       <ProductCard

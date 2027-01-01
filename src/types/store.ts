@@ -254,7 +254,7 @@ export interface Offer {
 
 export type BannerDestinationType = 'category' | 'product' | 'offer' | 'url';
 
-export type BannerType = 'designed' | 'full_image' | 'products';
+export type BannerType = 'designed' | 'full_image';
 
 export type BannerHeightMode = 'compact' | 'medium' | 'tall' | 'auto';
 
@@ -264,7 +264,6 @@ export interface Banner {
   id: string;
   categoryId: string;
   bannerType?: BannerType;
-  productIds?: string[];
   imageUrl: string;
   fullImageUrl?: string;
   mobileImageUrl?: string;

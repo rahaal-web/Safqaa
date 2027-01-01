@@ -1059,13 +1059,7 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "categoryId": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "bannerType": { "type": "string", "enum": ["designed", "full_image", "products"] },
-        "productIds": {
-          "type": "array",
-          "description": "Up to 4 chosen product IDs displayed in a 2x2 grid for products banners.",
-          "maxItems": 4,
-          "items": { "type": "string", "maxLength": 128 }
-        },
+        "bannerType": { "type": "string", "enum": ["designed", "full_image"] },
         "imageUrl": { "type": "string", "maxLength": 1000 },
         "fullImageUrl": { "type": "string", "maxLength": 1000 },
         "mobileImageUrl": { "type": "string", "maxLength": 1000 },

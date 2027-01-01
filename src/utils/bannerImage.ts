@@ -15,12 +15,10 @@ export const RECOMMENDED_FULL_BANNER_SIZE_LABEL_EN =
 
 export const RECOMMENDED_PORTRAIT_BANNER_MAX_WIDTH = 1080;
 export const RECOMMENDED_PORTRAIT_BANNER_MAX_HEIGHT = 1680;
-export const RECOMMENDED_CATEGORY_BANNER_WIDTH = 1080;
-export const RECOMMENDED_CATEGORY_BANNER_HEIGHT = 1350;
 export const RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_AR =
-  'المقاس المقترح: 1080×1350 بكسل (نسبة 4:5 طولية — يُعرض بالكامل مع الحفاظ على التناسق)';
+  'المقاس المقترح: 1080×1680 بكسل (نسبة 9:14 طولية — اختيارية، تُستخدم على الموبايل وتُعرض بدون قص مزعج)';
 export const RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_EN =
-  'Recommended size: 1080×1350 px (4:5 portrait — optional, shown cleanly without distortion)';
+  'Recommended size: 1080×1680 px (9:14 portrait — optional, used on phones)';
 
 const cutoutBlobCache = new Map<string, string>();
 const pendingCutouts = new Map<string, Promise<string>>();
