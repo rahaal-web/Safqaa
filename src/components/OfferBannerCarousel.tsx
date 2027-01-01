@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpLeft, ArrowUpRight, ImagePlus } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
@@ -549,10 +549,19 @@ const HomePortraitSlideCard: React.FC<{
   banner: Banner;
   isRtl: boolean;
   forceViewport?: 'mobile' | 'desktop';
+  mobileCentered?: boolean;
   isInteractiveDisabled?: boolean;
   imageLoading?: 'lazy' | 'eager';
   onCtaClick: (banner: Banner) => void;
-}> = ({ banner, isRtl, forceViewport, isInteractiveDisabled, imageLoading = 'lazy', onCtaClick }) => {
+}> = ({
+  banner,
+  isRtl,
+  forceViewport,
+  mobileCentered = false,
+  isInteractiveDisabled,
+  imageLoading = 'lazy',
+  onCtaClick,
+}) => {
   const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
   const rawMobilePortrait = (banner.mobileImageUrl || '').trim();
   const hasPortrait = Boolean(rawMobilePortrait);
@@ -581,6 +590,8 @@ const HomePortraitSlideCard: React.FC<{
   const isDarkText = isDarkHex(textColor);
   const ArrowIcon = isRtl ? ArrowUpLeft : ArrowUpRight;
 
+  const radiusClass = mobileCentered ? 'rounded-[16px]' : 'rounded-[20px]';
+
   const wrapClickable = (node: React.ReactNode) => {
     if (showCta || isInteractiveDisabled) {
       return node;
@@ -595,7 +606,7 @@ const HomePortraitSlideCard: React.FC<{
           target={isInternalRelative ? '_self' : '_blank'}
           rel={isInternalRelative ? undefined : 'noopener noreferrer'}
           aria-label={label}
-          className="block w-full rounded-[20px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] transition-transform active:scale-[0.99]"
+          className={`block w-full ${radiusClass} cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] transition-transform active:scale-[0.99]`}
         >
           {node}
         </a>
@@ -606,7 +617,7 @@ const HomePortraitSlideCard: React.FC<{
         type="button"
         onClick={() => onCtaClick(banner)}
         aria-label={label}
-        className="block w-full text-start rounded-[20px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] transition-transform active:scale-[0.99]"
+        className={`block w-full text-start ${radiusClass} cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] transition-transform active:scale-[0.99]`}
       >
         {node}
       </button>
@@ -632,10 +643,16 @@ const HomePortraitSlideCard: React.FC<{
   const ctaClassName =
     'group inline-flex items-center gap-2 rounded-full bg-[#FEB401] hover:bg-[#E5A100] text-[#121211] font-extrabold text-xs ps-3.5 pe-1.5 py-1.5 shadow-md active:scale-95 transition-all cursor-pointer';
 
+  const usePortraitFrame = mobileCentered || hasPortrait;
+
   const cardNode = (
     <div
-      className={`relative w-full rounded-[20px] overflow-hidden bg-[var(--bg-secondary)] shadow-[0_12px_30px_-14px_rgba(17,17,20,0.22)] dark:shadow-[0_14px_34px_-12px_rgba(0,0,0,0.5)] ${
-        hasPortrait ? 'aspect-[9/14]' : ''
+      className={`relative w-full overflow-hidden ${radiusClass} ${
+        mobileCentered
+          ? 'aspect-[2/3] bg-transparent shadow-none'
+          : `bg-[var(--bg-secondary)] shadow-[0_12px_30px_-14px_rgba(17,17,20,0.22)] dark:shadow-[0_14px_34px_-12px_rgba(0,0,0,0.5)] ${
+              hasPortrait ? 'aspect-[9/14]' : ''
+            }`
       }`}
       style={{ color: textColor }}
     >
@@ -646,12 +663,12 @@ const HomePortraitSlideCard: React.FC<{
             alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
             loading={imageLoading}
             className={
-              hasPortrait
+              usePortraitFrame
                 ? 'absolute inset-0 w-full h-full object-cover'
                 : 'relative w-full aspect-[16/9] object-contain block'
             }
           />
-        ) : hasPortrait ? (
+        ) : usePortraitFrame ? (
           <img
             src={activeImageUrl}
             alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
@@ -673,7 +690,7 @@ const HomePortraitSlideCard: React.FC<{
       ) : isInteractiveDisabled ? (
         <div
           className={`${
-            hasPortrait ? 'absolute inset-0' : 'aspect-[16/9]'
+            usePortraitFrame ? 'absolute inset-0' : 'aspect-[16/9]'
           } flex flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]`}
         >
           <ImagePlus className="w-7 h-7 opacity-60" />
@@ -685,7 +702,7 @@ const HomePortraitSlideCard: React.FC<{
         <div
           aria-hidden="true"
           className={`${
-            hasPortrait ? 'absolute inset-0' : 'aspect-[16/9]'
+            usePortraitFrame ? 'absolute inset-0' : 'aspect-[16/9]'
           } animate-pulse bg-gradient-to-r from-[var(--bg-secondary)] via-[var(--bg-hover)] to-[var(--bg-secondary)]`}
         />
       )}
@@ -764,6 +781,271 @@ const HomePortraitSlideCard: React.FC<{
   );
 
   return wrapClickable(cardNode);
+};
+
+const MobileCenteredHomeCarousel: React.FC<{
+  banners: Banner[];
+  isRtl: boolean;
+  forceViewport?: 'mobile' | 'desktop';
+  isInteractiveDisabled: boolean;
+  onCtaClick: (banner: Banner) => void;
+}> = ({ banners, isRtl, forceViewport, isInteractiveDisabled, onCtaClick }) => {
+  const count = banners.length;
+  const isLooping = count >= 2;
+  const displayBanners = useMemo(
+    () => (isLooping ? [...banners, ...banners, ...banners] : banners),
+    [banners, isLooping]
+  );
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const activeDomIdxRef = useRef(isLooping ? count : 0);
+  const isTouchingRef = useRef(false);
+  const isSilentJumpRef = useRef(false);
+  const settleTimerRef = useRef<number | null>(null);
+  const silentJumpTimerRef = useRef<number | null>(null);
+  const autoAdvanceTimerRef = useRef<number | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const prevWidthRef = useRef(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const clearTimers = useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    if (silentJumpTimerRef.current !== null) {
+      window.clearTimeout(silentJumpTimerRef.current);
+      silentJumpTimerRef.current = null;
+    }
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+  }, []);
+
+  const getClosestDomIndex = useCallback((): number => {
+    const container = trackRef.current;
+    if (!container) return activeDomIdxRef.current;
+    const cRect = container.getBoundingClientRect();
+    const cCenter = cRect.left + cRect.width / 2;
+    let closestIdx = activeDomIdxRef.current;
+    let minDist = Infinity;
+
+    for (let i = 0; i < displayBanners.length; i += 1) {
+      const el = slideRefs.current[i];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      const sCenter = rect.left + rect.width / 2;
+      const dist = Math.abs(sCenter - cCenter);
+      if (dist < minDist) {
+        minDist = dist;
+        closestIdx = i;
+      }
+    }
+    return closestIdx;
+  }, [displayBanners.length]);
+
+  const centerDomSlide = useCallback(
+    (domIdx: number, behavior: ScrollBehavior) => {
+      const container = trackRef.current;
+      const target = slideRefs.current[domIdx];
+      if (!container || !target || container.clientWidth === 0) return;
+
+      const cRect = container.getBoundingClientRect();
+      const sRect = target.getBoundingClientRect();
+      const delta = sRect.left + sRect.width / 2 - (cRect.left + cRect.width / 2);
+
+      if (behavior === 'auto') {
+        isSilentJumpRef.current = true;
+        if (silentJumpTimerRef.current !== null) {
+          window.clearTimeout(silentJumpTimerRef.current);
+        }
+        container.scrollBy({ left: delta, behavior: 'auto' });
+        silentJumpTimerRef.current = window.setTimeout(() => {
+          isSilentJumpRef.current = false;
+        }, 60);
+      } else {
+        container.scrollBy({ left: delta, behavior: 'smooth' });
+      }
+      activeDomIdxRef.current = domIdx;
+    },
+    []
+  );
+
+  const normalizeIfNeeded = useCallback(() => {
+    if (!isLooping || isTouchingRef.current) return;
+    const container = trackRef.current;
+    if (!container || container.clientWidth === 0) return;
+
+    const closest = getClosestDomIndex();
+    activeDomIdxRef.current = closest;
+
+    if (closest < count || closest >= count * 2) {
+      const normalized = count + (((closest % count) + count) % count);
+      centerDomSlide(normalized, 'auto');
+    }
+  }, [centerDomSlide, count, getClosestDomIndex, isLooping]);
+
+  // Center middle copy immediately on mount, banner changes, or RTL direction switch
+  useLayoutEffect(() => {
+    slideRefs.current.length = displayBanners.length;
+    if (!isLooping) {
+      activeDomIdxRef.current = 0;
+      return;
+    }
+    activeDomIdxRef.current = count;
+    centerDomSlide(count, 'auto');
+
+    const raf = window.requestAnimationFrame(() => {
+      centerDomSlide(count, 'auto');
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [centerDomSlide, count, displayBanners.length, isLooping, isRtl]);
+
+  // Re-center if transitioning from hidden (desktop) to visible (phone) or resizing
+  useEffect(() => {
+    const container = trackRef.current;
+    if (!container || !isLooping || typeof ResizeObserver === 'undefined') return;
+    prevWidthRef.current = container.clientWidth;
+
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? container.clientWidth;
+      if (width > 0 && Math.abs(width - prevWidthRef.current) > 1) {
+        prevWidthRef.current = width;
+        const idx =
+          activeDomIdxRef.current >= count && activeDomIdxRef.current < count * 2
+            ? activeDomIdxRef.current
+            : count;
+        centerDomSlide(idx, 'auto');
+      }
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [centerDomSlide, count, isLooping]);
+
+  useEffect(() => clearTimers, [clearTimers]);
+
+  const scheduleSettleNormalize = useCallback(() => {
+    if (!isLooping) return;
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+    }
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      normalizeIfNeeded();
+    }, 150);
+  }, [isLooping, normalizeIfNeeded]);
+
+  const handleScroll = useCallback(() => {
+    if (!isLooping || isSilentJumpRef.current) return;
+    if (rafIdRef.current === null) {
+      rafIdRef.current = window.requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        activeDomIdxRef.current = getClosestDomIndex();
+      });
+    }
+    scheduleSettleNormalize();
+  }, [getClosestDomIndex, isLooping, scheduleSettleNormalize]);
+
+  const handleInteractionStart = useCallback(() => {
+    isTouchingRef.current = true;
+    setIsPaused(true);
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  }, []);
+
+  const handleInteractionEnd = useCallback(() => {
+    isTouchingRef.current = false;
+    setIsPaused(false);
+    scheduleSettleNormalize();
+  }, [scheduleSettleNormalize]);
+
+  // Auto-advance every 4 seconds while not paused/touching
+  useEffect(() => {
+    if (!isLooping || isPaused) return;
+    const interval = window.setInterval(() => {
+      const container = trackRef.current;
+      if (!container || container.clientWidth === 0 || isTouchingRef.current) return;
+
+      let currentIdx = getClosestDomIndex();
+      if (currentIdx < count || currentIdx >= count * 2) {
+        currentIdx = count + (((currentIdx % count) + count) % count);
+        centerDomSlide(currentIdx, 'auto');
+        if (autoAdvanceTimerRef.current !== null) {
+          window.clearTimeout(autoAdvanceTimerRef.current);
+        }
+        autoAdvanceTimerRef.current = window.setTimeout(() => {
+          centerDomSlide(currentIdx + 1, 'smooth');
+        }, 30);
+        return;
+      }
+
+      const nextIdx = currentIdx + 1;
+      centerDomSlide(nextIdx, 'smooth');
+      scheduleSettleNormalize();
+    }, 4000);
+
+    return () => window.clearInterval(interval);
+  }, [centerDomSlide, count, getClosestDomIndex, isLooping, isPaused, scheduleSettleNormalize]);
+
+  return (
+    <div
+      ref={trackRef}
+      dir={isRtl ? 'rtl' : 'ltr'}
+      onScroll={handleScroll}
+      onTouchStart={handleInteractionStart}
+      onTouchEnd={handleInteractionEnd}
+      onTouchCancel={handleInteractionEnd}
+      onPointerDown={handleInteractionStart}
+      onPointerUp={handleInteractionEnd}
+      onPointerCancel={handleInteractionEnd}
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => {
+        if (!isTouchingRef.current) setIsPaused(false);
+      }}
+      className={`w-full flex items-center gap-3 bg-transparent [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
+        isLooping
+          ? 'overflow-x-auto snap-x snap-mandatory'
+          : 'overflow-x-hidden justify-center'
+      }`}
+    >
+      {displayBanners.map((banner, domIdx) => {
+        const isInitialVisible = isLooping
+          ? domIdx >= count - 1 && domIdx <= count + 1
+          : domIdx === 0;
+        return (
+          <div
+            key={`${domIdx}-${banner.id}`}
+            ref={(el) => {
+              slideRefs.current[domIdx] = el;
+            }}
+            className="w-[68%] shrink-0 snap-center snap-always"
+          >
+            <HomePortraitSlideCard
+              banner={banner}
+              isRtl={isRtl}
+              forceViewport={forceViewport}
+              mobileCentered
+              isInteractiveDisabled={isInteractiveDisabled}
+              imageLoading={isInitialVisible ? 'eager' : 'lazy'}
+              onCtaClick={onCtaClick}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
 };
 
 export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
@@ -901,8 +1183,8 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
     const timer = window.setInterval(() => {
       if (isPortraitSlider) {
         const container = scrollTrackRef.current;
-        // Skip auto-advance if all slides already fit visibly inside container (e.g. 2-3 slides on desktop)
-        if (container && container.scrollWidth <= container.clientWidth + 4) {
+        // Skip auto-advance if hidden on mobile or all slides already fit visibly (e.g. 2-3 slides on desktop)
+        if (!container || container.clientWidth === 0 || container.scrollWidth <= container.clientWidth + 4) {
           return;
         }
         const nextIdx = (activeIndex + 1) % visibleBanners.length;
@@ -1030,19 +1312,8 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
         ? 'flex lg:hidden'
         : 'flex';
 
-    return (
-      <section
-        aria-label={isRtl ? 'بانرات العروض' : 'Offer Banners'}
-        className={`select-none ${className}`}
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        onTouchStart={() => setIsPaused(true)}
-        onTouchEnd={() => setIsPaused(false)}
-        onTouchCancel={() => setIsPaused(false)}
-        onPointerDown={() => setIsPaused(true)}
-        onPointerUp={() => setIsPaused(false)}
-        onPointerCancel={() => setIsPaused(false)}
-      >
+    const desktopSliderBlock = (
+      <>
         <div
           ref={scrollTrackRef}
           dir={isRtl ? 'rtl' : 'ltr'}
@@ -1071,7 +1342,7 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
           ))}
         </div>
 
-        {/* Indicator Dots (current elongated pill style) */}
+        {/* Indicator Dots (tablet/desktop only; hidden on phones) */}
         <div className={`${dotsVisibilityClass} items-center justify-center gap-1.5 mt-3`}>
           {visibleBanners.map((b, idx) => {
             const isCurrent = idx === safeIndex;
@@ -1094,6 +1365,75 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
               />
             );
           })}
+        </div>
+      </>
+    );
+
+    if (isForcedMobile) {
+      return (
+        <section
+          aria-label={isRtl ? 'بانرات العروض' : 'Offer Banners'}
+          className={`select-none bg-transparent ${className}`}
+        >
+          <MobileCenteredHomeCarousel
+            banners={visibleBanners}
+            isRtl={isRtl}
+            forceViewport={forceViewport}
+            isInteractiveDisabled={Boolean(previewBanners)}
+            onCtaClick={handleCtaClick}
+          />
+        </section>
+      );
+    }
+
+    if (isForcedDesktop) {
+      return (
+        <section
+          aria-label={isRtl ? 'بانرات العروض' : 'Offer Banners'}
+          className={`select-none ${className}`}
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
+          onTouchCancel={() => setIsPaused(false)}
+          onPointerDown={() => setIsPaused(true)}
+          onPointerUp={() => setIsPaused(false)}
+          onPointerCancel={() => setIsPaused(false)}
+        >
+          {desktopSliderBlock}
+        </section>
+      );
+    }
+
+    return (
+      <section
+        aria-label={isRtl ? 'بانرات العروض' : 'Offer Banners'}
+        className={`select-none bg-transparent ${className}`}
+      >
+        {/* Phones: centered infinite-loop carousel bleeding edge to edge, no dots */}
+        <div className="md:hidden bg-transparent overflow-x-clip">
+          <MobileCenteredHomeCarousel
+            banners={visibleBanners}
+            isRtl={isRtl}
+            forceViewport={forceViewport}
+            isInteractiveDisabled={Boolean(previewBanners)}
+            onCtaClick={handleCtaClick}
+          />
+        </div>
+
+        {/* Tablet & Desktop: unchanged portrait slider */}
+        <div
+          className="hidden md:block"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
+          onTouchCancel={() => setIsPaused(false)}
+          onPointerDown={() => setIsPaused(true)}
+          onPointerUp={() => setIsPaused(false)}
+          onPointerCancel={() => setIsPaused(false)}
+        >
+          {desktopSliderBlock}
         </div>
       </section>
     );

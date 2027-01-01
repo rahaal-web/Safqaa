@@ -950,7 +950,9 @@ export const HomePage: React.FC = () => {
       </div>
 
       {/* Storefront Offer Banners Carousel */}
-      <OfferBannerCarousel categoryId="home" />
+      <div className="-mx-4 sm:-mx-6 md:mx-0 overflow-x-clip">
+        <OfferBannerCarousel categoryId="home" />
+      </div>
 
       {/* Admin One-Time Catalog Publish Prompt */}
       {hasPermission('manageProducts') && !catalogSeeded && (
