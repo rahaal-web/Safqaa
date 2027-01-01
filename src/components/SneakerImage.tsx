@@ -10,6 +10,7 @@ interface SneakerImageProps {
   style?: React.CSSProperties;
   loading?: 'lazy' | 'eager';
   noDim?: boolean;
+  hideBadge?: boolean;
 }
 
 const VISUAL_PRESETS: Record<
@@ -640,6 +641,7 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
   style,
   loading = 'lazy',
   noDim = false,
+  hideBadge = false,
 }) => {
   const isVirtualVisual = (src || '').startsWith('safqa-visual://');
   const resolvedSrc = useResolvedAssetUrl(isVirtualVisual ? '' : src);
@@ -663,7 +665,7 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
       >
         <div className="relative z-10 flex flex-col items-center justify-center gap-1.5 p-3">
           {preset.icon}
-          {!isBanner && (
+          {!isBanner && !hideBadge && (
             <span
               className="px-2 py-0.5 rounded-full text-[9px] font-extrabold tracking-wider bg-white/80 backdrop-blur-xs"
               style={{ color: preset.accent }}
@@ -697,9 +699,11 @@ export const SneakerImage: React.FC<SneakerImageProps> = ({
           />
           <path d="M12 34H72" stroke="#FEB401" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
-        <span className="text-xs font-medium text-[var(--text-muted)] text-center truncate max-w-full">
-          {fallbackLabel || alt}
-        </span>
+        {!hideBadge && (
+          <span className="text-xs font-medium text-[var(--text-muted)] text-center truncate max-w-full">
+            {fallbackLabel || alt}
+          </span>
+        )}
       </div>
     );
   }

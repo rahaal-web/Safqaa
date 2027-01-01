@@ -9,7 +9,7 @@ interface QuickAddButtonProps {
   product: Product;
   size?: string;
   color?: ProductColor;
-  variant?: 'dark' | 'light' | 'card';
+  variant?: 'dark' | 'light' | 'card' | 'brand';
   className?: string;
 }
 
@@ -44,7 +44,9 @@ export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
   const disabled = product.stock <= 0;
 
   const baseStyles =
-    variant === 'dark'
+    variant === 'brand'
+      ? 'bg-[#FEB401] text-[#121211] border-[#FEB401] hover:bg-[#E5A100] hover:border-[#E5A100] shadow-xs'
+      : variant === 'dark'
       ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] border-[var(--btn-ink-bg)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)] hover:border-[var(--brand-primary)]'
       : variant === 'card'
       ? 'bg-white/95 text-[#121211] border-white/60 shadow-md hover:bg-[var(--brand-primary)] hover:text-[var(--brand-on-primary)]'
