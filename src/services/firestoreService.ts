@@ -2128,18 +2128,32 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
 } {
   const safeId =
     clampString(banner.id.replace(/[^a-zA-Z0-9_-]/g, ''), 128) || `banner-${Date.now()}`;
-  const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
+  const bannerType =
+    banner.bannerType === 'full_image'
+      ? 'full_image'
+      : banner.bannerType === 'products'
+      ? 'products'
+      : 'designed';
   const showText = banner.showText !== false;
   const showCta = banner.showCta !== false;
   const cleanImageUrl = clampString(banner.imageUrl || '', 1000);
   const cleanFullImageUrl = clampString(banner.fullImageUrl || '', 1000);
   const cleanMobileImageUrl = clampString(banner.mobileImageUrl || '', 1000);
+  const cleanProductIds = Array.isArray(banner.productIds)
+    ? Array.from(
+        new Set(
+          banner.productIds
+            .map((pid) => clampString(String(pid || '').trim(), 128))
+            .filter(Boolean)
+        )
+      ).slice(0, 4)
+    : [];
 
   if (bannerType === 'full_image') {
     if (!cleanFullImageUrl) {
       throw new Error('Full banner image is required (upload an image or provide a URL).');
     }
-  } else if (!cleanImageUrl) {
+  } else if (bannerType === 'designed' && !cleanImageUrl) {
     throw new Error('Banner image is required (upload an image or provide a URL).');
   }
 
@@ -2201,6 +2215,9 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
     id: safeId,
     categoryId: clampString(banner.categoryId || 'all', 80) || 'all',
     bannerType,
+    ...(bannerType === 'products' && cleanProductIds.length > 0
+      ? { productIds: cleanProductIds }
+      : {}),
     imageUrl: cleanImageUrl,
     fullImageUrl: cleanFullImageUrl,
     ...(cleanMobileImageUrl ? { mobileImageUrl: cleanMobileImageUrl } : {}),

@@ -11,6 +11,7 @@ import {
   EyeOff,
   ImagePlus,
   Layers,
+  LayoutGrid,
   Link2,
   Maximize2,
   Monitor,
@@ -18,6 +19,7 @@ import {
   RefreshCw,
   RotateCcw,
   Ruler,
+  Search,
   Smartphone,
   Sparkles,
   Trash2,
@@ -54,6 +56,7 @@ import {
   RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_EN,
   useBannerCutoutUrl,
 } from '../../utils/bannerImage';
+import { CategoryBannerRow } from '../CategoryBannerRow';
 import { OfferBannerCarousel } from '../OfferBannerCarousel';
 import { SneakerImage } from '../SneakerImage';
 
@@ -61,6 +64,7 @@ interface BannerDraft {
   id: string;
   categoryId: string;
   bannerType: BannerType;
+  productIds: string[];
   imageUrl: string;
   fullImageUrl: string;
   mobileImageUrl: string;
@@ -125,6 +129,7 @@ function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
     id: '',
     categoryId: 'all',
     bannerType: 'designed',
+    productIds: [],
     imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
     fullImageUrl: '',
     mobileImageUrl: '',
@@ -162,13 +167,24 @@ const BannerRowThumbnail: React.FC<{
   onImageLoaded?: (dims: { width: number; height: number } | null) => void;
 }> = ({ imageUrl, title, bannerType = 'designed', onImageLoaded }) => {
   const isFullImage = bannerType === 'full_image';
-  const resolvedCutout = useBannerCutoutUrl(isFullImage ? undefined : imageUrl);
+  const isProductsBanner = bannerType === 'products';
+  const resolvedCutout = useBannerCutoutUrl(isFullImage || isProductsBanner ? undefined : imageUrl);
   const resolvedFull = useResolvedAssetUrl(isFullImage ? imageUrl : undefined);
   const resolved = isFullImage ? resolvedFull : resolvedCutout;
 
   const containerClass = isFullImage
     ? 'w-24 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center'
+    : isProductsBanner
+    ? 'w-12 h-[60px] rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center text-[var(--brand-primary)]'
     : 'w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] p-1 shrink-0 flex items-center justify-center';
+
+  if (isProductsBanner) {
+    return (
+      <div className={containerClass}>
+        <LayoutGrid className="w-5 h-5" />
+      </div>
+    );
+  }
 
   if (!resolved) {
     return (
@@ -244,6 +260,8 @@ export const AdminBannersTab: React.FC = () => {
     allProducts,
     offers,
     storeConfig,
+    productMatchesCategory,
+    formatPrice,
     isRtl,
     refreshBanners,
     refreshCatalog,
@@ -285,6 +303,7 @@ export const AdminBannersTab: React.FC = () => {
     height: number;
   } | null>(null);
   const [savingBanner, setSavingBanner] = useState(false);
+  const [productPickerQuery, setProductPickerQuery] = useState('');
 
   useHistoryOverlay('admin-banner-editor', viewMode === 'editor', () => {
     setViewMode('list');
@@ -324,6 +343,7 @@ export const AdminBannersTab: React.FC = () => {
       id: editingBannerId || 'live-preview-banner',
       categoryId: draft.categoryId || 'all',
       bannerType: draft.bannerType,
+      productIds: draft.productIds,
       imageUrl: draft.imageUrl || '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
       fullImageUrl: draft.fullImageUrl || '',
       mobileImageUrl: draft.mobileImageUrl || '',
@@ -583,11 +603,18 @@ export const AdminBannersTab: React.FC = () => {
     setActualImageDims(null);
     setMobileImageNotice('');
     setMobileImageDims(null);
-    const resolvedType: BannerType = b.bannerType === 'full_image' ? 'full_image' : 'designed';
+    const resolvedType: BannerType =
+      b.bannerType === 'full_image'
+        ? 'full_image'
+        : b.bannerType === 'products'
+        ? 'products'
+        : 'designed';
+    setProductPickerQuery('');
     setDraft({
       id: b.id,
       categoryId: b.categoryId || 'all',
       bannerType: resolvedType,
+      productIds: Array.isArray(b.productIds) ? b.productIds.slice(0, 4) : [],
       imageUrl: b.imageUrl || '',
       fullImageUrl: b.fullImageUrl || '',
       mobileImageUrl: b.mobileImageUrl || '',
@@ -644,7 +671,7 @@ export const AdminBannersTab: React.FC = () => {
         );
         return;
       }
-    } else if (!draft.imageUrl.trim()) {
+    } else if (draft.bannerType === 'designed' && !draft.imageUrl.trim()) {
       showToast(
         isAr
           ? 'يرجى رفع صورة للبانر أو إدخال رابط صورة صالح.'
@@ -692,6 +719,9 @@ export const AdminBannersTab: React.FC = () => {
           id: targetId,
           categoryId: draft.categoryId || 'all',
           bannerType: draft.bannerType,
+          ...(draft.bannerType === 'products'
+            ? { productIds: draft.productIds.slice(0, 4) }
+            : {}),
           imageUrl: draft.imageUrl.trim(),
           fullImageUrl: draft.fullImageUrl.trim(),
           mobileImageUrl: draft.mobileImageUrl.trim(),
@@ -996,12 +1026,12 @@ export const AdminBannersTab: React.FC = () => {
             )}
           </div>
 
-          {/* Banner Type Selector («تصميم بالكتابة» vs «صورة بانر كاملة») */}
+          {/* Banner Type Selector */}
           <div className="space-y-2">
             <span className="text-xs font-bold text-[var(--text-primary)] block">
               {isAr ? 'نوع البانر' : 'Banner Type'}
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
                 onClick={() => handleBannerTypeChange('designed')}
@@ -1049,8 +1079,34 @@ export const AdminBannersTab: React.FC = () => {
                 </div>
                 <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
                   {isAr
-                    ? 'صورة واحدة جاهزة تملأ البانر بالكامل بدون خلفية لونية أو PNG.'
-                    : 'Single ready-made wide image filling the entire banner.'}
+                    ? 'صورة واحدة جاهزة تملأ البانر بالكامل.'
+                    : 'Single ready-made image filling the entire banner.'}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleBannerTypeChange('products')}
+                className={`p-3.5 rounded-2xl border text-start transition-all cursor-pointer ${
+                  draft.bannerType === 'products'
+                    ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] shadow-xs'
+                    : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
+                    {isAr ? 'منتجات (2×2)' : 'Products Grid (2×2)'}
+                  </span>
+                  {draft.bannerType === 'products' && (
+                    <span className="w-5 h-5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0">
+                      <Check className="w-3 h-3" />
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">
+                  {isAr
+                    ? 'بانر طولي 4:5 بعنوان في الأعلى وشبكة 2×2 من المنتجات المختارة أو التلقائية.'
+                    : 'Tall 4:5 card with title on top and a 2×2 grid of chosen or automatic products.'}
                 </p>
               </button>
             </div>
@@ -1136,8 +1192,151 @@ export const AdminBannersTab: React.FC = () => {
             </button>
           </div>
 
-          {/* Image Upload Section (Cutout PNG vs Full Banner Image) */}
-          {draft.bannerType === 'designed' ? (
+          {/* Image Upload Section (Cutout PNG vs Full Banner Image vs 2x2 Products Picker) */}
+          {draft.bannerType === 'products' ? (
+            <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3 border border-[var(--border-color)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
+                    <LayoutGrid className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                    <span>
+                      {isAr
+                        ? 'منتجات البانر (حتى 4 منتجات في شبكة 2×2)'
+                        : 'Banner Products (up to 4 in a 2×2 grid)'}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                    {isAr
+                      ? 'اتركه فارغاً أو اختر أقل من 4 منتجات ليتم إكمال الشبكة تلقائياً من منتجات القسم.'
+                      : 'Leave empty or pick fewer than 4 to automatically fill the 2×2 grid from the category.'}
+                  </p>
+                </div>
+                {draft.productIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setDraft((p) => ({ ...p, productIds: [] }))}
+                    className="px-3 py-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-red-400 text-[11px] font-bold text-[var(--text-secondary)] hover:text-red-500 cursor-pointer"
+                  >
+                    {isAr ? 'مسح الاختيار' : 'Clear Selection'}
+                  </button>
+                )}
+              </div>
+
+              {draft.productIds.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {draft.productIds.map((pid, idx) => {
+                    const p = allProducts.find((item) => item.id === pid);
+                    const label = p ? p.name : pid;
+                    return (
+                      <button
+                        key={pid}
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            productIds: prev.productIds.filter((id) => id !== pid),
+                          }))
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--brand-primary)]/20 text-[var(--text-primary)] text-[11px] font-bold cursor-pointer hover:bg-red-500/15"
+                      >
+                        <span className="tabular-nums">#{idx + 1}</span>
+                        <span className="max-w-[140px] truncate">{label}</span>
+                        <X className="w-3 h-3 opacity-70" />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="relative">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={productPickerQuery}
+                  onChange={(e) => setProductPickerQuery(e.target.value)}
+                  placeholder={
+                    isAr ? 'ابحث باسم المنتج لإضافته...' : 'Search products by name...'
+                  }
+                  className="w-full h-10 ps-9 pe-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                />
+              </div>
+
+              <div className="max-h-60 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pe-1">
+                {allProducts
+                  .filter((p) => p.active && p.status !== 'draft')
+                  .filter((p) => {
+                    const q = productPickerQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (p.name || '').toLowerCase().includes(q);
+                  })
+                  .sort((a, b) => {
+                    const aInCat =
+                      draft.categoryId !== 'all' &&
+                      productMatchesCategory(a, draft.categoryId)
+                        ? 1
+                        : 0;
+                    const bInCat =
+                      draft.categoryId !== 'all' &&
+                      productMatchesCategory(b, draft.categoryId)
+                        ? 1
+                        : 0;
+                    if (aInCat !== bInCat) return bInCat - aInCat;
+                    return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+                  })
+                  .slice(0, 40)
+                  .map((p) => {
+                    const selectedIdx = draft.productIds.indexOf(p.id);
+                    const isSelected = selectedIdx !== -1;
+                    const isDisabled = !isSelected && draft.productIds.length >= 4;
+                    const pName = p.name;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => {
+                          setDraft((prev) => {
+                            if (prev.productIds.includes(p.id)) {
+                              return {
+                                ...prev,
+                                productIds: prev.productIds.filter((id) => id !== p.id),
+                              };
+                            }
+                            if (prev.productIds.length >= 4) return prev;
+                            return { ...prev, productIds: [...prev.productIds, p.id] };
+                          });
+                        }}
+                        className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-start transition-colors ${
+                          isSelected
+                            ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] cursor-pointer'
+                            : isDisabled
+                            ? 'border-[var(--border-color)] bg-[var(--bg-card)] opacity-45 cursor-not-allowed'
+                            : 'border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--border-strong)] cursor-pointer'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                            {pName}
+                          </p>
+                          <p className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                            {formatPrice(p.price)}
+                          </p>
+                        </div>
+                        <span
+                          className={`w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)]'
+                              : 'border border-[var(--border-strong)] text-transparent'
+                          }`}
+                        >
+                          {isSelected ? selectedIdx + 1 : '✓'}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          ) : draft.bannerType === 'designed' ? (
             <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3 border border-[var(--border-color)]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
@@ -1363,16 +1562,20 @@ export const AdminBannersTab: React.FC = () => {
             </div>
           )}
 
-          {/* Optional Mobile Portrait Image (9:14, recommended 1080x1680) */}
+          {/* Optional Portrait Image (4:5, recommended 1080x1350) */}
           <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3 border border-[var(--border-color)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
                   <Smartphone className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                   <span>
-                    {isAr
-                      ? 'صورة طولية للموبايل (اختياري)'
-                      : 'Mobile Portrait Image (Optional)'}
+                    {draft.bannerType === 'products'
+                      ? isAr
+                        ? 'صورة خلفية طولية للبانر (اختياري)'
+                        : 'Optional Portrait Background Image'
+                      : isAr
+                      ? 'صورة طولية (بانر القسم / الموبايل - اختياري)'
+                      : 'Portrait Image (Category / Mobile - Optional)'}
                   </span>
                 </p>
                 <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
@@ -1416,8 +1619,8 @@ export const AdminBannersTab: React.FC = () => {
             )}
 
             <div className="flex items-start gap-3">
-              {/* 9:14 Portrait Thumbnail Preview */}
-              <div className="w-16 aspect-[9/14] rounded-[12px] bg-[var(--bg-card)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center relative">
+              {/* 4:5 Portrait Thumbnail Preview */}
+              <div className="w-16 aspect-[4/5] rounded-[12px] bg-[var(--bg-card)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center relative">
                 {draft.mobileImageUrl.trim() ? (
                   <MobilePortraitPreviewThumb
                     url={draft.mobileImageUrl.trim()}
@@ -1461,8 +1664,8 @@ export const AdminBannersTab: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
                   <span>
                     {isAr
-                      ? 'المقاس الموصى به: 1080×1680 بكسل (9:14). عند تركه فارغاً تظهر الصورة الأفقية بنسبة أبعادها الأصلية.'
-                      : 'Recommended: 1080×1680 px (9:14). If empty, the landscape image is shown in its original ratio.'}
+                      ? 'المقاس الموصى به: 1080×1350 بكسل (4:5). عند تركه فارغاً تظهر الصورة الأساسية أو لون الخلفية.'
+                      : 'Recommended: 1080×1350 px (4:5). If empty, the primary image or background color is shown.'}
                   </span>
                   {mobileImageDims && (
                     <span className="font-bold text-emerald-700 dark:text-emerald-300 tabular-nums shrink-0">
@@ -1880,8 +2083,8 @@ export const AdminBannersTab: React.FC = () => {
             </div>
           )}
 
-          {/* Color Controls: Designed Mode (Bg + Text) vs Full Image Mode (Light/Dark Text when showText is ON) */}
-          {draft.bannerType === 'designed' ? (
+          {/* Color Controls: Designed & Products Mode (Bg + Text) vs Full Image Mode */}
+          {draft.bannerType === 'designed' || draft.bannerType === 'products' ? (
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[var(--text-primary)]">
@@ -2224,7 +2427,28 @@ export const AdminBannersTab: React.FC = () => {
           </div>
 
           <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3 sm:p-4 overflow-hidden">
-            {previewMode === 'mobile' ? (
+            {draft.bannerType === 'products' || draft.categoryId !== 'all' ? (
+              previewMode === 'mobile' ? (
+                <div className="max-w-[360px] mx-auto rounded-[28px] border-[5px] border-[#111114] dark:border-[var(--border-strong)] bg-white dark:bg-[var(--bg-primary)] p-3 shadow-lg">
+                  <div className="w-16 h-1.5 bg-neutral-200 dark:bg-neutral-700 rounded-full mx-auto mb-2" />
+                  <CategoryBannerRow
+                    categoryId={draft.categoryId || 'all'}
+                    banners={[livePreviewBanner]}
+                    forceViewport="mobile"
+                    isPreview
+                  />
+                </div>
+              ) : (
+                <div className="w-full rounded-2xl border border-[var(--border-color)] bg-white dark:bg-[var(--bg-primary)] p-4 shadow-sm dark:shadow-none">
+                  <CategoryBannerRow
+                    categoryId={draft.categoryId || 'all'}
+                    banners={[livePreviewBanner]}
+                    forceViewport="desktop"
+                    isPreview
+                  />
+                </div>
+              )
+            ) : previewMode === 'mobile' ? (
               <div className="max-w-[360px] mx-auto rounded-[28px] border-[5px] border-[#111114] dark:border-[var(--border-strong)] bg-white dark:bg-[var(--bg-primary)] p-3 shadow-lg">
                 <div className="w-16 h-1.5 bg-neutral-200 dark:bg-neutral-700 rounded-full mx-auto mb-2" />
                 <OfferBannerCarousel
@@ -2341,6 +2565,7 @@ export const AdminBannersTab: React.FC = () => {
                   : 'URL';
 
               const isFullBanner = b.bannerType === 'full_image';
+              const isProductsBanner = b.bannerType === 'products';
               const isTextHidden = b.showText === false;
               const isCtaHidden = b.showCta === false;
               const rowThumbUrl = isFullBanner ? b.fullImageUrl || b.imageUrl : b.imageUrl;
@@ -2348,7 +2573,11 @@ export const AdminBannersTab: React.FC = () => {
                 (isAr ? b.titleAr : b.titleEn) ||
                 b.titleAr ||
                 b.titleEn ||
-                (isFullBanner
+                (isProductsBanner
+                  ? isAr
+                    ? 'بانر منتجات (2×2)'
+                    : 'Products Grid Banner'
+                  : isFullBanner
                   ? isAr
                     ? 'بانر صورة كاملة'
                     : 'Full Banner Image'
@@ -2371,7 +2600,13 @@ export const AdminBannersTab: React.FC = () => {
                     <BannerRowThumbnail
                       imageUrl={rowThumbUrl}
                       title={rowTitle}
-                      bannerType={isFullBanner ? 'full_image' : 'designed'}
+                      bannerType={
+                        isProductsBanner
+                          ? 'products'
+                          : isFullBanner
+                          ? 'full_image'
+                          : 'designed'
+                      }
                     />
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -2384,6 +2619,11 @@ export const AdminBannersTab: React.FC = () => {
                         <span className="px-2 py-0.5 rounded-full bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[10px] font-semibold">
                           {destLabel}
                         </span>
+                        {isProductsBanner && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
+                            {isAr ? 'منتجات 2×2' : 'Products 2×2'}
+                          </span>
+                        )}
                         {isFullBanner && (
                           <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 text-[10px] font-bold">
                             {isAr ? 'صورة كاملة' : 'Full Image'}
