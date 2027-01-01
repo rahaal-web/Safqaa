@@ -1043,7 +1043,7 @@ const CartToastBanner: React.FC<{
             isRtl ? 'md:left-6' : 'md:right-6'
           } md:w-[390px] z-[60] pointer-events-none flex justify-center ${
             hasBottomNav
-              ? 'bottom-[calc(98px+env(safe-area-inset-bottom))] md:bottom-6'
+              ? 'bottom-[calc(106px+env(safe-area-inset-bottom))] md:bottom-6'
               : 'bottom-[calc(16px+env(safe-area-inset-bottom))] md:bottom-6'
           }`}
         >
@@ -1130,7 +1130,7 @@ const ToastBanner: React.FC<{
           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           className={`fixed right-4 sm:right-6 z-[100] pointer-events-none max-w-[min(24rem,calc(100vw-2rem))] w-auto min-w-[240px] ${
             hasBottomNav
-              ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-6'
+              ? 'bottom-[calc(106px+env(safe-area-inset-bottom))] md:bottom-6'
               : 'bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:bottom-6'
           }`}
         >
