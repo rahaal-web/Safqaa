@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpLeft, ArrowUpRight, ImagePlus } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
@@ -791,52 +791,49 @@ const MobileCenteredHomeCarousel: React.FC<{
   onCtaClick: (banner: Banner) => void;
 }> = ({ banners, isRtl, forceViewport, isInteractiveDisabled, onCtaClick }) => {
   const count = banners.length;
-  const isLooping = count >= 2;
-  const displayBanners = useMemo(
-    () => (isLooping ? [...banners, ...banners, ...banners] : banners),
-    [banners, isLooping]
-  );
+  const isScrollable = count >= 2;
 
   const trackRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const activeDomIdxRef = useRef(isLooping ? count : 0);
+  const activeIdxRef = useRef(0);
+  const hasPositionedInitialRef = useRef(false);
   const isTouchingRef = useRef(false);
-  const isSilentJumpRef = useRef(false);
-  const settleTimerRef = useRef<number | null>(null);
-  const silentJumpTimerRef = useRef<number | null>(null);
-  const autoAdvanceTimerRef = useRef<number | null>(null);
+  const isHoveredRef = useRef(false);
+  const isAutoScrollingRef = useRef(false);
+  const pauseUntilRef = useRef(0);
+  const autoTimerRef = useRef<number | null>(null);
+  const autoScrollClearRef = useRef<number | null>(null);
   const rafIdRef = useRef<number | null>(null);
-  const prevWidthRef = useRef(0);
-  const [isPaused, setIsPaused] = useState(false);
 
-  const clearTimers = useCallback(() => {
-    if (settleTimerRef.current !== null) {
-      window.clearTimeout(settleTimerRef.current);
-      settleTimerRef.current = null;
-    }
-    if (silentJumpTimerRef.current !== null) {
-      window.clearTimeout(silentJumpTimerRef.current);
-      silentJumpTimerRef.current = null;
-    }
-    if (autoAdvanceTimerRef.current !== null) {
-      window.clearTimeout(autoAdvanceTimerRef.current);
-      autoAdvanceTimerRef.current = null;
-    }
-    if (rafIdRef.current !== null) {
-      window.cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
+  const countRef = useRef(count);
+  countRef.current = count;
+
+  const clearAutoTimer = useCallback(() => {
+    if (autoTimerRef.current !== null) {
+      window.clearTimeout(autoTimerRef.current);
+      autoTimerRef.current = null;
     }
   }, []);
 
-  const getClosestDomIndex = useCallback((): number => {
+  const clearAutoScrollFlag = useCallback(() => {
+    isAutoScrollingRef.current = false;
+    if (autoScrollClearRef.current !== null) {
+      window.clearTimeout(autoScrollClearRef.current);
+      autoScrollClearRef.current = null;
+    }
+  }, []);
+
+  const getClosestIndex = useCallback((): number => {
     const container = trackRef.current;
-    if (!container) return activeDomIdxRef.current;
+    const total = countRef.current;
+    if (!container || total <= 0) return 0;
+
     const cRect = container.getBoundingClientRect();
     const cCenter = cRect.left + cRect.width / 2;
-    let closestIdx = activeDomIdxRef.current;
+    let closestIdx = Math.min(activeIdxRef.current, total - 1);
     let minDist = Infinity;
 
-    for (let i = 0; i < displayBanners.length; i += 1) {
+    for (let i = 0; i < total; i += 1) {
       const el = slideRefs.current[i];
       if (!el) continue;
       const rect = el.getBoundingClientRect();
@@ -848,156 +845,145 @@ const MobileCenteredHomeCarousel: React.FC<{
       }
     }
     return closestIdx;
-  }, [displayBanners.length]);
+  }, []);
 
-  const centerDomSlide = useCallback(
-    (domIdx: number, behavior: ScrollBehavior) => {
-      const container = trackRef.current;
-      const target = slideRefs.current[domIdx];
-      if (!container || !target || container.clientWidth === 0) return;
+  const scheduleAutoAdvance = useCallback(
+    (delayMs: number) => {
+      clearAutoTimer();
+      if (countRef.current < 2) return;
 
-      const cRect = container.getBoundingClientRect();
-      const sRect = target.getBoundingClientRect();
-      const delta = sRect.left + sRect.width / 2 - (cRect.left + cRect.width / 2);
+      autoTimerRef.current = window.setTimeout(() => {
+        autoTimerRef.current = null;
+        const container = trackRef.current;
+        const total = countRef.current;
+        if (total < 2) return;
 
-      if (behavior === 'auto') {
-        isSilentJumpRef.current = true;
-        if (silentJumpTimerRef.current !== null) {
-          window.clearTimeout(silentJumpTimerRef.current);
+        // Wait while hidden (desktop viewport), touching, or hovered
+        if (
+          !container ||
+          container.clientWidth === 0 ||
+          isTouchingRef.current ||
+          isHoveredRef.current
+        ) {
+          scheduleAutoAdvance(4000);
+          return;
         }
-        container.scrollBy({ left: delta, behavior: 'auto' });
-        silentJumpTimerRef.current = window.setTimeout(() => {
-          isSilentJumpRef.current = false;
-        }, 60);
-      } else {
+
+        const remainingPause = pauseUntilRef.current - Date.now();
+        if (remainingPause > 50) {
+          scheduleAutoAdvance(remainingPause);
+          return;
+        }
+
+        const currentIdx = getClosestIndex();
+        const nextIdx = (currentIdx + 1) % total;
+        const target = slideRefs.current[nextIdx];
+        if (!target) {
+          scheduleAutoAdvance(4000);
+          return;
+        }
+
+        const cRect = container.getBoundingClientRect();
+        const sRect = target.getBoundingClientRect();
+        const delta = sRect.left + sRect.width / 2 - (cRect.left + cRect.width / 2);
+
+        isAutoScrollingRef.current = true;
+        if (autoScrollClearRef.current !== null) {
+          window.clearTimeout(autoScrollClearRef.current);
+        }
+        autoScrollClearRef.current = window.setTimeout(() => {
+          isAutoScrollingRef.current = false;
+          autoScrollClearRef.current = null;
+        }, 900);
+
+        activeIdxRef.current = nextIdx;
         container.scrollBy({ left: delta, behavior: 'smooth' });
-      }
-      activeDomIdxRef.current = domIdx;
+        scheduleAutoAdvance(4000);
+      }, delayMs);
     },
-    []
+    [clearAutoTimer, getClosestIndex]
   );
 
-  const normalizeIfNeeded = useCallback(() => {
-    if (!isLooping || isTouchingRef.current) return;
-    const container = trackRef.current;
-    if (!container || container.clientWidth === 0) return;
-
-    const closest = getClosestDomIndex();
-    activeDomIdxRef.current = closest;
-
-    if (closest < count || closest >= count * 2) {
-      const normalized = count + (((closest % count) + count) % count);
-      centerDomSlide(normalized, 'auto');
+  // Trim stale refs if banner count shrinks (never alters scroll position)
+  useEffect(() => {
+    slideRefs.current.length = count;
+    if (activeIdxRef.current >= count) {
+      activeIdxRef.current = Math.max(0, count - 1);
     }
-  }, [centerDomSlide, count, getClosestDomIndex, isLooping]);
+  }, [count]);
 
-  // Center middle copy immediately on mount, banner changes, or RTL direction switch
-  useLayoutEffect(() => {
-    slideRefs.current.length = displayBanners.length;
-    if (!isLooping) {
-      activeDomIdxRef.current = 0;
+  // Center the second banner (index 1) strictly once when >= 2 banners are visible
+  useEffect(() => {
+    if (hasPositionedInitialRef.current || !isScrollable) return;
+    const container = trackRef.current;
+    const target = slideRefs.current[1];
+    if (!container || !target || container.clientWidth === 0) return;
+
+    hasPositionedInitialRef.current = true;
+    const cRect = container.getBoundingClientRect();
+    const sRect = target.getBoundingClientRect();
+    const delta = sRect.left + sRect.width / 2 - (cRect.left + cRect.width / 2);
+
+    isAutoScrollingRef.current = true;
+    if (autoScrollClearRef.current !== null) {
+      window.clearTimeout(autoScrollClearRef.current);
+    }
+    autoScrollClearRef.current = window.setTimeout(() => {
+      isAutoScrollingRef.current = false;
+      autoScrollClearRef.current = null;
+    }, 300);
+
+    activeIdxRef.current = 1;
+    container.scrollBy({ left: delta, behavior: 'auto' });
+  }, [isScrollable]);
+
+  // Start / stop auto-advance timer solely based on whether there are >= 2 slides
+  useEffect(() => {
+    if (!isScrollable) {
+      clearAutoTimer();
       return;
     }
-    activeDomIdxRef.current = count;
-    centerDomSlide(count, 'auto');
-
-    const raf = window.requestAnimationFrame(() => {
-      centerDomSlide(count, 'auto');
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, [centerDomSlide, count, displayBanners.length, isLooping, isRtl]);
-
-  // Re-center if transitioning from hidden (desktop) to visible (phone) or resizing
-  useEffect(() => {
-    const container = trackRef.current;
-    if (!container || !isLooping || typeof ResizeObserver === 'undefined') return;
-    prevWidthRef.current = container.clientWidth;
-
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width ?? container.clientWidth;
-      if (width > 0 && Math.abs(width - prevWidthRef.current) > 1) {
-        prevWidthRef.current = width;
-        const idx =
-          activeDomIdxRef.current >= count && activeDomIdxRef.current < count * 2
-            ? activeDomIdxRef.current
-            : count;
-        centerDomSlide(idx, 'auto');
+    scheduleAutoAdvance(4000);
+    return () => {
+      clearAutoTimer();
+      clearAutoScrollFlag();
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
       }
-    });
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [centerDomSlide, count, isLooping]);
-
-  useEffect(() => clearTimers, [clearTimers]);
-
-  const scheduleSettleNormalize = useCallback(() => {
-    if (!isLooping) return;
-    if (settleTimerRef.current !== null) {
-      window.clearTimeout(settleTimerRef.current);
-    }
-    settleTimerRef.current = window.setTimeout(() => {
-      settleTimerRef.current = null;
-      normalizeIfNeeded();
-    }, 150);
-  }, [isLooping, normalizeIfNeeded]);
+    };
+  }, [clearAutoScrollFlag, clearAutoTimer, isScrollable, scheduleAutoAdvance]);
 
   const handleScroll = useCallback(() => {
-    if (!isLooping || isSilentJumpRef.current) return;
+    if (!isScrollable) return;
     if (rafIdRef.current === null) {
       rafIdRef.current = window.requestAnimationFrame(() => {
         rafIdRef.current = null;
-        activeDomIdxRef.current = getClosestDomIndex();
+        activeIdxRef.current = getClosestIndex();
       });
     }
-    scheduleSettleNormalize();
-  }, [getClosestDomIndex, isLooping, scheduleSettleNormalize]);
+    // User-initiated swipe/scroll: pause auto-advance for 5 seconds
+    if (!isAutoScrollingRef.current) {
+      hasPositionedInitialRef.current = true;
+      pauseUntilRef.current = Date.now() + 5000;
+      if (!isTouchingRef.current) {
+        scheduleAutoAdvance(5000);
+      }
+    }
+  }, [getClosestIndex, isScrollable, scheduleAutoAdvance]);
 
   const handleInteractionStart = useCallback(() => {
+    hasPositionedInitialRef.current = true;
     isTouchingRef.current = true;
-    setIsPaused(true);
-    if (settleTimerRef.current !== null) {
-      window.clearTimeout(settleTimerRef.current);
-      settleTimerRef.current = null;
-    }
-    if (autoAdvanceTimerRef.current !== null) {
-      window.clearTimeout(autoAdvanceTimerRef.current);
-      autoAdvanceTimerRef.current = null;
-    }
-  }, []);
+    clearAutoScrollFlag();
+    clearAutoTimer();
+  }, [clearAutoScrollFlag, clearAutoTimer]);
 
   const handleInteractionEnd = useCallback(() => {
     isTouchingRef.current = false;
-    setIsPaused(false);
-    scheduleSettleNormalize();
-  }, [scheduleSettleNormalize]);
-
-  // Auto-advance every 4 seconds while not paused/touching
-  useEffect(() => {
-    if (!isLooping || isPaused) return;
-    const interval = window.setInterval(() => {
-      const container = trackRef.current;
-      if (!container || container.clientWidth === 0 || isTouchingRef.current) return;
-
-      let currentIdx = getClosestDomIndex();
-      if (currentIdx < count || currentIdx >= count * 2) {
-        currentIdx = count + (((currentIdx % count) + count) % count);
-        centerDomSlide(currentIdx, 'auto');
-        if (autoAdvanceTimerRef.current !== null) {
-          window.clearTimeout(autoAdvanceTimerRef.current);
-        }
-        autoAdvanceTimerRef.current = window.setTimeout(() => {
-          centerDomSlide(currentIdx + 1, 'smooth');
-        }, 30);
-        return;
-      }
-
-      const nextIdx = currentIdx + 1;
-      centerDomSlide(nextIdx, 'smooth');
-      scheduleSettleNormalize();
-    }, 4000);
-
-    return () => window.clearInterval(interval);
-  }, [centerDomSlide, count, getClosestDomIndex, isLooping, isPaused, scheduleSettleNormalize]);
+    pauseUntilRef.current = Date.now() + 5000;
+    scheduleAutoAdvance(5000);
+  }, [scheduleAutoAdvance]);
 
   return (
     <div
@@ -1010,40 +996,43 @@ const MobileCenteredHomeCarousel: React.FC<{
       onPointerDown={handleInteractionStart}
       onPointerUp={handleInteractionEnd}
       onPointerCancel={handleInteractionEnd}
-      onMouseEnter={() => setIsPaused(true)}
+      onMouseEnter={() => {
+        isHoveredRef.current = true;
+      }}
       onMouseLeave={() => {
-        if (!isTouchingRef.current) setIsPaused(false);
+        isHoveredRef.current = false;
       }}
       className={`w-full flex items-center gap-3 bg-transparent [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
-        isLooping
+        isScrollable
           ? 'overflow-x-auto snap-x snap-mandatory'
           : 'overflow-x-hidden justify-center'
       }`}
     >
-      {displayBanners.map((banner, domIdx) => {
-        const isInitialVisible = isLooping
-          ? domIdx >= count - 1 && domIdx <= count + 1
-          : domIdx === 0;
-        return (
-          <div
-            key={`${domIdx}-${banner.id}`}
-            ref={(el) => {
-              slideRefs.current[domIdx] = el;
-            }}
-            className="w-[68%] shrink-0 snap-center snap-always"
-          >
-            <HomePortraitSlideCard
-              banner={banner}
-              isRtl={isRtl}
-              forceViewport={forceViewport}
-              mobileCentered
-              isInteractiveDisabled={isInteractiveDisabled}
-              imageLoading={isInitialVisible ? 'eager' : 'lazy'}
-              onCtaClick={onCtaClick}
-            />
-          </div>
-        );
-      })}
+      {isScrollable && (
+        <div aria-hidden="true" className="w-[calc(16%-12px)] shrink-0" />
+      )}
+      {banners.map((banner, idx) => (
+        <div
+          key={banner.id}
+          ref={(el) => {
+            slideRefs.current[idx] = el;
+          }}
+          className="w-[68%] shrink-0 snap-center snap-always"
+        >
+          <HomePortraitSlideCard
+            banner={banner}
+            isRtl={isRtl}
+            forceViewport={forceViewport}
+            mobileCentered
+            isInteractiveDisabled={isInteractiveDisabled}
+            imageLoading={idx <= 2 ? 'eager' : 'lazy'}
+            onCtaClick={onCtaClick}
+          />
+        </div>
+      ))}
+      {isScrollable && (
+        <div aria-hidden="true" className="w-[calc(16%-12px)] shrink-0" />
+      )}
     </div>
   );
 };
@@ -1410,7 +1399,7 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
         aria-label={isRtl ? 'بانرات العروض' : 'Offer Banners'}
         className={`select-none bg-transparent ${className}`}
       >
-        {/* Phones: centered infinite-loop carousel bleeding edge to edge, no dots */}
+        {/* Phones: centered carousel bleeding edge to edge, no clones, no dots */}
         <div className="md:hidden bg-transparent overflow-x-clip">
           <MobileCenteredHomeCarousel
             banners={visibleBanners}
