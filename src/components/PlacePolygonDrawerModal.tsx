@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   APILoadingStatus,
   APIProvider,
@@ -282,7 +283,7 @@ const PolygonCanvas: React.FC<{
       : null;
 
   return (
-    <div className="w-full h-[360px] sm:h-[440px] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-elevated)]">
+    <div className="w-full h-[300px] sm:h-[420px] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-elevated)]">
       <GoogleMap
         mapId="DEMO_MAP_ID"
         internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
@@ -376,16 +377,16 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
     onSave(points);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? 'رسم حدود البلد' : 'Draw Place Boundary'}
     >
-      <div className="w-full max-w-4xl bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl shadow-2xl overflow-hidden my-auto">
+      <div className="w-full max-w-4xl max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2.5rem)] bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between gap-3 bg-[var(--bg-elevated)]">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-color)] flex items-center justify-between gap-3 bg-[var(--bg-elevated)] shrink-0">
           <div className="min-w-0">
             <h3 className="font-display font-bold text-base sm:text-lg text-[var(--text-primary)] truncate">
               {isAr
@@ -406,7 +407,8 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-3.5">
+        {/* Scrollable Content */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -500,46 +502,47 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
                 : 'Google Maps API key is not configured in this environment.'}
             </div>
           )}
+        </div>
 
-          {/* Footer Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>
-                {points.length >= 3
-                  ? isAr
-                    ? 'الشكل مكتمل وجاهز للحفظ.'
-                    : 'Polygon ready to save.'
-                  : points.length === 0
-                  ? isAr
-                    ? 'لا توجد حدود مرسومة — سيتم استخدام النطاق الدائري كاحتياطي.'
-                    : 'No polygon drawn — circular radius fallback will be used.'
-                  : isAr
-                  ? 'أضف المزيد من النقاط لإكمال 3 نقاط على الأقل.'
-                  : 'Add at least 3 points to complete the polygon.'}
-              </span>
+        {/* Pinned Footer Actions */}
+        <div className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-card)] px-4 sm:px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2.5">
+          <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {points.length >= 3
+                ? isAr
+                  ? 'الشكل مكتمل وجاهز للحفظ.'
+                  : 'Polygon ready to save.'
+                : points.length === 0
+                ? isAr
+                  ? 'لا توجد حدود مرسومة — لن يُقبل التسجيل في هذا المكان حتى ترسم حدوده.'
+                  : 'No boundary drawn — registration will not be accepted here until a polygon is drawn.'
+                : isAr
+                ? 'أضف المزيد من النقاط لإكمال 3 نقاط على الأقل.'
+                : 'Add at least 3 points to complete the polygon.'}
             </span>
+          </span>
 
-            <div className="flex items-center gap-2.5 ms-auto">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-5 py-2.5 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold border border-[var(--border-color)] cursor-pointer"
-              >
-                {isAr ? 'إلغاء' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                className="px-6 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Check className="w-4 h-4" />
-                <span>{isAr ? 'حفظ حدود البلد' : 'Save Boundary'}</span>
-              </button>
-            </div>
+          <div className="flex items-center gap-2.5 ms-auto w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 sm:flex-none px-5 py-2.5 rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-bold border border-[var(--border-color)] cursor-pointer"
+            >
+              {isAr ? 'إلغاء' : 'Cancel'}
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="flex-1 sm:flex-none px-6 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Check className="w-4 h-4" />
+              <span>{isAr ? 'حفظ حدود البلد' : 'Save Boundary'}</span>
+            </button>
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
