@@ -166,7 +166,7 @@ export const CollectionsPage: React.FC = () => {
           <div
             role="tablist"
             aria-label={isRtl ? 'الأقسام الفرعية' : 'Subcategories'}
-            className="flex items-center gap-2.5 overflow-x-auto py-1 no-scrollbar"
+            className="flex items-center gap-3 sm:gap-3.5 overflow-x-auto py-1.5 px-0.5 no-scrollbar"
           >
             <button
               type="button"
@@ -175,7 +175,7 @@ export const CollectionsPage: React.FC = () => {
               aria-label={allLabel}
               title={allLabel}
               onClick={() => setSelectedSubcategory('All')}
-              className={`w-12 h-12 sm:w-13 sm:h-13 rounded-2xl shrink-0 overflow-hidden flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
+              className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[22px] shrink-0 overflow-hidden flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
                 isAllActive
                   ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-sm ring-2 ring-[var(--brand-primary)]/45'
                   : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
@@ -187,7 +187,7 @@ export const CollectionsPage: React.FC = () => {
                 alt=""
                 boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
                 imgClassName="w-full h-full object-cover"
-                fallbackClassName="w-5 h-5"
+                fallbackClassName="w-7 h-7 sm:w-8 sm:h-8"
               />
             </button>
 
@@ -204,7 +204,7 @@ export const CollectionsPage: React.FC = () => {
                   aria-label={subLabel}
                   title={subLabel}
                   onClick={() => setSelectedSubcategory(sub)}
-                  className={`w-12 h-12 sm:w-13 sm:h-13 rounded-2xl shrink-0 overflow-hidden flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[22px] shrink-0 overflow-hidden flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
                     isActive
                       ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-sm ring-2 ring-[var(--brand-primary)]/45'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
@@ -216,7 +216,7 @@ export const CollectionsPage: React.FC = () => {
                     alt=""
                     boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
                     imgClassName="w-full h-full object-cover"
-                    fallbackClassName="w-5 h-5"
+                    fallbackClassName="w-7 h-7 sm:w-8 sm:h-8"
                   />
                 </button>
               );
