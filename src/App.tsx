@@ -213,7 +213,7 @@ const PageSlideItem: React.FC<PageSlideItemProps> = ({
     !isImmediateUnderlay &&
     !(topResolvedPage === 'product' && entry.page !== 'product' && isImmediateUnderlay);
 
-  let wrapperClassName = 'relative z-10 w-full bg-[var(--bg-primary)]';
+  let wrapperClassName = 'relative w-full bg-[var(--bg-primary)]';
   let wrapperStyle: React.CSSProperties | undefined;
   let innerOffsetY = 0;
 
@@ -238,7 +238,7 @@ const PageSlideItem: React.FC<PageSlideItemProps> = ({
         'fixed inset-x-0 bottom-0 z-20 overflow-hidden bg-[var(--bg-primary)]';
       wrapperStyle = { top: headerBottom, contain: 'layout style' };
     } else {
-      wrapperClassName = 'relative z-10 w-full bg-[var(--bg-primary)]';
+      wrapperClassName = 'relative w-full bg-[var(--bg-primary)]';
     }
   } else if (isImmediateUnderlay) {
     if (isProduct) {

@@ -1005,7 +1005,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       </AnimatePresence>
 
       {/* Main Content */}
-      <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12 relative z-10 overflow-x-clip">
+      <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12 relative overflow-x-clip">
         {userProfile?.blocked && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-3">
             <div className="rounded-2xl border border-red-500/30 bg-red-50 dark:bg-red-500/10 px-4 py-3 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">

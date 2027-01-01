@@ -283,7 +283,7 @@ const PolygonCanvas: React.FC<{
       : null;
 
   return (
-    <div className="w-full h-[300px] sm:h-[420px] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-elevated)]">
+    <div className="w-full h-[40dvh] min-h-[220px] max-h-[340px] sm:h-[420px] sm:max-h-[420px] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-elevated)]">
       <GoogleMap
         mapId="DEMO_MAP_ID"
         internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
@@ -342,6 +342,20 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
     wasOpenRef.current = open;
   }, [initialPoints, open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, onClose]);
+
   const handleSetPoints = useCallback(
     (updater: React.SetStateAction<GeoLatLng[]>) => {
       setValidationError(null);
@@ -379,12 +393,12 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] bg-black/60 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-5"
+      className="fixed inset-0 z-[95] bg-black/60 backdrop-blur-xs flex items-center justify-center px-2.5 sm:px-5 pt-[calc(0.625rem+env(safe-area-inset-top))] pb-[calc(0.625rem+env(safe-area-inset-bottom))] sm:pt-[calc(1.25rem+env(safe-area-inset-top))] sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
       aria-label={isAr ? 'رسم حدود البلد' : 'Draw Place Boundary'}
     >
-      <div className="w-full max-w-4xl max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2.5rem)] bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full max-w-4xl max-h-full bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-color)] flex items-center justify-between gap-3 bg-[var(--bg-elevated)] shrink-0">
           <div className="min-w-0">
@@ -408,7 +422,7 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-5 space-y-3">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -505,7 +519,7 @@ export const PlacePolygonDrawerModal: React.FC<PlacePolygonDrawerModalProps> = (
         </div>
 
         {/* Pinned Footer Actions */}
-        <div className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-card)] px-4 sm:px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-card)] px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <span className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
             <Trash2 className="w-3.5 h-3.5 shrink-0" />
             <span>
