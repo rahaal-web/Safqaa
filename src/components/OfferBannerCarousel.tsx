@@ -817,6 +817,9 @@ const MobileCenteredHomeCarousel: React.FC<{
 
   const clearAutoScrollFlag = useCallback(() => {
     isAutoScrollingRef.current = false;
+    if (trackRef.current) {
+      trackRef.current.style.scrollSnapType = '';
+    }
     if (autoScrollClearRef.current !== null) {
       window.clearTimeout(autoScrollClearRef.current);
       autoScrollClearRef.current = null;
@@ -887,21 +890,26 @@ const MobileCenteredHomeCarousel: React.FC<{
         const sRect = target.getBoundingClientRect();
         const delta = sRect.left + sRect.width / 2 - (cRect.left + cRect.width / 2);
 
+        const isMultiSlideJump = Math.abs(nextIdx - currentIdx) > 1;
         isAutoScrollingRef.current = true;
+        if (isMultiSlideJump) {
+          // Prevent scroll-snap from intercepting the smooth wrap back to the first banner
+          container.style.scrollSnapType = 'none';
+        }
         if (autoScrollClearRef.current !== null) {
           window.clearTimeout(autoScrollClearRef.current);
         }
+        const finishDelay = isMultiSlideJump ? 1500 : 1000;
         autoScrollClearRef.current = window.setTimeout(() => {
-          isAutoScrollingRef.current = false;
-          autoScrollClearRef.current = null;
-        }, 900);
+          clearAutoScrollFlag();
+        }, finishDelay);
 
         activeIdxRef.current = nextIdx;
         container.scrollBy({ left: delta, behavior: 'smooth' });
         scheduleAutoAdvance(4000);
       }, delayMs);
     },
-    [clearAutoTimer, getClosestIndex]
+    [clearAutoScrollFlag, clearAutoTimer, getClosestIndex]
   );
 
   // Trim stale refs if banner count shrinks (never alters scroll position)
@@ -936,6 +944,20 @@ const MobileCenteredHomeCarousel: React.FC<{
     activeIdxRef.current = 1;
     container.scrollBy({ left: delta, behavior: 'auto' });
   }, [isScrollable]);
+
+  // Restore scroll-snap & clear auto-scroll guard immediately when native smooth scroll finishes
+  useEffect(() => {
+    const container = trackRef.current;
+    if (!container || !isScrollable) return;
+    const handleScrollEnd = () => {
+      if (isAutoScrollingRef.current) {
+        clearAutoScrollFlag();
+      }
+      activeIdxRef.current = getClosestIndex();
+    };
+    container.addEventListener('scrollend', handleScrollEnd);
+    return () => container.removeEventListener('scrollend', handleScrollEnd);
+  }, [clearAutoScrollFlag, getClosestIndex, isScrollable]);
 
   // Start / stop auto-advance timer solely based on whether there are >= 2 slides
   useEffect(() => {
@@ -1017,7 +1039,7 @@ const MobileCenteredHomeCarousel: React.FC<{
           ref={(el) => {
             slideRefs.current[idx] = el;
           }}
-          className="w-[68%] shrink-0 snap-center snap-always"
+          className="w-[68%] shrink-0 snap-center"
         >
           <HomePortraitSlideCard
             banner={banner}
