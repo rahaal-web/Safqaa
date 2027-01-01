@@ -1,16 +1,21 @@
 import React from 'react';
 import {
   Award,
+  Baby,
   CheckCircle2,
   Clock,
   Cpu,
+  Crown,
   Dumbbell,
+  Flame,
   Footprints,
   Gift,
   Headphones,
+  Heart,
   Home,
   Laptop,
   Layers,
+  LayoutGrid,
   Leaf,
   Package,
   Percent,
@@ -25,6 +30,8 @@ import {
   Tag,
   Truck,
   Tv,
+  User,
+  Users,
   Utensils,
   Watch,
   Zap,
@@ -64,7 +71,45 @@ export const CATEGORY_ICON_OPTIONS: {
   { name: 'Clock', labelEn: 'Express Time', labelAr: 'سرعة فائقة', Icon: Clock },
   { name: 'Percent', labelEn: 'Discount', labelAr: 'خصومات', Icon: Percent },
   { name: 'Star', labelEn: 'Top Rated', labelAr: 'تقييم عالي', Icon: Star },
+  { name: 'LayoutGrid', labelEn: 'All', labelAr: 'الكل', Icon: LayoutGrid },
+  { name: 'User', labelEn: 'Men / Single', labelAr: 'رجالي / فرد', Icon: User },
+  { name: 'Users', labelEn: 'Family / Group', labelAr: 'عائلي / الكل', Icon: Users },
+  { name: 'Baby', labelEn: 'Kids / Baby', labelAr: 'أطفال', Icon: Baby },
+  { name: 'Heart', labelEn: 'Women / Favorites', labelAr: 'حريمي / مفضلة', Icon: Heart },
+  { name: 'Crown', labelEn: 'Premium', labelAr: 'مميز', Icon: Crown },
+  { name: 'Flame', labelEn: 'Trending', labelAr: 'الأكثر طلباً', Icon: Flame },
 ];
+
+export const SUBCATEGORY_ALL_ICON_KEY = '__all__';
+
+export function inferSubcategoryIconName(subName: string): string {
+  const key = (subName || '').trim().toLowerCase();
+  if (!key || key === 'all' || key === SUBCATEGORY_ALL_ICON_KEY || key === 'الكل') {
+    return 'LayoutGrid';
+  }
+  if (/kid|child|baby|junior|boy|girl|طفل|اطفال|أطفال|ولادي|بناتي/.test(key)) return 'Baby';
+  if (/women|woman|female|lady|ladies|girl|حريمي|نسائي|بنات|ستات/.test(key)) return 'Heart';
+  if (/men|man|male|gent|رجالي|شباب/.test(key)) return 'User';
+  if (/active|sport|gym|fit|train|run|athle|رياض|جيم|تمرين|جري/.test(key)) return 'Dumbbell';
+  if (/shoe|sneaker|boot|sandal|foot|حذاء|أحذية|جزمة|سنيكر/.test(key)) return 'Footprints';
+  if (/cloth|shirt|hoodie|jacket|pant|wear|fashion|ملابس|تيشيرت|هودي|جاكيت/.test(key)) return 'Shirt';
+  if (/phone|mobile|smart|موبايل|هاتف|جوال/.test(key)) return 'Smartphone';
+  if (/laptop|pc|comput|كمبيوتر|لابتوب/.test(key)) return 'Laptop';
+  if (/audio|head|ear|سماع|صوت/.test(key)) return 'Headphones';
+  if (/tv|screen|appliance|شاشة|تلفزيون|أجهزة/.test(key)) return 'Tv';
+  if (/watch|ساعة|ساعات/.test(key)) return 'Watch';
+  if (/bag|access|شنط|اكسسوار|إكسسوار/.test(key)) return 'ShoppingBag';
+  if (/food|market|groc|fresh|fruit|veg|snack|drink|سوبر|ماركت|طعام|أكل|مشروب|خضار|فاكهة/.test(key)) return 'ShoppingBasket';
+  if (/kitchen|cook|مطبخ|أدوات/.test(key)) return 'Utensils';
+  if (/home|living|decor|منزل|بيت|ديكور/.test(key)) return 'Home';
+  if (/beauty|skin|care|perfume|makeup|عناية|تجميل|عطور/.test(key)) return 'Sparkles';
+  if (/gift|هدية|هدايا/.test(key)) return 'Gift';
+  if (/offer|deal|sale|discount|عرض|عروض|خصم|تخفيض/.test(key)) return 'Percent';
+  if (/new|trend|hot|جديد|ترند/.test(key)) return 'Flame';
+  if (/premium|luxury|vip|فخم|مميز/.test(key)) return 'Crown';
+  if (/organic|natural|leaf|طبيعي|أورجانيك/.test(key)) return 'Leaf';
+  return 'Tag';
+}
 
 export function renderCategoryIcon(
   iconName?: string,

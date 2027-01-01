@@ -358,7 +358,7 @@ service cloud.firestore {
       ].toSet().union([
         'backgroundBlur', 'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
         'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
-        'subcategories', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
+        'subcategories', 'subcategoryIcons', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
       ].toSet());
       return keySet.hasAll(requiredKeys)
         && keySet.difference(allowedKeys).size() == 0
@@ -406,6 +406,7 @@ service cloud.firestore {
           (data.heroFeatures.size() <= 2 || isValidHeroFeature(data.heroFeatures[2]))
         ))
         && (!('subcategories' in data) || (data.subcategories is list && data.subcategories.size() <= 30))
+        && (!('subcategoryIcons' in data) || (data.subcategoryIcons is map && data.subcategoryIcons.size() <= 31))
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.active is bool
         && data.showOnHome is bool

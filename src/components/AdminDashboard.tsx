@@ -109,6 +109,7 @@ import {
   ProductType,
   ProductTypeDefinition,
   ProductTypeFields,
+  SubcategoryIconConfig,
   SupportTicket,
   UserProfile,
   UserRole,
@@ -125,7 +126,11 @@ import {
   getDefaultFieldsForProductType,
   resolveCategoryFields,
 } from '../utils/categoryFields';
-import { CATEGORY_ICON_OPTIONS } from '../utils/categoryIcons';
+import {
+  CATEGORY_ICON_OPTIONS,
+  inferSubcategoryIconName,
+  SUBCATEGORY_ALL_ICON_KEY,
+} from '../utils/categoryIcons';
 import { getCanonicalYouTubeUrl, parseYouTubeUrl } from '../utils/youtube';
 import {
   DEFAULT_CURRENCY_CODE,
@@ -613,6 +618,10 @@ export const AdminDashboard: React.FC = () => {
   const [newFieldOptionsText, setNewFieldOptionsText] = useState('');
   const [newFieldRequired, setNewFieldRequired] = useState(false);
   const [cSubcategoriesText, setCSubcategoriesText] = useState('');
+  const [cSubcategoryIcons, setCSubcategoryIcons] = useState<
+    Record<string, SubcategoryIconConfig>
+  >({});
+  const [uploadingSubIconKey, setUploadingSubIconKey] = useState<string | null>(null);
   const [cSortOrder, setCSortOrder] = useState('1');
   const [cActive, setCActive] = useState(true);
   const [cShowOnHome, setCShowOnHome] = useState(true);
@@ -1521,6 +1530,8 @@ export const AdminDashboard: React.FC = () => {
     setNewFieldOptionsText('');
     setNewFieldRequired(false);
     setCSubcategoriesText('');
+    setCSubcategoryIcons({});
+    setUploadingSubIconKey(null);
     setCSortOrder(String(categories.length + 1));
     setCActive(true);
     setCShowOnHome(true);
@@ -1546,11 +1557,50 @@ export const AdminDashboard: React.FC = () => {
     setNewFieldOptionsText('');
     setNewFieldRequired(false);
     setCSubcategoriesText((cat.subcategories || []).join(', '));
+    setCSubcategoryIcons(cat.subcategoryIcons ? { ...cat.subcategoryIcons } : {});
+    setUploadingSubIconKey(null);
     setCSortOrder(String(cat.sortOrder ?? 1));
     setCActive(cat.active);
     setCShowOnHome(cat.showOnHome);
     setShowCatForm(true);
     window.scrollTo(0, 0);
+  };
+
+  const handleUploadSubcategoryIconFile = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    subKey: string
+  ) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setUploadingSubIconKey(subKey);
+    try {
+      const url = await uploadStoreAsset(f, 'categories');
+      setCSubcategoryIcons((prev) => ({
+        ...prev,
+        [subKey]: {
+          ...prev[subKey],
+          iconUrl: url,
+        },
+      }));
+      showToast(
+        isAr
+          ? 'تم رفع أيقونة القسم الفرعي. اضغط حفظ القسم لتأكيد التغيير.'
+          : 'Subcategory icon uploaded. Click Save Category to apply.',
+        'success'
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      showToast(
+        msg ||
+          (isAr
+            ? 'تعذر رفع الأيقونة. تأكد من حجم الصورة وصلاحية الحساب.'
+            : 'Failed to upload icon. Check file size and permissions.'),
+        'error'
+      );
+    } finally {
+      setUploadingSubIconKey(null);
+    }
   };
 
   const handleAddCustomCategoryField = () => {
@@ -1782,10 +1832,35 @@ export const AdminDashboard: React.FC = () => {
           backgroundValue: existingCat?.backgroundValue,
           backgroundOpacity: existingCat?.backgroundOpacity,
           backgroundBlur: existingCat?.backgroundBlur,
-          subcategories: cSubcategoriesText
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
+          subcategories: (() => {
+            const subs = cSubcategoriesText
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+            return subs;
+          })(),
+          subcategoryIcons: (() => {
+            const subs = cSubcategoriesText
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+            const allowedKeys = new Set([SUBCATEGORY_ALL_ICON_KEY, ...subs]);
+            const nextIcons: Record<string, SubcategoryIconConfig> = {};
+            Object.entries(cSubcategoryIcons).forEach(([k, val]) => {
+              if (!allowedKeys.has(k) || !val) return;
+              const entry: SubcategoryIconConfig = {};
+              if (val.iconName && val.iconName.trim()) {
+                entry.iconName = val.iconName.trim().slice(0, 50);
+              }
+              if (val.iconUrl && val.iconUrl.trim() && val.iconUrl.trim().length <= 1000) {
+                entry.iconUrl = val.iconUrl.trim();
+              }
+              if (entry.iconName || entry.iconUrl) {
+                nextIcons[k] = entry;
+              }
+            });
+            return nextIcons;
+          })(),
           sortOrder: Math.max(0, Number(cSortOrder) || 1),
           active: cActive,
           showOnHome: cShowOnHome,
@@ -4160,6 +4235,140 @@ export const AdminDashboard: React.FC = () => {
                   className="px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm tabular-nums"
                 />
               </div>
+
+              {/* Per-Subcategory Icon Controls (shown icon-only inside category page) */}
+              {(() => {
+                const parsedSubs = cSubcategoriesText
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                if (parsedSubs.length === 0) return null;
+                const rows = [
+                  {
+                    key: SUBCATEGORY_ALL_ICON_KEY,
+                    label: isAr ? 'الكل (زر الكل)' : 'All (All button)',
+                  },
+                  ...parsedSubs.map((s) => ({ key: s, label: s })),
+                ];
+
+                return (
+                  <div className="bg-[var(--bg-card)] rounded-2xl p-4 sm:p-5 border border-[var(--border-color)] space-y-3">
+                    <div>
+                      <h4 className="font-display font-bold text-sm text-[var(--text-primary)]">
+                        {isAr
+                          ? 'أيقونات الأقسام الفرعية (تظهر بدون اسم داخل صفحة القسم)'
+                          : 'Subcategory Icons (shown icon-only on category page)'}
+                      </h4>
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        {isAr
+                          ? 'اختر أيقونة جاهزة أو ارفع صورة مخصصة لكل قسم فرعي.'
+                          : 'Pick a built-in icon or upload a custom image for each subcategory.'}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {rows.map(({ key, label }) => {
+                        const cfg = cSubcategoryIcons[key] || {};
+                        const selectedIconName =
+                          cfg.iconName ||
+                          inferSubcategoryIconName(
+                            key === SUBCATEGORY_ALL_ICON_KEY ? 'all' : key
+                          );
+                        const isUploadingThis = uploadingSubIconKey === key;
+
+                        return (
+                          <div
+                            key={key}
+                            className="p-2.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center gap-2.5"
+                          >
+                            <div className="w-10 h-10 rounded-xl shrink-0 overflow-hidden bg-[var(--bg-card)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)]">
+                              <CategoryIconBox
+                                iconUrl={cfg.iconUrl}
+                                iconName={selectedIconName}
+                                alt=""
+                                boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
+                                imgClassName="w-full h-full object-cover"
+                                fallbackClassName="w-5 h-5"
+                              />
+                            </div>
+
+                            <div className="flex-1 min-w-0 space-y-1">
+                              <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                                {label}
+                              </p>
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  value={selectedIconName}
+                                  onChange={(e) => {
+                                    const nextName = e.target.value;
+                                    setCSubcategoryIcons((prev) => ({
+                                      ...prev,
+                                      [key]: {
+                                        ...prev[key],
+                                        iconName: nextName,
+                                      },
+                                    }));
+                                  }}
+                                  className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-[var(--bg-input)] border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-primary)]"
+                                >
+                                  {CATEGORY_ICON_OPTIONS.map((opt) => (
+                                    <option key={opt.name} value={opt.name}>
+                                      {isAr ? opt.labelAr : opt.labelEn}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <label className="px-2.5 py-1 rounded-lg bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-[11px] font-bold cursor-pointer shrink-0 inline-flex items-center gap-1">
+                                  <Upload className="w-3 h-3" />
+                                  <span>
+                                    {isUploadingThis
+                                      ? isAr
+                                        ? '...'
+                                        : '...'
+                                      : isAr
+                                      ? 'صورة'
+                                      : 'Image'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    disabled={isUploadingThis}
+                                    className="hidden"
+                                    onChange={(e) =>
+                                      void handleUploadSubcategoryIconFile(e, key)
+                                    }
+                                  />
+                                </label>
+
+                                {cfg.iconUrl && (
+                                  <button
+                                    type="button"
+                                    aria-label={
+                                      isAr ? 'حذف الصورة' : 'Remove custom image'
+                                    }
+                                    onClick={() => {
+                                      setCSubcategoryIcons((prev) => ({
+                                        ...prev,
+                                        [key]: {
+                                          ...prev[key],
+                                          iconUrl: '',
+                                        },
+                                      }));
+                                    }}
+                                    className="w-6 h-6 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-muted)] hover:text-red-500 flex items-center justify-center shrink-0 cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Per-Category Dynamic Fields Builder */}
               <div className="bg-[var(--bg-card)] rounded-2xl p-4 sm:p-5 border border-[var(--border-color)] space-y-4">

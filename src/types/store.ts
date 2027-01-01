@@ -167,6 +167,11 @@ export interface CategoryHeroFeature {
   visible?: boolean;
 }
 
+export interface SubcategoryIconConfig {
+  iconName?: string;
+  iconUrl?: string;
+}
+
 export interface Category {
   id: string;
   nameEn: string;
@@ -195,6 +200,7 @@ export interface Category {
   heroShowFeatures?: boolean;
   heroFeatures?: CategoryHeroFeature[];
   subcategories?: string[];
+  subcategoryIcons?: Record<string, SubcategoryIconConfig>;
   sortOrder: number;
   active: boolean;
   showOnHome: boolean;

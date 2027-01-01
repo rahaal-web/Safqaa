@@ -256,6 +256,10 @@
           "type": "array",
           "description": "Subcategories belonging to this department."
         },
+        "subcategoryIcons": {
+          "type": "object",
+          "description": "Optional icon config (iconName and/or iconUrl) keyed by subcategory name or __all__ (up to 31 entries)."
+        },
         "sortOrder": {
           "type": "integer"
         },

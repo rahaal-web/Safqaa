@@ -1,10 +1,43 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpDown, LayoutGrid, LayoutList } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { getResponsiveProductGridClass } from '../utils/categoryDesign';
-import { OfferBannerCarousel } from './OfferBannerCarousel';
+import {
+  inferSubcategoryIconName,
+  SUBCATEGORY_ALL_ICON_KEY,
+} from '../utils/categoryIcons';
+import { CategoryIconBox } from './CategoryIconVisual';
 import { ProductCard } from './ProductCard';
 import { SneakerCarouselShowcase } from './SneakerCarouselShowcase';
+
+const StaticCategoryBanner: React.FC<{ imageUrl?: string; alt: string }> = ({
+  imageUrl,
+  alt,
+}) => {
+  const rawUrl = (imageUrl || '').trim();
+  const resolvedUrl = useResolvedAssetUrl(rawUrl || undefined);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [rawUrl, resolvedUrl]);
+
+  if (!rawUrl || !resolvedUrl || failed) return null;
+
+  return (
+    <div className="w-full overflow-hidden rounded-[26px] sm:rounded-[30px] shadow-[0_12px_34px_-12px_rgba(17,17,20,0.16)] bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+      <img
+        src={resolvedUrl}
+        alt={alt}
+        loading="eager"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className="w-full h-[185px] sm:h-[250px] lg:h-[300px] object-cover block"
+      />
+    </div>
+  );
+};
 
 export const CollectionsPage: React.FC = () => {
   const {
@@ -109,85 +142,88 @@ export const CollectionsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-        <button
-          type="button"
-          onClick={() => {
-            setSelectedCategory('All');
-            setSelectedSubcategory('All');
-          }}
-          className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-            selectedCategory === 'All'
-              ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
-              : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
-          }`}
-        >
-          {t.categories.All}
-        </button>
+      {/* Static Category Image */}
+      {currentCatObj && (
+        <StaticCategoryBanner
+          imageUrl={
+            currentCatObj.bannerImage?.trim() ||
+            (currentCatObj.backgroundMode === 'image'
+              ? currentCatObj.backgroundValue?.trim()
+              : '')
+          }
+          alt={isRtl ? currentCatObj.nameAr : currentCatObj.nameEn}
+        />
+      )}
 
-        {activeCategories.map((cat) => {
-          const isActive =
-            selectedCategory === cat.id ||
-            selectedCategory === cat.nameEn ||
-            selectedCategory === cat.nameAr;
-          return (
+      {/* Icon-only Subcategory Selector */}
+      {availableSubcategories.length > 0 && (() => {
+        const subIcons = currentCatObj?.subcategoryIcons || {};
+        const allIconCfg = subIcons[SUBCATEGORY_ALL_ICON_KEY];
+        const allLabel = t.collections.allSubcategories;
+        const isAllActive = selectedSubcategory === 'All';
+
+        return (
+          <div
+            role="tablist"
+            aria-label={isRtl ? 'الأقسام الفرعية' : 'Subcategories'}
+            className="flex items-center gap-2.5 overflow-x-auto py-1 no-scrollbar"
+          >
             <button
-              key={cat.id}
               type="button"
-              onClick={() => {
-                setSelectedCategory(cat.id);
-                setSelectedSubcategory('All');
-              }}
-              className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-[var(--btn-ink-bg)] text-[var(--btn-ink-text)] shadow-sm'
+              role="tab"
+              aria-selected={isAllActive}
+              aria-label={allLabel}
+              title={allLabel}
+              onClick={() => setSelectedSubcategory('All')}
+              className={`w-12 h-12 sm:w-13 sm:h-13 rounded-2xl shrink-0 overflow-hidden flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                isAllActive
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-sm ring-2 ring-[var(--brand-primary)]/45'
                   : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
               }`}
             >
-              {isRtl ? cat.nameAr : cat.nameEn}
+              <CategoryIconBox
+                iconUrl={allIconCfg?.iconUrl}
+                iconName={allIconCfg?.iconName || inferSubcategoryIconName('all')}
+                alt=""
+                boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
+                imgClassName="w-full h-full object-cover"
+                fallbackClassName="w-5 h-5"
+              />
             </button>
-          );
-        })}
-      </div>
 
-      {/* Category Offer Banners Carousel */}
-      <OfferBannerCarousel
-        categoryId={
-          currentCatObj?.id || (selectedCategory === 'All' ? 'all' : selectedCategory)
-        }
-      />
-
-      {/* Subcategory Chips */}
-      {availableSubcategories.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setSelectedSubcategory('All')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              selectedSubcategory === 'All'
-                ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-            }`}
-          >
-            {t.collections.allSubcategories}
-          </button>
-          {availableSubcategories.map((sub) => (
-            <button
-              key={sub}
-              type="button"
-              onClick={() => setSelectedSubcategory(sub)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                selectedSubcategory === sub
-                  ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-xs'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              {t.categories[sub] || sub}
-            </button>
-          ))}
-        </div>
-      )}
+            {availableSubcategories.map((sub) => {
+              const isActive = selectedSubcategory === sub;
+              const subLabel = t.categories[sub] || sub;
+              const cfg = subIcons[sub];
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={subLabel}
+                  title={subLabel}
+                  onClick={() => setSelectedSubcategory(sub)}
+                  className={`w-12 h-12 sm:w-13 sm:h-13 rounded-2xl shrink-0 overflow-hidden flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                    isActive
+                      ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-sm ring-2 ring-[var(--brand-primary)]/45'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
+                  }`}
+                >
+                  <CategoryIconBox
+                    iconUrl={cfg?.iconUrl}
+                    iconName={cfg?.iconName || inferSubcategoryIconName(sub)}
+                    alt=""
+                    boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
+                    imgClassName="w-full h-full object-cover"
+                    fallbackClassName="w-5 h-5"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {filteredProducts.length === 0 ? (
         <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-12 text-center space-y-3">

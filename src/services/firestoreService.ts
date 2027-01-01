@@ -1385,6 +1385,27 @@ function buildCleanCategoryPayload(cat: Omit<Category, 'createdAt' | 'updatedAt'
     cleanData.fieldSchema = sanitizeFieldSchemaList(cat.fieldSchema);
   }
 
+  if (cat.subcategoryIcons && typeof cat.subcategoryIcons === 'object') {
+    const cleanSubIcons: Record<string, { iconName?: string; iconUrl?: string }> = {};
+    Object.entries(cat.subcategoryIcons)
+      .slice(0, 31)
+      .forEach(([rawKey, val]) => {
+        const key = clampString(rawKey, 60);
+        if (!key || !val || typeof val !== 'object') return;
+        const entry: { iconName?: string; iconUrl?: string } = {};
+        if (typeof val.iconName === 'string' && val.iconName.trim()) {
+          entry.iconName = clampString(val.iconName, 50);
+        }
+        if (typeof val.iconUrl === 'string' && val.iconUrl.trim()) {
+          entry.iconUrl = clampString(val.iconUrl, 1000);
+        }
+        if (entry.iconName || entry.iconUrl) {
+          cleanSubIcons[key] = entry;
+        }
+      });
+    cleanData.subcategoryIcons = cleanSubIcons;
+  }
+
   return { safeId, cleanData };
 }
 
@@ -1403,7 +1424,7 @@ export async function saveCategoryAdmin(
       'backgroundOpacity', 'backgroundBlur',
       'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
       'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
-      'subcategories', 'sortOrder',
+      'subcategories', 'subcategoryIcons', 'sortOrder',
       'active', 'showOnHome', 'createdAt', 'updatedAt',
     ]);
 
@@ -1500,6 +1521,9 @@ export async function saveCategoryAdmin(
               if ('heroFeatures' in cleanWithoutId) {
                 await updateDoc(catRef, pickGroup(['heroFeatures']));
               }
+              if ('subcategoryIcons' in cleanWithoutId) {
+                await updateDoc(catRef, pickGroup(['subcategoryIcons']));
+              }
             }
           }
         } else {
@@ -1588,7 +1612,7 @@ export async function diagnoseCategoryWriteFailure(
     'backgroundOpacity', 'backgroundBlur',
     'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
     'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
-    'subcategories', 'sortOrder',
+    'subcategories', 'subcategoryIcons', 'sortOrder',
     'active', 'showOnHome', 'createdAt', 'updatedAt',
   ]);
 
