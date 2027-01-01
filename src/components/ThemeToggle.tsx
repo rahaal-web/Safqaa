@@ -5,7 +5,7 @@ import { useStore } from '../context/StoreContext';
 
 interface ThemeToggleProps {
   /** وضع العرض: مضغوط للهيدر أو كامل مع النص للقوائم */
-  variant?: 'icon' | 'pill' | 'row';
+  variant?: 'icon' | 'pill' | 'row' | 'heroSquare';
   className?: string;
 }
 
@@ -63,6 +63,33 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
         >
           <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
         </span>
+      </button>
+    );
+  }
+
+  if (variant === 'heroSquare') {
+    return (
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={label}
+        aria-pressed={isDark}
+        title={label}
+        className={`relative inline-flex items-center justify-center w-[50px] h-[50px] rounded-[16px] bg-white hover:bg-neutral-50 text-[#111111] border border-black/[0.06] shadow-[0_6px_18px_-10px_rgba(17,17,17,0.22)] dark:bg-[#1D1D26] dark:hover:bg-[#252531] dark:text-[#FFB400] dark:border-white/[0.12] dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.55)] transition-all duration-300 cursor-pointer active:scale-95 shrink-0 ${className}`}
+      >
+        <motion.span
+          key={theme}
+          initial={{ rotate: isDark ? -90 : 90, scale: 0.65, opacity: 0.4 }}
+          animate={{ rotate: 0, scale: 1, opacity: 1 }}
+          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          className="flex items-center justify-center"
+        >
+          {isDark ? (
+            <Sun className="w-5 h-5 stroke-[1.85] text-[#FFB400]" />
+          ) : (
+            <Moon className="w-5 h-5 stroke-[1.85] text-[#111111]" />
+          )}
+        </motion.span>
       </button>
     );
   }

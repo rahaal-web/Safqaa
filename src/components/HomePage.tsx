@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   MapPin,
@@ -25,7 +26,6 @@ import { CategoryIconBox } from './CategoryIconVisual';
 import { BannerMedia } from './BannerMedia';
 import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
-import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
 
 const MOBILE_CATEGORY_TINTS = [
@@ -220,6 +220,7 @@ export const HomePage: React.FC = () => {
     banners,
     activeCategories,
     selectedCountry,
+    selectedZone,
     userProfile,
     storeConfig,
     productDisplayMode,
@@ -417,6 +418,7 @@ export const HomePage: React.FC = () => {
 
   const defaultAddr =
     userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
+  const activeZoneLabel = selectedZone || defaultAddr?.city || '';
 
   const handlePublish = async () => {
     setPublishing(true);
@@ -906,59 +908,64 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-8">
-      {/* Top Bar: Delivery Location + Safqa Categories Button + Search */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => navigate('location')}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-between sm:justify-start gap-2 px-4 py-2.5 h-11 rounded-full bg-[var(--bg-input)] hover:bg-[var(--bg-hover)] transition-colors text-xs font-semibold text-[var(--text-primary)] shrink-0 cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-2 min-w-0">
-              <span className="w-6 h-6 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] flex items-center justify-center shrink-0">
-                <MapPin className="w-3.5 h-3.5" />
-              </span>
-              <span className="text-[var(--text-muted)] hidden lg:inline">{t.nav.deliverTo}:</span>
-              <span className="truncate max-w-[140px]">
-                {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
-                {defaultAddr?.city ? ` · ${defaultAddr.city}` : ''}
-              </span>
-            </span>
-          </button>
-
-          <SafqaCategoriesButton variant="bar" className="shrink-0" />
-        </div>
-
-        <form onSubmit={handleSearchSubmit} className="relative flex-1">
-          <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
-          <input
-            type="search"
-            value={homeQuery}
-            onChange={(e) => setHomeQuery(e.target.value)}
-            aria-label={searchPlaceholder}
-            className="w-full h-11 ps-11 pe-4 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
-          />
-          {!homeQuery && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 start-11 end-4 flex items-center overflow-hidden"
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-0 pb-5 md:pb-8 flex flex-col gap-6 md:gap-8">
+      {/* Desktop Top Bar: Yellow Curved Surface matching Mobile Hero */}
+      <div className="hidden md:block relative">
+        <div className="relative z-10 rounded-b-[36px] px-6 pt-5 pb-6 bg-[linear-gradient(180deg,#FFB400_0%,#FFD147_58%,#FFE08A_100%)] dark:bg-[linear-gradient(180deg,#3A2B0A_0%,#2A200B_58%,#1F1B14_100%)] border-b border-transparent dark:border-[#FFB400]/25 shadow-[0_14px_30px_-14px_rgba(255,180,0,0.42)] dark:shadow-[0_16px_34px_-14px_rgba(0,0,0,0.55)]">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('location')}
+              className="inline-flex items-center justify-between gap-2.5 px-4 h-[50px] rounded-[16px] bg-white hover:bg-neutral-50 border border-black/[0.06] shadow-[0_6px_18px_-10px_rgba(17,17,17,0.2)] dark:bg-[#1D1D26] dark:hover:bg-[#252531] dark:border-white/[0.12] transition-colors text-sm font-bold text-[#111111] dark:text-[#EDEDED] shrink-0 cursor-pointer"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={searchPlaceholder}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                  className="block w-full truncate text-xs sm:text-sm text-[var(--text-muted)]"
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <MapPin className="w-5 h-5 stroke-[1.85] text-[#111111] dark:text-[#FFB400] shrink-0" />
+                <span className="text-[11px] font-semibold text-[#52525B] dark:text-[#A1A1AA] hidden lg:inline">
+                  {t.nav.deliverTo}:
+                </span>
+                <span className="truncate max-w-[180px]">
+                  {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
+                  {activeZoneLabel ? ` · ${activeZoneLabel}` : ''}
+                </span>
+              </span>
+              <ChevronDown className="w-4 h-4 stroke-[1.85] text-[#111111] dark:text-[#EDEDED] shrink-0" />
+            </button>
+
+            <form onSubmit={handleSearchSubmit} className="relative flex-1">
+              <Search className="w-5 h-5 stroke-[1.85] text-[#111111] dark:text-[#FFB400] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+              <input
+                type="search"
+                value={homeQuery}
+                onChange={(e) => setHomeQuery(e.target.value)}
+                aria-label={searchPlaceholder}
+                className="w-full h-[50px] ps-12 pe-4 rounded-[16px] bg-white border border-black/[0.06] shadow-[0_6px_18px_-10px_rgba(17,17,17,0.2)] text-sm font-medium text-[#111111] placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#111111]/15 dark:bg-[#1D1D26] dark:border-white/[0.12] dark:text-[#EDEDED] dark:focus:ring-[#FFB400]/45 transition-all"
+              />
+              {!homeQuery && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 start-12 end-4 flex items-center overflow-hidden"
                 >
-                  {searchPlaceholder}
-                </motion.span>
-              </AnimatePresence>
-            </div>
-          )}
-        </form>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={searchPlaceholder}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                      className="block w-full truncate text-sm text-[#71717A] dark:text-[#848494]"
+                    >
+                      {searchPlaceholder}
+                    </motion.span>
+                  </AnimatePresence>
+                </div>
+              )}
+            </form>
+          </div>
+        </div>
+        <div
+          aria-hidden="true"
+          className="relative z-0 h-[56px] -mt-[36px] pointer-events-none bg-[linear-gradient(180deg,rgba(255,224,138,0.72)_0%,rgba(255,224,138,0.32)_52%,rgba(255,224,138,0)_100%)] dark:bg-[linear-gradient(180deg,rgba(255,180,0,0.16)_0%,rgba(255,180,0,0.06)_52%,rgba(18,18,23,0)_100%)]"
+        />
       </div>
 
       {/* Storefront Offer Banners Carousel */}

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Heart,
   Home,
   Info,
@@ -98,9 +99,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
     const syncScrollState = () => {
       rafId = null;
       const y = window.scrollY || window.pageYOffset || 0;
+      const isMobileHome = window.innerWidth < 768 && currentPage === 'home';
+      const showAt = isMobileHome ? 240 : 120;
+      const hideAt = isMobileHome ? 180 : 70;
       setHeaderScrolled((prev) => {
-        if (!prev && y > 120) return true;
-        if (prev && y < 70) return false;
+        if (!prev && y > showAt) return true;
+        if (prev && y < hideAt) return false;
         return prev;
       });
     };
@@ -116,7 +120,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       window.removeEventListener('scroll', handleScroll);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [canSwapHeaderToSearch]);
+  }, [canSwapHeaderToSearch, currentPage]);
 
   const handleHeaderSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -223,6 +227,9 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
   const activeBrand = (
     isRtl ? storeConfig.brandNameAr ?? 'صفقة' : storeConfig.brandNameEn ?? 'Safqah'
   ).trim();
+  const defaultAddr =
+    userProfile?.addresses?.find((a) => a.isDefault) || userProfile?.addresses?.[0];
+  const activeZoneLabel = selectedZone || defaultAddr?.city || '';
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] relative overflow-x-clip">
@@ -475,133 +482,105 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
       </header>
 
       {/* Mobile Header */}
-      <header data-app-header="true" className="md:hidden sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)] overflow-hidden">
-        <div className="relative h-[68px] overflow-hidden">
-          <div
-            className={`h-[200%] w-full transform-gpu will-change-transform transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              showSearchHeader ? '-translate-y-1/2' : 'translate-y-0'
-            }`}
-          >
-          <div
-            aria-hidden={showSearchHeader || undefined}
-            className={`px-4 h-1/2 flex items-center justify-between gap-2 ${
-              showSearchHeader ? 'pointer-events-none' : 'pointer-events-auto'
-            }`}
-          >
-          {isHome ? (
+      {isHome ? (
+        <>
+          {/* Non-sticky top portion of the tall yellow mobile header (Row 1 + Location) */}
+          <div className="md:hidden relative z-30 px-3.5 sm:px-4 pt-3 pb-px -mb-px bg-[linear-gradient(180deg,#FFB400_0%,#FFD147_100%)] dark:bg-[linear-gradient(180deg,#3A2B0A_0%,#2A200B_100%)]">
+            {/* Row 1: Menu | Transparent 64px Logo | ThemeToggle + Cart */}
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-h-[64px]">
+              <div className="flex items-center justify-start">
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  className="w-[50px] h-[50px] rounded-[16px] bg-white hover:bg-neutral-50 text-[#111111] border border-black/[0.06] shadow-[0_6px_18px_-10px_rgba(17,17,17,0.22)] dark:bg-[#1D1D26] dark:hover:bg-[#252531] dark:text-[#EDEDED] dark:border-white/[0.12] dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.55)] flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
+                  aria-label="Open menu"
+                >
+                  <Menu className="w-5 h-5 stroke-[1.85]" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate('home')}
+                className="bg-transparent flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] rounded-xl shrink-0"
+                aria-label={activeBrand || 'Home'}
+              >
+                <BrandLogo size="hero" />
+              </button>
+
+              <div className="flex items-center justify-end gap-1.5 shrink-0">
+                <ThemeToggle variant="heroSquare" />
+                <button
+                  type="button"
+                  onClick={() => navigate('cart')}
+                  className="relative w-[50px] h-[50px] rounded-[16px] bg-white hover:bg-neutral-50 text-[#111111] border border-black/[0.06] shadow-[0_6px_18px_-10px_rgba(17,17,17,0.22)] dark:bg-[#1D1D26] dark:hover:bg-[#252531] dark:text-[#EDEDED] dark:border-white/[0.12] dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.55)] flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0"
+                  aria-label={t.nav.cart}
+                >
+                  <ShoppingBag className="w-5 h-5 stroke-[1.85]" />
+                  {cartCount > 0 && (
+                    <motion.span
+                      key={cartCount}
+                      initial={{ scale: 0.55 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                      className="absolute -top-1.5 -end-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-[#111111] text-[#FFB400] dark:bg-[#FFB400] dark:text-[#111111] text-[10px] font-extrabold flex items-center justify-center tabular-nums shadow-sm"
+                    >
+                      {cartCount}
+                    </motion.span>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Location Bar (Governorate & Area) */}
             <button
               type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
-              aria-label="Open menu"
+              onClick={() => navigate('location')}
+              className="mt-4 w-full h-[50px] px-4 rounded-[16px] bg-white hover:bg-neutral-50 text-[#111111] border border-black/[0.06] shadow-[0_6px_18px_-10px_rgba(17,17,17,0.2)] dark:bg-[#1D1D26] dark:hover:bg-[#252531] dark:text-[#EDEDED] dark:border-white/[0.12] dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.55)] flex items-center justify-between gap-3 transition-all active:scale-[0.99] cursor-pointer"
+              aria-label={t.nav.selectLocation}
             >
-              <Menu className="w-5 h-5" />
+              <span className="inline-flex items-center gap-2.5 min-w-0">
+                <MapPin className="w-5 h-5 stroke-[1.85] text-[#111111] dark:text-[#FFB400] shrink-0" />
+                <span className="text-[11px] font-semibold text-[#52525B] dark:text-[#A1A1AA] shrink-0">
+                  {t.nav.deliverTo}:
+                </span>
+                <span className="text-sm font-bold text-[#111111] dark:text-[#EDEDED] truncate">
+                  {isRtl ? selectedCountry.nameAr : selectedCountry.nameEn}
+                  {activeZoneLabel ? ` · ${activeZoneLabel}` : ''}
+                </span>
+              </span>
+              <ChevronDown className="w-5 h-5 stroke-[1.85] text-[#111111] dark:text-[#EDEDED] shrink-0" />
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={goBack}
-              className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
-              aria-label="Go back"
-            >
-              <BackIcon className="w-5 h-5" />
-            </button>
-          )}
-
-          <div className="flex items-center justify-center min-w-0">
-            {isHome ? (
-              <BrandLogo size="header" />
-            ) : (
-              <h1 className="font-display font-bold text-base text-[var(--text-primary)] truncate max-w-[180px]">
-                {pageTitles[currentPage] || activeBrand}
-              </h1>
-            )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <ThemeToggle variant="icon" className="!w-9 !h-9" />
-            {currentPage === 'collections' ? (
-              <button
-                type="button"
-                onClick={() => navigate('search')}
-                className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
-                aria-label="Search products"
-              >
-                <Search className="w-4 h-4" />
-              </button>
-            ) : (currentPage === 'cart' || currentPage === 'wishlist') && onHeaderTrash ? (
-              <button
-                type="button"
-                onClick={onHeaderTrash}
-                className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
-                aria-label="Clear items"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            ) : currentPage === 'profile' ? (
-              <button
-                type="button"
-                onClick={() => navigate('profile', { profileSubView: 'settings' })}
-                className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
-                aria-label="Account settings"
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => navigate('cart')}
-                className="relative w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
-                aria-label="Shopping bag"
-              >
-                <ShoppingBag className="w-4 h-4" />
-                {cartCount > 0 && (
-                  <motion.span
-                    key={cartCount}
-                    initial={{ scale: 0.55 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 520, damping: 20 }}
-                    className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold flex items-center justify-center tabular-nums"
-                  >
-                    {cartCount}
-                  </motion.span>
-                )}
-              </button>
-            )}
-          </div>
-          </div>
-
-          {/* Scrolled Mobile Search Bar (follows directly behind main header) */}
-          <div
-            aria-hidden={!showSearchHeader || undefined}
-            className={`px-4 h-1/2 flex items-center ${
-              showSearchHeader ? 'pointer-events-auto' : 'pointer-events-none'
-            }`}
+          {/* Native Sticky Search Bar — compact, full-width, moves continuously with scroll */}
+          <header
+            data-app-header="true"
+            className="md:hidden sticky top-0 z-40 w-full px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 bg-[linear-gradient(180deg,#FFD147_0%,#FFE08A_100%)] dark:bg-[linear-gradient(180deg,#2A200B_0%,#1F1B14_100%)] border-b border-black/[0.06] dark:border-[#FFB400]/20 shadow-[0_6px_18px_-10px_rgba(17,17,17,0.2)] dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.55)] transform-gpu will-change-transform"
           >
             <form onSubmit={handleHeaderSearchSubmit} className="relative w-full">
-              <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+              <Search className="w-[18px] h-[18px] stroke-[1.85] text-[#111111] dark:text-[#FFB400] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
               <input
                 ref={mobileSearchInputRef}
                 type="search"
-                tabIndex={showSearchHeader ? 0 : -1}
                 value={headerSearchQuery}
                 onChange={(e) => setHeaderSearchQuery(e.target.value)}
                 aria-label={searchPlaceholder}
-                className="w-full h-11 ps-11 pe-10 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
+                className="w-full h-[40px] ps-10 pe-9 rounded-[12px] bg-white border border-black/[0.06] shadow-[0_3px_10px_-6px_rgba(17,17,17,0.16)] text-[13px] font-medium text-[#111111] placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#111111]/15 dark:bg-[#1D1D26] dark:border-white/[0.12] dark:text-[#EDEDED] dark:focus:ring-[#FFB400]/45 transition-all"
               />
               {!headerSearchQuery && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 start-11 end-10 flex items-center overflow-hidden"
+                  className="pointer-events-none absolute inset-y-0 start-10 end-9 flex items-center overflow-hidden"
                 >
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.span
                       key={searchPlaceholder}
-                      initial={{ opacity: 0, y: 8 }}
+                      initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                      className="block w-full truncate text-xs sm:text-sm text-[var(--text-muted)]"
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="block w-full truncate text-[13px] text-[#71717A] dark:text-[#848494]"
                     >
                       {searchPlaceholder}
                     </motion.span>
@@ -611,31 +590,188 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               {headerSearchQuery && (
                 <button
                   type="button"
-                  tabIndex={showSearchHeader ? 0 : -1}
                   onClick={() => {
                     setHeaderSearchQuery('');
                     mobileSearchInputRef.current?.focus();
                   }}
                   aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
-                  className="absolute end-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                  className="absolute end-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-[10px] hover:bg-neutral-100 dark:hover:bg-white/10 text-[#111111] dark:text-[#EDEDED] flex items-center justify-center cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4 stroke-[1.85]" />
                 </button>
               )}
             </form>
-          </div>
-          </div>
-        </div>
-      </header>
+          </header>
 
-      {/* Mobile Slide-Out Menu Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+          {/* Ambient Gradient Fade Dissolving from #FFE08A into Page Background */}
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-xs"
-            onClick={() => setDrawerOpen(false)}
+            aria-hidden="true"
+            className="md:hidden relative z-20 h-[28px] pointer-events-none bg-[linear-gradient(180deg,rgba(255,224,138,0.68)_0%,rgba(255,224,138,0.28)_50%,rgba(255,224,138,0)_100%)] dark:bg-[linear-gradient(180deg,rgba(255,180,0,0.16)_0%,rgba(255,180,0,0.06)_50%,rgba(18,18,23,0)_100%)]"
           />
-          <aside className="relative w-72 max-w-[82vw] h-full bg-[var(--bg-card)] border-e border-[var(--border-color)] p-6 flex flex-col justify-between shadow-2xl overflow-y-auto">
+        </>
+      ) : (
+        <header data-app-header="true" className="md:hidden sticky top-0 z-40 bg-[var(--bg-card)]/95 backdrop-blur-md border-b border-[var(--border-color)] overflow-hidden">
+          <div className="relative h-[68px] overflow-hidden">
+            <div
+              className={`h-[200%] w-full transform-gpu will-change-transform transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                showSearchHeader ? '-translate-y-1/2' : 'translate-y-0'
+              }`}
+            >
+              <div
+                aria-hidden={showSearchHeader || undefined}
+                className={`px-4 h-1/2 flex items-center justify-between gap-2 ${
+                  showSearchHeader ? 'pointer-events-none' : 'pointer-events-auto'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={goBack}
+                  className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
+                  aria-label="Go back"
+                >
+                  <BackIcon className="w-5 h-5" />
+                </button>
+
+                <div className="flex items-center justify-center min-w-0">
+                  <h1 className="font-display font-bold text-base text-[var(--text-primary)] truncate max-w-[180px]">
+                    {pageTitles[currentPage] || activeBrand}
+                  </h1>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <ThemeToggle variant="icon" className="!w-9 !h-9" />
+                  {currentPage === 'collections' ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate('search')}
+                      className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
+                      aria-label="Search products"
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+                  ) : (currentPage === 'cart' || currentPage === 'wishlist') && onHeaderTrash ? (
+                    <button
+                      type="button"
+                      onClick={onHeaderTrash}
+                      className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
+                      aria-label="Clear items"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  ) : currentPage === 'profile' ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate('profile', { profileSubView: 'settings' })}
+                      className="w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
+                      aria-label="Account settings"
+                    >
+                      <Settings className="w-4 h-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigate('cart')}
+                      className="relative w-10 h-10 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
+                      aria-label="Shopping bag"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      {cartCount > 0 && (
+                        <motion.span
+                          key={cartCount}
+                          initial={{ scale: 0.55 }}
+                          animate={{ scale: 1 }}
+                          transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                          className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--brand-primary)] text-[var(--brand-on-primary)] text-[10px] font-extrabold flex items-center justify-center tabular-nums"
+                        >
+                          {cartCount}
+                        </motion.span>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Scrolled Mobile Search Bar (follows directly behind main header) */}
+              <div
+                aria-hidden={!showSearchHeader || undefined}
+                className={`px-4 h-1/2 flex items-center ${
+                  showSearchHeader ? 'pointer-events-auto' : 'pointer-events-none'
+                }`}
+              >
+                <form onSubmit={handleHeaderSearchSubmit} className="relative w-full">
+                  <Search className="w-4 h-4 text-[var(--text-muted)] absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+                  <input
+                    ref={mobileSearchInputRef}
+                    type="search"
+                    tabIndex={showSearchHeader ? 0 : -1}
+                    value={headerSearchQuery}
+                    onChange={(e) => setHeaderSearchQuery(e.target.value)}
+                    aria-label={searchPlaceholder}
+                    className="w-full h-11 ps-11 pe-10 rounded-full bg-[var(--bg-input)] border border-transparent focus:border-[var(--brand-primary)] focus:bg-[var(--bg-card)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none transition-all"
+                  />
+                  {!headerSearchQuery && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 start-11 end-10 flex items-center overflow-hidden"
+                    >
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={searchPlaceholder}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                          className="block w-full truncate text-xs sm:text-sm text-[var(--text-muted)]"
+                        >
+                          {searchPlaceholder}
+                        </motion.span>
+                      </AnimatePresence>
+                    </div>
+                  )}
+                  {headerSearchQuery && (
+                    <button
+                      type="button"
+                      tabIndex={showSearchHeader ? 0 : -1}
+                      onClick={() => {
+                        setHeaderSearchQuery('');
+                        mobileSearchInputRef.current?.focus();
+                      }}
+                      aria-label={isRtl ? 'مسح البحث' : 'Clear search'}
+                      className="absolute end-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </form>
+              </div>
+            </div>
+          </div>
+        </header>
+      )}
+
+      {/* Mobile Slide-Out Menu Drawer (GPU-composited 90fps fast slide) */}
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.div
+            key="mobile-drawer-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: 'easeOut' }}
+            className="fixed inset-0 z-50 md:hidden"
+          >
+            <div
+              className="absolute inset-0 bg-black/45"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: isRtl ? '100%' : '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: isRtl ? '100%' : '-100%' }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              style={{ contain: 'layout paint style' }}
+              className="relative w-72 max-w-[82vw] h-full bg-[var(--bg-card)] border-e border-[var(--border-color)] p-6 flex flex-col justify-between shadow-2xl overflow-y-auto overscroll-contain transform-gpu will-change-transform"
+            >
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <BrandLogo size="md" />
@@ -863,9 +999,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
                 </button>
               )}
             </div>
-          </aside>
-        </div>
-      )}
+          </motion.aside>
+        </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Content */}
       <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-12 relative z-10 overflow-x-clip">

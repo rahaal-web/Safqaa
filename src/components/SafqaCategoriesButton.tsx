@@ -15,7 +15,7 @@ import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme
 import { CategoryIconBox } from './CategoryIconVisual';
 
 interface SafqaCategoriesButtonProps {
-  variant?: 'header' | 'bar' | 'preview';
+  variant?: 'header' | 'bar' | 'hero' | 'preview';
   previewOverride?: {
     labelEn?: string;
     labelAr?: string;
@@ -117,37 +117,40 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
 
   const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const isCollectionsActive = currentPage === 'collections';
+  const isHeroVariant = variant === 'hero';
 
-  const buttonInlineStyle: React.CSSProperties =
-    styleMode === 'accent'
-      ? {
-          backgroundColor: color,
-          color: onAccentColor,
-          boxShadow: `0 6px 18px -6px ${color}88`,
-        }
-      : styleMode === 'dark'
-      ? {
-          backgroundColor: '#121211',
-          color: '#FFFFFF',
-          borderColor: 'var(--border-strong)',
-          boxShadow: '0 6px 18px -6px rgba(18,18,17,0.35)',
-        }
-      : {
-          backgroundColor: `${color}22`,
-          color: 'var(--text-primary)',
-          borderColor: `${color}66`,
-        };
+  const buttonInlineStyle: React.CSSProperties | undefined = isHeroVariant
+    ? undefined
+    : styleMode === 'accent'
+    ? {
+        backgroundColor: color,
+        color: onAccentColor,
+        boxShadow: `0 6px 18px -6px ${color}88`,
+      }
+    : styleMode === 'dark'
+    ? {
+        backgroundColor: '#121211',
+        color: '#FFFFFF',
+        borderColor: 'var(--border-strong)',
+        boxShadow: '0 6px 18px -6px rgba(18,18,17,0.35)',
+      }
+    : {
+        backgroundColor: `${color}22`,
+        color: 'var(--text-primary)',
+        borderColor: `${color}66`,
+      };
 
-  const iconBadgeStyle: React.CSSProperties =
-    styleMode === 'accent'
-      ? {
-          backgroundColor:
-            onAccentColor === '#121211' ? 'rgba(18,18,17,0.12)' : 'rgba(255,255,255,0.2)',
-          color: onAccentColor,
-        }
-      : styleMode === 'dark'
-      ? { backgroundColor: `${color}2E`, color }
-      : { backgroundColor: color, color: onAccentColor };
+  const iconBadgeStyle: React.CSSProperties | undefined = isHeroVariant
+    ? undefined
+    : styleMode === 'accent'
+    ? {
+        backgroundColor:
+          onAccentColor === '#121211' ? 'rgba(18,18,17,0.12)' : 'rgba(255,255,255,0.2)',
+        color: onAccentColor,
+      }
+    : styleMode === 'dark'
+    ? { backgroundColor: `${color}2E`, color }
+    : { backgroundColor: color, color: onAccentColor };
 
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
@@ -159,12 +162,14 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
         aria-expanded={open}
         aria-haspopup="true"
         style={buttonInlineStyle}
-        className={`group inline-flex items-center justify-between gap-2.5 rounded-full font-display font-bold transition-all duration-200 cursor-pointer select-none border ${
-          styleMode === 'soft' ? '' : 'border-transparent'
-        } ${
-          variant === 'header'
-            ? 'px-3.5 py-1.5 text-xs sm:text-[13px] hover:brightness-105 active:scale-[0.98]'
-            : 'px-4 py-2.5 text-xs sm:text-sm h-11 hover:brightness-105 active:scale-[0.98]'
+        className={`group inline-flex items-center justify-between gap-2.5 font-display font-bold transition-all duration-200 cursor-pointer select-none border ${
+          isHeroVariant
+            ? 'h-[50px] px-5 rounded-[16px] bg-[#111111] hover:bg-[#1E1E1E] text-[#FFB400] border-transparent dark:border-[#FFB400]/45 shadow-[0_12px_26px_-8px_rgba(17,17,17,0.45)] dark:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.65)] text-sm font-extrabold active:scale-[0.98]'
+            : `rounded-full ${styleMode === 'soft' ? '' : 'border-transparent'} ${
+                variant === 'header'
+                  ? 'px-3.5 py-1.5 text-xs sm:text-[13px] hover:brightness-105 active:scale-[0.98]'
+                  : 'px-4 py-2.5 text-xs sm:text-sm h-11 hover:brightness-105 active:scale-[0.98]'
+              }`
         } ${
           isCollectionsActive && variant !== 'preview'
             ? 'ring-2 ring-offset-2 ring-[var(--brand-primary)]/60'
@@ -172,18 +177,24 @@ export const SafqaCategoriesButton: React.FC<SafqaCategoriesButtonProps> = ({
         }`}
       >
         <span className="inline-flex items-center gap-2 min-w-0">
-          <span
-            style={iconBadgeStyle}
-            className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-          </span>
+          {isHeroVariant ? (
+            <LayoutGrid className="w-5 h-5 stroke-[1.85] text-[#FFB400] shrink-0" />
+          ) : (
+            <span
+              style={iconBadgeStyle}
+              className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105"
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </span>
+          )}
           <span className="truncate whitespace-nowrap">{label}</span>
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 shrink-0 opacity-85 transition-transform duration-200 ${
-            open ? 'rotate-180' : ''
-          }`}
+          className={`shrink-0 transition-transform duration-200 ${
+            isHeroVariant
+              ? 'w-4 h-4 stroke-[1.85] text-[#FFB400]'
+              : 'w-3.5 h-3.5 opacity-85'
+          } ${open ? 'rotate-180' : ''}`}
         />
       </button>
 

@@ -145,7 +145,7 @@ export const SafqahHandshakeTagIcon: React.FC<{
 );
 
 interface BrandLogoProps {
-  size?: 'sm' | 'md' | 'header' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'header' | 'hero' | 'lg' | 'xl';
   showSubtitle?: boolean;
   onDark?: boolean;
   className?: string;
@@ -183,6 +183,14 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       arText: 'text-[20px] sm:text-[22px] leading-[0.92]',
       dash: 'w-2.5 h-[3px] -top-1 right-1',
       enText: 'text-[7.5px] sm:text-[8px] tracking-[0.34em] mt-0.5 ps-[0.34em]',
+      sub: 'text-[11px] tracking-[0.22em]',
+    },
+    hero: {
+      img: 'h-[64px] max-w-[150px]',
+      icon: 'w-11',
+      arText: 'text-[22px] leading-[0.92]',
+      dash: 'w-3 h-[3px] -top-1 right-1',
+      enText: 'text-[8px] tracking-[0.32em] mt-0.5 ps-[0.32em]',
       sub: 'text-[11px] tracking-[0.22em]',
     },
     lg: {
