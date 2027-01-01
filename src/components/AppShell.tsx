@@ -486,8 +486,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
         <>
           {/* Non-sticky top portion of the tall yellow mobile header (Row 1 + Location) */}
           <div className="md:hidden relative z-30 px-3.5 sm:px-4 pt-3 pb-px -mb-px bg-[linear-gradient(180deg,#FFB400_0%,#FFD147_100%)] dark:bg-[linear-gradient(180deg,#3A2B0A_0%,#2A200B_100%)]">
-            {/* Row 1: Menu | Transparent 64px Logo | ThemeToggle + Cart */}
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-h-[64px]">
+            {/* Row 1: Menu | Centered Logo | ThemeToggle + Cart */}
+            <div className="relative flex items-center justify-between min-h-[50px]">
               <div className="flex items-center justify-start">
                 <button
                   type="button"
@@ -502,7 +502,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
               <button
                 type="button"
                 onClick={() => navigate('home')}
-                className="bg-transparent flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] rounded-xl shrink-0"
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[50px] bg-transparent flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#111111] rounded-xl shrink-0"
                 aria-label={activeBrand || 'Home'}
               >
                 <BrandLogo size="hero" />

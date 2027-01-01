@@ -186,12 +186,12 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       sub: 'text-[11px] tracking-[0.22em]',
     },
     hero: {
-      img: 'h-[64px] max-w-[150px]',
-      icon: 'w-11',
-      arText: 'text-[22px] leading-[0.92]',
-      dash: 'w-3 h-[3px] -top-1 right-1',
-      enText: 'text-[8px] tracking-[0.32em] mt-0.5 ps-[0.32em]',
-      sub: 'text-[11px] tracking-[0.22em]',
+      img: 'h-[46px] sm:h-[50px] max-w-[100px] sm:max-w-[130px]',
+      icon: 'w-7',
+      arText: 'text-[17px] leading-[0.9]',
+      dash: 'w-2 h-[2.5px] -top-0.5 right-0.5',
+      enText: 'text-[6.5px] tracking-[0.26em] mt-0.5 ps-[0.26em]',
+      sub: 'text-[10px] tracking-[0.2em]',
     },
     lg: {
       img: 'h-24 sm:h-28 max-w-[260px]',
