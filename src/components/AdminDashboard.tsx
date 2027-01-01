@@ -4681,14 +4681,14 @@ export const AdminDashboard: React.FC = () => {
                   ) : cIconUrl.trim() && catIconStatus === 'loaded' ? (
                     <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                       {isAr
-                        ? 'الصورة جاهزة وستملأ الحجم كامل بدون إطار افتراضي.'
-                        : 'Image ready — fills full icon size without a default frame.'}
+                        ? 'الأيقونة جاهزة ومستقلة عن صورة القسم.'
+                        : 'Icon ready — completely separate from the category image.'}
                     </p>
                   ) : (
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {isAr
-                        ? 'ارفع صورة بخلفية من جهازك أو الصق رابط صورة مباشر — تملأ الحجم كامل بدون إطار افتراضي.'
-                        : 'Upload an image or paste a direct URL — fills full icon size without a default frame.'}
+                        ? 'مستقلة عن صورة القسم — تظهر كأيقونة للقسم في الرئيسية والقوائم.'
+                        : 'Separate from the category image — used as the icon on Home and menus.'}
                     </p>
                   )}
                 </div>
@@ -4697,7 +4697,7 @@ export const AdminDashboard: React.FC = () => {
                 <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-extrabold text-[var(--text-primary)]">
-                      {isAr ? 'صورة القسم (خلفية/غلاف)' : 'Category Image (Cover)'}
+                      {isAr ? 'صورة القسم الثابتة (منفصلة عن الأيقونة)' : 'Category Banner Image (Separate from Icon)'}
                     </span>
                     <div className="flex items-center gap-1.5">
                       {cBannerUrl.trim() && (
@@ -4736,7 +4736,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2.5">
-                    <div className="w-11 h-11 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] flex items-center justify-center shrink-0 overflow-hidden">
+                    <div className="w-20 h-12 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] flex items-center justify-center shrink-0 overflow-hidden">
                       {resolvedCatBannerPreview && !catBannerFailed ? (
                         <img
                           src={resolvedCatBannerPreview}
@@ -4773,8 +4773,8 @@ export const AdminDashboard: React.FC = () => {
                   ) : (
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {isAr
-                        ? 'تُستخدم كغلاف للقسم في حال عدم وجود أيقونة مخصصة.'
-                        : 'Used as category tile cover when no custom icon is set.'}
+                        ? 'مستقلة تماماً عن الأيقونة — تظهر كصورة ثابتة أعلى صفحة القسم بدون سلايدر.'
+                        : 'Completely separate from the icon — shown as a static banner at the top of the category page.'}
                     </p>
                   )}
                 </div>

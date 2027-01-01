@@ -3,9 +3,11 @@ import {
   Check,
   Copy,
   ExternalLink,
+  ImagePlus,
   Palette,
   Sparkles,
   Upload,
+  X,
 } from 'lucide-react';
 import { DEFAULT_HOME_SECTIONS, DEFAULT_PRODUCT_TYPES } from '../../data/storeDefaults';
 import { useStore } from '../../context/StoreContext';
@@ -74,6 +76,9 @@ export const AdminCategoryDesignTab: React.FC = () => {
   } | null>(null);
   const [copiedDiag, setCopiedDiag] = useState(false);
   const [uploadingBg, setUploadingBg] = useState(false);
+  const [bannerImage, setBannerImage] = useState<string>(selectedCat?.bannerImage || '');
+  const [uploadingBannerImg, setUploadingBannerImg] = useState(false);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
 
   // Global Categories Button Style State
   const [btnLabelAr, setBtnLabelAr] = useState(
@@ -100,11 +105,14 @@ export const AdminCategoryDesignTab: React.FC = () => {
     setBackgroundBlur(
       typeof selectedCat.backgroundBlur === 'number' ? selectedCat.backgroundBlur : 0
     );
+    setBannerImage(selectedCat.bannerImage || '');
+    setBannerImgFailed(false);
   }, [selectedCat]);
 
   const resolvedBgImg = useResolvedAssetUrl(
     backgroundMode === 'image' ? backgroundValue : undefined
   );
+  const resolvedBannerImg = useResolvedAssetUrl(bannerImage.trim() || undefined);
 
   const draftCategory: Category | undefined = selectedCat
     ? {
@@ -115,6 +123,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
         backgroundValue,
         backgroundOpacity,
         backgroundBlur,
+        bannerImage: bannerImage.trim(),
       }
     : undefined;
 
@@ -130,7 +139,8 @@ export const AdminCategoryDesignTab: React.FC = () => {
           ? selectedCat.backgroundOpacity
           : 0.85) ||
       backgroundBlur !==
-        (typeof selectedCat.backgroundBlur === 'number' ? selectedCat.backgroundBlur : 0)
+        (typeof selectedCat.backgroundBlur === 'number' ? selectedCat.backgroundBlur : 0) ||
+      bannerImage.trim() !== (selectedCat.bannerImage || '').trim()
     );
   }, [
     selectedCat,
@@ -140,6 +150,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
     backgroundValue,
     backgroundOpacity,
     backgroundBlur,
+    bannerImage,
   ]);
 
   const isDarkPreview = isCategoryHeaderDark(draftCategory);
@@ -157,6 +168,7 @@ export const AdminCategoryDesignTab: React.FC = () => {
       backgroundValue,
       backgroundOpacity,
       backgroundBlur,
+      bannerImage: bannerImage.trim(),
     };
     try {
       await saveCategoryAdmin(payloadToSave, false);
@@ -259,6 +271,109 @@ export const AdminCategoryDesignTab: React.FC = () => {
 
         {selectedCat && (
           <div className="space-y-5">
+            {/* Independent Static Category Banner Image */}
+            <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-extrabold text-[var(--text-primary)] block">
+                    {isAr
+                      ? 'صورة القسم الثابتة (منفصلة عن الأيقونة)'
+                      : 'Category Static Image (Separate from Icon)'}
+                  </span>
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    {isAr
+                      ? 'تظهر أعلى صفحة القسم كصورة ثابتة بدون سلايدر ولا تؤثر على أيقونة القسم.'
+                      : 'Shown statically at the top of the category page without affecting the category icon.'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {bannerImage.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBannerImage('');
+                        setBannerImgFailed(false);
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-red-400 text-xs font-bold text-red-600 dark:text-red-400 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'إزالة' : 'Remove'}</span>
+                    </button>
+                  )}
+                  <label className="px-4 py-1.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {uploadingBannerImg
+                        ? isAr
+                          ? 'جاري الرفع...'
+                          : 'Uploading...'
+                        : isAr
+                        ? 'رفع صورة القسم'
+                        : 'Upload Image'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingBannerImg}
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
+                        setUploadingBannerImg(true);
+                        try {
+                          const url = await uploadStoreAsset(f, 'categories');
+                          setBannerImage(url);
+                          setBannerImgFailed(false);
+                          showToast(
+                            isAr
+                              ? 'تم رفع صورة القسم. اضغط حفظ تعديلات القسم لتأكيد التغيير.'
+                              : 'Category image uploaded. Click Save to apply.',
+                            'success'
+                          );
+                        } catch {
+                          showToast(
+                            isAr ? 'تعذر رفع صورة القسم.' : 'Failed to upload image.',
+                            'error'
+                          );
+                        } finally {
+                          setUploadingBannerImg(false);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="w-full sm:w-44 h-24 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] overflow-hidden shrink-0 flex items-center justify-center">
+                  {resolvedBannerImg && !bannerImgFailed ? (
+                    <img
+                      src={resolvedBannerImg}
+                      alt={isAr ? selectedCat.nameAr : selectedCat.nameEn}
+                      className="w-full h-full object-cover"
+                      onError={() => setBannerImgFailed(true)}
+                    />
+                  ) : (
+                    <ImagePlus className="w-6 h-6 text-[var(--text-muted)]" />
+                  )}
+                </div>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={bannerImage}
+                  onChange={(e) => {
+                    setBannerImage(e.target.value);
+                    setBannerImgFailed(false);
+                  }}
+                  placeholder={
+                    isAr ? 'https://... أو رابط صورة القسم الثابتة' : 'https://... static category image URL'
+                  }
+                  className="flex-1 px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs"
+                />
+              </div>
+            </div>
+
             <div className="space-y-2">
               <span className="text-xs font-bold text-[var(--text-secondary)] block">
                 {isAr ? 'نمط تصميم الهيدر والبطاقة' : 'Design Layout Variant'}

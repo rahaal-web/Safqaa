@@ -6,7 +6,6 @@ import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { Category } from '../types/store';
 import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
 import { renderCategoryIcon } from '../utils/categoryIcons';
-import { SneakerImage } from './SneakerImage';
 
 const CategoryTileVisual: React.FC<{ cat: Category; defaultPrimary: string }> = ({
   cat,
@@ -34,18 +33,6 @@ const CategoryTileVisual: React.FC<{ cat: Category; defaultPrimary: string }> = 
           decoding="async"
           className="w-full h-full object-cover"
           onError={() => setIconFailed(true)}
-        />
-      </div>
-    );
-  }
-
-  if (cat.bannerImage) {
-    return (
-      <div className="w-11 h-11 rounded-2xl overflow-hidden shrink-0 ring-1 ring-black/5 dark:ring-white/10 bg-[var(--bg-elevated)]">
-        <SneakerImage
-          src={cat.bannerImage}
-          alt={cat.nameEn}
-          className="w-full h-full object-cover"
         />
       </div>
     );
