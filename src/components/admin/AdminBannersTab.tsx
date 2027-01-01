@@ -831,7 +831,8 @@ export const AdminBannersTab: React.FC = () => {
     }
     if (draft.destinationType === 'url') {
       const val = draft.destinationValue.trim();
-      if (!val || (!val.startsWith('https://') && !val.startsWith('http://') && !val.startsWith('/'))) {
+      const isValidRelative = val.startsWith('/') && !val.startsWith('//');
+      if (!val || (!val.startsWith('https://') && !val.startsWith('http://') && !isValidRelative)) {
         showToast(
           isAr
             ? 'الرابط الخارجي يجب أن يبدأ بـ https:// أو http:// أو /.'

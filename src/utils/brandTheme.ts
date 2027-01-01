@@ -228,6 +228,48 @@ export function ensureGoogleFontStylesheet(linkId: string, rawFontName?: string)
   }
 }
 
+export function sanitizeHttpUrl(raw?: string | null): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.href;
+      }
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+export function sanitizeFontName(raw?: string | null, fallback = 'Cairo'): string {
+  const cleaned = (raw ?? '').trim();
+  if (!cleaned || !/^[a-zA-Z0-9\s\-_]+$/.test(cleaned)) return fallback;
+  return cleaned;
+}
+
+export function sanitizeFontUrl(raw?: string | null): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return '';
+  if (/['"\\()<>`\r\n;]/.test(trimmed)) return '';
+  if (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
+    trimmed.startsWith('./') ||
+    trimmed.startsWith('blob:') ||
+    trimmed.startsWith('data:font/') ||
+    trimmed.startsWith('data:application/font-') ||
+    trimmed.startsWith('data:application/x-font-') ||
+    trimmed.startsWith('data:application/octet-stream')
+  ) {
+    return trimmed;
+  }
+  return '';
+}
+
 export function applyDynamicFontStylesToDocument(params: {
   isRtl: boolean;
   arFontName?: string;
@@ -236,37 +278,39 @@ export function applyDynamicFontStylesToDocument(params: {
   resolvedEnUrl?: string;
 }): void {
   if (typeof document === 'undefined') return;
-  const arFontName = params.arFontName?.trim() || 'Cairo';
-  const enFontName = params.enFontName?.trim() || 'Outfit';
+  const arFontName = sanitizeFontName(params.arFontName, 'Cairo');
+  const enFontName = sanitizeFontName(params.enFontName, 'Outfit');
+  const safeArUrl = sanitizeFontUrl(params.resolvedArUrl);
+  const safeEnUrl = sanitizeFontUrl(params.resolvedEnUrl);
 
   ensureGoogleFontStylesheet('safqa-google-font-ar', arFontName);
   ensureGoogleFontStylesheet('safqa-google-font-en', enFontName);
 
   const rules: string[] = [];
-  if (params.resolvedArUrl) {
+  if (safeArUrl) {
     rules.push(`
       @font-face {
         font-family: 'SafqaCustomArabic';
-        src: url('${params.resolvedArUrl}');
+        src: url('${safeArUrl}');
         font-display: swap;
       }
     `);
   }
-  if (params.resolvedEnUrl) {
+  if (safeEnUrl) {
     rules.push(`
       @font-face {
         font-family: 'SafqaCustomEnglish';
-        src: url('${params.resolvedEnUrl}');
+        src: url('${safeEnUrl}');
         font-display: swap;
       }
     `);
   }
 
-  const activeArFamily = params.resolvedArUrl
+  const activeArFamily = safeArUrl
     ? `'SafqaCustomArabic', '${arFontName}', 'Cairo', 'Tajawal', system-ui, sans-serif`
     : `'${arFontName}', 'Cairo', 'Tajawal', system-ui, sans-serif`;
 
-  const activeEnFamily = params.resolvedEnUrl
+  const activeEnFamily = safeEnUrl
     ? `'SafqaCustomEnglish', '${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`
     : `'${enFontName}', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif`;
 

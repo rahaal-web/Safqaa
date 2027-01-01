@@ -119,6 +119,7 @@ import {
   DEFAULT_PRIMARY_COLOR,
   getContrastTextColor,
   normalizeHexColor,
+  sanitizeFontUrl,
 } from '../utils/brandTheme';
 import {
   FIELD_LIBRARY_SUGGESTIONS,
@@ -2349,20 +2350,25 @@ export const AdminDashboard: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-      {(resolvedPreviewArFont || resolvedPreviewEnFont) && (
-        <style>{`
-          ${
-            resolvedPreviewArFont
-              ? `@font-face { font-family: 'SafqaPreviewArabic'; src: url('${resolvedPreviewArFont}'); font-display: swap; }`
-              : ''
-          }
-          ${
-            resolvedPreviewEnFont
-              ? `@font-face { font-family: 'SafqaPreviewEnglish'; src: url('${resolvedPreviewEnFont}'); font-display: swap; }`
-              : ''
-          }
-        `}</style>
-      )}
+      {(() => {
+        const safeAr = sanitizeFontUrl(resolvedPreviewArFont);
+        const safeEn = sanitizeFontUrl(resolvedPreviewEnFont);
+        if (!safeAr && !safeEn) return null;
+        return (
+          <style>{`
+            ${
+              safeAr
+                ? `@font-face { font-family: 'SafqaPreviewArabic'; src: url('${safeAr}'); font-display: swap; }`
+                : ''
+            }
+            ${
+              safeEn
+                ? `@font-face { font-family: 'SafqaPreviewEnglish'; src: url('${safeEn}'); font-display: swap; }`
+                : ''
+            }
+          `}</style>
+        );
+      })()}
 
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

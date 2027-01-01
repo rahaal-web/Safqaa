@@ -89,14 +89,36 @@
           if (cfg) {
             var rawFonts = localStorage.getItem('safqa_resolved_fonts_cache_v1');
             var fCache = rawFonts ? JSON.parse(rawFonts) : {};
-            var arName = (cfg.arabicFontName || 'Cairo').trim();
-            var enName = (cfg.englishFontName || 'Outfit').trim();
-            var arUrl = (fCache && fCache.arSource === (cfg.arabicFontUrl || '') && fCache.arResolved)
+            var cleanFontName = function (val, fb) {
+              var s = (typeof val === 'string' ? val : '').trim();
+              return s && /^[a-zA-Z0-9\s\-_]+$/.test(s) ? s : fb;
+            };
+            var cleanFontUrl = function (val) {
+              var s = (typeof val === 'string' ? val : '').trim();
+              if (!s || /['"\\()<>`\r\n;]/.test(s)) return '';
+              if (
+                s.indexOf('https://') === 0 ||
+                s.indexOf('http://') === 0 ||
+                (s.indexOf('/') === 0 && s.indexOf('//') !== 0) ||
+                s.indexOf('./') === 0 ||
+                s.indexOf('blob:') === 0 ||
+                s.indexOf('data:font/') === 0 ||
+                s.indexOf('data:application/font-') === 0 ||
+                s.indexOf('data:application/x-font-') === 0 ||
+                s.indexOf('data:application/octet-stream') === 0
+              ) return s;
+              return '';
+            };
+            var arName = cleanFontName(cfg.arabicFontName, 'Cairo');
+            var enName = cleanFontName(cfg.englishFontName, 'Outfit');
+            var rawArUrl = (fCache && fCache.arSource === (cfg.arabicFontUrl || '') && fCache.arResolved)
               ? fCache.arResolved
               : ((cfg.arabicFontUrl && cfg.arabicFontUrl.indexOf('firestore-asset://') !== 0) ? cfg.arabicFontUrl : '');
-            var enUrl = (fCache && fCache.enSource === (cfg.englishFontUrl || '') && fCache.enResolved)
+            var rawEnUrl = (fCache && fCache.enSource === (cfg.englishFontUrl || '') && fCache.enResolved)
               ? fCache.enResolved
               : ((cfg.englishFontUrl && cfg.englishFontUrl.indexOf('firestore-asset://') !== 0) ? cfg.englishFontUrl : '');
+            var arUrl = cleanFontUrl(rawArUrl);
+            var enUrl = cleanFontUrl(rawEnUrl);
 
             var builtin = { cairo: 1, tajawal: 1, outfit: 1, 'plus jakarta sans': 1, 'jetbrains mono': 1, 'system-ui': 1, 'sans-serif': 1 };
             var loadGFont = function (id, name) {

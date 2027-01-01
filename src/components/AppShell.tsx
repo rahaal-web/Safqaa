@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { CartToastData, useHistoryOverlay, useStore } from '../context/StoreContext';
 import { useSearchPlaceholder } from '../lib/useSearchPlaceholder';
-import { DEFAULT_PRIMARY_COLOR, getContrastTextColor } from '../utils/brandTheme';
+import { DEFAULT_PRIMARY_COLOR, getContrastTextColor, sanitizeHttpUrl } from '../utils/brandTheme';
 import { isPublicLegalPage, LEGAL_NAV_ITEMS } from '../utils/legalInfo';
 import { extractWhatsAppDigits, isSyntheticPhoneEmail } from '../utils/whatsapp';
 import { BrandLogo } from './BrandLogo';
@@ -1084,16 +1084,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children, onHeaderTrash }) =
           </div>
 
           <div className="flex items-center gap-4 text-xs text-[var(--text-muted)]">
-            {storeConfig.socialLinks?.instagram && (
-              <a
-                href={storeConfig.socialLinks.instagram}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-[var(--text-primary)]"
-              >
-                Instagram
-              </a>
-            )}
+            {(() => {
+              const igHref = sanitizeHttpUrl(storeConfig.socialLinks?.instagram);
+              return igHref ? (
+                <a
+                  href={igHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[var(--text-primary)]"
+                >
+                  Instagram
+                </a>
+              ) : null;
+            })()}
             {storeConfig.socialLinks?.whatsapp &&
               (() => {
                 const waRaw = storeConfig.socialLinks.whatsapp.trim();

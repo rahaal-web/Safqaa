@@ -163,6 +163,7 @@ service cloud.firestore {
         && data.updatedAt == request.time
         && (
           (
+            !isBlockedUser() &&
             data.diff(old).affectedKeys().hasOnly(['stock', 'soldCount', 'updatedAt']) &&
             old.active == true &&
             old.get('approvalStatus', 'approved') == 'approved' &&
