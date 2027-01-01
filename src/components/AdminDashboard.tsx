@@ -1557,7 +1557,19 @@ export const AdminDashboard: React.FC = () => {
     setNewFieldOptionsText('');
     setNewFieldRequired(false);
     setCSubcategoriesText((cat.subcategories || []).join(', '));
-    setCSubcategoryIcons(cat.subcategoryIcons ? { ...cat.subcategoryIcons } : {});
+    setCSubcategoryIcons(
+      cat.subcategoryIcons
+        ? Object.entries(cat.subcategoryIcons).reduce<Record<string, SubcategoryIconConfig>>(
+            (acc, [k, v]) => {
+              const normalizedKey = k === '__all__' ? SUBCATEGORY_ALL_ICON_KEY : k;
+              if (k === '__all__' && acc[normalizedKey]) return acc;
+              acc[normalizedKey] = v;
+              return acc;
+            },
+            {}
+          )
+        : {}
+    );
     setUploadingSubIconKey(null);
     setCSortOrder(String(cat.sortOrder ?? 1));
     setCActive(cat.active);
@@ -1846,8 +1858,9 @@ export const AdminDashboard: React.FC = () => {
               .filter(Boolean);
             const allowedKeys = new Set([SUBCATEGORY_ALL_ICON_KEY, ...subs]);
             const nextIcons: Record<string, SubcategoryIconConfig> = {};
-            Object.entries(cSubcategoryIcons).forEach(([k, val]) => {
-              if (!allowedKeys.has(k) || !val) return;
+            Object.entries(cSubcategoryIcons).forEach(([rawKey, val]) => {
+              const k = rawKey === '__all__' ? SUBCATEGORY_ALL_ICON_KEY : rawKey;
+              if (!allowedKeys.has(k) || /^__.*__$/.test(k) || !val) return;
               const entry: SubcategoryIconConfig = {};
               if (val.iconName && val.iconName.trim()) {
                 entry.iconName = val.iconName.trim().slice(0, 50);
@@ -4598,11 +4611,11 @@ export const AdminDashboard: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* Custom Icon Card */}
                 <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[var(--text-primary)] min-w-0">
                       {isAr ? 'أيقونة مخصصة (صورة أو رابط)' : 'Custom Icon (Upload or URL)'}
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {cIconUrl.trim() && (
                         <button
                           type="button"
@@ -4695,11 +4708,11 @@ export const AdminDashboard: React.FC = () => {
 
                 {/* Category Image Card */}
                 <div className="rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[var(--text-primary)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[var(--text-primary)] min-w-0">
                       {isAr ? 'صورة القسم الثابتة (منفصلة عن الأيقونة)' : 'Category Banner Image (Separate from Icon)'}
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {cBannerUrl.trim() && (
                         <button
                           type="button"

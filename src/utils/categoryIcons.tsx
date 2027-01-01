@@ -80,11 +80,17 @@ export const CATEGORY_ICON_OPTIONS: {
   { name: 'Flame', labelEn: 'Trending', labelAr: 'الأكثر طلباً', Icon: Flame },
 ];
 
-export const SUBCATEGORY_ALL_ICON_KEY = '__all__';
+export const SUBCATEGORY_ALL_ICON_KEY = '_all';
 
 export function inferSubcategoryIconName(subName: string): string {
   const key = (subName || '').trim().toLowerCase();
-  if (!key || key === 'all' || key === SUBCATEGORY_ALL_ICON_KEY || key === 'الكل') {
+  if (
+    !key ||
+    key === 'all' ||
+    key === SUBCATEGORY_ALL_ICON_KEY ||
+    key === '__all__' ||
+    key === 'الكل'
+  ) {
     return 'LayoutGrid';
   }
   if (/kid|child|baby|junior|boy|girl|طفل|اطفال|أطفال|ولادي|بناتي/.test(key)) return 'Baby';

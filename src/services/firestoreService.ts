@@ -1387,11 +1387,14 @@ function buildCleanCategoryPayload(cat: Omit<Category, 'createdAt' | 'updatedAt'
 
   if (cat.subcategoryIcons && typeof cat.subcategoryIcons === 'object') {
     const cleanSubIcons: Record<string, { iconName?: string; iconUrl?: string }> = {};
+    const isReservedFirestoreKey = (k: string) => /^__.*__$/.test(k);
     Object.entries(cat.subcategoryIcons)
       .slice(0, 31)
       .forEach(([rawKey, val]) => {
-        const key = clampString(rawKey, 60);
-        if (!key || !val || typeof val !== 'object') return;
+        const trimmed = clampString(rawKey, 60);
+        if (!trimmed || !val || typeof val !== 'object') return;
+        const key = trimmed === '__all__' ? '_all' : trimmed;
+        if (isReservedFirestoreKey(key)) return;
         const entry: { iconName?: string; iconUrl?: string } = {};
         if (typeof val.iconName === 'string' && val.iconName.trim()) {
           entry.iconName = clampString(val.iconName, 50);
@@ -1400,6 +1403,7 @@ function buildCleanCategoryPayload(cat: Omit<Category, 'createdAt' | 'updatedAt'
           entry.iconUrl = clampString(val.iconUrl, 1000);
         }
         if (entry.iconName || entry.iconUrl) {
+          if (trimmed === '__all__' && cleanSubIcons['_all']) return;
           cleanSubIcons[key] = entry;
         }
       });

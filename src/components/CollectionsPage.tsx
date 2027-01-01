@@ -158,7 +158,7 @@ export const CollectionsPage: React.FC = () => {
       {/* Icon-only Subcategory Selector */}
       {availableSubcategories.length > 0 && (() => {
         const subIcons = currentCatObj?.subcategoryIcons || {};
-        const allIconCfg = subIcons[SUBCATEGORY_ALL_ICON_KEY];
+        const allIconCfg = subIcons[SUBCATEGORY_ALL_ICON_KEY] || subIcons['__all__'];
         const allLabel = t.collections.allSubcategories;
         const isAllActive = selectedSubcategory === 'All';
 

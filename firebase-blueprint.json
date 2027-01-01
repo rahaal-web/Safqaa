@@ -258,7 +258,7 @@
         },
         "subcategoryIcons": {
           "type": "object",
-          "description": "Optional icon config (iconName and/or iconUrl) keyed by subcategory name or __all__ (up to 31 entries)."
+          "description": "Optional icon config (iconName and/or iconUrl) keyed by subcategory name or _all (up to 31 entries)."
         },
         "sortOrder": {
           "type": "integer"
