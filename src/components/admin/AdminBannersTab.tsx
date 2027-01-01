@@ -36,6 +36,7 @@ import {
   updateStoreConfigAdmin,
   uploadBannerImage,
   uploadFullBannerImage,
+  uploadMobileBannerImage,
 } from '../../services/firestoreService';
 import {
   Banner,
@@ -49,6 +50,8 @@ import {
   RECOMMENDED_BANNER_SIZE_LABEL_EN,
   RECOMMENDED_FULL_BANNER_SIZE_LABEL_AR,
   RECOMMENDED_FULL_BANNER_SIZE_LABEL_EN,
+  RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_AR,
+  RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_EN,
   useBannerCutoutUrl,
 } from '../../utils/bannerImage';
 import { OfferBannerCarousel } from '../OfferBannerCarousel';
@@ -60,6 +63,7 @@ interface BannerDraft {
   bannerType: BannerType;
   imageUrl: string;
   fullImageUrl: string;
+  mobileImageUrl: string;
   bannerHeight: BannerHeightMode;
   imageFit: BannerImageFit;
   imageScale: number;
@@ -123,6 +127,7 @@ function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
     bannerType: 'designed',
     imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
     fullImageUrl: '',
+    mobileImageUrl: '',
     bannerHeight: 'medium',
     imageFit: 'contain',
     imageScale: 100,
@@ -205,6 +210,33 @@ const BannerRowThumbnail: React.FC<{
   );
 };
 
+const MobilePortraitPreviewThumb: React.FC<{
+  url: string;
+  alt: string;
+  onLoaded?: (dims: { width: number; height: number } | null) => void;
+}> = ({ url, alt, onLoaded }) => {
+  const resolved = useResolvedAssetUrl(url || undefined);
+  if (!resolved) {
+    return <Smartphone className="w-5 h-5 text-[var(--text-muted)] opacity-50" />;
+  }
+  return (
+    <img
+      src={resolved}
+      alt={alt}
+      onLoad={(e) => {
+        const img = e.currentTarget;
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          onLoaded?.({ width: img.naturalWidth, height: img.naturalHeight });
+        } else {
+          onLoaded?.(null);
+        }
+      }}
+      onError={() => onLoaded?.(null)}
+      className="w-full h-full object-cover"
+    />
+  );
+};
+
 export const AdminBannersTab: React.FC = () => {
   const {
     banners,
@@ -240,6 +272,13 @@ export const AdminBannersTab: React.FC = () => {
   const [previewMode, setPreviewMode] = useState<'mobile' | 'desktop'>('mobile');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadingMobileImage, setUploadingMobileImage] = useState(false);
+  const [mobileUploadProgress, setMobileUploadProgress] = useState(0);
+  const [mobileImageNotice, setMobileImageNotice] = useState<string>('');
+  const [mobileImageDims, setMobileImageDims] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [cropNotice, setCropNotice] = useState<string>('');
   const [actualImageDims, setActualImageDims] = useState<{
     width: number;
@@ -287,6 +326,7 @@ export const AdminBannersTab: React.FC = () => {
       bannerType: draft.bannerType,
       imageUrl: draft.imageUrl || '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
       fullImageUrl: draft.fullImageUrl || '',
+      mobileImageUrl: draft.mobileImageUrl || '',
       bannerHeight: draft.bannerHeight,
       imageFit: draft.imageFit,
       imageScale: draft.imageScale,
@@ -439,6 +479,48 @@ export const AdminBannersTab: React.FC = () => {
     }
   };
 
+  const handleUploadMobileImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast(
+        isAr
+          ? 'صيغة الملف غير مدعومة. يرجى اختيار صورة (PNG, WebP, JPG).'
+          : 'Unsupported file format. Please choose an image (PNG, WebP, JPG).',
+        'error'
+      );
+      return;
+    }
+
+    setUploadingMobileImage(true);
+    setMobileUploadProgress(5);
+    setMobileImageNotice('');
+    try {
+      const res = await uploadMobileBannerImage(file, (pct) => setMobileUploadProgress(pct));
+      setDraft((prev) => ({ ...prev, mobileImageUrl: res.url }));
+      setMobileImageNotice(
+        isAr
+          ? `تم تجهيز الصورة الطولية للموبايل (${res.width}×${res.height} بكسل).`
+          : `Mobile portrait image uploaded (${res.width}×${res.height} px).`
+      );
+      showToast(
+        isAr
+          ? `تم رفع صورة الموبايل الطولية بنجاح (${res.width}×${res.height}).`
+          : `Mobile portrait image uploaded (${res.width}×${res.height}).`,
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل رفع صورة الموبايل الطولية: ' : 'Mobile portrait upload failed: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setUploadingMobileImage(false);
+    }
+  };
+
   const handleBannerTypeChange = (nextType: BannerType) => {
     setCropNotice('');
     setActualImageDims(null);
@@ -488,6 +570,8 @@ export const AdminBannersTab: React.FC = () => {
     setEditingBannerId(null);
     setCropNotice('');
     setActualImageDims(null);
+    setMobileImageNotice('');
+    setMobileImageDims(null);
     setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
     setViewMode('editor');
     window.scrollTo(0, 0);
@@ -497,6 +581,8 @@ export const AdminBannersTab: React.FC = () => {
     setEditingBannerId(b.id);
     setCropNotice('');
     setActualImageDims(null);
+    setMobileImageNotice('');
+    setMobileImageDims(null);
     const resolvedType: BannerType = b.bannerType === 'full_image' ? 'full_image' : 'designed';
     setDraft({
       id: b.id,
@@ -504,6 +590,7 @@ export const AdminBannersTab: React.FC = () => {
       bannerType: resolvedType,
       imageUrl: b.imageUrl || '',
       fullImageUrl: b.fullImageUrl || '',
+      mobileImageUrl: b.mobileImageUrl || '',
       bannerHeight: b.bannerHeight || 'medium',
       imageFit: b.imageFit || (resolvedType === 'full_image' ? 'cover' : 'contain'),
       imageScale:
@@ -538,6 +625,8 @@ export const AdminBannersTab: React.FC = () => {
     setEditingBannerId(null);
     setCropNotice('');
     setActualImageDims(null);
+    setMobileImageNotice('');
+    setMobileImageDims(null);
     setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
     setViewMode('list');
     window.scrollTo(0, 0);
@@ -605,6 +694,7 @@ export const AdminBannersTab: React.FC = () => {
           bannerType: draft.bannerType,
           imageUrl: draft.imageUrl.trim(),
           fullImageUrl: draft.fullImageUrl.trim(),
+          mobileImageUrl: draft.mobileImageUrl.trim(),
           bannerHeight: draft.bannerHeight,
           imageFit: draft.imageFit,
           imageScale: draft.imageScale,
@@ -1272,6 +1362,119 @@ export const AdminBannersTab: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Optional Mobile Portrait Image (9:14, recommended 1080x1680) */}
+          <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3 border border-[var(--border-color)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <Smartphone className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                  <span>
+                    {isAr
+                      ? 'صورة طولية للموبايل (اختياري)'
+                      : 'Mobile Portrait Image (Optional)'}
+                  </span>
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                  {isAr
+                    ? RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_AR
+                    : RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_EN}
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-bold cursor-pointer shrink-0">
+                <Upload className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                <span>
+                  {uploadingMobileImage
+                    ? `${mobileUploadProgress}%`
+                    : isAr
+                    ? 'رفع صورة طولية'
+                    : 'Upload Portrait'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadingMobileImage}
+                  onChange={handleUploadMobileImageFile}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {uploadingMobileImage && (
+              <div className="w-full h-1.5 bg-[var(--bg-hover)] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[var(--brand-primary)] transition-all"
+                  style={{ width: `${mobileUploadProgress}%` }}
+                />
+              </div>
+            )}
+
+            {mobileImageNotice && (
+              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 rounded-xl px-3 py-1.5">
+                {mobileImageNotice}
+              </p>
+            )}
+
+            <div className="flex items-start gap-3">
+              {/* 9:14 Portrait Thumbnail Preview */}
+              <div className="w-16 aspect-[9/14] rounded-[12px] bg-[var(--bg-card)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center relative">
+                {draft.mobileImageUrl.trim() ? (
+                  <MobilePortraitPreviewThumb
+                    url={draft.mobileImageUrl.trim()}
+                    alt={draft.titleAr || draft.titleEn || (isAr ? 'معاينة الموبايل' : 'Mobile Portrait Preview')}
+                    onLoaded={setMobileImageDims}
+                  />
+                ) : (
+                  <Smartphone className="w-5 h-5 text-[var(--text-muted)] opacity-50" />
+                )}
+              </div>
+
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={draft.mobileImageUrl}
+                    onChange={(e) => {
+                      setMobileImageDims(null);
+                      setDraft((p) => ({ ...p, mobileImageUrl: e.target.value }));
+                    }}
+                    placeholder="https://... or firestore-asset://..."
+                    className="flex-1 h-10 px-3.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                  {draft.mobileImageUrl.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileImageDims(null);
+                        setMobileImageNotice('');
+                        setDraft((p) => ({ ...p, mobileImageUrl: '' }));
+                      }}
+                      aria-label={isAr ? 'حذف الصورة الطولية' : 'Remove portrait image'}
+                      className="w-10 h-10 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-red-400 text-[var(--text-muted)] hover:text-red-500 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+                  <span>
+                    {isAr
+                      ? 'المقاس الموصى به: 1080×1680 بكسل (9:14). عند تركه فارغاً تظهر الصورة الأفقية بنسبة أبعادها الأصلية.'
+                      : 'Recommended: 1080×1680 px (9:14). If empty, the landscape image is shown in its original ratio.'}
+                  </span>
+                  {mobileImageDims && (
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300 tabular-nums shrink-0">
+                      {isAr
+                        ? `${mobileImageDims.width}×${mobileImageDims.height} بكسل`
+                        : `${mobileImageDims.width}×${mobileImageDims.height} px`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* Banner & Image Size / Fit / Position Controls */}
           <div className="rounded-2xl bg-[var(--bg-secondary)] p-4 space-y-3.5 border border-[var(--border-color)]">

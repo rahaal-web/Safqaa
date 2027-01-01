@@ -11,6 +11,7 @@ interface OfferBannerCarouselProps {
   categoryId?: string;
   previewBanners?: Banner[];
   forceViewport?: 'mobile' | 'desktop';
+  portraitMode?: boolean;
   className?: string;
 }
 
@@ -544,12 +545,235 @@ const BannerSlideCard: React.FC<{
   );
 };
 
+const HomePortraitSlideCard: React.FC<{
+  banner: Banner;
+  isRtl: boolean;
+  forceViewport?: 'mobile' | 'desktop';
+  isInteractiveDisabled?: boolean;
+  imageLoading?: 'lazy' | 'eager';
+  onCtaClick: (banner: Banner) => void;
+}> = ({ banner, isRtl, forceViewport, isInteractiveDisabled, imageLoading = 'lazy', onCtaClick }) => {
+  const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
+  const rawMobilePortrait = (banner.mobileImageUrl || '').trim();
+  const hasPortrait = Boolean(rawMobilePortrait);
+  const rawLandscapeFallback =
+    bannerType === 'full_image'
+      ? (banner.fullImageUrl || banner.imageUrl || '').trim()
+      : '';
+
+  const resolvedPortrait = useResolvedAssetUrl(hasPortrait ? rawMobilePortrait : undefined);
+  const resolvedLandscape = useResolvedAssetUrl(
+    !hasPortrait && rawLandscapeFallback ? rawLandscapeFallback : undefined
+  );
+
+  const showText = banner.showText !== false;
+  const showCta = banner.showCta !== false;
+  const badgeText = isRtl ? banner.badgeAr?.trim() : banner.badgeEn?.trim();
+  const titleText =
+    (isRtl ? banner.titleAr : banner.titleEn) || banner.titleAr || banner.titleEn;
+  const subtitleText =
+    (isRtl ? banner.subtitleAr : banner.subtitleEn) ||
+    banner.subtitleAr ||
+    banner.subtitleEn;
+  const ctaText =
+    (isRtl ? banner.ctaAr : banner.ctaEn) || (isRtl ? 'تسوق الآن' : 'Shop Now');
+  const textColor = banner.textColor || '#FFFFFF';
+  const isDarkText = isDarkHex(textColor);
+  const ArrowIcon = isRtl ? ArrowUpLeft : ArrowUpRight;
+
+  const wrapClickable = (node: React.ReactNode) => {
+    if (showCta || isInteractiveDisabled) {
+      return node;
+    }
+    const label = titleText || (isRtl ? 'بانر عرض ترويجي' : 'Promotional Banner');
+    if (banner.destinationType === 'url') {
+      const bannerHref = sanitizeExternalUrl(banner.destinationValue);
+      const isInternalRelative = bannerHref.startsWith('/');
+      return (
+        <a
+          href={bannerHref}
+          target={isInternalRelative ? '_self' : '_blank'}
+          rel={isInternalRelative ? undefined : 'noopener noreferrer'}
+          aria-label={label}
+          className="block w-full rounded-[20px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] transition-transform active:scale-[0.99]"
+        >
+          {node}
+        </a>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => onCtaClick(banner)}
+        aria-label={label}
+        className="block w-full text-start rounded-[20px] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] transition-transform active:scale-[0.99]"
+      >
+        {node}
+      </button>
+    );
+  };
+
+  // Fallback for designed banner without a portrait image: show existing designed card cleanly
+  if (!hasPortrait && bannerType === 'designed') {
+    return (
+      <BannerSlideCard
+        banner={banner}
+        isRtl={isRtl}
+        forceViewport={forceViewport}
+        isInteractiveDisabled={isInteractiveDisabled}
+        imageLoading={imageLoading}
+        onCtaClick={onCtaClick}
+      />
+    );
+  }
+
+  const activeImageUrl = hasPortrait ? resolvedPortrait : resolvedLandscape;
+  const hasOverlayUi = showText || showCta;
+  const ctaClassName =
+    'group inline-flex items-center gap-2 rounded-full bg-[#FEB401] hover:bg-[#E5A100] text-[#121211] font-extrabold text-xs ps-3.5 pe-1.5 py-1.5 shadow-md active:scale-95 transition-all cursor-pointer';
+
+  const cardNode = (
+    <div
+      className={`relative w-full rounded-[20px] overflow-hidden bg-[var(--bg-secondary)] shadow-[0_12px_30px_-14px_rgba(17,17,20,0.22)] dark:shadow-[0_14px_34px_-12px_rgba(0,0,0,0.5)] ${
+        hasPortrait ? 'aspect-[9/14]' : ''
+      }`}
+      style={{ color: textColor }}
+    >
+      {activeImageUrl ? (
+        activeImageUrl.startsWith('safqa-visual://') ? (
+          <SneakerImage
+            src={activeImageUrl}
+            alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
+            loading={imageLoading}
+            className={
+              hasPortrait
+                ? 'absolute inset-0 w-full h-full object-cover'
+                : 'relative w-full aspect-[16/9] object-contain block'
+            }
+          />
+        ) : hasPortrait ? (
+          <img
+            src={activeImageUrl}
+            alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
+            loading={imageLoading}
+            decoding="async"
+            draggable={false}
+            className="absolute inset-0 w-full h-full object-cover block select-none"
+          />
+        ) : (
+          <img
+            src={activeImageUrl}
+            alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
+            loading={imageLoading}
+            decoding="async"
+            draggable={false}
+            className="relative w-full h-auto block select-none"
+          />
+        )
+      ) : isInteractiveDisabled ? (
+        <div
+          className={`${
+            hasPortrait ? 'absolute inset-0' : 'aspect-[16/9]'
+          } flex flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]`}
+        >
+          <ImagePlus className="w-7 h-7 opacity-60" />
+          <span className="text-xs font-semibold">
+            {isRtl ? 'ارفع صورة البانر' : 'Upload banner image'}
+          </span>
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className={`${
+            hasPortrait ? 'absolute inset-0' : 'aspect-[16/9]'
+          } animate-pulse bg-gradient-to-r from-[var(--bg-secondary)] via-[var(--bg-hover)] to-[var(--bg-secondary)]`}
+        />
+      )}
+
+      {showText && (
+        <div
+          aria-hidden="true"
+          className={`absolute inset-x-0 bottom-0 pointer-events-none ${
+            hasPortrait ? 'h-1/2' : 'h-3/4'
+          } bg-gradient-to-t ${
+            isDarkText
+              ? 'from-white/90 via-white/55 to-transparent'
+              : 'from-black/80 via-black/40 to-transparent'
+          }`}
+        />
+      )}
+
+      {hasOverlayUi && (
+        <div className="absolute inset-0 z-10 flex flex-col justify-end p-4 sm:p-5">
+          <div className="space-y-1.5 max-w-[92%]">
+            {showText && badgeText && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#121211] text-white">
+                {badgeText}
+              </span>
+            )}
+            {showText && titleText && (
+              <h2 className="font-display font-extrabold text-base sm:text-lg leading-snug line-clamp-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.35)]">
+                {titleText}
+              </h2>
+            )}
+            {showText && subtitleText && (
+              <p className="text-[11px] sm:text-xs font-medium opacity-90 line-clamp-2 leading-snug">
+                {subtitleText}
+              </p>
+            )}
+            {showCta && (
+              <div className="pt-1">
+                {banner.destinationType === 'url' && !isInteractiveDisabled ? (
+                  (() => {
+                    const bannerHref = sanitizeExternalUrl(banner.destinationValue);
+                    const isInternalRelative = bannerHref.startsWith('/');
+                    return (
+                      <a
+                        href={bannerHref}
+                        target={isInternalRelative ? '_self' : '_blank'}
+                        rel={isInternalRelative ? undefined : 'noopener noreferrer'}
+                        className={ctaClassName}
+                      >
+                        <span>{ctaText}</span>
+                        <span className="w-6 h-6 rounded-full bg-[#121211] text-white flex items-center justify-center shrink-0">
+                          <ArrowIcon className="w-3.5 h-3.5" />
+                        </span>
+                      </a>
+                    );
+                  })()
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isInteractiveDisabled) onCtaClick(banner);
+                    }}
+                    className={ctaClassName}
+                  >
+                    <span>{ctaText}</span>
+                    <span className="w-6 h-6 rounded-full bg-[#121211] text-white flex items-center justify-center shrink-0">
+                      <ArrowIcon className="w-3.5 h-3.5" />
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  return wrapClickable(cardNode);
+};
+
 export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
   categoryId = 'home',
   previewBanners,
   forceViewport,
+  portraitMode,
   className = '',
 }) => {
+  const isPortraitSlider = portraitMode ?? categoryId === 'home';
   const {
     banners,
     storeConfig,
@@ -562,6 +786,11 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
   const [isPaused, setIsPaused] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+  const scrollTrackRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const isProgrammaticScrollRef = useRef(false);
+  const programmaticTimerRef = useRef<number | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
 
   const visibleBanners = useMemo(() => {
     if (previewBanners) {
@@ -598,18 +827,99 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
 
   useEffect(() => {
     setActiveIndex(0);
+    if (scrollTrackRef.current) {
+      scrollTrackRef.current.scrollLeft = 0;
+    }
   }, [categoryId, visibleBanners.length]);
 
-  const autoIntervalMs =
-    Math.min(30, Math.max(2, storeConfig.bannerAutoSlideSeconds ?? 5)) * 1000;
+  useEffect(() => {
+    return () => {
+      if (programmaticTimerRef.current !== null) {
+        window.clearTimeout(programmaticTimerRef.current);
+      }
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+      }
+    };
+  }, []);
+
+  const scrollToSlide = useCallback(
+    (index: number) => {
+      const container = scrollTrackRef.current;
+      const target = slideRefs.current[index];
+      setActiveIndex(index);
+      if (!container || !target) return;
+
+      const cRect = container.getBoundingClientRect();
+      const sRect = target.getBoundingClientRect();
+      const delta = isRtl ? sRect.right - cRect.right : sRect.left - cRect.left;
+
+      isProgrammaticScrollRef.current = true;
+      if (programmaticTimerRef.current !== null) {
+        window.clearTimeout(programmaticTimerRef.current);
+      }
+      container.scrollBy({ left: delta, behavior: 'smooth' });
+      programmaticTimerRef.current = window.setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 500);
+    },
+    [isRtl]
+  );
+
+  const handleTrackScroll = useCallback(() => {
+    if (!isPortraitSlider || isProgrammaticScrollRef.current) return;
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const container = scrollTrackRef.current;
+      if (!container) return;
+      const cRect = container.getBoundingClientRect();
+      const leadingEdge = isRtl ? cRect.right : cRect.left;
+
+      let closestIdx = 0;
+      let minDist = Infinity;
+      slideRefs.current.forEach((el, idx) => {
+        if (!el || idx >= visibleBanners.length) return;
+        const rect = el.getBoundingClientRect();
+        const slideLeading = isRtl ? rect.right : rect.left;
+        const dist = Math.abs(slideLeading - leadingEdge);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = idx;
+        }
+      });
+      setActiveIndex(closestIdx);
+    });
+  }, [isPortraitSlider, isRtl, visibleBanners.length]);
+
+  const autoIntervalMs = isPortraitSlider
+    ? 4000
+    : Math.min(30, Math.max(2, storeConfig.bannerAutoSlideSeconds ?? 5)) * 1000;
 
   useEffect(() => {
     if (visibleBanners.length <= 1 || isPaused) return;
     const timer = window.setInterval(() => {
-      setActiveIndex((prev) => (prev + 1) % visibleBanners.length);
+      if (isPortraitSlider) {
+        const container = scrollTrackRef.current;
+        // Skip auto-advance if all slides already fit visibly inside container (e.g. 2-3 slides on desktop)
+        if (container && container.scrollWidth <= container.clientWidth + 4) {
+          return;
+        }
+        const nextIdx = (activeIndex + 1) % visibleBanners.length;
+        scrollToSlide(nextIdx);
+      } else {
+        setActiveIndex((prev) => (prev + 1) % visibleBanners.length);
+      }
     }, autoIntervalMs);
     return () => window.clearInterval(timer);
-  }, [autoIntervalMs, isPaused, visibleBanners.length]);
+  }, [
+    activeIndex,
+    autoIntervalMs,
+    isPaused,
+    isPortraitSlider,
+    scrollToSlide,
+    visibleBanners.length,
+  ]);
 
   const goNext = useCallback(() => {
     if (visibleBanners.length <= 1) return;
@@ -676,6 +986,118 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
   );
 
   if (visibleBanners.length === 0) return null;
+
+  if (isPortraitSlider) {
+    const count = visibleBanners.length;
+    const isSingle = count === 1;
+    const isForcedDesktop = forceViewport === 'desktop';
+    const isForcedMobile = forceViewport === 'mobile';
+    const singleHasPortrait =
+      isSingle && Boolean((visibleBanners[0]?.mobileImageUrl || '').trim());
+
+    const slideWidthClass = isForcedMobile
+      ? isSingle
+        ? 'w-full'
+        : 'w-[84%] shrink-0 snap-start'
+      : isForcedDesktop
+      ? isSingle
+        ? singleHasPortrait
+          ? 'w-full max-w-[340px] mx-auto'
+          : 'w-full'
+        : count === 2
+        ? 'w-[calc((100%-16px)/2)] shrink-0 snap-start'
+        : 'w-[calc((100%-24px)/3)] shrink-0 snap-start'
+      : isSingle
+      ? singleHasPortrait
+        ? 'w-full md:max-w-[360px] md:mx-auto'
+        : 'w-full'
+      : count === 2
+      ? 'w-[84%] md:w-[calc((100%-12px)/2)] lg:w-[calc((100%-16px)/2)] shrink-0 snap-start'
+      : 'w-[84%] md:w-[calc((100%-12px)/2)] lg:w-[calc((100%-24px)/3)] shrink-0 snap-start';
+
+    const dotsVisibilityClass =
+      count <= 1
+        ? 'hidden'
+        : isForcedMobile
+        ? 'flex'
+        : isForcedDesktop
+        ? count > 3
+          ? 'flex'
+          : 'hidden'
+        : count === 2
+        ? 'flex md:hidden'
+        : count === 3
+        ? 'flex lg:hidden'
+        : 'flex';
+
+    return (
+      <section
+        aria-label={isRtl ? 'بانرات العروض' : 'Offer Banners'}
+        className={`select-none ${className}`}
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+        onTouchStart={() => setIsPaused(true)}
+        onTouchEnd={() => setIsPaused(false)}
+        onTouchCancel={() => setIsPaused(false)}
+        onPointerDown={() => setIsPaused(true)}
+        onPointerUp={() => setIsPaused(false)}
+        onPointerCancel={() => setIsPaused(false)}
+      >
+        <div
+          ref={scrollTrackRef}
+          dir={isRtl ? 'rtl' : 'ltr'}
+          onScroll={handleTrackScroll}
+          className={`flex items-center gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
+            isSingle ? 'overflow-x-visible' : ''
+          }`}
+        >
+          {visibleBanners.map((banner, idx) => (
+            <div
+              key={banner.id}
+              ref={(el) => {
+                slideRefs.current[idx] = el;
+              }}
+              className={slideWidthClass}
+            >
+              <HomePortraitSlideCard
+                banner={banner}
+                isRtl={isRtl}
+                forceViewport={forceViewport}
+                isInteractiveDisabled={Boolean(previewBanners)}
+                imageLoading={idx === 0 ? 'eager' : 'lazy'}
+                onCtaClick={handleCtaClick}
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Indicator Dots (current elongated pill style) */}
+        <div className={`${dotsVisibilityClass} items-center justify-center gap-1.5 mt-3`}>
+          {visibleBanners.map((b, idx) => {
+            const isCurrent = idx === safeIndex;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => scrollToSlide(idx)}
+                aria-label={
+                  isRtl
+                    ? `عرض البانر رقم ${idx + 1}`
+                    : `Show banner ${idx + 1}`
+                }
+                aria-current={isCurrent ? 'true' : undefined}
+                className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                  isCurrent
+                    ? 'w-7 bg-[var(--text-primary)]'
+                    : 'w-2 bg-neutral-300 dark:bg-white/25 hover:bg-neutral-400 dark:hover:bg-white/40'
+                }`}
+              />
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
 
   const activeBanner = visibleBanners[safeIndex] || visibleBanners[0];
 

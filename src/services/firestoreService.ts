@@ -2072,6 +2072,7 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
   const showCta = banner.showCta !== false;
   const cleanImageUrl = clampString(banner.imageUrl || '', 1000);
   const cleanFullImageUrl = clampString(banner.fullImageUrl || '', 1000);
+  const cleanMobileImageUrl = clampString(banner.mobileImageUrl || '', 1000);
 
   if (bannerType === 'full_image') {
     if (!cleanFullImageUrl) {
@@ -2141,6 +2142,7 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
     bannerType,
     imageUrl: cleanImageUrl,
     fullImageUrl: cleanFullImageUrl,
+    ...(cleanMobileImageUrl ? { mobileImageUrl: cleanMobileImageUrl } : {}),
     bannerHeight: cleanBannerHeight,
     imageFit: cleanImageFit,
     imageScale: cleanImageScale,
@@ -4202,6 +4204,31 @@ export async function uploadFullBannerImage(
     url = await tryUploadToFirebaseStorage(
       compressed.file,
       `banners/${Date.now()}_${safeName}`,
+      onProgress
+    );
+  } catch {
+    url = await saveAssetToFirestore(compressed.file, 'banners', onProgress);
+  }
+  return {
+    url,
+    width: compressed.width,
+    height: compressed.height,
+  };
+}
+
+export async function uploadMobileBannerImage(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<{ url: string; width: number; height: number }> {
+  onProgress?.(10);
+  const { compressPortraitBannerImage } = await import('../utils/bannerImage');
+  const compressed = await compressPortraitBannerImage(file);
+  const safeName = compressed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  let url: string;
+  try {
+    url = await tryUploadToFirebaseStorage(
+      compressed.file,
+      `banners/mobile_${Date.now()}_${safeName}`,
       onProgress
     );
   } catch {

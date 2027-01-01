@@ -266,6 +266,7 @@ export interface Banner {
   bannerType?: BannerType;
   imageUrl: string;
   fullImageUrl?: string;
+  mobileImageUrl?: string;
   bannerHeight?: BannerHeightMode;
   imageFit?: BannerImageFit;
   imageScale?: number;
