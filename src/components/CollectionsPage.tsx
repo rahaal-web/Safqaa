@@ -155,7 +155,7 @@ export const CollectionsPage: React.FC = () => {
         />
       )}
 
-      {/* Icon-only Subcategory Selector */}
+      {/* Subcategory Selector */}
       {availableSubcategories.length > 0 && (() => {
         const subIcons = currentCatObj?.subcategoryIcons || {};
         const allIconCfg = subIcons[SUBCATEGORY_ALL_ICON_KEY] || subIcons['__all__'];
@@ -166,7 +166,7 @@ export const CollectionsPage: React.FC = () => {
           <div
             role="tablist"
             aria-label={isRtl ? 'الأقسام الفرعية' : 'Subcategories'}
-            className="flex items-center gap-3 sm:gap-3.5 overflow-x-auto py-1.5 px-0.5 no-scrollbar"
+            className="flex items-start gap-3 sm:gap-3.5 overflow-x-auto py-1.5 px-0.5 no-scrollbar"
           >
             <button
               type="button"
@@ -175,20 +175,33 @@ export const CollectionsPage: React.FC = () => {
               aria-label={allLabel}
               title={allLabel}
               onClick={() => setSelectedSubcategory('All')}
-              className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[22px] shrink-0 overflow-hidden flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
-                isAllActive
-                  ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-sm ring-2 ring-[var(--brand-primary)]/45'
-                  : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
-              }`}
+              className="w-16 sm:w-20 shrink-0 flex flex-col items-center gap-1.5 text-center transition-transform cursor-pointer active:scale-95 group"
             >
-              <CategoryIconBox
-                iconUrl={allIconCfg?.iconUrl}
-                iconName={allIconCfg?.iconName || inferSubcategoryIconName('all')}
-                alt=""
-                boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
-                imgClassName="w-full h-full object-cover"
-                fallbackClassName="w-7 h-7 sm:w-8 sm:h-8"
-              />
+              <span
+                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[22px] overflow-hidden flex items-center justify-center transition-all ${
+                  isAllActive
+                    ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-sm ring-2 ring-[var(--brand-primary)]/45'
+                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] group-hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
+                }`}
+              >
+                <CategoryIconBox
+                  iconUrl={allIconCfg?.iconUrl}
+                  iconName={allIconCfg?.iconName || inferSubcategoryIconName('all')}
+                  alt=""
+                  boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
+                  imgClassName="w-full h-full object-cover"
+                  fallbackClassName="w-7 h-7 sm:w-8 sm:h-8"
+                />
+              </span>
+              <span
+                className={`w-full text-[11px] sm:text-xs leading-tight text-center line-clamp-2 break-words transition-colors ${
+                  isAllActive
+                    ? 'font-bold text-[var(--text-primary)]'
+                    : 'font-semibold text-[var(--text-secondary)]'
+                }`}
+              >
+                {allLabel}
+              </span>
             </button>
 
             {availableSubcategories.map((sub) => {
@@ -204,20 +217,33 @@ export const CollectionsPage: React.FC = () => {
                   aria-label={subLabel}
                   title={subLabel}
                   onClick={() => setSelectedSubcategory(sub)}
-                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[22px] shrink-0 overflow-hidden flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
-                    isActive
-                      ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-sm ring-2 ring-[var(--brand-primary)]/45'
-                      : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
-                  }`}
+                  className="w-16 sm:w-20 shrink-0 flex flex-col items-center gap-1.5 text-center transition-transform cursor-pointer active:scale-95 group"
                 >
-                  <CategoryIconBox
-                    iconUrl={cfg?.iconUrl}
-                    iconName={cfg?.iconName || inferSubcategoryIconName(sub)}
-                    alt=""
-                    boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
-                    imgClassName="w-full h-full object-cover"
-                    fallbackClassName="w-7 h-7 sm:w-8 sm:h-8"
-                  />
+                  <span
+                    className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-[22px] overflow-hidden flex items-center justify-center transition-all ${
+                      isActive
+                        ? 'bg-[var(--brand-primary)] text-[var(--brand-on-primary)] shadow-sm ring-2 ring-[var(--brand-primary)]/45'
+                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] group-hover:bg-[var(--bg-hover)] border border-[var(--border-color)]'
+                    }`}
+                  >
+                    <CategoryIconBox
+                      iconUrl={cfg?.iconUrl}
+                      iconName={cfg?.iconName || inferSubcategoryIconName(sub)}
+                      alt=""
+                      boxClassName="w-full h-full flex items-center justify-center overflow-hidden"
+                      imgClassName="w-full h-full object-cover"
+                      fallbackClassName="w-7 h-7 sm:w-8 sm:h-8"
+                    />
+                  </span>
+                  <span
+                    className={`w-full text-[11px] sm:text-xs leading-tight text-center line-clamp-2 break-words transition-colors ${
+                      isActive
+                        ? 'font-bold text-[var(--text-primary)]'
+                        : 'font-semibold text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {subLabel}
+                  </span>
                 </button>
               );
             })}

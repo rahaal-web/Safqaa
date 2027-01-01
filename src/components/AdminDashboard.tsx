@@ -4269,8 +4269,8 @@ export const AdminDashboard: React.FC = () => {
                     <div>
                       <h4 className="font-display font-bold text-sm text-[var(--text-primary)]">
                         {isAr
-                          ? 'أيقونات الأقسام الفرعية (تظهر بدون اسم داخل صفحة القسم)'
-                          : 'Subcategory Icons (shown icon-only on category page)'}
+                          ? 'أيقونات الأقسام الفرعية'
+                          : 'Subcategory Icons'}
                       </h4>
                       <p className="text-[11px] text-[var(--text-secondary)]">
                         {isAr
