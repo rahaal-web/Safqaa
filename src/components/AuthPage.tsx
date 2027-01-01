@@ -219,6 +219,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [gpsDenied, setGpsDenied] = useState(false);
+  const [registerGpsConfirmed, setRegisterGpsConfirmed] = useState(false);
 
   // Map Pin State (Step 4 of 4)
   const [addrLabel, setAddrLabel] = useState('Home');
@@ -242,6 +243,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       setGpsLocation(null);
       setGpsError(null);
       setGpsDenied(false);
+      setRegisterGpsConfirmed(false);
     }
   }, [user?.uid]);
 
@@ -391,6 +393,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
           setGpsError(null);
           showToast(t.auth.enableGpsSuccess, 'success');
         } else {
+          setRegisterGpsConfirmed(false);
           setGpsError(t.auth.enableGpsOutsideAreaDesc);
           showToast(t.auth.enableGpsOutsideAreaDesc, 'error');
         }
@@ -430,15 +433,33 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
     }
   };
 
-  // Step progress mapping (adapts dynamically to enabled & reordered registration steps)
+  // Step progress mapping (GPS verification is strictly Step 1 of registration)
+  const isPreAuthGpsGate =
+    effectiveMode === 'register' &&
+    !user &&
+    stage === 'method' &&
+    (!isGpsVerifiedInArea || !registerGpsConfirmed);
+
+  const nonGpsLocationSteps = useMemo(
+    () => orderedLocationSteps.filter((id) => id !== 'gps'),
+    [orderedLocationSteps]
+  );
+
   const { currentStepNum, totalSteps, currentStepTitle } = useMemo(() => {
     const locationCount = orderedLocationSteps.length;
-    const accountTotal = 2 + locationCount;
+    const registerTotal = 3 + nonGpsLocationSteps.length;
     switch (stage) {
       case 'method':
+        if (isPreAuthGpsGate) {
+          return {
+            currentStepNum: 1,
+            totalSteps: registerTotal,
+            currentStepTitle: t.auth.stepGps,
+          };
+        }
         return {
-          currentStepNum: 1,
-          totalSteps: accountTotal,
+          currentStepNum: effectiveMode === 'register' ? 2 : 1,
+          totalSteps: effectiveMode === 'register' ? registerTotal : 2 + locationCount,
           currentStepTitle: t.auth.stepAccount,
         };
       case 'phone_number':
@@ -446,8 +467,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       case 'phone_password':
       case 'email_password':
         return {
-          currentStepNum: 2,
-          totalSteps: accountTotal,
+          currentStepNum: mode === 'register' ? 3 : 2,
+          totalSteps: mode === 'register' ? registerTotal : 2 + locationCount,
           currentStepTitle: t.auth.stepDetails,
         };
       case 'gps':
@@ -462,7 +483,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         };
       }
     }
-  }, [orderedLocationSteps, stage, t.auth]);
+  }, [
+    effectiveMode,
+    isPreAuthGpsGate,
+    mode,
+    nonGpsLocationSteps.length,
+    orderedLocationSteps,
+    stage,
+    t.auth,
+  ]);
 
   const progressPct =
     stage === 'phone_password' || stage === 'email_password'
@@ -497,7 +526,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         break;
       }
       case 'method':
-      default:
+        if (effectiveMode === 'register' && isGpsVerifiedInArea && registerGpsConfirmed) {
+          setRegisterGpsConfirmed(false);
+          break;
+        }
         navigate('splash', { replace: true });
         break;
     }
@@ -746,20 +778,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       }));
     }
     return [
-      { num: 1, title: t.auth.stepAccount },
-      { num: 2, title: t.auth.stepDetails },
-      ...orderedLocationSteps.map((id, i) => ({
-        num: i + 3,
+      { num: 1, title: t.auth.stepGps },
+      { num: 2, title: t.auth.stepAccount },
+      { num: 3, title: t.auth.stepDetails },
+      ...nonGpsLocationSteps.map((id, i) => ({
+        num: i + 4,
         title: getStepTitle(id),
       })),
     ];
-  }, [isLocationPhase, orderedLocationSteps, t.auth]);
+  }, [isLocationPhase, nonGpsLocationSteps, orderedLocationSteps, t.auth]);
 
   const isSingleStepLogin = effectiveMode === 'login' && stage === 'method';
 
   const headerTitle = (() => {
     switch (stage) {
       case 'method':
+        if (isPreAuthGpsGate) return t.auth.enableGpsTitle;
         return effectiveMode === 'login' ? t.auth.signIn : t.auth.createAccount;
       case 'phone_number':
         return t.auth.phoneStepTitle;
@@ -784,6 +818,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
   const headerSubtitle = (() => {
     switch (stage) {
       case 'method':
+        if (isPreAuthGpsGate) {
+          return isRtl
+            ? `الخطوة ${currentStepNum} من ${totalSteps}: تفعيل موقعك الحالي (GPS) إجباري للتأكد من أنك داخل الأماكن المحددة.`
+            : `Step ${currentStepNum} of ${totalSteps}: Enabling your live GPS location is required to verify you are inside our defined areas.`;
+        }
         return effectiveMode === 'login' ? t.auth.singleLoginDesc : t.auth.chooseMethodDesc;
       case 'phone_number':
         return t.auth.phoneStepDesc;
@@ -793,7 +832,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
       case 'email_address':
         return t.auth.emailStepDesc;
       case 'gps':
-        return t.auth.enableGpsDesc;
+        return isRtl
+          ? `الخطوة ${currentStepNum} من ${totalSteps}: تفعيل موقعك الحالي (GPS) إجباري للتأكد من أنك داخل الأماكن المحددة.`
+          : `Step ${currentStepNum} of ${totalSteps}: Enabling your live GPS location is required to verify you are inside our defined areas.`;
       case 'country':
         return t.auth.chooseCountryDesc;
       case 'region':
@@ -1169,22 +1210,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                             </div>
                           )}
                       </form>
-                    ) : (
-                      /* MULTI-STEP REGISTRATION: Stage 1 Mandatory GPS Verification + Method Choices */
-                      <div className="space-y-3">
-                        {/* Mandatory Live GPS Verification Gate BEFORE Creating Account */}
+                    ) : !isGpsVerifiedInArea || !registerGpsConfirmed ? (
+                      /* REGISTRATION STEP 1 (MANDATORY FIRST STEP): Verify Live GPS Inside Drawn Areas */
+                      <div className="space-y-4">
                         <div
-                          className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+                          className={`rounded-3xl border p-5 space-y-4 transition-colors ${
                             isGpsVerifiedInArea
                               ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
                               : gpsLocation && !gpsLocation.inCoverage
                               ? 'bg-red-50 dark:bg-red-500/10 border-red-200 dark:border-red-500/30'
-                              : 'bg-[var(--bg-secondary)] border-[var(--brand-primary)]/40'
+                              : 'bg-[var(--bg-secondary)] border-[var(--border-color)]'
                           }`}
                         >
-                          <div className="flex items-start gap-3">
+                          <div className="flex items-start gap-3.5">
                             <div
-                              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                              className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${
                                 isGpsVerifiedInArea
                                   ? 'bg-emerald-600 text-white'
                                   : gpsLocation && !gpsLocation.inCoverage
@@ -1193,29 +1233,30 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               }`}
                             >
                               {gpsLocation && !gpsLocation.inCoverage ? (
-                                <AlertTriangle className="w-5 h-5" />
+                                <AlertTriangle className="w-6 h-6" />
                               ) : isGpsVerifiedInArea ? (
-                                <CheckCircle2 className="w-5 h-5" />
+                                <CheckCircle2 className="w-6 h-6" />
                               ) : (
-                                <Navigation className="w-5 h-5" />
+                                <Navigation className="w-6 h-6" />
                               )}
                             </div>
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="text-xs sm:text-sm font-extrabold text-[var(--text-primary)]">
-                                  {isGpsVerifiedInArea
-                                    ? t.auth.enableGpsSuccess
-                                    : gpsLocation && !gpsLocation.inCoverage
-                                    ? t.auth.enableGpsOutsideAreaTitle
-                                    : t.auth.enableGpsTitle}
-                                </p>
-                                {!isGpsVerifiedInArea && (
-                                  <span className="px-2 py-0.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-[10px] font-bold">
-                                    {isRtl ? 'إجباري' : 'Required'}
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] leading-relaxed">
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--text-primary)] text-[11px] font-bold">
+                                <ShieldCheck className="w-3.5 h-3.5 text-[var(--brand-ink)]" />
+                                <span>
+                                  {isRtl
+                                    ? 'الخطوة ١: تحديد الموقع (إجباري)'
+                                    : 'Step 1: Verify Location (Required)'}
+                                </span>
+                              </span>
+                              <h2 className="font-display font-extrabold text-base sm:text-lg text-[var(--text-primary)]">
+                                {isGpsVerifiedInArea
+                                  ? t.auth.enableGpsSuccess
+                                  : gpsLocation && !gpsLocation.inCoverage
+                                  ? t.auth.enableGpsOutsideAreaTitle
+                                  : t.auth.enableGpsTitle}
+                              </h2>
+                              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                                 {isGpsVerifiedInArea
                                   ? (() => {
                                       const matchedGov = activeCountries.find(
@@ -1227,57 +1268,120 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                                           : matchedGov.nameEn
                                         : '';
                                       const placeLabel = gpsLocation?.matchedPlace || '';
-                                      if (govLabel && placeLabel) return `${govLabel} · ${placeLabel}`;
-                                      if (govLabel) return govLabel;
                                       return isRtl
-                                        ? 'موقعك داخل نطاق الخدمة — يمكنك الآن اختيار طريقة التسجيل.'
-                                        : 'You are inside our service area. Choose a registration method below.';
+                                        ? `موقعك داخل نطاق الخدمة (${govLabel}${placeLabel ? ` · ${placeLabel}` : ''}). اضغط التالي لإكمال إنشاء حسابك.`
+                                        : `You are inside our service area (${govLabel}${placeLabel ? ` · ${placeLabel}` : ''}). Tap Next to create your account.`;
                                     })()
                                   : gpsError || t.auth.enableGpsRequiredBeforeRegister}
                               </p>
-                              {gpsLocation && !gpsLocation.inCoverage && (
-                                <p className="text-[10px] font-mono tabular-nums text-red-700/80 dark:text-red-300/80" dir="ltr">
+                              {gpsLocation && (
+                                <p
+                                  className={`text-[11px] font-mono tabular-nums ${
+                                    gpsLocation.inCoverage
+                                      ? 'text-emerald-700/85 dark:text-emerald-300/85'
+                                      : 'text-red-700/85 dark:text-red-300/85'
+                                  }`}
+                                  dir="ltr"
+                                >
                                   {gpsLocation.lat.toFixed(5)}, {gpsLocation.lng.toFixed(5)}
+                                  {gpsLocation.accuracy !== undefined ? ` · ~${gpsLocation.accuracy}m` : ''}
                                 </p>
                               )}
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={gpsLoading}
-                              onClick={handleRequestMandatoryGps}
-                              className={`flex-1 h-10 px-4 rounded-full text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 active:scale-[0.99] ${
-                                isGpsVerifiedInArea
-                                  ? 'bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
-                                  : gpsLocation && !gpsLocation.inCoverage
-                                  ? 'bg-red-600 hover:bg-red-700 text-white'
-                                  : 'bg-[var(--brand-primary)] hover:opacity-95 text-[var(--brand-on-primary)]'
-                              }`}
-                            >
-                              {gpsLoading ? (
-                                <>
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  <span>{t.map.locating}</span>
-                                </>
-                              ) : isGpsVerifiedInArea ? (
-                                <>
-                                  <RefreshCw className="w-3.5 h-3.5" />
-                                  <span>{isRtl ? 'تحديث الموقع' : 'Refresh GPS'}</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Crosshair className="w-3.5 h-3.5" />
+                          <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+                            {!isGpsVerifiedInArea ? (
+                              <button
+                                type="button"
+                                disabled={gpsLoading}
+                                onClick={handleRequestMandatoryGps}
+                                className={`w-full min-h-[48px] px-5 rounded-full text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60 active:scale-[0.99] shadow-xs ${
+                                  gpsLocation && !gpsLocation.inCoverage
+                                    ? 'bg-red-600 hover:bg-red-700 text-white'
+                                    : 'bg-[var(--brand-primary)] hover:opacity-95 text-[var(--brand-on-primary)]'
+                                }`}
+                              >
+                                {gpsLoading ? (
+                                  <>
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                    <span>{t.map.locating}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Crosshair className="w-4 h-4" />
+                                    <span>
+                                      {gpsError || (gpsLocation && !gpsLocation.inCoverage)
+                                        ? t.auth.enableGpsRetryBtn
+                                        : t.auth.enableGpsBtn}
+                                    </span>
+                                  </>
+                                )}
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setErrorMsg(null);
+                                    setRegisterGpsConfirmed(true);
+                                  }}
+                                  className="w-full sm:flex-1 min-h-[48px] px-5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer active:scale-[0.99] shrink-0"
+                                >
                                   <span>
-                                    {gpsError || (gpsLocation && !gpsLocation.inCoverage)
-                                      ? t.auth.enableGpsRetryBtn
-                                      : t.auth.enableGpsBtn}
+                                    {isRtl ? 'التالي: اختيار طريقة التسجيل' : 'Next: Choose Sign-Up Method'}
                                   </span>
-                                </>
-                              )}
-                            </button>
+                                  <ForwardIcon className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={gpsLoading}
+                                  onClick={handleRequestMandatoryGps}
+                                  className="w-full sm:w-auto min-h-[48px] px-4 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                                >
+                                  {gpsLoading ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <RefreshCw className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{isRtl ? 'تحديث الموقع' : 'Refresh GPS'}</span>
+                                </button>
+                              </>
+                            )}
                           </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* REGISTRATION STEP 2: Location Confirmed + Method Choices */
+                      <div className="space-y-3">
+                        {/* Compact Confirmed Location Pill */}
+                        <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+                            <span className="text-xs font-bold text-emerald-800 dark:text-emerald-200 truncate">
+                              {(() => {
+                                const matchedGov = activeCountries.find(
+                                  (c) => c.code === gpsLocation?.matchedGovCode
+                                );
+                                const govLabel = matchedGov
+                                  ? isRtl
+                                    ? matchedGov.nameAr
+                                    : matchedGov.nameEn
+                                  : '';
+                                const placeLabel = gpsLocation?.matchedPlace || '';
+                                return isRtl
+                                  ? `تم تأكيد موقعك: ${govLabel}${placeLabel ? ` · ${placeLabel}` : ''}`
+                                  : `Location verified: ${govLabel}${placeLabel ? ` · ${placeLabel}` : ''}`;
+                              })()}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setRegisterGpsConfirmed(false)}
+                            className="text-[11px] font-bold text-emerald-800 dark:text-emerald-200 underline underline-offset-2 shrink-0 cursor-pointer"
+                          >
+                            {isRtl ? 'تعديل' : 'Change'}
+                          </button>
                         </div>
 
                         {errorMsg && (
@@ -2002,7 +2106,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                                       ? goStage(nextStage, 1)
                                       : void handleCompleteOnboarding()
                                   }
-                                  className="flex-1 h-12 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99]"
+                                  className="w-full sm:flex-1 h-12 min-h-[48px] px-5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 active:scale-[0.99] shrink-0"
                                 >
                                   <span>
                                     {nextStage
@@ -2019,7 +2123,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
                               type="button"
                               disabled={gpsLoading}
                               onClick={handleRequestMandatoryGps}
-                              className="h-12 px-4 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
+                              className="w-full sm:w-auto h-12 min-h-[48px] px-4 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--border-strong)] text-[var(--text-secondary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 shrink-0"
                             >
                               {gpsLoading ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

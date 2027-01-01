@@ -404,21 +404,24 @@ export interface GpsCoverageMatch {
 }
 
 /**
- * Checks whether (lat, lng) lies inside any active delivery area.
- * - If a governorate has drawn polygons, the point MUST lie inside one of them.
- * - Only if a governorate has NO drawn polygons at all does it fall back to deliveryRadiusKm.
- * - Returns `{ inCoverage: false, matchType: 'none' }` when outside all configured areas.
+ * Checks whether (lat, lng) lies strictly inside any drawn polygon (`zonePolygons`)
+ * of an active governorate. Returns `{ inCoverage: false, matchType: 'none' }`
+ * whenever the user is outside all drawn polygons (or if no polygons are drawn).
  */
 export function matchGpsToAllowedAreas(
   lat: number,
   lng: number,
   countries: CountrySetting[]
 ): GpsCoverageMatch {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Array.isArray(countries) || countries.length === 0) {
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    !Array.isArray(countries) ||
+    countries.length === 0
+  ) {
     return { inCoverage: false, matchType: 'none' };
   }
 
-  // First pass: check all drawn polygons across active governorates
   for (const gov of countries) {
     const places = parseGovernoratePlaces(gov.deliveryZones);
     for (const place of places) {
@@ -445,38 +448,6 @@ export function matchGpsToAllowedAreas(
         }
       }
     }
-  }
-
-  // Second pass: only for governorates that have NO drawn polygons at all, check radius
-  let bestRadiusGov: { code: string; dist: number } | null = null;
-  for (const gov of countries) {
-    const places = parseGovernoratePlaces(gov.deliveryZones);
-    const hasAnyPolyFromPlaces = places.some((place) => resolveZonePolygon(gov, place).length >= 3);
-    const hasAnyPolyFromMap = gov.zonePolygons
-      ? Object.keys(gov.zonePolygons).some((key) => resolveZonePolygon(gov, key).length >= 3)
-      : false;
-    if (hasAnyPolyFromPlaces || hasAnyPolyFromMap) {
-      continue;
-    }
-
-    if (!Number.isFinite(gov.centerLat) || !Number.isFinite(gov.centerLng)) continue;
-    const radius =
-      typeof gov.deliveryRadiusKm === 'number' && Number.isFinite(gov.deliveryRadiusKm)
-        ? Math.max(0, gov.deliveryRadiusKm)
-        : 500;
-    const dist = haversineDistanceKm(lat, lng, gov.centerLat, gov.centerLng);
-    if (dist <= radius && (!bestRadiusGov || dist < bestRadiusGov.dist)) {
-      bestRadiusGov = { code: gov.code, dist };
-    }
-  }
-
-  if (bestRadiusGov) {
-    return {
-      inCoverage: true,
-      govCode: bestRadiusGov.code,
-      placeName: undefined,
-      matchType: 'radius',
-    };
   }
 
   return { inCoverage: false, matchType: 'none' };
