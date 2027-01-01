@@ -20,6 +20,15 @@ service firebase.storage {
         && request.resource.size < 5 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
+    match /banners/{allPaths=**} {
+      allow read: if true;
+      allow write: if isVerifiedBootstrappedAdmin()
+        && (
+          (request.resource.contentType in ['image/gif', 'image/webp'] && request.resource.size <= 3 * 1024 * 1024) ||
+          (request.resource.contentType.matches('image/.*') && !(request.resource.contentType in ['image/gif', 'image/webp']) && request.resource.size <= 5 * 1024 * 1024) ||
+          (request.resource.contentType == 'video/mp4' && request.resource.size <= 5 * 1024 * 1024)
+        );
+    }
     match /fonts/{allPaths=**} {
       allow read: if true;
       allow write: if isVerifiedBootstrappedAdmin()

@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpLeft, ArrowUpRight, ImagePlus } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
+import { useResolvedAssetMedia } from '../hooks/useResolvedAssetUrl';
 import { Banner } from '../types/store';
 import { useBannerCutoutUrl } from '../utils/bannerImage';
-import { SneakerImage } from './SneakerImage';
+import { BannerMedia } from './BannerMedia';
 
 interface OfferBannerCarouselProps {
   categoryId?: string;
@@ -66,9 +66,20 @@ const BannerSlideCard: React.FC<{
   isRtl: boolean;
   forceViewport?: 'mobile' | 'desktop';
   isInteractiveDisabled?: boolean;
+  isActive?: boolean;
+  scrollRootRef?: React.RefObject<Element | null>;
   imageLoading?: 'lazy' | 'eager';
   onCtaClick: (banner: Banner) => void;
-}> = ({ banner, isRtl, forceViewport, isInteractiveDisabled, imageLoading = 'lazy', onCtaClick }) => {
+}> = ({
+  banner,
+  isRtl,
+  forceViewport,
+  isInteractiveDisabled,
+  isActive = true,
+  scrollRootRef,
+  imageLoading = 'lazy',
+  onCtaClick,
+}) => {
   const bannerType = banner.bannerType === 'full_image' ? 'full_image' : 'designed';
   const showText = banner.showText !== false;
   const showCta = banner.showCta !== false;
@@ -91,12 +102,23 @@ const BannerSlideCard: React.FC<{
       ? Math.min(100, Math.max(0, banner.imagePosY))
       : 50;
 
-  const resolvedCutout = useBannerCutoutUrl(
+  const designedMedia = useResolvedAssetMedia(
     bannerType === 'designed' ? banner.imageUrl : undefined
+  );
+  const skipDesignedCutout =
+    bannerType !== 'designed' || designedMedia.isVideo || designedMedia.isGif;
+  const resolvedCutout = useBannerCutoutUrl(
+    skipDesignedCutout ? undefined : banner.imageUrl
   );
   const rawFullImage =
     bannerType === 'full_image' ? (banner.fullImageUrl || banner.imageUrl || '').trim() : '';
-  const resolvedFullImage = useResolvedAssetUrl(rawFullImage || undefined);
+  const fullMedia = useResolvedAssetMedia(rawFullImage || undefined);
+  const resolvedFullImage = fullMedia.url;
+  const posterSrc = (banner.posterImageUrl || '').trim() || undefined;
+  const activeDesignedSrc =
+    designedMedia.isVideo || designedMedia.isGif
+      ? banner.imageUrl
+      : resolvedCutout || banner.imageUrl;
 
   const badgeText = isRtl ? banner.badgeAr?.trim() : banner.badgeEn?.trim();
   const titleText =
@@ -288,29 +310,25 @@ const BannerSlideCard: React.FC<{
         }}
       >
         {resolvedFullImage ? (
-          resolvedFullImage.startsWith('safqa-visual://') ? (
-            <SneakerImage
-              src={resolvedFullImage}
-              alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
-              className={`absolute inset-0 w-full h-full ${fullFitClass}`}
-              style={fullImageStyle}
-              loading={imageLoading}
-            />
-          ) : isAutoNaturalHeight ? (
-            <img
-              src={resolvedFullImage}
+          isAutoNaturalHeight && !resolvedFullImage.startsWith('safqa-visual://') ? (
+            <BannerMedia
+              src={rawFullImage}
+              posterSrc={posterSrc}
               alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
               loading={imageLoading}
-              decoding="async"
+              isActive={isActive}
+              scrollRootRef={scrollRootRef}
               className="relative w-full h-auto block"
               style={fullImageStyle}
             />
           ) : (
-            <img
-              src={resolvedFullImage}
+            <BannerMedia
+              src={rawFullImage}
+              posterSrc={posterSrc}
               alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
               loading={imageLoading}
-              decoding="async"
+              isActive={isActive}
+              scrollRootRef={scrollRootRef}
               className={`absolute inset-0 w-full h-full ${fullFitClass}`}
               style={fullImageStyle}
             />
@@ -479,24 +497,18 @@ const BannerSlideCard: React.FC<{
           {/* Copy & CTA */}
           {renderCopyBlock(false)}
 
-          {/* Transparent Cutout Visual protruding smoothly beyond card edges */}
+          {/* Transparent Cutout / Animated / Video Visual protruding smoothly beyond card edges */}
           <div
             className={`relative flex items-end justify-center pointer-events-none select-none ${cutoutOverlayBoxClass}`}
           >
-            {resolvedCutout.startsWith('safqa-visual://') ? (
-              <SneakerImage
-                src={resolvedCutout}
-                alt={titleText}
-                className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
-                style={cutoutStyle}
-                loading={imageLoading}
-              />
-            ) : resolvedCutout ? (
-              <img
-                src={resolvedCutout}
+            {activeDesignedSrc ? (
+              <BannerMedia
+                src={activeDesignedSrc}
+                posterSrc={posterSrc}
                 alt={titleText}
                 loading={imageLoading}
-                decoding="async"
+                isActive={isActive}
+                scrollRootRef={scrollRootRef}
                 className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
                 style={cutoutStyle}
               />
@@ -514,20 +526,14 @@ const BannerSlideCard: React.FC<{
           <div
             className={`relative flex items-end justify-center pointer-events-none select-none ${cutoutStandaloneBoxClass}`}
           >
-            {resolvedCutout.startsWith('safqa-visual://') ? (
-              <SneakerImage
-                src={resolvedCutout}
-                alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
-                className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
-                style={cutoutStyle}
-                loading={imageLoading}
-              />
-            ) : resolvedCutout ? (
-              <img
-                src={resolvedCutout}
+            {activeDesignedSrc ? (
+              <BannerMedia
+                src={activeDesignedSrc}
+                posterSrc={posterSrc}
                 alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
                 loading={imageLoading}
-                decoding="async"
+                isActive={isActive}
+                scrollRootRef={scrollRootRef}
                 className={`w-full h-full ${cutoutFitClass} drop-shadow-[0_14px_24px_rgba(0,0,0,0.22)]`}
                 style={cutoutStyle}
               />
@@ -551,6 +557,8 @@ const HomePortraitSlideCard: React.FC<{
   forceViewport?: 'mobile' | 'desktop';
   mobileCentered?: boolean;
   isInteractiveDisabled?: boolean;
+  isActive?: boolean;
+  scrollRootRef?: React.RefObject<Element | null>;
   imageLoading?: 'lazy' | 'eager';
   onCtaClick: (banner: Banner) => void;
 }> = ({
@@ -559,6 +567,8 @@ const HomePortraitSlideCard: React.FC<{
   forceViewport,
   mobileCentered = false,
   isInteractiveDisabled,
+  isActive = true,
+  scrollRootRef,
   imageLoading = 'lazy',
   onCtaClick,
 }) => {
@@ -570,10 +580,14 @@ const HomePortraitSlideCard: React.FC<{
       ? (banner.fullImageUrl || banner.imageUrl || '').trim()
       : '';
 
-  const resolvedPortrait = useResolvedAssetUrl(hasPortrait ? rawMobilePortrait : undefined);
-  const resolvedLandscape = useResolvedAssetUrl(
+  const portraitMedia = useResolvedAssetMedia(hasPortrait ? rawMobilePortrait : undefined);
+  const landscapeMedia = useResolvedAssetMedia(
     !hasPortrait && rawLandscapeFallback ? rawLandscapeFallback : undefined
   );
+  const fallbackPosterRaw =
+    (banner.posterImageUrl || '').trim() ||
+    (hasPortrait && rawLandscapeFallback && !landscapeMedia.isVideo ? rawLandscapeFallback : '') ||
+    undefined;
 
   const showText = banner.showText !== false;
   const showCta = banner.showCta !== false;
@@ -632,13 +646,16 @@ const HomePortraitSlideCard: React.FC<{
         isRtl={isRtl}
         forceViewport={forceViewport}
         isInteractiveDisabled={isInteractiveDisabled}
+        isActive={isActive}
+        scrollRootRef={scrollRootRef}
         imageLoading={imageLoading}
         onCtaClick={onCtaClick}
       />
     );
   }
 
-  const activeImageUrl = hasPortrait ? resolvedPortrait : resolvedLandscape;
+  const activeRawSrc = hasPortrait ? rawMobilePortrait : rawLandscapeFallback;
+  const activeImageUrl = hasPortrait ? portraitMedia.url : landscapeMedia.url;
   const hasOverlayUi = showText || showCta;
   const ctaClassName =
     'group inline-flex items-center gap-2 rounded-full bg-[#FEB401] hover:bg-[#E5A100] text-[#121211] font-extrabold text-xs ps-3.5 pe-1.5 py-1.5 shadow-md active:scale-95 transition-all cursor-pointer';
@@ -658,10 +675,13 @@ const HomePortraitSlideCard: React.FC<{
     >
       {activeImageUrl ? (
         activeImageUrl.startsWith('safqa-visual://') ? (
-          <SneakerImage
-            src={activeImageUrl}
+          <BannerMedia
+            src={activeRawSrc}
+            posterSrc={fallbackPosterRaw}
             alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
             loading={imageLoading}
+            isActive={isActive}
+            scrollRootRef={scrollRootRef}
             className={
               usePortraitFrame
                 ? 'absolute inset-0 w-full h-full object-cover'
@@ -669,21 +689,25 @@ const HomePortraitSlideCard: React.FC<{
             }
           />
         ) : usePortraitFrame ? (
-          <img
-            src={activeImageUrl}
+          <BannerMedia
+            src={activeRawSrc}
+            posterSrc={fallbackPosterRaw}
             alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
             loading={imageLoading}
-            decoding="async"
             draggable={false}
+            isActive={isActive}
+            scrollRootRef={scrollRootRef}
             className="absolute inset-0 w-full h-full object-cover block select-none"
           />
         ) : (
-          <img
-            src={activeImageUrl}
+          <BannerMedia
+            src={activeRawSrc}
+            posterSrc={fallbackPosterRaw}
             alt={titleText || (isRtl ? 'بانر عرض' : 'Offer Banner')}
             loading={imageLoading}
-            decoding="async"
             draggable={false}
+            isActive={isActive}
+            scrollRootRef={scrollRootRef}
             className="relative w-full h-auto block select-none"
           />
         )
@@ -796,6 +820,7 @@ const MobileCenteredHomeCarousel: React.FC<{
   const trackRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
   const activeIdxRef = useRef(0);
+  const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const hasPositionedInitialRef = useRef(false);
   const isTouchingRef = useRef(false);
   const isHoveredRef = useRef(false);
@@ -905,6 +930,7 @@ const MobileCenteredHomeCarousel: React.FC<{
         }, finishDelay);
 
         activeIdxRef.current = nextIdx;
+        setActiveSlideIdx((prev) => (prev === nextIdx ? prev : nextIdx));
         container.scrollBy({ left: delta, behavior: 'smooth' });
         scheduleAutoAdvance(4000);
       }, delayMs);
@@ -916,7 +942,9 @@ const MobileCenteredHomeCarousel: React.FC<{
   useEffect(() => {
     slideRefs.current.length = count;
     if (activeIdxRef.current >= count) {
-      activeIdxRef.current = Math.max(0, count - 1);
+      const clamped = Math.max(0, count - 1);
+      activeIdxRef.current = clamped;
+      setActiveSlideIdx((prev) => (prev === clamped ? prev : clamped));
     }
   }, [count]);
 
@@ -942,6 +970,7 @@ const MobileCenteredHomeCarousel: React.FC<{
     }, 300);
 
     activeIdxRef.current = 1;
+    setActiveSlideIdx(1);
     container.scrollBy({ left: delta, behavior: 'auto' });
   }, [isScrollable]);
 
@@ -953,7 +982,9 @@ const MobileCenteredHomeCarousel: React.FC<{
       if (isAutoScrollingRef.current) {
         clearAutoScrollFlag();
       }
-      activeIdxRef.current = getClosestIndex();
+      const nextClosest = getClosestIndex();
+      activeIdxRef.current = nextClosest;
+      setActiveSlideIdx((prev) => (prev === nextClosest ? prev : nextClosest));
     };
     container.addEventListener('scrollend', handleScrollEnd);
     return () => container.removeEventListener('scrollend', handleScrollEnd);
@@ -981,7 +1012,9 @@ const MobileCenteredHomeCarousel: React.FC<{
     if (rafIdRef.current === null) {
       rafIdRef.current = window.requestAnimationFrame(() => {
         rafIdRef.current = null;
-        activeIdxRef.current = getClosestIndex();
+        const nextClosest = getClosestIndex();
+        activeIdxRef.current = nextClosest;
+        setActiveSlideIdx((prev) => (prev === nextClosest ? prev : nextClosest));
       });
     }
     // User-initiated swipe/scroll: pause auto-advance for 5 seconds
@@ -1047,6 +1080,8 @@ const MobileCenteredHomeCarousel: React.FC<{
             forceViewport={forceViewport}
             mobileCentered
             isInteractiveDisabled={isInteractiveDisabled}
+            isActive={!isScrollable || idx === activeSlideIdx}
+            scrollRootRef={trackRef}
             imageLoading={idx <= 2 ? 'eager' : 'lazy'}
             onCtaClick={onCtaClick}
           />
@@ -1346,6 +1381,8 @@ export const OfferBannerCarousel: React.FC<OfferBannerCarouselProps> = ({
                 isRtl={isRtl}
                 forceViewport={forceViewport}
                 isInteractiveDisabled={Boolean(previewBanners)}
+                isActive={isSingle ? true : idx === safeIndex}
+                scrollRootRef={scrollTrackRef}
                 imageLoading={idx === 0 ? 'eager' : 'lazy'}
                 onCtaClick={handleCtaClick}
               />

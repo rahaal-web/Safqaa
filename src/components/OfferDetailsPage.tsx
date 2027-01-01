@@ -8,6 +8,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { BannerMedia } from './BannerMedia';
 import { ProductCard } from './ProductCard';
 import { SneakerImage } from './SneakerImage';
 
@@ -158,12 +159,20 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({ offerId: pro
         </div>
 
         <div className="aspect-[4/3] w-full bg-[var(--bg-elevated)] border border-[var(--border-color)] rounded-3xl overflow-hidden flex items-center justify-center p-4 shadow-sm">
-          <SneakerImage
-            src={offer.bannerImage || linkedProducts[0]?.images[0] || ''}
-            alt={offer.title}
-            fallbackLabel={offer.title}
-            className="w-full h-full object-contain"
-          />
+          {offer.bannerImage ? (
+            <BannerMedia
+              src={offer.bannerImage}
+              alt={offer.title}
+              className="w-full h-full object-contain"
+            />
+          ) : (
+            <SneakerImage
+              src={linkedProducts[0]?.images[0] || ''}
+              alt={offer.title}
+              fallbackLabel={offer.title}
+              className="w-full h-full object-contain"
+            />
+          )}
         </div>
       </section>
 

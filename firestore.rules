@@ -522,7 +522,7 @@ service cloud.firestore {
     function isValidBanner(data) {
       let keySet = data.keys().toSet();
       let allowedKeys = [
-        'id', 'categoryId', 'bannerType', 'imageUrl', 'fullImageUrl', 'mobileImageUrl',
+        'id', 'categoryId', 'bannerType', 'imageUrl', 'fullImageUrl', 'mobileImageUrl', 'posterImageUrl',
         'bannerHeight', 'imageFit', 'imageScale', 'imagePosX', 'imagePosY',
         'showText', 'showCta',
         'badgeAr', 'badgeEn', 'titleAr', 'titleEn',
@@ -545,6 +545,7 @@ service cloud.firestore {
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000))
         && (!('fullImageUrl' in data) || (data.fullImageUrl is string && data.fullImageUrl.size() <= 1000))
         && (!('mobileImageUrl' in data) || (data.mobileImageUrl is string && data.mobileImageUrl.size() <= 1000))
+        && (!('posterImageUrl' in data) || (data.posterImageUrl is string && data.posterImageUrl.size() <= 1000))
         && (!('bannerHeight' in data) || data.bannerHeight in ['compact', 'medium', 'tall', 'auto'])
         && (!('imageFit' in data) || data.imageFit in ['cover', 'contain', 'fill'])
         && (!('imageScale' in data) || (data.imageScale is number && data.imageScale >= 50 && data.imageScale <= 200))

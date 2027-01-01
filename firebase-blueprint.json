@@ -1063,6 +1063,7 @@
         "imageUrl": { "type": "string", "maxLength": 1000 },
         "fullImageUrl": { "type": "string", "maxLength": 1000 },
         "mobileImageUrl": { "type": "string", "maxLength": 1000 },
+        "posterImageUrl": { "type": "string", "maxLength": 1000 },
         "bannerHeight": { "type": "string", "enum": ["compact", "medium", "tall", "auto"] },
         "imageFit": { "type": "string", "enum": ["cover", "contain", "fill"] },
         "imageScale": { "type": "number", "description": "Image scale percentage (50 to 200)." },

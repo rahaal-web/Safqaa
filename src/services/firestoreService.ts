@@ -2134,6 +2134,7 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
   const cleanImageUrl = clampString(banner.imageUrl || '', 1000);
   const cleanFullImageUrl = clampString(banner.fullImageUrl || '', 1000);
   const cleanMobileImageUrl = clampString(banner.mobileImageUrl || '', 1000);
+  const cleanPosterImageUrl = clampString(banner.posterImageUrl || '', 1000);
 
   if (bannerType === 'full_image') {
     if (!cleanFullImageUrl) {
@@ -2204,6 +2205,7 @@ function buildCleanBannerPayload(banner: Omit<Banner, 'createdAt' | 'updatedAt'>
     imageUrl: cleanImageUrl,
     fullImageUrl: cleanFullImageUrl,
     ...(cleanMobileImageUrl ? { mobileImageUrl: cleanMobileImageUrl } : {}),
+    ...(cleanPosterImageUrl ? { posterImageUrl: cleanPosterImageUrl } : {}),
     bannerHeight: cleanBannerHeight,
     imageFit: cleanImageFit,
     imageScale: cleanImageScale,
@@ -2274,7 +2276,12 @@ export async function saveBannerAdmin(
     } else {
       const existingSnap = await getDoc(bannerRef);
       if (existingSnap.exists()) {
-        await updateDoc(bannerRef, cleanData);
+        const hadPoster = Boolean((existingSnap.data() as { posterImageUrl?: string })?.posterImageUrl);
+        const updatePayload: Record<string, unknown> =
+          hadPoster && !('posterImageUrl' in cleanData)
+            ? { ...cleanData, posterImageUrl: '' }
+            : cleanData;
+        await updateDoc(bannerRef, updatePayload);
       } else {
         await setDoc(bannerRef, {
           ...cleanData,
@@ -3884,6 +3891,7 @@ const MAX_CHUNK_CHARS = 500000;
 const MAX_CHUNKS = 20;
 
 const resolvedAssetCache = new Map<string, string>();
+const resolvedAssetMimeCache = new Map<string, string>();
 const pendingAssetReads = new Map<string, Promise<string>>();
 
 function inferAssetMimeType(file: File): string {
@@ -3926,6 +3934,13 @@ async function compressImageFile(
     mime === 'image/apng'
   ) {
     return { file, buffer: await file.arrayBuffer(), mimeType: mime };
+  }
+  if (mime === 'image/webp') {
+    const rawBuffer = await file.arrayBuffer();
+    const { isAnimatedWebpBuffer } = await import('../utils/bannerImage');
+    if (isAnimatedWebpBuffer(rawBuffer)) {
+      return { file, buffer: rawBuffer, mimeType: mime };
+    }
   }
   try {
     const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -4047,6 +4062,7 @@ async function saveAssetToFirestore(
     const objectUrl = URL.createObjectURL(new Blob([bytes], { type: cleanMime }));
     const refUrl = `${FIRESTORE_ASSET_PREFIX}${baseId}`;
     resolvedAssetCache.set(refUrl, objectUrl);
+    resolvedAssetMimeCache.set(refUrl, cleanMime);
     onProgress?.(100);
     return refUrl;
   } catch (error) {
@@ -4126,6 +4142,7 @@ export async function resolveStoreAssetUrl(rawUrl: string | undefined): Promise<
       const blob = new Blob([bytes], { type: mimeType });
       const objectUrl = URL.createObjectURL(blob);
       resolvedAssetCache.set(url, objectUrl);
+      resolvedAssetMimeCache.set(url, mimeType);
       return objectUrl;
     } catch (err) {
       console.error('Failed to resolve stored asset:', err);
@@ -4137,6 +4154,16 @@ export async function resolveStoreAssetUrl(rawUrl: string | undefined): Promise<
 
   pendingAssetReads.set(url, loader);
   return loader;
+}
+
+export async function resolveStoreAssetMedia(
+  rawUrl: string | undefined
+): Promise<{ url: string; mimeType: string }> {
+  const url = (rawUrl ?? '').trim();
+  if (!url) return { url: '', mimeType: '' };
+  const resolved = await resolveStoreAssetUrl(url);
+  const cachedMime = resolvedAssetMimeCache.get(url) || '';
+  return { url: resolved, mimeType: cachedMime };
 }
 
 async function tryUploadToFirebaseStorage(
@@ -4229,77 +4256,140 @@ export async function uploadStoreAsset(
 export async function uploadBannerImage(
   file: File,
   onProgress?: (pct: number) => void
-): Promise<{ url: string; width: number; height: number; wasCropped: boolean }> {
+): Promise<{
+  url: string;
+  width: number;
+  height: number;
+  wasCropped: boolean;
+  preservedOriginal: boolean;
+  mediaKind: 'static_image' | 'animated_image' | 'video';
+  mimeType: string;
+  storedIn: 'storage' | 'firestore';
+}> {
   onProgress?.(10);
   const { cropAndCompressBannerImage } = await import('../utils/bannerImage');
-  const cropped = await cropAndCompressBannerImage(file);
-  const safeName = cropped.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const processed = await cropAndCompressBannerImage(file);
+  const safeName = processed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   let url: string;
+  let storedIn: 'storage' | 'firestore' = 'storage';
   try {
     url = await tryUploadToFirebaseStorage(
-      cropped.file,
+      processed.file,
       `banners/${Date.now()}_${safeName}`,
       onProgress
     );
   } catch {
-    url = await saveAssetToFirestore(cropped.file, 'banners', onProgress);
+    storedIn = 'firestore';
+    url = await saveAssetToFirestore(processed.file, 'banners', onProgress);
   }
   return {
     url,
-    width: cropped.width,
-    height: cropped.height,
-    wasCropped: cropped.wasCropped,
+    width: processed.width,
+    height: processed.height,
+    wasCropped: processed.wasCropped,
+    preservedOriginal: processed.preservedOriginal,
+    mediaKind: processed.mediaKind,
+    mimeType: processed.mimeType,
+    storedIn,
   };
 }
 
 export async function uploadFullBannerImage(
   file: File,
   onProgress?: (pct: number) => void
-): Promise<{ url: string; width: number; height: number }> {
+): Promise<{
+  url: string;
+  width: number;
+  height: number;
+  preservedOriginal: boolean;
+  mediaKind: 'static_image' | 'animated_image' | 'video';
+  mimeType: string;
+  storedIn: 'storage' | 'firestore';
+}> {
   onProgress?.(10);
   const { compressFullBannerImage } = await import('../utils/bannerImage');
-  const compressed = await compressFullBannerImage(file);
-  const safeName = compressed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const processed = await compressFullBannerImage(file);
+  const safeName = processed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   let url: string;
+  let storedIn: 'storage' | 'firestore' = 'storage';
   try {
     url = await tryUploadToFirebaseStorage(
-      compressed.file,
+      processed.file,
       `banners/${Date.now()}_${safeName}`,
       onProgress
     );
   } catch {
-    url = await saveAssetToFirestore(compressed.file, 'banners', onProgress);
+    storedIn = 'firestore';
+    url = await saveAssetToFirestore(processed.file, 'banners', onProgress);
   }
   return {
     url,
-    width: compressed.width,
-    height: compressed.height,
+    width: processed.width,
+    height: processed.height,
+    preservedOriginal: processed.preservedOriginal,
+    mediaKind: processed.mediaKind,
+    mimeType: processed.mimeType,
+    storedIn,
   };
 }
 
 export async function uploadMobileBannerImage(
   file: File,
   onProgress?: (pct: number) => void
-): Promise<{ url: string; width: number; height: number }> {
+): Promise<{
+  url: string;
+  width: number;
+  height: number;
+  preservedOriginal: boolean;
+  mediaKind: 'static_image' | 'animated_image' | 'video';
+  mimeType: string;
+  storedIn: 'storage' | 'firestore';
+}> {
   onProgress?.(10);
   const { compressPortraitBannerImage } = await import('../utils/bannerImage');
-  const compressed = await compressPortraitBannerImage(file);
-  const safeName = compressed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const processed = await compressPortraitBannerImage(file);
+  const safeName = processed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   let url: string;
+  let storedIn: 'storage' | 'firestore' = 'storage';
   try {
     url = await tryUploadToFirebaseStorage(
-      compressed.file,
+      processed.file,
       `banners/mobile_${Date.now()}_${safeName}`,
       onProgress
     );
   } catch {
-    url = await saveAssetToFirestore(compressed.file, 'banners', onProgress);
+    storedIn = 'firestore';
+    url = await saveAssetToFirestore(processed.file, 'banners', onProgress);
   }
   return {
     url,
-    width: compressed.width,
-    height: compressed.height,
+    width: processed.width,
+    height: processed.height,
+    preservedOriginal: processed.preservedOriginal,
+    mediaKind: processed.mediaKind,
+    mimeType: processed.mimeType,
+    storedIn,
   };
+}
+
+export async function uploadBannerPosterImage(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<{ url: string; storedIn: 'storage' | 'firestore' }> {
+  onProgress?.(10);
+  const compressed = await compressImageFile(file, 1200, 0.84);
+  const safeName = compressed.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  try {
+    const url = await tryUploadToFirebaseStorage(
+      compressed.file,
+      `banners/poster_${Date.now()}_${safeName}`,
+      onProgress
+    );
+    return { url, storedIn: 'storage' };
+  } catch {
+    const url = await saveAssetToFirestore(compressed.file, 'banners', onProgress);
+    return { url, storedIn: 'firestore' };
+  }
 }
 
 export async function uploadReceiptImage(

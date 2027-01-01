@@ -1,24 +1,233 @@
 import { useEffect, useState } from 'react';
-import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
+import { useResolvedAssetMedia } from '../hooks/useResolvedAssetUrl';
 
 export const RECOMMENDED_BANNER_IMAGE_SIZE = 800;
 export const RECOMMENDED_BANNER_SIZE_LABEL_AR =
-  'المقاس الموصى به: 800×800 بكسل (نسبة 1:1 — يُفضل PNG أو WebP بخلفية شفافة، ويتم القص والضغط تلقائياً)';
+  'المقاس الموصى به: 800×800 بكسل (JPG, PNG, WebP, GIF, WebP متحرك أو MP4 قصير — الملفات المتحركة لا تُضغط للحفاظ على الحركة)';
 export const RECOMMENDED_BANNER_SIZE_LABEL_EN =
-  'Recommended size: 800×800 px (1:1 ratio — transparent PNG/WebP preferred; auto-cropped & compressed on upload)';
+  'Recommended size: 800×800 px (JPG, PNG, WebP, GIF, animated WebP, or short MP4 — animated files are never resized or compressed)';
 
 export const RECOMMENDED_FULL_BANNER_WIDTH = 1400;
 export const RECOMMENDED_FULL_BANNER_SIZE_LABEL_AR =
-  'المقاس المقترح: 1200×400 بكسل (نسبة عرض 3:1 — JPG أو WebP أو PNG تملأ البانر بالكامل بدون قص مربع)';
+  'المقاس المقترح: 1200×400 بكسل (نسبة 3:1 — يدعم JPG, PNG, WebP, GIF, WebP متحرك و MP4 قصير)';
 export const RECOMMENDED_FULL_BANNER_SIZE_LABEL_EN =
-  'Recommended size: 1200×400 px (3:1 wide landscape — JPG, WebP, or PNG; fills the whole banner without square cropping)';
+  'Recommended size: 1200×400 px (3:1 wide — supports JPG, PNG, WebP, GIF, animated WebP, and short MP4)';
 
 export const RECOMMENDED_PORTRAIT_BANNER_MAX_WIDTH = 1080;
 export const RECOMMENDED_PORTRAIT_BANNER_MAX_HEIGHT = 1680;
 export const RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_AR =
-  'المقاس المقترح: 1080×1680 بكسل (نسبة 9:14 طولية — اختيارية، تُستخدم على الموبايل وتُعرض بدون قص مزعج)';
+  'المقاس المقترح: 1080×1680 بكسل (نسبة 9:14 طولية — يدعم JPG, PNG, WebP, GIF, WebP متحرك و MP4 قصير)';
 export const RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_EN =
-  'Recommended size: 1080×1680 px (9:14 portrait — optional, used on phones)';
+  'Recommended size: 1080×1680 px (9:14 portrait — supports JPG, PNG, WebP, GIF, animated WebP, and short MP4)';
+
+export const MAX_BANNER_ANIMATED_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MB for GIF / WebP
+export const MAX_BANNER_STATIC_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB for JPG / PNG
+export const MAX_BANNER_VIDEO_BYTES = 5 * 1024 * 1024; // 5 MB for MP4
+
+export const BANNER_MEDIA_ACCEPT =
+  'image/jpeg,image/png,image/webp,image/gif,video/mp4,.jpg,.jpeg,.png,.webp,.gif,.mp4';
+
+export type BannerMediaKind = 'static_image' | 'animated_image' | 'video';
+
+export function formatBytesMb(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
+}
+
+/**
+ * Inspects a WebP ArrayBuffer to detect whether it contains animation
+ * (VP8X animation flag 0x02 or ANIM/ANMF chunks).
+ */
+export function isAnimatedWebpBuffer(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 20) return false;
+  const view = new Uint8Array(buffer);
+  // RIFF (0..3) + WEBP (8..11)
+  if (
+    view[0] !== 0x52 || view[1] !== 0x49 || view[2] !== 0x46 || view[3] !== 0x46 ||
+    view[8] !== 0x57 || view[9] !== 0x45 || view[10] !== 0x42 || view[11] !== 0x50
+  ) {
+    return false;
+  }
+
+  let offset = 12;
+  const maxOffset = Math.min(view.length - 8, 64 * 1024);
+  while (offset <= maxOffset) {
+    const c0 = view[offset];
+    const c1 = view[offset + 1];
+    const c2 = view[offset + 2];
+    const c3 = view[offset + 3];
+    const chunkSize =
+      view[offset + 4] |
+      (view[offset + 5] << 8) |
+      (view[offset + 6] << 16) |
+      (view[offset + 7] << 24);
+
+    // VP8X extended header: animation flag is bit 1 (0x02) of byte 0 of payload
+    if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x58) {
+      if (offset + 8 < view.length && (view[offset + 8] & 0x02) !== 0) {
+        return true;
+      }
+    }
+    // ANIM chunk
+    if (c0 === 0x41 && c1 === 0x4e && c2 === 0x49 && c3 === 0x4d) {
+      return true;
+    }
+    // ANMF chunk
+    if (c0 === 0x41 && c1 === 0x4e && c2 === 0x4d && c3 === 0x46) {
+      return true;
+    }
+    if (chunkSize < 0) break;
+    offset += 8 + chunkSize + (chunkSize & 1);
+  }
+  return false;
+}
+
+export function inferBannerMimeType(file: File): string {
+  const rawType = (file.type || '').toLowerCase();
+  const lower = (file.name || '').toLowerCase();
+  if (rawType === 'video/mp4' || lower.endsWith('.mp4')) return 'video/mp4';
+  if (rawType === 'image/gif' || lower.endsWith('.gif')) return 'image/gif';
+  if (rawType === 'image/webp' || lower.endsWith('.webp')) return 'image/webp';
+  if (rawType === 'image/png' || lower.endsWith('.png')) return 'image/png';
+  if (rawType === 'image/jpeg' || rawType === 'image/jpg' || lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+    return 'image/jpeg';
+  }
+  if (rawType === 'image/apng' || lower.endsWith('.apng')) return 'image/apng';
+  return rawType;
+}
+
+export function detectBannerMediaKindFromUrl(
+  rawUrl?: string,
+  mimeType?: string
+): 'video' | 'gif' | 'webp' | 'image' {
+  const mime = (mimeType || '').toLowerCase();
+  if (mime.startsWith('video/')) return 'video';
+  if (mime === 'image/gif') return 'gif';
+  if (mime === 'image/webp') return 'webp';
+
+  const trimmed = (rawUrl || '').trim().toLowerCase();
+  if (!trimmed) return 'image';
+  if (trimmed.startsWith('data:video/')) return 'video';
+  if (trimmed.startsWith('data:image/gif')) return 'gif';
+  if (trimmed.startsWith('data:image/webp')) return 'webp';
+
+  const cleanPath = trimmed.split('#')[0].split('?')[0];
+  if (cleanPath.endsWith('.mp4') || cleanPath.endsWith('.m4v') || cleanPath.endsWith('.webm')) {
+    return 'video';
+  }
+  if (cleanPath.endsWith('.gif')) return 'gif';
+  if (cleanPath.endsWith('.webp')) return 'webp';
+  return 'image';
+}
+
+export async function validateBannerMediaFile(
+  file: File,
+  isAr = true
+): Promise<
+  | {
+      ok: true;
+      kind: BannerMediaKind;
+      mimeType: string;
+      isAnimatedWebp: boolean;
+    }
+  | { ok: false; message: string }
+> {
+  const mimeType = inferBannerMimeType(file);
+  const allowedMimes = new Set([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'image/apng',
+    'video/mp4',
+  ]);
+
+  if (!allowedMimes.has(mimeType)) {
+    return {
+      ok: false,
+      message: isAr
+        ? 'صيغة الملف غير مدعومة. الصيغ المسموحة: JPG, PNG, WebP, GIF, WebP متحرك، و MP4 قصير.'
+        : 'Unsupported format. Allowed: JPG, PNG, WebP, GIF, animated WebP, and short MP4.',
+    };
+  }
+
+  if (mimeType === 'video/mp4') {
+    if (file.size > MAX_BANNER_VIDEO_BYTES) {
+      return {
+        ok: false,
+        message: isAr
+          ? `حجم الفيديو (${formatBytesMb(file.size)} MB) أكبر من الحد المسموح (5 MB). اضغط الفيديو أو الصق رابط MP4 مباشر بدلاً من الرفع.`
+          : `Video size (${formatBytesMb(file.size)} MB) exceeds the 5 MB limit. Compress the file or paste a direct MP4 URL instead.`,
+      };
+    }
+    return { ok: true, kind: 'video', mimeType, isAnimatedWebp: false };
+  }
+
+  if (mimeType === 'image/gif' || mimeType === 'image/webp' || mimeType === 'image/apng') {
+    if (file.size > MAX_BANNER_ANIMATED_IMAGE_BYTES) {
+      return {
+        ok: false,
+        message: isAr
+          ? `حجم الملف (${formatBytesMb(file.size)} MB) أكبر من الحد المسموح لصور GIF/WebP (3 MB). قلّل الحجم أو الصق رابط الصورة المباشر بدلاً من الرفع.`
+          : `File size (${formatBytesMb(file.size)} MB) exceeds the 3 MB limit for GIF/WebP. Reduce the file size or paste a direct media URL instead.`,
+      };
+    }
+    let isAnimatedWebp = false;
+    if (mimeType === 'image/webp') {
+      try {
+        const buffer = await file.arrayBuffer();
+        isAnimatedWebp = isAnimatedWebpBuffer(buffer);
+      } catch {
+        isAnimatedWebp = false;
+      }
+    }
+    const isAnimated =
+      mimeType === 'image/gif' || mimeType === 'image/apng' || isAnimatedWebp;
+    return {
+      ok: true,
+      kind: isAnimated ? 'animated_image' : 'static_image',
+      mimeType,
+      isAnimatedWebp,
+    };
+  }
+
+  if (file.size > MAX_BANNER_STATIC_IMAGE_BYTES) {
+    return {
+      ok: false,
+      message: isAr
+        ? `حجم الصورة (${formatBytesMb(file.size)} MB) أكبر من الحد المسموح (5 MB). اختر صورة أصغر أو الصق رابطها مباشرة.`
+        : `Image size (${formatBytesMb(file.size)} MB) exceeds the 5 MB limit. Choose a smaller image or paste a direct URL.`,
+    };
+  }
+
+  return { ok: true, kind: 'static_image', mimeType, isAnimatedWebp: false };
+}
+
+async function shouldPreserveOriginalFile(file: File): Promise<{
+  preserve: boolean;
+  mimeType: string;
+  isAnimatedWebp: boolean;
+  kind: BannerMediaKind;
+}> {
+  const mimeType = inferBannerMimeType(file);
+  if (mimeType.startsWith('video/')) {
+    return { preserve: true, mimeType, isAnimatedWebp: false, kind: 'video' };
+  }
+  if (mimeType === 'image/gif' || mimeType === 'image/apng' || mimeType === 'image/svg+xml') {
+    return { preserve: true, mimeType, isAnimatedWebp: false, kind: 'animated_image' };
+  }
+  if (mimeType === 'image/webp') {
+    try {
+      const buffer = await file.arrayBuffer();
+      if (isAnimatedWebpBuffer(buffer)) {
+        return { preserve: true, mimeType, isAnimatedWebp: true, kind: 'animated_image' };
+      }
+    } catch {
+      // If we can't inspect safely, preserve to avoid breaking potential animation
+      return { preserve: true, mimeType, isAnimatedWebp: false, kind: 'animated_image' };
+    }
+  }
+  return { preserve: false, mimeType, isAnimatedWebp: false, kind: 'static_image' };
+}
 
 const cutoutBlobCache = new Map<string, string>();
 const pendingCutouts = new Map<string, Promise<string>>();
@@ -28,13 +237,20 @@ export async function cropAndCompressBannerImage(file: File): Promise<{
   width: number;
   height: number;
   wasCropped: boolean;
+  preservedOriginal: boolean;
+  mediaKind: BannerMediaKind;
+  mimeType: string;
 }> {
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+  const check = await shouldPreserveOriginalFile(file);
+  if (check.preserve || !check.mimeType.startsWith('image/')) {
     return {
       file,
-      width: RECOMMENDED_BANNER_IMAGE_SIZE,
-      height: RECOMMENDED_BANNER_IMAGE_SIZE,
+      width: 0,
+      height: 0,
       wasCropped: false,
+      preservedOriginal: true,
+      mediaKind: check.kind,
+      mimeType: check.mimeType,
     };
   }
 
@@ -65,7 +281,15 @@ export async function cropAndCompressBannerImage(file: File): Promise<{
   canvas.height = targetSize;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    return { file, width: srcW, height: srcH, wasCropped: false };
+    return {
+      file,
+      width: srcW,
+      height: srcH,
+      wasCropped: false,
+      preservedOriginal: true,
+      mediaKind: 'static_image',
+      mimeType: check.mimeType,
+    };
   }
 
   ctx.clearRect(0, 0, targetSize, targetSize);
@@ -89,7 +313,15 @@ export async function cropAndCompressBannerImage(file: File): Promise<{
   }
 
   if (!blob) {
-    return { file, width: srcW, height: srcH, wasCropped: false };
+    return {
+      file,
+      width: srcW,
+      height: srcH,
+      wasCropped: false,
+      preservedOriginal: true,
+      mediaKind: 'static_image',
+      mimeType: check.mimeType,
+    };
   }
 
   const baseName = file.name.replace(/\.[^.]+$/, '') || 'banner-cutout';
@@ -104,6 +336,9 @@ export async function cropAndCompressBannerImage(file: File): Promise<{
     width: targetSize,
     height: targetSize,
     wasCropped,
+    preservedOriginal: false,
+    mediaKind: 'static_image',
+    mimeType: outMime,
   };
 }
 
@@ -111,12 +346,19 @@ export async function compressFullBannerImage(file: File): Promise<{
   file: File;
   width: number;
   height: number;
+  preservedOriginal: boolean;
+  mediaKind: BannerMediaKind;
+  mimeType: string;
 }> {
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+  const check = await shouldPreserveOriginalFile(file);
+  if (check.preserve || !check.mimeType.startsWith('image/')) {
     return {
       file,
-      width: 1200,
-      height: 400,
+      width: 0,
+      height: 0,
+      preservedOriginal: true,
+      mediaKind: check.kind,
+      mimeType: check.mimeType,
     };
   }
 
@@ -145,7 +387,14 @@ export async function compressFullBannerImage(file: File): Promise<{
   canvas.height = targetH;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    return { file, width: srcW, height: srcH };
+    return {
+      file,
+      width: srcW,
+      height: srcH,
+      preservedOriginal: true,
+      mediaKind: 'static_image',
+      mimeType: check.mimeType,
+    };
   }
 
   ctx.clearRect(0, 0, targetW, targetH);
@@ -166,11 +415,25 @@ export async function compressFullBannerImage(file: File): Promise<{
   }
 
   if (!blob) {
-    return { file, width: srcW, height: srcH };
+    return {
+      file,
+      width: srcW,
+      height: srcH,
+      preservedOriginal: true,
+      mediaKind: 'static_image',
+      mimeType: check.mimeType,
+    };
   }
 
   if (blob.size >= file.size && scale === 1) {
-    return { file, width: srcW, height: srcH };
+    return {
+      file,
+      width: srcW,
+      height: srcH,
+      preservedOriginal: true,
+      mediaKind: 'static_image',
+      mimeType: check.mimeType,
+    };
   }
 
   const baseName = file.name.replace(/\.[^.]+$/, '') || 'banner-full';
@@ -184,6 +447,9 @@ export async function compressFullBannerImage(file: File): Promise<{
     file: processedFile,
     width: targetW,
     height: targetH,
+    preservedOriginal: false,
+    mediaKind: 'static_image',
+    mimeType: outMime,
   };
 }
 
@@ -191,12 +457,19 @@ export async function compressPortraitBannerImage(file: File): Promise<{
   file: File;
   width: number;
   height: number;
+  preservedOriginal: boolean;
+  mediaKind: BannerMediaKind;
+  mimeType: string;
 }> {
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
+  const check = await shouldPreserveOriginalFile(file);
+  if (check.preserve || !check.mimeType.startsWith('image/')) {
     return {
       file,
-      width: RECOMMENDED_PORTRAIT_BANNER_MAX_WIDTH,
-      height: RECOMMENDED_PORTRAIT_BANNER_MAX_HEIGHT,
+      width: 0,
+      height: 0,
+      preservedOriginal: true,
+      mediaKind: check.kind,
+      mimeType: check.mimeType,
     };
   }
 
@@ -229,7 +502,14 @@ export async function compressPortraitBannerImage(file: File): Promise<{
   canvas.height = targetH;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    return { file, width: srcW, height: srcH };
+    return {
+      file,
+      width: srcW,
+      height: srcH,
+      preservedOriginal: true,
+      mediaKind: 'static_image',
+      mimeType: check.mimeType,
+    };
   }
 
   ctx.clearRect(0, 0, targetW, targetH);
@@ -250,11 +530,25 @@ export async function compressPortraitBannerImage(file: File): Promise<{
   }
 
   if (!blob) {
-    return { file, width: srcW, height: srcH };
+    return {
+      file,
+      width: srcW,
+      height: srcH,
+      preservedOriginal: true,
+      mediaKind: 'static_image',
+      mimeType: check.mimeType,
+    };
   }
 
   if (blob.size >= file.size && scale === 1) {
-    return { file, width: srcW, height: srcH };
+    return {
+      file,
+      width: srcW,
+      height: srcH,
+      preservedOriginal: true,
+      mediaKind: 'static_image',
+      mimeType: check.mimeType,
+    };
   }
 
   const baseName = file.name.replace(/\.[^.]+$/, '') || 'banner-portrait';
@@ -268,6 +562,9 @@ export async function compressPortraitBannerImage(file: File): Promise<{
     file: processedFile,
     width: targetW,
     height: targetH,
+    preservedOriginal: false,
+    mediaKind: 'static_image',
+    mimeType: outMime,
   };
 }
 
@@ -451,24 +748,59 @@ async function processTransparentCutout(resolvedUrl: string): Promise<string> {
 }
 
 export function useBannerCutoutUrl(rawUrl: string | undefined): string {
-  const resolved = useResolvedAssetUrl(rawUrl);
+  const media = useResolvedAssetMedia(rawUrl);
+  const resolved = media.url;
   const [cutoutUrl, setCutoutUrl] = useState<string>(resolved);
 
   useEffect(() => {
     let cancelled = false;
     setCutoutUrl(resolved);
-    if (!resolved || resolved.startsWith('safqa-visual://')) {
+    if (
+      !resolved ||
+      resolved.startsWith('safqa-visual://') ||
+      media.isVideo ||
+      media.isGif ||
+      media.mimeType.toLowerCase() === 'image/apng'
+    ) {
       return;
     }
-    void processTransparentCutout(resolved).then((result) => {
+
+    const maybeRunCutout = async () => {
+      // Never draw animated WebP onto a canvas (it would freeze to frame 1)
+      if (media.isWebp) {
+        const isLocalOrigin =
+          resolved.startsWith('/') ||
+          resolved.startsWith('./') ||
+          resolved.startsWith('../') ||
+          resolved.startsWith('blob:') ||
+          resolved.startsWith('data:') ||
+          (typeof window !== 'undefined' && resolved.startsWith(window.location.origin));
+        if (!isLocalOrigin) {
+          return;
+        }
+        try {
+          const resp = await fetch(resolved);
+          const buf = await resp.arrayBuffer();
+          if (isAnimatedWebpBuffer(buf)) {
+            return;
+          }
+        } catch {
+          return;
+        }
+      }
+
+      const result = await processTransparentCutout(resolved);
       if (!cancelled && result) {
         setCutoutUrl(result);
       }
-    });
+    };
+
+    void maybeRunCutout();
     return () => {
       cancelled = true;
     };
-  }, [resolved]);
+  }, [media.isGif, media.isVideo, media.isWebp, media.mimeType, resolved]);
 
   return cutoutUrl;
 }
+

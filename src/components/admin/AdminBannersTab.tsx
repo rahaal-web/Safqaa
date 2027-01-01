@@ -9,6 +9,7 @@ import {
   Edit3,
   Eye,
   EyeOff,
+  Film,
   ImagePlus,
   Layers,
   Link2,
@@ -25,7 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useHistoryOverlay, useStore } from '../../context/StoreContext';
-import { useResolvedAssetUrl } from '../../hooks/useResolvedAssetUrl';
+import { useResolvedAssetMedia, useResolvedAssetUrl } from '../../hooks/useResolvedAssetUrl';
 import {
   deleteBannerAdmin,
   deleteDemoBannersAdmin,
@@ -35,6 +36,7 @@ import {
   seedDemoBannersAdmin,
   updateStoreConfigAdmin,
   uploadBannerImage,
+  uploadBannerPosterImage,
   uploadFullBannerImage,
   uploadMobileBannerImage,
 } from '../../services/firestoreService';
@@ -46,6 +48,7 @@ import {
   BannerType,
 } from '../../types/store';
 import {
+  BANNER_MEDIA_ACCEPT,
   RECOMMENDED_BANNER_SIZE_LABEL_AR,
   RECOMMENDED_BANNER_SIZE_LABEL_EN,
   RECOMMENDED_FULL_BANNER_SIZE_LABEL_AR,
@@ -53,9 +56,10 @@ import {
   RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_AR,
   RECOMMENDED_PORTRAIT_BANNER_SIZE_LABEL_EN,
   useBannerCutoutUrl,
+  validateBannerMediaFile,
 } from '../../utils/bannerImage';
+import { BannerMedia } from '../BannerMedia';
 import { OfferBannerCarousel } from '../OfferBannerCarousel';
-import { SneakerImage } from '../SneakerImage';
 
 interface BannerDraft {
   id: string;
@@ -64,6 +68,7 @@ interface BannerDraft {
   imageUrl: string;
   fullImageUrl: string;
   mobileImageUrl: string;
+  posterImageUrl: string;
   bannerHeight: BannerHeightMode;
   imageFit: BannerImageFit;
   imageScale: number;
@@ -128,6 +133,7 @@ function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
     imageUrl: '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
     fullImageUrl: '',
     mobileImageUrl: '',
+    posterImageUrl: '',
     bannerHeight: 'medium',
     imageFit: 'contain',
     imageScale: 100,
@@ -157,84 +163,120 @@ function createEmptyBannerDraft(nextSortOrder: number): BannerDraft {
 
 const BannerRowThumbnail: React.FC<{
   imageUrl: string;
+  posterUrl?: string;
   title: string;
   bannerType?: BannerType;
   onImageLoaded?: (dims: { width: number; height: number } | null) => void;
-}> = ({ imageUrl, title, bannerType = 'designed', onImageLoaded }) => {
+}> = ({ imageUrl, posterUrl, title, bannerType = 'designed', onImageLoaded }) => {
   const isFullImage = bannerType === 'full_image';
-  const resolvedCutout = useBannerCutoutUrl(isFullImage ? undefined : imageUrl);
-  const resolvedFull = useResolvedAssetUrl(isFullImage ? imageUrl : undefined);
-  const resolved = isFullImage ? resolvedFull : resolvedCutout;
+  const rawMedia = useResolvedAssetMedia(imageUrl || undefined);
+  const skipCutout = isFullImage || rawMedia.isVideo || rawMedia.isGif;
+  const resolvedCutout = useBannerCutoutUrl(skipCutout ? undefined : imageUrl);
+  const activeSrc = skipCutout ? imageUrl : resolvedCutout || imageUrl;
 
   const containerClass = isFullImage
-    ? 'w-24 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center'
-    : 'w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] p-1 shrink-0 flex items-center justify-center';
+    ? 'relative w-24 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center'
+    : 'relative w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] p-1 shrink-0 flex items-center justify-center overflow-hidden';
 
-  if (!resolved) {
+  if (!rawMedia.url) {
     return (
       <div className={`${containerClass} text-[var(--text-muted)]`}>
         <ImagePlus className="w-5 h-5" />
       </div>
     );
   }
-  if (resolved.startsWith('safqa-visual://')) {
-    return (
-      <div className={containerClass}>
-        <SneakerImage
-          src={resolved}
-          alt={title}
-          className={`w-full h-full ${isFullImage ? 'object-cover' : 'object-contain'}`}
-        />
-      </div>
-    );
-  }
+
   return (
     <div className={containerClass}>
-      <img
-        src={resolved}
+      <BannerMedia
+        src={activeSrc}
+        posterSrc={posterUrl || undefined}
         alt={title}
-        onLoad={(e) => {
-          if (onImageLoaded) {
-            const img = e.currentTarget;
-            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-              onImageLoaded({ width: img.naturalWidth, height: img.naturalHeight });
-            } else {
-              onImageLoaded(null);
-            }
-          }
-        }}
-        onError={() => onImageLoaded?.(null)}
-        className={`w-full h-full ${isFullImage ? 'object-cover' : 'object-contain'}`}
+        onMediaDimensions={onImageLoaded}
+        onMediaError={() => onImageLoaded?.(null)}
+        className={`w-full h-full ${isFullImage || rawMedia.isVideo ? 'object-cover' : 'object-contain'}`}
       />
+      {(rawMedia.isVideo || rawMedia.isGif) && (
+        <span
+          dir="ltr"
+          className="absolute bottom-0.5 end-0.5 px-1 py-[1px] rounded bg-[#121211]/85 text-[#FEB401] text-[8px] font-extrabold leading-none pointer-events-none"
+        >
+          {rawMedia.isVideo ? 'MP4' : 'GIF'}
+        </span>
+      )}
     </div>
   );
 };
 
 const MobilePortraitPreviewThumb: React.FC<{
   url: string;
+  posterUrl?: string;
   alt: string;
   onLoaded?: (dims: { width: number; height: number } | null) => void;
-}> = ({ url, alt, onLoaded }) => {
-  const resolved = useResolvedAssetUrl(url || undefined);
-  if (!resolved) {
+}> = ({ url, posterUrl, alt, onLoaded }) => {
+  const media = useResolvedAssetMedia(url || undefined);
+  if (!media.url) {
     return <Smartphone className="w-5 h-5 text-[var(--text-muted)] opacity-50" />;
   }
   return (
-    <img
-      src={resolved}
-      alt={alt}
-      onLoad={(e) => {
-        const img = e.currentTarget;
-        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-          onLoaded?.({ width: img.naturalWidth, height: img.naturalHeight });
-        } else {
-          onLoaded?.(null);
-        }
-      }}
-      onError={() => onLoaded?.(null)}
-      className="w-full h-full object-cover"
-    />
+    <>
+      <BannerMedia
+        src={url}
+        posterSrc={posterUrl || undefined}
+        alt={alt}
+        onMediaDimensions={onLoaded}
+        onMediaError={() => onLoaded?.(null)}
+        className="w-full h-full object-cover"
+      />
+      {(media.isVideo || media.isGif) && (
+        <span
+          dir="ltr"
+          className="absolute bottom-1 end-1 px-1 py-[1px] rounded bg-[#121211]/85 text-[#FEB401] text-[8px] font-extrabold leading-none pointer-events-none"
+        >
+          {media.isVideo ? 'MP4' : 'GIF'}
+        </span>
+      )}
+    </>
   );
+};
+
+const MediaTypeBadges: React.FC<{ banner: Banner }> = ({ banner }) => {
+  const mainUrl =
+    banner.bannerType === 'full_image' ? banner.fullImageUrl || banner.imageUrl : banner.imageUrl;
+  const mainMedia = useResolvedAssetMedia(mainUrl || undefined);
+  const mobileMedia = useResolvedAssetMedia(banner.mobileImageUrl || undefined);
+  const hasVideo = mainMedia.isVideo || mobileMedia.isVideo;
+  const hasGif = mainMedia.isGif || mobileMedia.isGif;
+  if (!hasVideo && !hasGif) return null;
+  return (
+    <>
+      {hasVideo && (
+        <span
+          dir="ltr"
+          className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-extrabold inline-flex items-center gap-0.5"
+        >
+          <Film className="w-2.5 h-2.5" />
+          MP4
+        </span>
+      )}
+      {hasGif && (
+        <span
+          dir="ltr"
+          className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold"
+        >
+          GIF
+        </span>
+      )}
+    </>
+  );
+};
+
+const PosterPreviewThumb: React.FC<{ url: string; alt: string }> = ({ url, alt }) => {
+  const resolved = useResolvedAssetUrl(url || undefined);
+  if (!resolved) {
+    return <ImagePlus className="w-4 h-4 text-[var(--text-muted)] opacity-50" />;
+  }
+  return <img src={resolved} alt={alt} className="w-full h-full object-cover" />;
 };
 
 export const AdminBannersTab: React.FC = () => {
@@ -275,6 +317,9 @@ export const AdminBannersTab: React.FC = () => {
   const [uploadingMobileImage, setUploadingMobileImage] = useState(false);
   const [mobileUploadProgress, setMobileUploadProgress] = useState(0);
   const [mobileImageNotice, setMobileImageNotice] = useState<string>('');
+  const [uploadingPoster, setUploadingPoster] = useState(false);
+  const [posterUploadProgress, setPosterUploadProgress] = useState(0);
+  const [firestoreFallbackWarning, setFirestoreFallbackWarning] = useState(false);
   const [mobileImageDims, setMobileImageDims] = useState<{
     width: number;
     height: number;
@@ -285,6 +330,12 @@ export const AdminBannersTab: React.FC = () => {
     height: number;
   } | null>(null);
   const [savingBanner, setSavingBanner] = useState(false);
+
+  const mainMediaInfo = useResolvedAssetMedia(
+    draft.bannerType === 'full_image' ? draft.fullImageUrl || undefined : draft.imageUrl || undefined
+  );
+  const mobileMediaInfo = useResolvedAssetMedia(draft.mobileImageUrl || undefined);
+  const hasAnyVideoMedia = mainMediaInfo.isVideo || mobileMediaInfo.isVideo;
 
   useHistoryOverlay('admin-banner-editor', viewMode === 'editor', () => {
     setViewMode('list');
@@ -327,6 +378,7 @@ export const AdminBannersTab: React.FC = () => {
       imageUrl: draft.imageUrl || '/src/assets/images/banner_fashion_shopper_1796824762631.webp',
       fullImageUrl: draft.fullImageUrl || '',
       mobileImageUrl: draft.mobileImageUrl || '',
+      posterImageUrl: draft.posterImageUrl || '',
       bannerHeight: draft.bannerHeight,
       imageFit: draft.imageFit,
       imageScale: draft.imageScale,
@@ -400,13 +452,9 @@ export const AdminBannersTab: React.FC = () => {
     e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      showToast(
-        isAr
-          ? 'صيغة الملف غير مدعومة. يرجى اختيار صورة (PNG, WebP, JPG).'
-          : 'Unsupported file format. Please choose an image (PNG, WebP, JPG).',
-        'error'
-      );
+    const validation = await validateBannerMediaFile(file, isAr);
+    if (!validation.ok) {
+      showToast(validation.message, 'error');
       return;
     }
 
@@ -416,20 +464,44 @@ export const AdminBannersTab: React.FC = () => {
     try {
       const res = await uploadBannerImage(file, (pct) => setUploadProgress(pct));
       setDraft((prev) => ({ ...prev, imageUrl: res.url }));
-      setCropNotice(
-        isAr
-          ? `${res.wasCropped ? 'تم القص التلقائي 1:1 وضغط الصورة' : 'تم ضغط الصورة'} (${res.width}×${res.height} بكسل).`
-          : `${res.wasCropped ? 'Auto-cropped 1:1 & compressed' : 'Compressed'} (${res.width}×${res.height} px).`
-      );
+      setActualImageDims(null);
+      if (res.storedIn === 'firestore' && (res.mediaKind === 'video' || res.mediaKind === 'animated_image')) {
+        setFirestoreFallbackWarning(true);
+      }
+      if (res.preservedOriginal) {
+        setCropNotice(
+          res.mediaKind === 'video'
+            ? isAr
+              ? 'تم رفع فيديو MP4 بدون أي ضغط أو تعديل للحفاظ على الجودة.'
+              : 'MP4 video uploaded untouched (no resizing or compression).'
+            : res.mediaKind === 'animated_image'
+            ? isAr
+              ? 'تم رفع الملف المتحرك بدون ضغط أو تعديل للحفاظ على الحركة.'
+              : 'Animated file uploaded untouched (no canvas resizing or compression).'
+            : isAr
+            ? 'تم رفع الصورة الأصلية بنجاح.'
+            : 'Original image uploaded successfully.'
+        );
+      } else {
+        setCropNotice(
+          isAr
+            ? `${res.wasCropped ? 'تم القص التلقائي 1:1 وضغط الصورة' : 'تم ضغط الصورة'} (${res.width}×${res.height} بكسل).`
+            : `${res.wasCropped ? 'Auto-cropped 1:1 & compressed' : 'Compressed'} (${res.width}×${res.height} px).`
+        );
+      }
       showToast(
-        isAr
+        res.preservedOriginal
+          ? isAr
+            ? 'تم رفع ملف البانر بنجاح مع الحفاظ على الحركة الأصلية.'
+            : 'Banner media uploaded with original animation preserved.'
+          : isAr
           ? `تم رفع صورة البانر بنجاح (${res.width}×${res.height}).`
           : `Banner image uploaded (${res.width}×${res.height}).`,
         'success'
       );
     } catch (err) {
       showToast(
-        `${isAr ? 'فشل رفع صورة البانر: ' : 'Banner image upload failed: '}${formatFirestoreRealError(err, isAr)}`,
+        `${isAr ? 'فشل رفع ملف البانر: ' : 'Banner media upload failed: '}${formatFirestoreRealError(err, isAr)}`,
         'error'
       );
     } finally {
@@ -442,13 +514,9 @@ export const AdminBannersTab: React.FC = () => {
     e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      showToast(
-        isAr
-          ? 'صيغة الملف غير مدعومة. يرجى اختيار صورة (PNG, WebP, JPG).'
-          : 'Unsupported file format. Please choose an image (PNG, WebP, JPG).',
-        'error'
-      );
+    const validation = await validateBannerMediaFile(file, isAr);
+    if (!validation.ok) {
+      showToast(validation.message, 'error');
       return;
     }
 
@@ -458,20 +526,44 @@ export const AdminBannersTab: React.FC = () => {
     try {
       const res = await uploadFullBannerImage(file, (pct) => setUploadProgress(pct));
       setDraft((prev) => ({ ...prev, fullImageUrl: res.url }));
-      setCropNotice(
-        isAr
-          ? `تم تجهيز وضغط صورة البانر الكاملة (${res.width}×${res.height} بكسل).`
-          : `Full banner image compressed (${res.width}×${res.height} px).`
-      );
+      setActualImageDims(null);
+      if (res.storedIn === 'firestore' && (res.mediaKind === 'video' || res.mediaKind === 'animated_image')) {
+        setFirestoreFallbackWarning(true);
+      }
+      if (res.preservedOriginal) {
+        setCropNotice(
+          res.mediaKind === 'video'
+            ? isAr
+              ? 'تم رفع فيديو MP4 بدون أي ضغط أو تعديل للحفاظ على الجودة.'
+              : 'MP4 video uploaded untouched (no resizing or compression).'
+            : res.mediaKind === 'animated_image'
+            ? isAr
+              ? 'تم رفع الملف المتحرك بدون ضغط أو تعديل للحفاظ على الحركة.'
+              : 'Animated file uploaded untouched (no canvas resizing or compression).'
+            : isAr
+            ? 'تم رفع الصورة الأصلية بنجاح.'
+            : 'Original image uploaded successfully.'
+        );
+      } else {
+        setCropNotice(
+          isAr
+            ? `تم تجهيز وضغط صورة البانر الكاملة (${res.width}×${res.height} بكسل).`
+            : `Full banner image compressed (${res.width}×${res.height} px).`
+        );
+      }
       showToast(
-        isAr
+        res.preservedOriginal
+          ? isAr
+            ? 'تم رفع ملف البانر بنجاح مع الحفاظ على الحركة الأصلية.'
+            : 'Full banner media uploaded with original animation preserved.'
+          : isAr
           ? `تم رفع صورة البانر الكاملة بنجاح (${res.width}×${res.height}).`
           : `Full banner image uploaded (${res.width}×${res.height}).`,
         'success'
       );
     } catch (err) {
       showToast(
-        `${isAr ? 'فشل رفع صورة البانر: ' : 'Full banner image upload failed: '}${formatFirestoreRealError(err, isAr)}`,
+        `${isAr ? 'فشل رفع ملف البانر: ' : 'Full banner media upload failed: '}${formatFirestoreRealError(err, isAr)}`,
         'error'
       );
     } finally {
@@ -484,13 +576,9 @@ export const AdminBannersTab: React.FC = () => {
     e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      showToast(
-        isAr
-          ? 'صيغة الملف غير مدعومة. يرجى اختيار صورة (PNG, WebP, JPG).'
-          : 'Unsupported file format. Please choose an image (PNG, WebP, JPG).',
-        'error'
-      );
+    const validation = await validateBannerMediaFile(file, isAr);
+    if (!validation.ok) {
+      showToast(validation.message, 'error');
       return;
     }
 
@@ -500,24 +588,91 @@ export const AdminBannersTab: React.FC = () => {
     try {
       const res = await uploadMobileBannerImage(file, (pct) => setMobileUploadProgress(pct));
       setDraft((prev) => ({ ...prev, mobileImageUrl: res.url }));
-      setMobileImageNotice(
-        isAr
-          ? `تم تجهيز الصورة الطولية للموبايل (${res.width}×${res.height} بكسل).`
-          : `Mobile portrait image uploaded (${res.width}×${res.height} px).`
-      );
+      setMobileImageDims(null);
+      if (res.storedIn === 'firestore' && (res.mediaKind === 'video' || res.mediaKind === 'animated_image')) {
+        setFirestoreFallbackWarning(true);
+      }
+      if (res.preservedOriginal) {
+        setMobileImageNotice(
+          res.mediaKind === 'video'
+            ? isAr
+              ? 'تم رفع فيديو الموبايل MP4 بدون أي ضغط أو تعديل.'
+              : 'Mobile MP4 video uploaded untouched (no resizing or compression).'
+            : res.mediaKind === 'animated_image'
+            ? isAr
+              ? 'تم رفع الصورة المتحركة للموبايل بدون ضغط للحفاظ على الحركة.'
+              : 'Mobile animated image uploaded untouched to preserve animation.'
+            : isAr
+            ? 'تم رفع صورة الموبايل الأصلية بنجاح.'
+            : 'Mobile portrait image uploaded.'
+        );
+      } else {
+        setMobileImageNotice(
+          isAr
+            ? `تم تجهيز الصورة الطولية للموبايل (${res.width}×${res.height} بكسل).`
+            : `Mobile portrait image uploaded (${res.width}×${res.height} px).`
+        );
+      }
       showToast(
-        isAr
+        res.preservedOriginal
+          ? isAr
+            ? 'تم رفع ملف الموبايل بنجاح مع الحفاظ على الحركة الأصلية.'
+            : 'Mobile media uploaded with original animation preserved.'
+          : isAr
           ? `تم رفع صورة الموبايل الطولية بنجاح (${res.width}×${res.height}).`
           : `Mobile portrait image uploaded (${res.width}×${res.height}).`,
         'success'
       );
     } catch (err) {
       showToast(
-        `${isAr ? 'فشل رفع صورة الموبايل الطولية: ' : 'Mobile portrait upload failed: '}${formatFirestoreRealError(err, isAr)}`,
+        `${isAr ? 'فشل رفع ملف الموبايل: ' : 'Mobile media upload failed: '}${formatFirestoreRealError(err, isAr)}`,
         'error'
       );
     } finally {
       setUploadingMobileImage(false);
+    }
+  };
+
+  const handleUploadPosterImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast(
+        isAr
+          ? 'صورة الغلاف (Poster) يجب أن تكون صورة (JPG, PNG, WebP).'
+          : 'Poster must be an image (JPG, PNG, WebP).',
+        'error'
+      );
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      showToast(
+        isAr
+          ? 'حجم صورة الغلاف يجب ألا يتجاوز 3 MB.'
+          : 'Poster image must be 3 MB or smaller.',
+        'error'
+      );
+      return;
+    }
+
+    setUploadingPoster(true);
+    setPosterUploadProgress(5);
+    try {
+      const res = await uploadBannerPosterImage(file, (pct) => setPosterUploadProgress(pct));
+      setDraft((prev) => ({ ...prev, posterImageUrl: res.url }));
+      showToast(
+        isAr ? 'تم رفع صورة الغلاف (Poster) بنجاح.' : 'Video poster image uploaded.',
+        'success'
+      );
+    } catch (err) {
+      showToast(
+        `${isAr ? 'فشل رفع صورة الغلاف: ' : 'Poster upload failed: '}${formatFirestoreRealError(err, isAr)}`,
+        'error'
+      );
+    } finally {
+      setUploadingPoster(false);
     }
   };
 
@@ -572,6 +727,7 @@ export const AdminBannersTab: React.FC = () => {
     setActualImageDims(null);
     setMobileImageNotice('');
     setMobileImageDims(null);
+    setFirestoreFallbackWarning(false);
     setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
     setViewMode('editor');
     window.scrollTo(0, 0);
@@ -583,6 +739,7 @@ export const AdminBannersTab: React.FC = () => {
     setActualImageDims(null);
     setMobileImageNotice('');
     setMobileImageDims(null);
+    setFirestoreFallbackWarning(false);
     const resolvedType: BannerType = b.bannerType === 'full_image' ? 'full_image' : 'designed';
     setDraft({
       id: b.id,
@@ -591,6 +748,7 @@ export const AdminBannersTab: React.FC = () => {
       imageUrl: b.imageUrl || '',
       fullImageUrl: b.fullImageUrl || '',
       mobileImageUrl: b.mobileImageUrl || '',
+      posterImageUrl: b.posterImageUrl || '',
       bannerHeight: b.bannerHeight || 'medium',
       imageFit: b.imageFit || (resolvedType === 'full_image' ? 'cover' : 'contain'),
       imageScale:
@@ -627,6 +785,7 @@ export const AdminBannersTab: React.FC = () => {
     setActualImageDims(null);
     setMobileImageNotice('');
     setMobileImageDims(null);
+    setFirestoreFallbackWarning(false);
     setDraft(createEmptyBannerDraft(sortedBanners.length + 1));
     setViewMode('list');
     window.scrollTo(0, 0);
@@ -695,6 +854,7 @@ export const AdminBannersTab: React.FC = () => {
           imageUrl: draft.imageUrl.trim(),
           fullImageUrl: draft.fullImageUrl.trim(),
           mobileImageUrl: draft.mobileImageUrl.trim(),
+          posterImageUrl: draft.posterImageUrl.trim(),
           bannerHeight: draft.bannerHeight,
           imageFit: draft.imageFit,
           imageScale: draft.imageScale,
@@ -1159,7 +1319,7 @@ export const AdminBannersTab: React.FC = () => {
                   </span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={BANNER_MEDIA_ACCEPT}
                     disabled={uploadingImage}
                     onChange={handleUploadImageFile}
                     className="hidden"
@@ -1185,6 +1345,7 @@ export const AdminBannersTab: React.FC = () => {
               <div className="flex items-center gap-3">
                 <BannerRowThumbnail
                   imageUrl={draft.imageUrl}
+                  posterUrl={draft.posterImageUrl}
                   title={draft.titleAr || draft.titleEn}
                   bannerType="designed"
                   onImageLoaded={setActualImageDims}
@@ -1263,7 +1424,7 @@ export const AdminBannersTab: React.FC = () => {
                   </span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={BANNER_MEDIA_ACCEPT}
                     disabled={uploadingImage}
                     onChange={handleUploadFullImageFile}
                     className="hidden"
@@ -1289,6 +1450,7 @@ export const AdminBannersTab: React.FC = () => {
               <div className="flex items-center gap-3">
                 <BannerRowThumbnail
                   imageUrl={draft.fullImageUrl}
+                  posterUrl={draft.posterImageUrl}
                   title={draft.titleAr || draft.titleEn || (isAr ? 'بانر كامل' : 'Full Banner')}
                   bannerType="full_image"
                   onImageLoaded={setActualImageDims}
@@ -1392,7 +1554,7 @@ export const AdminBannersTab: React.FC = () => {
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={BANNER_MEDIA_ACCEPT}
                   disabled={uploadingMobileImage}
                   onChange={handleUploadMobileImageFile}
                   className="hidden"
@@ -1421,6 +1583,7 @@ export const AdminBannersTab: React.FC = () => {
                 {draft.mobileImageUrl.trim() ? (
                   <MobilePortraitPreviewThumb
                     url={draft.mobileImageUrl.trim()}
+                    posterUrl={draft.posterImageUrl}
                     alt={draft.titleAr || draft.titleEn || (isAr ? 'معاينة الموبايل' : 'Mobile Portrait Preview')}
                     onLoaded={setMobileImageDims}
                   />
@@ -1473,6 +1636,89 @@ export const AdminBannersTab: React.FC = () => {
                   )}
                 </div>
               </div>
+            </div>
+
+            {/* Animated Media Storage Note + Video Poster Image */}
+            <div className="pt-2 border-t border-[var(--border-color)] space-y-2.5">
+              <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                {isAr
+                  ? 'الصيغ المدعومة: JPG, PNG, WebP, GIF, WebP متحرك (حد 3 MB) و MP4 قصير (حد 5 MB). للملفات الكبيرة جداً أو لتوفير مساحة وقراءة Firestore، يُفضل لصق رابط مباشر (HTTPS).'
+                  : 'Supported: JPG, PNG, WebP, GIF, animated WebP (max 3 MB), and short MP4 (max 5 MB). For large animated/video files, pasting a direct HTTPS URL is recommended to avoid Firestore quota usage.'}
+              </p>
+
+              {firestoreFallbackWarning && (
+                <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 rounded-xl px-3 py-2 leading-relaxed">
+                  {isAr
+                    ? 'تم حفظ الملف المتحرك داخل Firestore مؤقتاً لأن قاعدة storage.rules لمسار /banners/ غير مفعّلة بعد. للملفات الكبيرة يُنصح بنشر storage.rules أو لصق رابط HTTPS مباشر.'
+                    : 'This animated/video file fell back to Firestore chunked storage because /banners/ is not yet deployed in storage.rules. For large files, deploy storage.rules or paste a direct HTTPS URL.'}
+                </p>
+              )}
+
+              {(hasAnyVideoMedia || draft.posterImageUrl.trim()) && (
+                <div className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
+                        <Film className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                        <span>
+                          {isAr ? 'صورة الغلاف للفيديو (Poster)' : 'MP4 Poster Image'}
+                        </span>
+                      </p>
+                      <p className="text-[10.5px] text-[var(--text-secondary)]">
+                        {isAr
+                          ? 'تظهر فوراً قبل بدء تشغيل فيديو MP4 (اختياري — يُستخدم أول إطار أو الصورة الثابتة تلقائياً إن تُرك فارغاً).'
+                          : 'Shown while the MP4 video loads (optional — falls back to the static banner image if empty).'}
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-[11px] font-bold cursor-pointer shrink-0">
+                      <Upload className="w-3 h-3 text-[var(--brand-primary)]" />
+                      <span>
+                        {uploadingPoster
+                          ? `${posterUploadProgress}%`
+                          : isAr
+                          ? 'رفع Poster'
+                          : 'Upload Poster'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                        disabled={uploadingPoster}
+                        onChange={handleUploadPosterImageFile}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-12 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shrink-0 flex items-center justify-center">
+                      <PosterPreviewThumb
+                        url={draft.posterImageUrl.trim()}
+                        alt={isAr ? 'غلاف الفيديو' : 'Video poster'}
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={draft.posterImageUrl}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, posterImageUrl: e.target.value }))
+                      }
+                      placeholder="https://... or firestore-asset://..."
+                      className="flex-1 h-9 px-3 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] focus:border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                    />
+                    {draft.posterImageUrl.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setDraft((p) => ({ ...p, posterImageUrl: '' }))}
+                        aria-label={isAr ? 'حذف صورة الغلاف' : 'Remove poster'}
+                        className="w-9 h-9 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-red-400 text-[var(--text-muted)] hover:text-red-500 flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -2370,6 +2616,7 @@ export const AdminBannersTab: React.FC = () => {
                     )}
                     <BannerRowThumbnail
                       imageUrl={rowThumbUrl}
+                      posterUrl={b.posterImageUrl}
                       title={rowTitle}
                       bannerType={isFullBanner ? 'full_image' : 'designed'}
                     />
@@ -2389,6 +2636,7 @@ export const AdminBannersTab: React.FC = () => {
                             {isAr ? 'صورة كاملة' : 'Full Image'}
                           </span>
                         )}
+                        <MediaTypeBadges banner={b} />
                         {isTextHidden && (
                           <span className="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-500/15 text-purple-800 dark:text-purple-300 text-[10px] font-bold">
                             {isAr ? 'بدون كتابة' : 'Image Only'}

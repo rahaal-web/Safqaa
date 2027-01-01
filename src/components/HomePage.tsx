@@ -22,6 +22,7 @@ import {
 } from '../utils/categoryDesign';
 import { CATEGORY_ICON_OPTIONS } from '../utils/categoryIcons';
 import { CategoryIconBox } from './CategoryIconVisual';
+import { BannerMedia } from './BannerMedia';
 import { OfferBannerCarousel } from './OfferBannerCarousel';
 import { ProductCard } from './ProductCard';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
@@ -675,15 +676,26 @@ export const HomePage: React.FC = () => {
                   className="group bg-[var(--bg-card)] rounded-3xl p-4 border border-[var(--border-color)] shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] transition-all text-start flex items-center gap-4 cursor-pointer"
                 >
                   <div className="w-24 h-20 rounded-2xl bg-[var(--bg-elevated)] overflow-hidden shrink-0">
-                    <SneakerImage
-                      src={offer.bannerImage || ''}
-                      alt={offer.title}
-                      fallbackLabel={offer.title}
-                      loading={
-                        idx === 0 && eagerFallbackSectionId === 'todays_deals' ? 'eager' : 'lazy'
-                      }
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
+                    {offer.bannerImage ? (
+                      <BannerMedia
+                        src={offer.bannerImage}
+                        alt={offer.title}
+                        loading={
+                          idx === 0 && eagerFallbackSectionId === 'todays_deals' ? 'eager' : 'lazy'
+                        }
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    ) : (
+                      <SneakerImage
+                        src=""
+                        alt={offer.title}
+                        fallbackLabel={offer.title}
+                        loading={
+                          idx === 0 && eagerFallbackSectionId === 'todays_deals' ? 'eager' : 'lazy'
+                        }
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    )}
                   </div>
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5">
