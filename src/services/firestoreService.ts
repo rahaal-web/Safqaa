@@ -1144,9 +1144,10 @@ export async function cancelPendingOrder(orderId: string, merchantIds?: string[]
 // Admin Operations
 // ---------------------------------------------------------------------------
 
-export async function fetchAllOrdersAdmin(): Promise<Order[]> {
+export async function fetchAllOrdersAdmin(maxLimit = 1000): Promise<Order[]> {
   try {
-    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(120));
+    const safeLimit = Math.min(2000, Math.max(50, Math.floor(maxLimit)));
+    const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(safeLimit));
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ ...(d.data() as Order), id: d.id }));
   } catch (error) {
@@ -1997,6 +1998,66 @@ export async function updateOrderStatusAdmin(orderId: string, status: OrderStatu
     void notifyOrder(orderId);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteOrderAdmin(orderId: string): Promise<void> {
+  const path = `orders/${orderId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'orders', orderId));
+    try {
+      const moSnap = await getDocs(
+        query(collection(db, 'merchantOrders'), where('orderId', '==', orderId))
+      );
+      moSnap.docs.forEach((d) => {
+        batch.delete(doc(db, 'merchantOrders', d.id));
+      });
+    } catch {
+      // Ignore if no merchant sub-orders exist
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteOrdersBatchAdmin(orderIds: string[]): Promise<number> {
+  const uniqueIds = Array.from(new Set(orderIds.filter((id) => Boolean(id && id.trim()))));
+  if (uniqueIds.length === 0) return 0;
+
+  try {
+    const refsToDelete = uniqueIds.map((id) => doc(db, 'orders', id));
+
+    // Fetch linked merchantOrders in parallel batches of 15
+    for (let i = 0; i < uniqueIds.length; i += 15) {
+      const chunk = uniqueIds.slice(i, i + 15);
+      await Promise.all(
+        chunk.map(async (orderId) => {
+          try {
+            const moSnap = await getDocs(
+              query(collection(db, 'merchantOrders'), where('orderId', '==', orderId))
+            );
+            moSnap.docs.forEach((d) => {
+              refsToDelete.push(doc(db, 'merchantOrders', d.id));
+            });
+          } catch {
+            // Ignore if no merchant sub-orders exist
+          }
+        })
+      );
+    }
+
+    // Commit deletes in safe chunks of 400 (Firestore max is 500 ops/batch)
+    for (let i = 0; i < refsToDelete.length; i += 400) {
+      const batch = writeBatch(db);
+      refsToDelete.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+
+    return uniqueIds.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'orders');
   }
 }
 

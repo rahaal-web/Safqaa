@@ -67,6 +67,7 @@ import {
   deleteCountryAdmin,
   deleteDemoProductsAdmin,
   deleteOfferAdmin,
+  deleteOrdersBatchAdmin,
   deleteProductAdmin,
   fetchAllOrdersAdmin,
   fetchAllReportsAdmin,
@@ -148,6 +149,7 @@ import { PlacePolygonDrawerModal } from './PlacePolygonDrawerModal';
 import { ProductDeleteConfirmModal } from './ProductDeleteConfirmModal';
 import { SafqaCategoriesButton } from './SafqaCategoriesButton';
 import { SneakerImage } from './SneakerImage';
+import { AdminAnalyticsTab } from './admin/AdminAnalyticsTab';
 import { AdminBannersTab } from './admin/AdminBannersTab';
 import { AdminCategoryDesignTab } from './admin/AdminCategoryDesignTab';
 import { AdminMerchantsTab } from './admin/AdminMerchantsTab';
@@ -934,47 +936,34 @@ export const AdminDashboard: React.FC = () => {
   useHistoryOverlay('admin-country-form', showCountryForm, () => setShowCountryForm(false));
   useHistoryOverlay('admin-types-manager', showTypesManager, () => setShowTypesManager(false));
 
-  const analytics = useMemo(() => {
-    const validOrders = adminOrders.filter((o) => o.status !== 'Cancelled');
-    const totalRevenue = validOrders.reduce((s, o) => s + (o.total || 0), 0);
-    const avgOrder = validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
-    const lowStock = allProducts.filter((p) => p.stock <= 5);
-
-    const catMap: Record<string, { label: string; amount: number }> = {};
-    categories.forEach((c) => {
-      catMap[c.id] = { label: isAr ? c.nameAr : c.nameEn, amount: 0 };
-    });
-
-    validOrders.forEach((order) => {
-      order.items.forEach((item) => {
-        const prod = allProducts.find((p) => p.id === item.productId);
-        if (!prod) return;
-        const matchedCat = categories.find((c) => productMatchesCategory(prod, c.id));
-        const key = matchedCat ? matchedCat.id : prod.category || 'General';
-        if (!catMap[key]) {
-          catMap[key] = { label: getCategoryLabel(key), amount: 0 };
+  const handleDeleteOrdersAdmin = useCallback(
+    async (orderIds: string[]) => {
+      try {
+        const deletedCount = await deleteOrdersBatchAdmin(orderIds);
+        const removedSet = new Set(orderIds);
+        setAdminOrders((prev) => prev.filter((o) => !removedSet.has(o.id)));
+        if (selectedOrderId && removedSet.has(selectedOrderId)) {
+          setSelectedOrderId(null);
         }
-        catMap[key].amount += item.price * item.quantity;
-      });
-    });
-
-    const categoryRows = Object.entries(catMap)
-      .map(([id, data]) => ({ id, ...data }))
-      .sort((a, b) => b.amount - a.amount);
-    const maxCatSale = Math.max(1, ...categoryRows.map((r) => r.amount));
-
-    return {
-      totalRevenue,
-      totalOrders: adminOrders.length,
-      pendingOrders: adminOrders.filter(
-        (o) => o.status === 'Pending' || o.status === 'AwaitingConfirmation'
-      ).length,
-      avgOrder,
-      lowStock,
-      categoryRows,
-      maxCatSale,
-    };
-  }, [adminOrders, allProducts, categories, getCategoryLabel, isAr, productMatchesCategory]);
+        showToast(
+          isAr
+            ? `تم حذف ${deletedCount} طلب نهائياً وتحديث الإحصائيات.`
+            : `Deleted ${deletedCount} order(s) and updated analytics.`,
+          'success'
+        );
+      } catch (err) {
+        console.error('Failed to delete orders:', err);
+        showToast(
+          isAr
+            ? 'تعذر حذف الطلبات. تأكد من صلاحية إدارة الطلبات.'
+            : 'Failed to delete orders. Check manageOrders permission.',
+          'error'
+        );
+        throw err;
+      }
+    },
+    [isAr, selectedOrderId, showToast]
+  );
 
   if (!isAdmin || availableTabs.length === 0) {
     return (
@@ -2395,116 +2384,22 @@ export const AdminDashboard: React.FC = () => {
           >
       {/* TAB 1: ANALYTICS */}
       {tab === 'analytics' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none">
-              <span className="text-xs text-[var(--text-secondary)]">
-                {isAr ? 'إجمالي المبيعات' : 'Total Revenue'}
-              </span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)] mt-1 tabular-nums">
-                {formatPrice(analytics.totalRevenue)}
-              </p>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                {isAr ? 'باستثناء الطلبات الملغاة' : 'Excludes cancelled'}
-              </span>
-            </div>
-
-            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none">
-              <span className="text-xs text-[var(--text-secondary)]">{isAr ? 'الطلبات' : 'Orders'}</span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)] mt-1 tabular-nums">
-                {analytics.totalOrders}
-              </p>
-              <span className="text-[11px] text-[var(--text-primary)] font-semibold tabular-nums inline-flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] inline-block" />
-                {analytics.pendingOrders}{' '}
-                {isAr ? 'بانتظار التجهيز' : 'awaiting fulfillment'}
-              </span>
-            </div>
-
-            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none">
-              <span className="text-xs text-[var(--text-secondary)]">
-                {isAr ? 'متوسط قيمة الطلب' : 'Avg. Order Value'}
-              </span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-[var(--text-primary)] mt-1 tabular-nums">
-                {formatPrice(analytics.avgOrder)}
-              </p>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                {isAr ? 'لكل طلب مكتمل' : 'Per completed order'}
-              </span>
-            </div>
-
-            <div className="bg-[var(--bg-card)] rounded-3xl p-5 border border-[var(--border-color)] shadow-xs dark:shadow-none">
-              <span className="text-xs text-[var(--text-secondary)]">
-                {isAr ? 'تنبيهات انخفاض المخزون' : 'Low Stock Alerts'}
-              </span>
-              <p className="font-display font-extrabold text-2xl sm:text-3xl text-red-600 dark:text-red-400 mt-1 tabular-nums">
-                {analytics.lowStock.length}
-              </p>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                {isAr ? 'منتجات بمخزون ≤ 5 قطع' : 'Products with ≤ 5 units'}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
-              <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                {isAr ? 'المبيعات حسب القسم' : 'Revenue by Category'}
-              </h2>
-              <div className="space-y-4">
-                {analytics.categoryRows.map((row) => {
-                  const widthPct = Math.max(
-                    4,
-                    Math.round((row.amount / analytics.maxCatSale) * 100)
-                  );
-                  return (
-                    <div key={row.id} className="space-y-1.5">
-                      <div className="flex justify-between text-sm">
-                        <span className="font-semibold text-[var(--text-primary)]">{row.label}</span>
-                        <span className="font-mono font-bold tabular-nums text-[var(--text-primary)]">
-                          {formatPrice(row.amount)}
-                        </span>
-                      </div>
-                      <div className="h-2.5 rounded-full bg-[var(--bg-secondary)] overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-300"
-                          style={{ width: `${widthPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
-              <h2 className="font-display font-bold text-lg text-[var(--text-primary)]">
-                {isAr ? 'أداء الكتالوج والمخزون' : 'Catalog Performance'}
-              </h2>
-              <div className="divide-y divide-[var(--border-color)]">
-                {products.slice(0, 6).map((p) => (
-                  <div key={p.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-[var(--text-primary)] truncate">{p.name}</p>
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        {getCategoryLabel(p.categoryId || p.category)} ·{' '}
-                        {isAr ? 'المخزون:' : 'Stock:'} {p.stock}
-                      </p>
-                    </div>
-                    <div className="text-end shrink-0">
-                      <p className="font-bold tabular-nums text-[var(--text-primary)]">
-                        {p.soldCount} {isAr ? 'مباع' : 'sold'}
-                      </p>
-                      <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-                        {formatPrice(p.price)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        <AdminAnalyticsTab
+          orders={adminOrders}
+          allProducts={allProducts}
+          categories={categories}
+          isAr={isAr}
+          canManageOrders={hasPermission('manageOrders')}
+          loading={loadingAdminData}
+          formatPrice={formatPrice}
+          getCategoryLabel={getCategoryLabel}
+          productMatchesCategory={productMatchesCategory}
+          onRefresh={loadAdminRecords}
+          onOpenOrder={(orderId) => setSelectedOrderId(orderId)}
+          onUpdateOrderStatus={handleAdminOrderStatusChange}
+          onDeleteOrders={handleDeleteOrdersAdmin}
+          statusLabels={t.statuses}
+        />
       )}
 
       {/* TAB 2: PRODUCTS */}
