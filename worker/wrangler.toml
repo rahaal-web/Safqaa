@@ -22,3 +22,4 @@ BOOTSTRAPPED_ADMIN_EMAILS = "mfeshmeny2@gmail.com,voar44@gmail.com,cicadac03@gma
 [triggers]
 # Runs every hour to auto-cancel AwaitingConfirmation orders older than 24h without a payment receipt.
 crons = ["0 * * * *"]
+# Updated for safqah-store deployment
