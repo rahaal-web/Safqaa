@@ -269,6 +269,10 @@
         "showOnHome": {
           "type": "boolean"
         },
+        "isDemo": {
+          "type": "boolean",
+          "description": "True only for demo categories created by the demo data importer."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

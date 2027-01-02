@@ -204,6 +204,7 @@ export interface Category {
   sortOrder: number;
   active: boolean;
   showOnHome: boolean;
+  isDemo?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

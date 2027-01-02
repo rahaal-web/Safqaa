@@ -1,0 +1,624 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  Download,
+  FolderPlus,
+  Loader2,
+  Package,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useStore } from '../../context/StoreContext';
+import {
+  DUMMYJSON_CATEGORY_MAP,
+  findMatchingExistingCategory,
+} from '../../data/dummyJsonArabicMap';
+import {
+  deleteAllDemoDataAdmin,
+  deleteSelectedProductsBatchAdmin,
+  DemoDataProgress,
+  DemoDeleteResult,
+  DemoImportResult,
+  importDummyJsonDemoDataAdmin,
+  isLegacyDemoProduct,
+} from '../../services/firestoreService';
+import { extractFirebaseErrorDetails } from '../../lib/firebase';
+
+type ConfirmAction = 'import' | 'delete_demo' | 'delete_legacy' | null;
+
+export const AdminDemoDataTab: React.FC = () => {
+  const { allProducts, categories, refreshCatalog, showToast, formatPrice } = useStore();
+
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<DemoDataProgress | null>(null);
+  const [lastImportResult, setLastImportResult] = useState<DemoImportResult | null>(null);
+  const [lastDeleteResult, setLastDeleteResult] = useState<DemoDeleteResult | null>(null);
+  const [lastLegacyDeleted, setLastLegacyDeleted] = useState<number | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showMappingPreview, setShowMappingPreview] = useState(false);
+
+  const demoProducts = useMemo(
+    () => allProducts.filter((p) => p.isDemo === true),
+    [allProducts]
+  );
+  const demoCategories = useMemo(
+    () => categories.filter((c) => c.isDemo === true),
+    [categories]
+  );
+  const legacyDemoProducts = useMemo(
+    () => allProducts.filter((p) => isLegacyDemoProduct(p)),
+    [allProducts]
+  );
+
+  const [selectedLegacyIds, setSelectedLegacyIds] = useState<Set<string>>(() => new Set());
+
+  const effectiveSelectedLegacyIds = useMemo(() => {
+    const validIds = new Set(legacyDemoProducts.map((p) => p.id));
+    const filtered = new Set<string>();
+    selectedLegacyIds.forEach((id) => {
+      if (validIds.has(id)) filtered.add(id);
+    });
+    return filtered;
+  }, [legacyDemoProducts, selectedLegacyIds]);
+
+  const mappingRows = useMemo(() => {
+    return Object.entries(DUMMYJSON_CATEGORY_MAP).map(([sourceKey, target]) => {
+      const existing = findMatchingExistingCategory(target, categories);
+      return {
+        sourceKey,
+        targetNameAr: existing
+          ? existing.nameAr || existing.nameEn
+          : target.newCategoryDef?.nameAr || target.targetCategoryId,
+        subcategoryAr: target.subcategoryAr,
+        willCreateCategory: !existing && Boolean(target.isNewDemoCategory),
+      };
+    });
+  }, [categories]);
+
+  const progressPercent = useMemo(() => {
+    if (!progress) return 0;
+    if (progress.phase === 'done') return 100;
+    if (progress.total <= 0) return 0;
+    return Math.min(100, Math.round((progress.current / progress.total) * 100));
+  }, [progress]);
+
+  const toggleLegacyItem = (id: string) => {
+    setSelectedLegacyIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectAllLegacy = () => {
+    if (effectiveSelectedLegacyIds.size === legacyDemoProducts.length) {
+      setSelectedLegacyIds(new Set());
+    } else {
+      setSelectedLegacyIds(new Set(legacyDemoProducts.map((p) => p.id)));
+    }
+  };
+
+  const formatErrorForUi = (err: unknown): string => {
+    const details = extractFirebaseErrorDetails(err);
+    if (details.code === 'permission-denied') {
+      return 'تم رفض الصلاحية من Firestore. تأكد من صلاحيات المدير ومن نشر قواعد firestore.rules المحدثة (حقل isDemo للأقسام).';
+    }
+    return details.message || 'حدث خطأ غير متوقع أثناء تنفيذ العملية.';
+  };
+
+  const runImport = async () => {
+    setConfirmAction(null);
+    setBusy(true);
+    setErrorMessage(null);
+    setLastImportResult(null);
+    setLastDeleteResult(null);
+    setLastLegacyDeleted(null);
+    setProgress({
+      phase: 'fetching',
+      messageAr: 'جاري البدء في جلب البيانات من المصدر...',
+      current: 0,
+      total: 1,
+    });
+
+    try {
+      const result = await importDummyJsonDemoDataAdmin({
+        existingCategories: categories,
+        onProgress: (p) => setProgress(p),
+      });
+      await refreshCatalog();
+      setLastImportResult(result);
+      showToast(
+        `تم استيراد ${result.importedProductsCount} منتج تجريبي بنجاح (تم تخطي ${result.skippedImagesCount} صورة غير صالحة).`,
+        'success'
+      );
+    } catch (err) {
+      const msg = formatErrorForUi(err);
+      setErrorMessage(msg);
+      showToast(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runDeleteDemo = async () => {
+    setConfirmAction(null);
+    setBusy(true);
+    setErrorMessage(null);
+    setLastImportResult(null);
+    setLastDeleteResult(null);
+    setLastLegacyDeleted(null);
+    setProgress({
+      phase: 'deleting',
+      messageAr: 'جاري حصر البيانات المميزة بـ isDemo: true...',
+      current: 0,
+      total: 1,
+    });
+
+    try {
+      const result = await deleteAllDemoDataAdmin((p) => setProgress(p));
+      await refreshCatalog();
+      setLastDeleteResult(result);
+      showToast(
+        `تم حذف ${result.deletedProductsCount} منتج تجريبي و ${result.deletedCategoriesCount} قسم تجريبي فقط.`,
+        'success'
+      );
+    } catch (err) {
+      const msg = formatErrorForUi(err);
+      setErrorMessage(msg);
+      showToast(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runDeleteLegacy = async () => {
+    const ids = Array.from(effectiveSelectedLegacyIds);
+    setConfirmAction(null);
+    if (ids.length === 0) return;
+
+    setBusy(true);
+    setErrorMessage(null);
+    setLastImportResult(null);
+    setLastDeleteResult(null);
+    setLastLegacyDeleted(null);
+    setProgress({
+      phase: 'deleting',
+      messageAr: `جاري حذف المنتجات القديمة المحددة (0 / ${ids.length})...`,
+      current: 0,
+      total: ids.length,
+    });
+
+    try {
+      const count = await deleteSelectedProductsBatchAdmin(ids, (p) => setProgress(p));
+      await refreshCatalog();
+      setSelectedLegacyIds(new Set());
+      setLastLegacyDeleted(count);
+      showToast(`تم حذف ${count} من منتجات "منتج تجريبي" القديمة.`, 'success');
+    } catch (err) {
+      const msg = formatErrorForUi(err);
+      setErrorMessage(msg);
+      showToast(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Summary */}
+      <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--brand-primary-soft)] text-[var(--text-primary)] flex items-center justify-center shrink-0">
+              <Database className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-xl text-[var(--text-primary)]">
+                بيانات تجريبية (DummyJSON)
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 leading-relaxed">
+                استيراد بيانات اختبار عربية كاملة بأسعار مصرية منطقية من{' '}
+                <span dir="ltr" className="font-mono text-[11px]">
+                  dummyjson.com/products?limit=0
+                </span>{' '}
+                مع وسم كل منتج وقسم جديد بـ{' '}
+                <span dir="ltr" className="font-mono text-[11px] font-bold">
+                  isDemo: true
+                </span>{' '}
+                دون إضافة أي تقييمات أو مراجعات وهمية.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Summary Counters */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between">
+            <div>
+              <p className="text-xs text-[var(--text-secondary)] font-semibold">
+                منتجات تجريبية (isDemo)
+              </p>
+              <p className="text-2xl font-display font-extrabold text-[var(--text-primary)] mt-0.5 tabular-nums">
+                {demoProducts.length}
+              </p>
+            </div>
+            <Package className="w-5 h-5 text-[var(--text-muted)]" />
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between">
+            <div>
+              <p className="text-xs text-[var(--text-secondary)] font-semibold">
+                أقسام تجريبية جديدة (isDemo)
+              </p>
+              <p className="text-2xl font-display font-extrabold text-[var(--text-primary)] mt-0.5 tabular-nums">
+                {demoCategories.length}
+              </p>
+            </div>
+            <FolderPlus className="w-5 h-5 text-[var(--text-muted)]" />
+          </div>
+
+          <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/25 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-amber-800 dark:text-amber-300 font-semibold">
+                منتجات «منتج تجريبي» القديمة
+              </p>
+              <p className="text-2xl font-display font-extrabold text-amber-900 dark:text-amber-200 mt-0.5 tabular-nums">
+                {legacyDemoProducts.length}
+              </p>
+            </div>
+            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+          </div>
+        </div>
+
+        {/* Two Primary Buttons */}
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setConfirmAction('import')}
+            className="px-5 py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)] text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <Download className="w-4 h-4" />
+            <span>استيراد البيانات التجريبية</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy || (demoProducts.length === 0 && demoCategories.length === 0)}
+            onClick={() => setConfirmAction('delete_demo')}
+            className="px-5 py-3 rounded-full bg-red-600 hover:bg-red-700 text-white text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>حذف البيانات التجريبية (isDemo فقط)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowMappingPreview((v) => !v)}
+            className="px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            {showMappingPreview ? 'إخفاء خريطة ربط الأقسام' : 'عرض خريطة ربط الأقسام'}
+          </button>
+        </div>
+
+        {/* Safety Note */}
+        <div className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+          <span>
+            زر الحذف يزيل فقط المستندات التي تحمل{' '}
+            <span dir="ltr" className="font-mono font-bold text-[var(--text-primary)]">
+              isDemo: true
+            </span>{' '}
+            داخل مجموعتي المنتجات والأقسام، ولا يمس أي منتجات أو أقسام حقيقية أبداً.
+          </span>
+        </div>
+
+        {/* Progress Bar */}
+        {progress && (
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5">
+            <div className="flex items-center justify-between gap-3 text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+              <span className="inline-flex items-center gap-2">
+                {busy ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--brand-primary)]" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                )}
+                <span>{progress.messageAr}</span>
+              </span>
+              <span className="tabular-nums text-[var(--text-secondary)]">{progressPercent}%</span>
+            </div>
+            <div className="w-full h-2.5 rounded-full bg-[var(--bg-hover)] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-200"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Error Box */}
+        {errorMessage && (
+          <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs sm:text-sm text-red-700 dark:text-red-300 flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {/* Import Result Summary */}
+        {lastImportResult && (
+          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 space-y-1.5 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
+            <p className="font-bold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>ملخص الاستيراد</span>
+            </p>
+            <p>
+              تم جلب {lastImportResult.fetchedCount} منتج، واستيراد{' '}
+              <strong>{lastImportResult.importedProductsCount}</strong> منتج بنجاح (تم تخطي{' '}
+              {lastImportResult.skippedProductsCount} منتج لعدم توفر صور صالحة، وتخطي{' '}
+              {lastImportResult.skippedImagesCount} رابط صورة فشل تحميله).
+            </p>
+            <p>
+              الأقسام الجديدة المضافة (isDemo: true):{' '}
+              <strong>{lastImportResult.createdCategoriesCount}</strong> · الأقسام الحالية التي
+              أضيفت تحتها أقسام فرعية عربية:{' '}
+              <strong>{lastImportResult.updatedCategoriesCount}</strong>
+            </p>
+          </div>
+        )}
+
+        {/* Delete Result Summary */}
+        {lastDeleteResult && (
+          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>
+              تم حذف <strong>{lastDeleteResult.deletedProductsCount}</strong> منتج تجريبي و{' '}
+              <strong>{lastDeleteResult.deletedCategoriesCount}</strong> قسم تجريبي بنجاح.
+            </span>
+          </div>
+        )}
+
+        {lastLegacyDeleted !== null && (
+          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>
+              تم حذف <strong>{lastLegacyDeleted}</strong> من المنتجات القديمة المحددة بنجاح.
+            </span>
+          </div>
+        )}
+
+        {/* Collapsible Category Mapping Table */}
+        {showMappingPreview && (
+          <div className="pt-2 border-t border-[var(--border-color)] space-y-2.5">
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">
+              خريطة ربط أقسام DummyJSON بأقسام صفقة
+            </h3>
+            <div className="overflow-x-auto rounded-2xl border border-[var(--border-color)]">
+              <table className="w-full text-xs text-start">
+                <thead className="bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
+                  <tr>
+                    <th className="py-2.5 px-3 text-start font-bold">قسم المصدر</th>
+                    <th className="py-2.5 px-3 text-start font-bold">قسم صفقة</th>
+                    <th className="py-2.5 px-3 text-start font-bold">القسم الفرعي (عربي)</th>
+                    <th className="py-2.5 px-3 text-start font-bold">الإجراء</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-color)]">
+                  {mappingRows.map((row) => (
+                    <tr key={row.sourceKey} className="bg-[var(--bg-card)]">
+                      <td className="py-2 px-3 font-mono text-[11px] text-[var(--text-secondary)]" dir="ltr">
+                        {row.sourceKey}
+                      </td>
+                      <td className="py-2 px-3 font-bold text-[var(--text-primary)]">
+                        {row.targetNameAr}
+                      </td>
+                      <td className="py-2 px-3 text-[var(--text-secondary)]">
+                        {row.subcategoryAr}
+                      </td>
+                      <td className="py-2 px-3">
+                        {row.willCreateCategory ? (
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold text-[10px]">
+                            قسم جديد (isDemo)
+                          </span>
+                        ) : (
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold text-[10px]">
+                            دمج في قسم حالي
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Legacy "منتج تجريبي" Cleanup Section */}
+      <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
+              حذف منتجات «منتج تجريبي» القديمة ({legacyDemoProducts.length})
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              راجع القائمة أدناه وحدد المنتجات القديمة التي ترغب في حذفها نهائياً قبل التأكيد.
+            </p>
+          </div>
+          {legacyDemoProducts.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={selectAllLegacy}
+                className="px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+              >
+                {effectiveSelectedLegacyIds.size === legacyDemoProducts.length
+                  ? 'إلغاء تحديد الكل'
+                  : 'تحديد الكل'}
+              </button>
+              <button
+                type="button"
+                disabled={busy || effectiveSelectedLegacyIds.size === 0}
+                onClick={() => setConfirmAction('delete_legacy')}
+                className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>حذف المحدد ({effectiveSelectedLegacyIds.size})</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {legacyDemoProducts.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-center text-sm text-[var(--text-secondary)]">
+            لا توجد حالياً منتجات مطابقة لنمط «منتج تجريبي» القديم في الكتالوج.
+          </div>
+        ) : (
+          <div className="max-h-[420px] overflow-y-auto rounded-2xl border border-[var(--border-color)] divide-y divide-[var(--border-color)]">
+            {legacyDemoProducts.map((prod) => {
+              const checked = effectiveSelectedLegacyIds.has(prod.id);
+              return (
+                <label
+                  key={prod.id}
+                  className="flex items-center gap-3 p-3 bg-[var(--bg-card)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={busy}
+                    onChange={() => toggleLegacyItem(prod.id)}
+                    className="w-4 h-4 rounded accent-[var(--brand-primary)] shrink-0"
+                  />
+                  <div className="w-12 h-12 rounded-xl bg-[var(--bg-secondary)] overflow-hidden shrink-0 border border-[var(--border-color)]">
+                    {prod.images?.[0] ? (
+                      <img
+                        src={prod.images[0]}
+                        alt={prod.name}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">
+                        <Package className="w-4 h-4" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-[var(--text-primary)] truncate">
+                      {prod.name}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                      {prod.category} · <span className="font-mono" dir="ltr">{prod.id}</span>
+                      {prod.sku ? (
+                        <>
+                          {' '}
+                          · <span className="font-mono" dir="ltr">{prod.sku}</span>
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
+                  <div className="text-end shrink-0">
+                    <p className="text-xs font-extrabold text-[var(--text-primary)] tabular-nums">
+                      {formatPrice(prod.price)}
+                    </p>
+                    {prod.isDemo && (
+                      <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
+                        isDemo
+                      </span>
+                    )}
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Confirmation Modal */}
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-[85] bg-black/55 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !busy && setConfirmAction(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                    confirmAction === 'import'
+                      ? 'bg-[var(--brand-primary-soft)] text-[var(--text-primary)]'
+                      : 'bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400'
+                  }`}
+                >
+                  {confirmAction === 'import' ? (
+                    <Download className="w-5 h-5" />
+                  ) : (
+                    <AlertTriangle className="w-5 h-5" />
+                  )}
+                </div>
+                <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
+                  {confirmAction === 'import'
+                    ? 'تأكيد استيراد البيانات التجريبية'
+                    : confirmAction === 'delete_demo'
+                    ? 'تأكيد حذف البيانات التجريبية'
+                    : 'تأكيد حذف المنتجات القديمة'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="p-1.5 rounded-full hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
+                aria-label="إغلاق"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              {confirmAction === 'import' &&
+                'سيتم جلب المنتجات من dummyjson.com/products?limit=0، فحص جميع الصور وتخطي ما يفشل منها، ترجمة الأسماء والأوصاف إلى العربية، تحويل الأسعار إلى الجنيه المصري، وربط الأقسام بالأقسام الحالية مع وسم كل مستند مستورد بـ isDemo: true. لن تُضاف أي تقييمات أو مراجعات وهمية.'}
+              {confirmAction === 'delete_demo' &&
+                `سيتم حذف ${demoProducts.length} منتجاً و ${demoCategories.length} قسماً ممن تحمل الوسم isDemo: true فقط. لن يتم المساس بأي بيانات حقيقية أو أقسام أصلية.`}
+              {confirmAction === 'delete_legacy' &&
+                `سيتم حذف ${effectiveSelectedLegacyIds.size} منتجاً من قائمة «منتج تجريبي» القديمة التي حددتها نهائياً من Firestore.`}
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmAction === 'import') void runImport();
+                  else if (confirmAction === 'delete_demo') void runDeleteDemo();
+                  else void runDeleteLegacy();
+                }}
+                className={`px-5 py-2.5 rounded-full text-xs font-bold cursor-pointer ${
+                  confirmAction === 'import'
+                    ? 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-on-primary)]'
+                    : 'bg-red-600 hover:bg-red-700 text-white'
+                }`}
+              >
+                {confirmAction === 'import' ? 'نعم، ابدأ الاستيراد' : 'نعم، احذف الآن'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

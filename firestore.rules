@@ -359,7 +359,7 @@ service cloud.firestore {
       ].toSet().union([
         'backgroundBlur', 'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
         'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
-        'subcategories', 'subcategoryIcons', 'sortOrder', 'active', 'showOnHome', 'createdAt', 'updatedAt'
+        'subcategories', 'subcategoryIcons', 'sortOrder', 'active', 'showOnHome', 'isDemo', 'createdAt', 'updatedAt'
       ].toSet());
       return keySet.hasAll(requiredKeys)
         && keySet.difference(allowedKeys).size() == 0
@@ -411,6 +411,7 @@ service cloud.firestore {
         && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
         && data.active is bool
         && data.showOnHome is bool
+        && (!('isDemo' in data) || data.isDemo is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }

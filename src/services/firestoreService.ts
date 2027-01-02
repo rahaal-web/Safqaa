@@ -69,6 +69,7 @@ import {
   Product,
   ProductPendingEdit,
   ProductReview,
+  ProductType,
   ProductTypeDefinition,
   ReportReason,
   ReportStatus,
@@ -657,6 +658,575 @@ export async function deleteDemoProductsAdmin(): Promise<number> {
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, 'products');
   }
+}
+
+export function isLegacyDemoProduct(product: Product): boolean {
+  const haystack = `${product.name || ''} ${product.subtitle || ''} ${product.description || ''}`;
+  if (haystack.includes('منتج تجريبي')) return true;
+  if (product.id.startsWith('demo-')) return true;
+  if ((product.sku || '').toUpperCase().startsWith('DEMO-')) return true;
+  return false;
+}
+
+export interface DemoDataProgress {
+  phase: 'fetching' | 'checking_images' | 'writing_categories' | 'writing_products' | 'deleting' | 'done';
+  messageAr: string;
+  current: number;
+  total: number;
+}
+
+export interface DemoImportResult {
+  fetchedCount: number;
+  importedProductsCount: number;
+  skippedProductsCount: number;
+  skippedImagesCount: number;
+  createdCategoriesCount: number;
+  updatedCategoriesCount: number;
+}
+
+export interface DemoDeleteResult {
+  deletedProductsCount: number;
+  deletedCategoriesCount: number;
+}
+
+const FIRESTORE_SAFE_BATCH_SIZE = 350;
+
+function checkSingleImageLoad(url: string, timeoutMs = 4500): Promise<boolean> {
+  if (!url || typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+    return Promise.resolve(false);
+  }
+  if (typeof Image === 'undefined') {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(ok);
+    };
+    const timer = window.setTimeout(() => finish(false), timeoutMs);
+    img.onload = () => finish(img.naturalWidth > 0);
+    img.onerror = () => finish(false);
+    img.referrerPolicy = 'no-referrer';
+    img.src = url;
+  });
+}
+
+async function filterValidProductImages(
+  rawImages: string[],
+  cache: Map<string, boolean>
+): Promise<{ valid: string[]; skippedCount: number }> {
+  const uniqueUrls = Array.from(
+    new Set(rawImages.map((u) => (typeof u === 'string' ? u.trim() : '')).filter(Boolean))
+  ).slice(0, 8);
+
+  const valid: string[] = [];
+  let skippedCount = 0;
+
+  for (const url of uniqueUrls) {
+    let ok = cache.get(url);
+    if (ok === undefined) {
+      ok = await checkSingleImageLoad(url);
+      cache.set(url, ok);
+    }
+    if (ok) {
+      valid.push(clampString(url, 1000));
+    } else {
+      skippedCount += 1;
+    }
+  }
+
+  return { valid, skippedCount };
+}
+
+export async function importDummyJsonDemoDataAdmin(params: {
+  existingCategories: Category[];
+  onProgress?: (progress: DemoDataProgress) => void;
+}): Promise<DemoImportResult> {
+  const { existingCategories, onProgress } = params;
+  const {
+    DUMMYJSON_CATEGORY_MAP,
+    convertUsdToSensibleEgp,
+    findMatchingExistingCategory,
+    getArabicProductCopy,
+    getDefaultSizesForCategory,
+  } = await import('../data/dummyJsonArabicMap');
+
+  onProgress?.({
+    phase: 'fetching',
+    messageAr: 'جاري جلب المنتجات من dummyjson.com...',
+    current: 0,
+    total: 1,
+  });
+
+  const response = await fetch('https://dummyjson.com/products?limit=0');
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  const payload = (await response.json()) as {
+    products?: import('../data/dummyJsonArabicMap').DummyJsonRawProduct[];
+  };
+  const rawProducts = Array.isArray(payload.products) ? payload.products : [];
+  if (rawProducts.length === 0) {
+    throw new Error('لم يتم العثور على منتجات في المصدر.');
+  }
+
+  onProgress?.({
+    phase: 'checking_images',
+    messageAr: `جاري فحص الصور (0 / ${rawProducts.length})...`,
+    current: 0,
+    total: rawProducts.length,
+  });
+
+  const imageCache = new Map<string, boolean>();
+  const validatedImagesByProductId = new Map<number, string[]>();
+  let skippedImagesCount = 0;
+  let checkedCount = 0;
+  const concurrency = 10;
+  let cursor = 0;
+
+  const workers = Array.from({ length: Math.min(concurrency, rawProducts.length) }, async () => {
+    while (cursor < rawProducts.length) {
+      const idx = cursor;
+      cursor += 1;
+      const item = rawProducts[idx];
+      const candidates: string[] = [];
+      if (Array.isArray(item.images)) {
+        candidates.push(...item.images);
+      }
+      if (item.thumbnail && !candidates.includes(item.thumbnail)) {
+        candidates.push(item.thumbnail);
+      }
+      const { valid, skippedCount } = await filterValidProductImages(candidates, imageCache);
+      skippedImagesCount += skippedCount;
+      validatedImagesByProductId.set(item.id, valid);
+      checkedCount += 1;
+      if (checkedCount === rawProducts.length || checkedCount % 5 === 0) {
+        onProgress?.({
+          phase: 'checking_images',
+          messageAr: `جاري فحص الصور (${checkedCount} / ${rawProducts.length})...`,
+          current: checkedCount,
+          total: rawProducts.length,
+        });
+      }
+    }
+  });
+  await Promise.all(workers);
+
+  // Plan category creations (new isDemo: true only) & subcategory merges on existing categories
+  const liveCategories = [...existingCategories];
+  const categoriesToCreate = new Map<string, Omit<Category, 'createdAt' | 'updatedAt'>>();
+  const categorySubcategoryMerges = new Map<string, { cat: Category; subs: Set<string> }>();
+  const resolvedProductCategory = new Map<
+    string,
+    { categoryId: string; categoryName: string; subcategoryAr: string; productType: ProductType }
+  >();
+
+  let maxSortOrder = liveCategories.reduce(
+    (max, c) => (typeof c.sortOrder === 'number' && c.sortOrder > max ? c.sortOrder : max),
+    0
+  );
+
+  for (const item of rawProducts) {
+    const validImgs = validatedImagesByProductId.get(item.id) || [];
+    if (validImgs.length === 0) continue;
+    const rawCat = item.category;
+    if (resolvedProductCategory.has(rawCat)) continue;
+
+    const target = DUMMYJSON_CATEGORY_MAP[rawCat] || {
+      targetCategoryId: `cat-demo-${rawCat.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'misc'}`,
+      subcategoryAr: 'منتجات متنوعة',
+      subcategoryEn: rawCat,
+      isNewDemoCategory: true,
+      newCategoryDef: {
+        id: `cat-demo-${rawCat.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase() || 'misc'}`,
+        nameEn: rawCat,
+        nameAr: 'منتجات متنوعة',
+        descriptionEn: rawCat,
+        descriptionAr: 'منتجات متنوعة تجريبية',
+        iconName: 'Package',
+        iconUrl: '',
+        bannerImage: '',
+        accentColor: '#64748B',
+        productType: 'general' as ProductType,
+        designVariant: 'layout_1' as const,
+        backgroundMode: 'preset' as const,
+        backgroundPreset: 'auto',
+        subcategories: ['منتجات متنوعة'],
+        sortOrder: maxSortOrder + 1,
+        active: true,
+        showOnHome: true,
+        isDemo: true,
+      },
+    };
+
+    const matched = findMatchingExistingCategory(target, liveCategories);
+    if (matched) {
+      let mergeEntry = categorySubcategoryMerges.get(matched.id);
+      if (!mergeEntry) {
+        mergeEntry = {
+          cat: matched,
+          subs: new Set(Array.isArray(matched.subcategories) ? matched.subcategories : []),
+        };
+        categorySubcategoryMerges.set(matched.id, mergeEntry);
+      }
+      if (mergeEntry.subs.size < 30 && target.subcategoryAr) {
+        mergeEntry.subs.add(target.subcategoryAr);
+      }
+      resolvedProductCategory.set(rawCat, {
+        categoryId: matched.id,
+        categoryName: clampString(matched.nameAr || matched.nameEn || 'General', 60),
+        subcategoryAr: clampString(target.subcategoryAr, 80),
+        productType: normalizeBaseProductType(matched.productType),
+      });
+    } else if (target.newCategoryDef) {
+      const def = target.newCategoryDef;
+      let pending = categoriesToCreate.get(def.id);
+      if (!pending) {
+        maxSortOrder += 1;
+        pending = {
+          ...def,
+          subcategories: [...(def.subcategories || [])],
+          sortOrder: Math.min(10000, maxSortOrder),
+          isDemo: true,
+        };
+        categoriesToCreate.set(def.id, pending);
+      }
+      const nextSubs = new Set(pending.subcategories || []);
+      if (nextSubs.size < 30 && target.subcategoryAr) {
+        nextSubs.add(target.subcategoryAr);
+      }
+      pending.subcategories = Array.from(nextSubs).slice(0, 30);
+      resolvedProductCategory.set(rawCat, {
+        categoryId: pending.id,
+        categoryName: clampString(pending.nameAr || pending.nameEn, 60),
+        subcategoryAr: clampString(target.subcategoryAr, 80),
+        productType: normalizeBaseProductType(pending.productType),
+      });
+    }
+  }
+
+  // Only keep category updates that actually added new subcategories
+  const categoriesToUpdate: Array<{ cat: Category; nextSubs: string[] }> = [];
+  for (const [, entry] of categorySubcategoryMerges) {
+    const prevSubs = Array.isArray(entry.cat.subcategories) ? entry.cat.subcategories : [];
+    const nextSubs = Array.from(entry.subs).slice(0, 30);
+    const changed =
+      nextSubs.length !== prevSubs.length || nextSubs.some((s, i) => s !== prevSubs[i]);
+    if (changed) {
+      categoriesToUpdate.push({ cat: entry.cat, nextSubs });
+    }
+  }
+
+  const totalCatOps = categoriesToCreate.size + categoriesToUpdate.length;
+  let completedCatOps = 0;
+
+  if (totalCatOps > 0) {
+    onProgress?.({
+      phase: 'writing_categories',
+      messageAr: `جاري تحديث وإضافة الأقسام (0 / ${totalCatOps})...`,
+      current: 0,
+      total: totalCatOps,
+    });
+
+    const catOps: Array<
+      | { kind: 'create'; data: Omit<Category, 'createdAt' | 'updatedAt'> }
+      | { kind: 'update'; cat: Category; nextSubs: string[] }
+    > = [
+      ...Array.from(categoriesToCreate.values()).map((data) => ({
+        kind: 'create' as const,
+        data,
+      })),
+      ...categoriesToUpdate.map(({ cat, nextSubs }) => ({
+        kind: 'update' as const,
+        cat,
+        nextSubs,
+      })),
+    ];
+
+    for (let i = 0; i < catOps.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
+      const chunk = catOps.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
+      const batch = writeBatch(db);
+      for (const op of chunk) {
+        if (op.kind === 'create') {
+          const { safeId, cleanData } = buildCleanCategoryPayload({
+            ...op.data,
+            isDemo: true,
+          });
+          batch.set(doc(db, 'categories', safeId), {
+            ...cleanData,
+            isDemo: true,
+            createdAt: serverTimestamp(),
+          });
+        } else {
+          // Do NOT mark existing real categories as isDemo; only merge new Arabic subcategories
+          const { safeId, cleanData } = buildCleanCategoryPayload({
+            ...op.cat,
+            subcategories: op.nextSubs,
+          });
+          batch.set(
+            doc(db, 'categories', safeId),
+            {
+              subcategories: cleanData.subcategories,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'categories');
+      }
+      completedCatOps += chunk.length;
+      onProgress?.({
+        phase: 'writing_categories',
+        messageAr: `جاري تحديث وإضافة الأقسام (${completedCatOps} / ${totalCatOps})...`,
+        current: completedCatOps,
+        total: totalCatOps,
+      });
+    }
+  }
+
+  // Build product documents with isDemo: true, NO rating, NO reviews, soldCount: 0
+  const productPayloads: Array<{ id: string; data: Record<string, unknown> }> = [];
+  let skippedProductsCount = 0;
+
+  for (const item of rawProducts) {
+    const validImgs = validatedImagesByProductId.get(item.id) || [];
+    if (validImgs.length === 0) {
+      skippedProductsCount += 1;
+      continue;
+    }
+    const catInfo = resolvedProductCategory.get(item.category);
+    if (!catInfo) {
+      skippedProductsCount += 1;
+      continue;
+    }
+    const copy = getArabicProductCopy(item);
+    const { price, compareAtPrice } = convertUsdToSensibleEgp(
+      item.price,
+      item.category,
+      item.discountPercentage || 0
+    );
+    const stock = Number.isFinite(Number(item.stock))
+      ? Math.min(100000, Math.max(0, Math.floor(Number(item.stock))))
+      : 10;
+    const prodId = `dj-prod-${item.id}`;
+    const safeSku = item.sku
+      ? clampString(item.sku.replace(/[^a-zA-Z0-9_-]/g, ''), 64)
+      : `DJ-${item.id}`;
+    const attributes: Record<string, string> = {};
+    if (item.warrantyInformation) {
+      attributes.warranty = clampString(item.warrantyInformation, 120);
+    }
+    if (typeof item.weight === 'number' && Number.isFinite(item.weight) && item.weight > 0) {
+      attributes.weight = `${item.weight}`;
+    }
+
+    const data: Record<string, unknown> = {
+      id: prodId,
+      name: clampString(copy.name, 140),
+      subtitle: clampString(catInfo.subcategoryAr || catInfo.categoryName, 160),
+      description: clampString(copy.description, 3000),
+      category: clampString(catInfo.subcategoryAr || catInfo.categoryName, 60),
+      categoryId: clampString(catInfo.categoryId, 128),
+      subcategory: clampString(catInfo.subcategoryAr, 80),
+      brand: clampString(item.brand || '', 80),
+      sku: safeSku,
+      productType: catInfo.productType,
+      attributes,
+      status: 'published',
+      availability: stock > 0 ? 'in_stock' : 'out_of_stock',
+      sortOrder: Math.min(10000, Math.max(0, Math.floor(item.id))),
+      price,
+      compareAtPrice: compareAtPrice ?? 0,
+      stock,
+      images: validImgs.slice(0, 8),
+      colors: [],
+      sizes: getDefaultSizesForCategory(item.category),
+      featured: item.id <= 12,
+      bestSeller: false,
+      active: true,
+      soldCount: 0,
+      isDemo: true,
+      merchantId: 'store',
+      merchantActive: true,
+      approvalStatus: 'approved',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    productPayloads.push({ id: prodId, data });
+  }
+
+  let writtenProducts = 0;
+  onProgress?.({
+    phase: 'writing_products',
+    messageAr: `جاري حفظ المنتجات التجريبية (0 / ${productPayloads.length})...`,
+    current: 0,
+    total: productPayloads.length,
+  });
+
+  for (let i = 0; i < productPayloads.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
+    const chunk = productPayloads.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
+    const batch = writeBatch(db);
+    for (const entry of chunk) {
+      batch.set(doc(db, 'products', entry.id), entry.data);
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'products');
+    }
+    writtenProducts += chunk.length;
+    onProgress?.({
+      phase: 'writing_products',
+      messageAr: `جاري حفظ المنتجات التجريبية (${writtenProducts} / ${productPayloads.length})...`,
+      current: writtenProducts,
+      total: productPayloads.length,
+    });
+  }
+
+  try {
+    await markDemoSeededAdmin(true);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');
+  }
+
+  onProgress?.({
+    phase: 'done',
+    messageAr: 'اكتمل الاستيراد بنجاح.',
+    current: writtenProducts,
+    total: writtenProducts,
+  });
+
+  return {
+    fetchedCount: rawProducts.length,
+    importedProductsCount: writtenProducts,
+    skippedProductsCount,
+    skippedImagesCount,
+    createdCategoriesCount: categoriesToCreate.size,
+    updatedCategoriesCount: categoriesToUpdate.length,
+  };
+}
+
+export async function deleteAllDemoDataAdmin(
+  onProgress?: (progress: DemoDataProgress) => void
+): Promise<DemoDeleteResult> {
+  onProgress?.({
+    phase: 'deleting',
+    messageAr: 'جاري البحث عن البيانات التجريبية (isDemo: true)...',
+    current: 0,
+    total: 1,
+  });
+
+  let demoProductDocs;
+  let demoCategoryDocs;
+  try {
+    const [prodSnap, catSnap] = await Promise.all([
+      getDocs(query(collection(db, 'products'), where('isDemo', '==', true))),
+      getDocs(query(collection(db, 'categories'), where('isDemo', '==', true))),
+    ]);
+    demoProductDocs = prodSnap.docs;
+    demoCategoryDocs = catSnap.docs;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'products');
+  }
+
+  const targets: Array<{ col: 'products' | 'categories'; id: string }> = [
+    ...demoProductDocs.map((d) => ({ col: 'products' as const, id: d.id })),
+    ...demoCategoryDocs.map((d) => ({ col: 'categories' as const, id: d.id })),
+  ];
+
+  let deleted = 0;
+  onProgress?.({
+    phase: 'deleting',
+    messageAr: `جاري حذف البيانات التجريبية (0 / ${targets.length})...`,
+    current: 0,
+    total: Math.max(1, targets.length),
+  });
+
+  for (let i = 0; i < targets.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
+    const chunk = targets.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
+    const batch = writeBatch(db);
+    for (const target of chunk) {
+      batch.delete(doc(db, target.col, target.id));
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, chunk[0]?.col || 'products');
+    }
+    deleted += chunk.length;
+    onProgress?.({
+      phase: 'deleting',
+      messageAr: `جاري حذف البيانات التجريبية (${deleted} / ${targets.length})...`,
+      current: deleted,
+      total: Math.max(1, targets.length),
+    });
+  }
+
+  try {
+    await markDemoSeededAdmin(true);
+  } catch {
+    // ignore config flag write error after delete
+  }
+
+  onProgress?.({
+    phase: 'done',
+    messageAr: 'تم حذف البيانات التجريبية فقط بنجاح.',
+    current: deleted,
+    total: Math.max(1, targets.length),
+  });
+
+  return {
+    deletedProductsCount: demoProductDocs.length,
+    deletedCategoriesCount: demoCategoryDocs.length,
+  };
+}
+
+export async function deleteSelectedProductsBatchAdmin(
+  productIds: string[],
+  onProgress?: (progress: DemoDataProgress) => void
+): Promise<number> {
+  const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return 0;
+
+  let deleted = 0;
+  onProgress?.({
+    phase: 'deleting',
+    messageAr: `جاري حذف المنتجات المحددة (0 / ${uniqueIds.length})...`,
+    current: 0,
+    total: uniqueIds.length,
+  });
+
+  for (let i = 0; i < uniqueIds.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
+    const chunk = uniqueIds.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
+    const batch = writeBatch(db);
+    for (const id of chunk) {
+      batch.delete(doc(db, 'products', id));
+    }
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, 'products');
+    }
+    deleted += chunk.length;
+    onProgress?.({
+      phase: 'deleting',
+      messageAr: `جاري حذف المنتجات المحددة (${deleted} / ${uniqueIds.length})...`,
+      current: deleted,
+      total: uniqueIds.length,
+    });
+  }
+
+  return deleted;
 }
 
 export async function upsertUserProfile(params: {
@@ -1366,6 +1936,7 @@ function buildCleanCategoryPayload(cat: Omit<Category, 'createdAt' | 'updatedAt'
     sortOrder: safeSortOrder,
     active: Boolean(cat.active),
     showOnHome: Boolean(cat.showOnHome),
+    ...(cat.isDemo === true ? { isDemo: true } : {}),
     updatedAt: serverTimestamp(),
   };
 
@@ -1429,7 +2000,7 @@ export async function saveCategoryAdmin(
       'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
       'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
       'subcategories', 'subcategoryIcons', 'sortOrder',
-      'active', 'showOnHome', 'createdAt', 'updatedAt',
+      'active', 'showOnHome', 'isDemo', 'createdAt', 'updatedAt',
     ]);
 
     const catRef = doc(db, 'categories', safeId);

@@ -12,6 +12,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Database,
   Edit3,
   ExternalLink,
   Eye,
@@ -165,6 +166,7 @@ import { AdminAuthSettingsTab } from './admin/AdminAuthSettingsTab';
 import { AdminPushTab } from './admin/AdminPushTab';
 import { AdminReportsTab } from './admin/AdminReportsTab';
 import { AdminSplashTab } from './admin/AdminSplashTab';
+import { AdminDemoDataTab } from './admin/AdminDemoDataTab';
 
 type AdminTab =
   | 'analytics'
@@ -183,6 +185,7 @@ type AdminTab =
   | 'auth_settings'
   | 'splash_settings'
   | 'push'
+  | 'demo_data'
   | 'website';
 
 const EMPTY_POLYGON_POINTS: GeoLatLng[] = [];
@@ -477,6 +480,14 @@ export const AdminDashboard: React.FC = () => {
           allowed: hasPermission('manageAdmins'),
         },
         {
+          id: 'demo_data' as const,
+          label: isAr ? 'بيانات تجريبية' : 'Demo Data',
+          icon: Database,
+          badge: demoCount > 0 ? `${demoCount}` : '',
+          alert: false,
+          allowed: hasPermission('manageProducts') || hasPermission('manageCategories'),
+        },
+        {
           id: 'website' as const,
           label: isAr ? 'الإعدادات' : 'Settings',
           icon: Palette,
@@ -495,6 +506,7 @@ export const AdminDashboard: React.FC = () => {
       banners.length,
       categories.length,
       countries.length,
+      demoCount,
       hasPermission,
       isAr,
       offers.length,
@@ -6230,6 +6242,8 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'splash_settings' && <AdminSplashTab />}
 
       {tab === 'push' && <AdminPushTab />}
+
+      {tab === 'demo_data' && <AdminDemoDataTab />}
 
       {/* TAB 8: WEBSITE SETTINGS, BRANDING, FAVICON, FONTS & HOMEPAGE LAYOUT */}
       {tab === 'website' && (
