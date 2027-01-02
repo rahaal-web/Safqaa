@@ -378,7 +378,7 @@ export const AdminDashboard: React.FC = () => {
           icon: CreditCard,
           badge: `${(storeConfig.paymentMethods || DEFAULT_PAYMENT_METHODS).filter((m) => m.enabled).length}`,
           alert: false,
-          allowed: hasPermission('managePayments') || hasPermission('manageWebsiteSettings'),
+          allowed: hasPermission('managePayments'),
         },
         {
           id: 'merchants' as const,
@@ -461,7 +461,7 @@ export const AdminDashboard: React.FC = () => {
           icon: KeyRound,
           badge: `${(storeConfig.authSettings?.registrationSteps || [1, 2, 3, 4]).filter((s) => typeof s === 'number' || s.enabled).length}`,
           alert: false,
-          allowed: hasPermission('manageWebsiteSettings') || hasPermission('manageAdmins'),
+          allowed: hasPermission('manageAdmins'),
         },
         {
           id: 'splash_settings' as const,
@@ -469,7 +469,7 @@ export const AdminDashboard: React.FC = () => {
           icon: Film,
           badge: '',
           alert: false,
-          allowed: hasPermission('manageWebsiteSettings') || hasPermission('manageAdmins'),
+          allowed: hasPermission('manageWebsiteSettings'),
         },
         {
           id: 'push' as const,

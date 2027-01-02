@@ -22,13 +22,8 @@ import {
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import {
-  DEFAULT_HOME_SECTIONS,
-  DEFAULT_PAYMENT_METHODS,
-  DEFAULT_PRODUCT_TYPES,
-} from '../../data/storeDefaults';
-import {
   formatFirestoreRealError,
-  updateStoreConfigAdmin,
+  patchStoreConfigFieldsAdmin,
 } from '../../services/firestoreService';
 import {
   AuthMethodId,
@@ -137,7 +132,7 @@ const ToggleSwitch: React.FC<{
 );
 
 export const AdminAuthSettingsTab: React.FC = () => {
-  const { storeConfig, catalogSeeded, refreshCatalog, showToast, lang } = useStore();
+  const { storeConfig, refreshCatalog, showToast, lang } = useStore();
   const isAr = lang === 'ar';
   const FlowArrow = isAr ? ArrowLeft : ArrowRight;
 
@@ -217,23 +212,7 @@ export const AdminAuthSettingsTab: React.FC = () => {
     try {
       const clean = normalizeAuthSettings(draft);
       setDraft(clean);
-      await updateStoreConfigAdmin({
-        ...storeConfig,
-        shippingFee: storeConfig.shippingFee,
-        freeShippingThreshold: storeConfig.freeShippingThreshold,
-        seeded: catalogSeeded,
-        homeSections:
-          storeConfig.homeSections && storeConfig.homeSections.length > 0
-            ? storeConfig.homeSections
-            : DEFAULT_HOME_SECTIONS,
-        productTypes:
-          storeConfig.productTypes && storeConfig.productTypes.length > 0
-            ? storeConfig.productTypes
-            : DEFAULT_PRODUCT_TYPES,
-        paymentMethods:
-          storeConfig.paymentMethods && storeConfig.paymentMethods.length > 0
-            ? storeConfig.paymentMethods
-            : DEFAULT_PAYMENT_METHODS,
+      await patchStoreConfigFieldsAdmin({
         authSettings: clean,
       });
       await refreshCatalog();

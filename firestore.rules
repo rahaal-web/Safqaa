@@ -46,8 +46,7 @@ service cloud.firestore {
 
     function adminGrantAllowsAny(grant, perms) {
       return grant.get('role', 'admin') == 'super_admin'
-        || !('permissions' in grant)
-        || (grant.permissions is list && grant.permissions.hasAny(perms));
+        || ('permissions' in grant && grant.permissions is list && grant.permissions.hasAny(perms));
     }
 
     function hasAnyPermission(perms) {
@@ -74,7 +73,10 @@ service cloud.firestore {
       let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
       return isVerifiedUser() && (
         isBootstrappedAdmin() ||
-        exists(adminPath)
+        (exists(adminPath) && (
+          get(adminPath).data.get('role', 'admin') == 'super_admin' ||
+          ('permissions' in get(adminPath).data && get(adminPath).data.permissions is list && get(adminPath).data.permissions.size() > 0)
+        ))
       );
     }
 
@@ -100,6 +102,10 @@ service cloud.firestore {
         && data.get('isDemo', false) == false
         && data.get('approvalStatus', '') == 'pending'
         && data.active == false
+        && !('rating' in data)
+        && data.soldCount == 0
+        && data.featured == false
+        && data.bestSeller == false
         && data.get('hasPendingEdit', false) == false
         && !('pendingEdit' in data)
         && ('categoryId' in data)
@@ -119,12 +125,15 @@ service cloud.firestore {
           data.diff(old).affectedKeys().hasOnly(['pendingEdit', 'hasPendingEdit', 'updatedAt']) &&
           data.get('hasPendingEdit', false) == true &&
           ('pendingEdit' in data) &&
+          data.pendingEdit is map &&
+          !data.pendingEdit.keys().hasAny(['rating', 'soldCount', 'featured', 'bestSeller']) &&
           (!('categoryId' in data.pendingEdit) || merchantDocAllowsCategory(mData, data.pendingEdit.categoryId))
         ) || (
           old.get('approvalStatus', '') in ['pending', 'rejected'] &&
           data.get('approvalStatus', '') == 'pending' &&
           data.active == false &&
           data.get('isDemo', false) == false &&
+          !data.diff(old).affectedKeys().hasAny(['rating', 'soldCount', 'featured', 'bestSeller', 'lastOrderId']) &&
           data.get('hasPendingEdit', false) == false &&
           !('pendingEdit' in data) &&
           ('categoryId' in data) &&
@@ -141,6 +150,35 @@ service cloud.firestore {
         && merchantDocCanUpdate(get(mPath).data, data, old);
     }
 
+    function sumOrderQtyForProduct(items, productId) {
+      let n = items.size();
+      return (items[0].productId == productId ? items[0].quantity : 0)
+        + (n > 1 && items[1].productId == productId ? items[1].quantity : 0)
+        + (n > 2 && items[2].productId == productId ? items[2].quantity : 0);
+    }
+
+    function customerStockDeductionMatchesOrder(productId, data, old) {
+      let ordId = data.lastOrderId;
+      let ordPath = /databases/$(database)/documents/orders/$(ordId);
+      return ordId is string
+        && ordId.size() > 0
+        && !exists(ordPath)
+        && existsAfter(ordPath)
+        && customerStockMatchesOrderDoc(productId, data, old, getAfter(ordPath).data);
+    }
+
+    function customerStockMatchesOrderDoc(productId, data, old, ord) {
+      let qty = sumOrderQtyForProduct(ord.items, productId);
+      // !exists(ordPath) && existsAfter(ordPath) already guarantees canCreateOrder passed in this batch.
+      return ord.userId == request.auth.uid
+        && qty >= 1
+        && qty <= 20
+        && data.stock is int
+        && data.stock >= 0
+        && data.stock == old.stock - qty
+        && data.soldCount == old.soldCount + qty;
+    }
+
     function canCreateProduct(productId) {
       let data = request.resource.data;
       return isVerifiedUser()
@@ -148,6 +186,7 @@ service cloud.firestore {
         && data.id == productId
         && data.createdAt == request.time
         && data.updatedAt == request.time
+        && !('lastOrderId' in data)
         && (
           hasAnyPermission(['manageProducts']) ||
           merchantCanCreateProduct(data)
@@ -158,34 +197,36 @@ service cloud.firestore {
     function canUpdateProduct(productId) {
       let data = request.resource.data;
       let old = resource.data;
-      return isVerifiedUser()
-        && isValidId(productId)
+      return isSignedIn()
         && data.updatedAt == request.time
         && (
           (
-            !isBlockedUser() &&
-            data.diff(old).affectedKeys().hasOnly(['stock', 'soldCount', 'updatedAt']) &&
+            // Auth verification, blocked-user check, and orderId format are enforced by canCreateOrder in this batch.
+            data.diff(old).affectedKeys().hasOnly(['stock', 'soldCount', 'lastOrderId', 'updatedAt']) &&
+            ('lastOrderId' in data) &&
             old.active == true &&
             old.get('approvalStatus', 'approved') == 'approved' &&
             old.get('merchantActive', true) == true &&
-            data.stock is int &&
-            data.stock >= 0 &&
-            data.stock < old.stock &&
-            (old.stock - data.stock) <= 20 &&
-            data.soldCount == old.soldCount + (old.stock - data.stock)
+            customerStockDeductionMatchesOrder(productId, data, old)
           ) ||
           (
-            data.diff(old).affectedKeys().hasOnly(['rating', 'updatedAt']) &&
-            (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
-            hasPermission('manageCustomers')
-          ) ||
-          (
-            data.id == old.id &&
-            data.createdAt == old.createdAt &&
-            isValidProduct(data) &&
+            isVerifiedUser() &&
+            isValidId(productId) &&
             (
-              hasAnyPermission(['manageProducts', 'manageMerchants']) ||
-              merchantCanUpdateProduct(data, old)
+              (
+                data.diff(old).affectedKeys().hasOnly(['rating', 'updatedAt']) &&
+                (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+                hasPermission('manageCustomers')
+              ) ||
+              (
+                data.id == old.id &&
+                data.createdAt == old.createdAt &&
+                isValidProduct(data) &&
+                (
+                  hasAnyPermission(['manageProducts', 'manageMerchants']) ||
+                  merchantCanUpdateProduct(data, old)
+                )
+              )
             )
           )
         );
@@ -229,26 +270,12 @@ service cloud.firestore {
         ])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
-        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
-        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
-        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 10))
-        && (!('countryName' in data) || (data.countryName is string && data.countryName.size() <= 80))
-        && (!('selectedZone' in data) || (data.selectedZone is string && data.selectedZone.size() <= 80))
-        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
         && data.role in ['customer', 'admin', 'super_admin']
         && (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 20))
+        && (!('blocked' in data) || data.blocked is bool)
         && (!('isMerchant' in data) || data.isMerchant is bool)
         && (!('merchantStatus' in data) || data.merchantStatus in ['pending', 'active', 'suspended', 'revoked'])
-        && (!('blocked' in data) || data.blocked is bool)
-        && (!('blockedReason' in data) || (data.blockedReason is string && data.blockedReason.size() <= 400))
-        && (!('preferredPayment' in data) || (data.preferredPayment is string && data.preferredPayment.size() <= 60))
-        && (!('savedCardHint' in data) || (data.savedCardHint is string && data.savedCardHint.size() <= 40))
-        && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
-        && (!('addresses' in data) || (
-          data.addresses is list &&
-          data.addresses.size() <= 10 &&
-          (data.addresses.size() == 0 || isValidAddressEntry(data.addresses[0]))
-        ))
+        && (!('addresses' in data) || (data.addresses is list && data.addresses.size() <= 10))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -466,6 +493,7 @@ service cloud.firestore {
           'price', 'compareAtPrice', 'stock', 'images', 'youtube_url', 'youtubeVideoId',
           'colors', 'sizes',
           'featured', 'bestSeller', 'active', 'rating', 'soldCount',
+          'lastOrderId',
           'isDemo', 'merchantId', 'merchantName', 'merchantActive',
           'approvalStatus', 'rejectionReason', 'hasPendingEdit', 'pendingEdit',
           'createdAt', 'updatedAt'
@@ -478,6 +506,7 @@ service cloud.firestore {
         && (!('categoryId' in data) || data.categoryId is string)
         && (!('merchantId' in data) || data.merchantId is string)
         && (!('pendingEdit' in data) || data.pendingEdit is map)
+        && (!('lastOrderId' in data) || (data.lastOrderId is string && data.lastOrderId.size() <= 128))
         && data.price is number && data.price > 0 && data.price <= 1000000
         && data.stock is int && data.stock >= 0 && data.stock <= 100000
         && data.soldCount is int && data.soldCount >= 0 && data.soldCount <= 10000000
@@ -621,7 +650,166 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function orderItemMatchesProd(item, orderId, hasPromo, promoOffer, prod) {
+      let pid = item.productId;
+      return prod.get('lastOrderId', '') == orderId
+        && prod.active == true
+        && item.get('merchantId', 'store') == prod.get('merchantId', 'store')
+        && (
+          math.abs(item.price - prod.price) <= 0.01 ||
+          (
+            hasPromo
+            && promoOffer.get('offerType', 'product') == 'product'
+            && promoOffer.get('specialPrice', 0) > 0
+            && (promoOffer.get('productId', '') == pid || pid in promoOffer.get('productIds', []))
+            && math.abs(item.price - promoOffer.specialPrice) <= 0.01
+          )
+        );
+    }
+
+    function orderItemMatchesServer(item, orderId, hasPromo, promoOffer) {
+      let prodPath = /databases/$(database)/documents/products/$(item.productId);
+      return item is map
+        && item.price is number && item.price > 0
+        && item.quantity is int && item.quantity >= 1 && item.quantity <= 20
+        && existsAfter(prodPath)
+        && orderItemMatchesProd(item, orderId, hasPromo, promoOffer, getAfter(prodPath).data);
+    }
+
+    function calcOrderSubtotal(items) {
+      let n = items.size();
+      return items[0].price * items[0].quantity
+        + (n > 1 ? items[1].price * items[1].quantity : 0)
+        + (n > 2 ? items[2].price * items[2].quantity : 0);
+    }
+
+    function orderMerchantIdsValid(data) {
+      let items = data.items;
+      let n = items.size();
+      let itemMerchants = [items[0].get('merchantId', 'store')]
+        .concat(n > 1 ? [items[1].get('merchantId', 'store')] : [])
+        .concat(n > 2 ? [items[2].get('merchantId', 'store')] : []);
+      return data.merchantIds is list
+        && data.merchantIds.size() <= n
+        && itemMerchants.hasAll(data.merchantIds)
+        && !('store' in data.merchantIds);
+    }
+
+    function expectedMerchantItems(ordItems, mId) {
+      let n = ordItems.size();
+      return (ordItems[0].get('merchantId', 'store') == mId ? [ordItems[0]] : [])
+        .concat(n > 1 && ordItems[1].get('merchantId', 'store') == mId ? [ordItems[1]] : [])
+        .concat(n > 2 && ordItems[2].get('merchantId', 'store') == mId ? [ordItems[2]] : []);
+    }
+
+    function expectedMerchantSubtotal(ordItems, mId) {
+      let n = ordItems.size();
+      return (ordItems[0].get('merchantId', 'store') == mId ? ordItems[0].price * ordItems[0].quantity : 0)
+        + (n > 1 && ordItems[1].get('merchantId', 'store') == mId ? ordItems[1].price * ordItems[1].quantity : 0)
+        + (n > 2 && ordItems[2].get('merchantId', 'store') == mId ? ordItems[2].price * ordItems[2].quantity : 0);
+    }
+
+    function shippingMatchesCountry(data, afterDiscount) {
+      let cPath = /databases/$(database)/documents/countries/$(data.countryDocId);
+      return exists(cPath)
+        && shippingMatchesCountryDoc(data, afterDiscount, get(cPath).data);
+    }
+
+    function shippingMatchesCountryDoc(data, afterDiscount, c) {
+      let expectedShip = afterDiscount >= c.freeShippingThreshold ? 0 : c.shippingFee;
+      return c.active == true
+        && c.allowOrders == true
+        && (data.get('countryCode', '') == '' || data.countryCode == c.code)
+        && data.subtotal >= c.minOrderAmount
+        && math.abs(data.shippingFee - expectedShip) <= 0.01;
+    }
+
+    function shippingMatchesGlobalConfig(data, afterDiscount) {
+      let cfgPath = /databases/$(database)/documents/storeConfig/general;
+      return exists(cfgPath)
+        && shippingMatchesGlobalDoc(data, afterDiscount, get(cfgPath).data);
+    }
+
+    function shippingMatchesGlobalDoc(data, afterDiscount, cfg) {
+      let expectedShip = afterDiscount >= cfg.freeShippingThreshold ? 0 : cfg.shippingFee;
+      return math.abs(data.shippingFee - expectedShip) <= 0.01;
+    }
+
+    function orderPromoValid(data, hasPromo, promoOffer) {
+      return hasPromo
+        ? (
+            promoOffer.active == true && (
+              (
+                promoOffer.get('code', '') != ''
+                && data.get('promoCode', '') == promoOffer.code
+                && promoOffer.discountPercent > 0
+                && promoOffer.discountPercent <= 95
+                && math.abs(data.discount - math.round((data.subtotal * promoOffer.discountPercent) / 100)) <= 0.01
+              ) || (
+                data.discount == 0
+                && data.get('promoCode', '') == ''
+                && promoOffer.get('specialPrice', 0) > 0
+              )
+            )
+          )
+        : (data.get('promoCode', '') == '' && data.discount == 0);
+    }
+
+    function orderFinancialsValid(data, orderId, hasPromo, promoOffer) {
+      let items = data.items;
+      let n = items.size();
+      let expectedSub = calcOrderSubtotal(items);
+      let afterDiscount = data.subtotal - data.discount > 0 ? data.subtotal - data.discount : 0;
+      let expectedTotal = (afterDiscount + data.shippingFee) > 1 ? (afterDiscount + data.shippingFee) : 1;
+      return n >= 1 && n <= 3
+        && orderItemMatchesServer(items[0], orderId, hasPromo, promoOffer)
+        && (n <= 1 || orderItemMatchesServer(items[1], orderId, hasPromo, promoOffer))
+        && (n <= 2 || orderItemMatchesServer(items[2], orderId, hasPromo, promoOffer))
+        && (!('merchantIds' in data) || orderMerchantIdsValid(data))
+        && math.abs(data.subtotal - expectedSub) <= 0.01
+        && orderPromoValid(data, hasPromo, promoOffer)
+        && (data.get('countryDocId', '') != ''
+          ? shippingMatchesCountry(data, afterDiscount)
+          : shippingMatchesGlobalConfig(data, afterDiscount))
+        && math.abs(data.total - expectedTotal) <= 0.01;
+    }
+
+    function orderCreatePricesAndStockValid(data, orderId) {
+      let hasPromo = 'promoOfferId' in data && data.promoOfferId is string && data.promoOfferId != '';
+      return hasPromo
+        ? (
+            exists(/databases/$(database)/documents/offers/$(data.promoOfferId))
+            && orderFinancialsValid(data, orderId, true, get(/databases/$(database)/documents/offers/$(data.promoOfferId)).data)
+          )
+        : orderFinancialsValid(data, orderId, false, {});
+    }
+
+    function canCreateOrder(orderId) {
+      let d = request.resource.data;
+      return isVerifiedUser()
+        && !isBlockedUser()
+        && isValidId(orderId)
+        && d.id == orderId
+        && d.userId == request.auth.uid
+        && d.status in ['Pending', 'AwaitingConfirmation']
+        && d.createdAt == request.time
+        && d.updatedAt == request.time
+        && d.size() <= 27
+        && d.orderNumber is string
+        && d.customerName is string
+        && d.shippingAddress is map && d.shippingAddress.size() <= 12
+        && d.paymentMethod is string
+        && d.paymentSummary is string
+        && d.items is list
+        && d.subtotal is number && d.subtotal >= 0
+        && d.discount is number && d.discount >= 0
+        && d.shippingFee is number && d.shippingFee >= 0
+        && d.total is number && d.total > 0
+        && orderCreatePricesAndStockValid(d, orderId);
+    }
+
     function isValidOrder(data) {
+      let s = data.shippingAddress;
       return data.keys().hasAll([
           'id', 'orderNumber', 'userId', 'customerName',
           'shippingAddress', 'paymentMethod', 'paymentSummary', 'items',
@@ -630,51 +818,25 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'orderNumber', 'userId', 'customerName', 'customerEmail', 'customerPhone',
-          'countryCode', 'currencySymbol',
+          'countryCode', 'countryDocId', 'currencySymbol',
           'shippingAddress', 'paymentMethod', 'paymentMethodId', 'paymentSummary',
           'paymentReceiptUrl', 'paymentReference', 'merchantIds', 'items',
-          'subtotal', 'discount', 'shippingFee', 'total', 'promoCode',
+          'subtotal', 'discount', 'shippingFee', 'total', 'promoCode', 'promoOfferId',
           'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
-        && data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 32
         && isValidId(data.userId)
+        && data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 32
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
-        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 200))
-        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 40))
-        && (!('countryCode' in data) || (data.countryCode is string && data.countryCode.size() <= 10))
-        && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 16))
-        && data.shippingAddress is map
-        && data.shippingAddress.keys().hasAll(['fullName', 'phone', 'street', 'city', 'country'])
-        && data.shippingAddress.keys().hasOnly([
-          'fullName', 'phone', 'street', 'building', 'apartment', 'landmark',
-          'city', 'postalCode', 'country', 'countryCode', 'lat', 'lng'
-        ])
-        && data.shippingAddress.fullName is string && data.shippingAddress.fullName.size() >= 1 && data.shippingAddress.fullName.size() <= 120
-        && data.shippingAddress.phone is string && data.shippingAddress.phone.size() <= 40
-        && data.shippingAddress.street is string && data.shippingAddress.street.size() >= 1 && data.shippingAddress.street.size() <= 240
-        && (!('building' in data.shippingAddress) || (data.shippingAddress.building is string && data.shippingAddress.building.size() <= 40))
-        && (!('apartment' in data.shippingAddress) || (data.shippingAddress.apartment is string && data.shippingAddress.apartment.size() <= 40))
-        && (!('landmark' in data.shippingAddress) || (data.shippingAddress.landmark is string && data.shippingAddress.landmark.size() <= 120))
-        && data.shippingAddress.city is string && data.shippingAddress.city.size() <= 80
-        && (!('postalCode' in data.shippingAddress) || (data.shippingAddress.postalCode is string && data.shippingAddress.postalCode.size() <= 30))
-        && data.shippingAddress.country is string && data.shippingAddress.country.size() <= 80
-        && (!('countryCode' in data.shippingAddress) || (data.shippingAddress.countryCode is string && data.shippingAddress.countryCode.size() <= 10))
-        && (!('lat' in data.shippingAddress) || (data.shippingAddress.lat is number && data.shippingAddress.lat >= -90 && data.shippingAddress.lat <= 90))
-        && (!('lng' in data.shippingAddress) || (data.shippingAddress.lng is number && data.shippingAddress.lng >= -180 && data.shippingAddress.lng <= 180))
-        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 60
-        && (!('paymentMethodId' in data) || (data.paymentMethodId is string && data.paymentMethodId.size() <= 60))
-        && data.paymentSummary is string && data.paymentSummary.size() >= 1 && data.paymentSummary.size() <= 120
-        && (!('paymentReceiptUrl' in data) || (data.paymentReceiptUrl is string && data.paymentReceiptUrl.size() <= 1000))
-        && (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 120))
-        && (!('merchantIds' in data) || (data.merchantIds is list && data.merchantIds.size() <= 30))
+        && s is map && s.size() <= 12
+        && s.keys().hasAll(['fullName', 'phone', 'street', 'city', 'country'])
+        && s.fullName is string && s.street is string && s.city is string && s.country is string
+        && data.paymentMethod is string && data.paymentSummary is string
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
-        && data.items[0] is map && data.items[0].keys().hasAll(['productId', 'name', 'image', 'size', 'colorName', 'colorHex', 'price', 'quantity'])
         && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000
         && data.discount is number && data.discount >= 0 && data.discount <= 10000000
         && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 100000
         && data.total is number && data.total > 0 && data.total <= 10000000
-        && (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() <= 40))
         && data.status in ['AwaitingConfirmation', 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -706,12 +868,24 @@ service cloud.firestore {
         && (!('country' in data) || (data.country is string && data.country.size() <= 80))
         && (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90))
         && (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180))
-        && data.items is list && data.items.size() >= 1 && data.items.size() <= 30
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 5
         && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000
         && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 16))
         && data.status in ['AwaitingConfirmation', 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function merchantOrderMatchesOrder(mo, ord) {
+      return ord.userId == request.auth.uid
+        && mo.customerId == ord.userId
+        && mo.orderNumber == ord.orderNumber
+        && mo.customerName == ord.customerName
+        && mo.status == ord.status
+        && ord.createdAt == request.time
+        && ord.updatedAt == request.time
+        && mo.items == expectedMerchantItems(ord.items, mo.merchantId)
+        && math.abs(mo.subtotal - expectedMerchantSubtotal(ord.items, mo.merchantId)) <= 0.01;
     }
 
     function isValidSupportTicket(data) {
@@ -760,70 +934,128 @@ service cloud.firestore {
         && (!('customBgColor' in s) || (s.customBgColor is string && s.customBgColor.size() >= 4 && s.customBgColor.size() <= 24));
     }
 
+    function isValidStoreConfigKeys(data) {
+      return data.keys().hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
+        && data.keys().hasOnly([
+          'shippingFee', 'freeShippingThreshold', 'seeded', 'demoSeeded',
+          'brandNameEn', 'brandNameAr', 'browserTitleEn', 'browserTitleAr',
+          'defaultPageTitleEn', 'defaultPageTitleAr', 'siteDescriptionEn', 'siteDescriptionAr',
+          'logoUrl', 'darkLogoUrl', 'faviconUrl', 'primaryColor',
+          'contactEmail', 'contactPhone', 'contactAddress', 'socialLinks', 'homeSections',
+          'defaultCountryCode', 'arabicFontName', 'arabicFontUrl', 'englishFontName', 'englishFontUrl',
+          'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
+          'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
+          'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
+          'merchantCommissionPercent', 'bannerCarouselLimit', 'bannerAutoSlideSeconds',
+          'authSettings', 'splashSettings', 'updatedAt'
+        ]);
+    }
+
     function isValidStoreConfig(data) {
-      let keySet = data.keys().toSet();
-      let allowedKeys = [
-        'shippingFee', 'freeShippingThreshold', 'seeded', 'demoSeeded',
-        'brandNameEn', 'brandNameAr',
-        'browserTitleEn', 'browserTitleAr',
-        'defaultPageTitleEn', 'defaultPageTitleAr',
-        'siteDescriptionEn', 'siteDescriptionAr',
-        'logoUrl', 'darkLogoUrl', 'faviconUrl', 'primaryColor',
-        'contactEmail', 'contactPhone', 'contactAddress',
-        'socialLinks', 'homeSections'
-      ].toSet().union([
-        'defaultCountryCode',
-        'arabicFontName', 'arabicFontUrl', 'englishFontName', 'englishFontUrl',
-        'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
-        'defaultLanguage', 'allowLanguageSwitch', 'productTypes',
-        'defaultProductView', 'gridColsMobile', 'gridColsDesktop', 'paymentMethods',
-        'merchantCommissionPercent', 'bannerCarouselLimit', 'bannerAutoSlideSeconds', 'authSettings', 'splashSettings', 'updatedAt'
-      ].toSet());
-      return keySet.hasAll(['shippingFee', 'freeShippingThreshold', 'seeded', 'updatedAt'])
-        && keySet.difference(allowedKeys).size() == 0
+      return isValidStoreConfigKeys(data)
         && data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000
         && data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 100000
         && data.seeded is bool
-        && (!('demoSeeded' in data) || data.demoSeeded is bool)
-        && (!('brandNameEn' in data) || (data.brandNameEn is string && data.brandNameEn.size() <= 60))
-        && (!('brandNameAr' in data) || (data.brandNameAr is string && data.brandNameAr.size() <= 60))
-        && (!('browserTitleEn' in data) || (data.browserTitleEn is string && data.browserTitleEn.size() <= 120))
-        && (!('browserTitleAr' in data) || (data.browserTitleAr is string && data.browserTitleAr.size() <= 120))
-        && (!('defaultPageTitleEn' in data) || (data.defaultPageTitleEn is string && data.defaultPageTitleEn.size() <= 120))
-        && (!('defaultPageTitleAr' in data) || (data.defaultPageTitleAr is string && data.defaultPageTitleAr.size() <= 120))
-        && (!('siteDescriptionEn' in data) || (data.siteDescriptionEn is string && data.siteDescriptionEn.size() <= 320))
-        && (!('siteDescriptionAr' in data) || (data.siteDescriptionAr is string && data.siteDescriptionAr.size() <= 320))
-        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 1000))
-        && (!('darkLogoUrl' in data) || (data.darkLogoUrl is string && data.darkLogoUrl.size() <= 1000))
-        && (!('faviconUrl' in data) || (data.faviconUrl is string && data.faviconUrl.size() <= 1000))
-        && (!('primaryColor' in data) || (data.primaryColor is string && data.primaryColor.size() >= 4 && data.primaryColor.size() <= 24))
-        && (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 200))
-        && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 40))
-        && (!('contactAddress' in data) || (data.contactAddress is string && data.contactAddress.size() <= 240))
-        && (!('socialLinks' in data) || (data.socialLinks is map && data.socialLinks.size() <= 10))
-        && (!('homeSections' in data) || (data.homeSections is list && data.homeSections.size() <= 20))
-        && (!('defaultCountryCode' in data) || (data.defaultCountryCode is string && data.defaultCountryCode.size() <= 10))
-        && (!('arabicFontName' in data) || (data.arabicFontName is string && data.arabicFontName.size() <= 80))
-        && (!('arabicFontUrl' in data) || (data.arabicFontUrl is string && data.arabicFontUrl.size() <= 1000))
-        && (!('englishFontName' in data) || (data.englishFontName is string && data.englishFontName.size() <= 80))
-        && (!('englishFontUrl' in data) || (data.englishFontUrl is string && data.englishFontUrl.size() <= 1000))
-        && (!('categoriesBtnLabelEn' in data) || (data.categoriesBtnLabelEn is string && data.categoriesBtnLabelEn.size() <= 60))
-        && (!('categoriesBtnLabelAr' in data) || (data.categoriesBtnLabelAr is string && data.categoriesBtnLabelAr.size() <= 60))
-        && (!('categoriesBtnColor' in data) || (data.categoriesBtnColor is string && data.categoriesBtnColor.size() <= 24))
-        && (!('categoriesBtnStyle' in data) || data.categoriesBtnStyle in ['accent', 'dark', 'soft', 'solid', 'glass', 'outline'])
-        && (!('defaultLanguage' in data) || data.defaultLanguage in ['ar', 'en'])
-        && (!('allowLanguageSwitch' in data) || data.allowLanguageSwitch is bool)
-        && (!('productTypes' in data) || (data.productTypes is list && data.productTypes.size() <= 40))
-        && (!('defaultProductView' in data) || data.defaultProductView in ['list', 'grid'])
-        && (!('gridColsMobile' in data) || (data.gridColsMobile is int && data.gridColsMobile >= 2 && data.gridColsMobile <= 3))
-        && (!('gridColsDesktop' in data) || (data.gridColsDesktop is int && data.gridColsDesktop >= 3 && data.gridColsDesktop <= 6))
-        && (!('paymentMethods' in data) || (data.paymentMethods is list && data.paymentMethods.size() <= 20))
+        && (!('homeSections' in data) || (data.homeSections is list && data.homeSections.size() <= 20 && homeSectionsHaveNoSplash(data.homeSections)))
         && (!('merchantCommissionPercent' in data) || (data.merchantCommissionPercent is number && data.merchantCommissionPercent >= 0 && data.merchantCommissionPercent <= 100))
         && (!('bannerCarouselLimit' in data) || (data.bannerCarouselLimit is int && data.bannerCarouselLimit >= 1 && data.bannerCarouselLimit <= 20))
         && (!('bannerAutoSlideSeconds' in data) || (data.bannerAutoSlideSeconds is int && data.bannerAutoSlideSeconds >= 2 && data.bannerAutoSlideSeconds <= 30))
+        && (!('paymentMethods' in data) || (data.paymentMethods is list && data.paymentMethods.size() <= 20))
         && (!('authSettings' in data) || (data.authSettings is map && data.authSettings.size() <= 12))
         && (!('splashSettings' in data) || isValidSplashSettings(data.splashSettings))
         && data.updatedAt is timestamp;
+    }
+
+    function homeSectionsHaveNoSplash(sections) {
+      return (sections.size() == 0 || !(sections[0] is map && 'splashSettings' in sections[0]))
+        && (sections.size() <= 1 || !(sections[1] is map && 'splashSettings' in sections[1]))
+        && (sections.size() <= 2 || !(sections[2] is map && 'splashSettings' in sections[2]))
+        && (sections.size() <= 3 || !(sections[3] is map && 'splashSettings' in sections[3]))
+        && (sections.size() <= 4 || !(sections[4] is map && 'splashSettings' in sections[4]))
+        && (sections.size() <= 5 || !(sections[5] is map && 'splashSettings' in sections[5]))
+        && (sections.size() <= 6 || !(sections[6] is map && 'splashSettings' in sections[6]))
+        && (sections.size() <= 7 || !(sections[7] is map && 'splashSettings' in sections[7]))
+        && (sections.size() <= 8 || !(sections[8] is map && 'splashSettings' in sections[8]))
+        && (sections.size() <= 9 || !(sections[9] is map && 'splashSettings' in sections[9]))
+        && (sections.size() <= 10 || !(sections[10] is map && 'splashSettings' in sections[10]))
+        && (sections.size() <= 11 || !(sections[11] is map && 'splashSettings' in sections[11]))
+        && (sections.size() <= 12 || !(sections[12] is map && 'splashSettings' in sections[12]))
+        && (sections.size() <= 13 || !(sections[13] is map && 'splashSettings' in sections[13]))
+        && (sections.size() <= 14 || !(sections[14] is map && 'splashSettings' in sections[14]))
+        && (sections.size() <= 15 || !(sections[15] is map && 'splashSettings' in sections[15]))
+        && (sections.size() <= 16 || !(sections[16] is map && 'splashSettings' in sections[16]))
+        && (sections.size() <= 17 || !(sections[17] is map && 'splashSettings' in sections[17]))
+        && (sections.size() <= 18 || !(sections[18] is map && 'splashSettings' in sections[18]))
+        && (sections.size() <= 19 || !(sections[19] is map && 'splashSettings' in sections[19]));
+    }
+
+    function canCreateStoreConfig(data) {
+      let hasPayments = 'paymentMethods' in data && data.paymentMethods.size() > 0;
+      let hasAuth = 'authSettings' in data;
+      let hasCustomHtml = 'splashSettings' in data && data.splashSettings.get('customHtml', '') != '';
+      return isSuperAdmin() || (
+        hasPermission('manageWebsiteSettings')
+        && (!hasPayments || hasPermission('managePayments'))
+        && !hasAuth
+        && !hasCustomHtml
+      );
+    }
+
+    function canGrantUpdateStoreConfig(grant, changed, data, old) {
+      let perms = ('permissions' in grant && grant.permissions is list) ? grant.permissions : [];
+      let isSuper = grant.get('role', 'admin') == 'super_admin';
+      let siteKeys = [
+        'shippingFee', 'freeShippingThreshold', 'seeded',
+        'brandNameEn', 'brandNameAr', 'browserTitleEn', 'browserTitleAr',
+        'defaultPageTitleEn', 'defaultPageTitleAr', 'siteDescriptionEn', 'siteDescriptionAr',
+        'logoUrl', 'darkLogoUrl', 'faviconUrl', 'primaryColor',
+        'contactEmail', 'contactPhone', 'contactAddress', 'socialLinks', 'homeSections',
+        'defaultCountryCode', 'arabicFontName', 'arabicFontUrl', 'englishFontName', 'englishFontUrl',
+        'categoriesBtnLabelEn', 'categoriesBtnLabelAr', 'categoriesBtnColor', 'categoriesBtnStyle',
+        'defaultLanguage', 'allowLanguageSwitch', 'defaultProductView', 'gridColsMobile', 'gridColsDesktop',
+        'splashSettings'
+      ];
+      let splashOk = !changed.hasAny(['splashSettings']) || (
+        isValidSplashSettings(data.splashSettings) &&
+        (isSuper || (
+          'manageWebsiteSettings' in perms &&
+          data.get('splashSettings', {}).get('customHtml', '') == old.get('splashSettings', {}).get('customHtml', '')
+        ))
+      );
+      let sectionsOk = !changed.hasAny(['homeSections']) || (
+        data.homeSections is list && data.homeSections.size() <= 20 && homeSectionsHaveNoSplash(data.homeSections)
+      );
+      return sectionsOk && splashOk && (
+        isSuper || (
+          perms.size() > 0
+          && (!changed.hasAny(['paymentMethods']) || 'managePayments' in perms)
+          && (!changed.hasAny(['authSettings']) || 'manageAdmins' in perms)
+          && (!changed.hasAny(['merchantCommissionPercent']) || 'manageMerchants' in perms)
+          && (!changed.hasAny(['productTypes']) || perms.hasAny(['manageProducts', 'manageWebsiteSettings']))
+          && (!changed.hasAny(['bannerCarouselLimit', 'bannerAutoSlideSeconds']) || perms.hasAny(['manageOffers', 'manageWebsiteSettings']))
+          && (!changed.hasAny(['demoSeeded']) || perms.hasAny(['manageProducts', 'manageCategories', 'manageWebsiteSettings']))
+          && (!changed.hasAny(siteKeys) || 'manageWebsiteSettings' in perms)
+        )
+      );
+    }
+
+    function canUpdateStoreConfig(data, old) {
+      let changed = data.diff(old).affectedKeys();
+      let adminPath = /databases/$(database)/documents/admins/$(request.auth.uid);
+      return isVerifiedUser()
+        && isValidStoreConfigKeys(data)
+        && (!changed.hasAny(['shippingFee']) || (data.shippingFee is number && data.shippingFee >= 0 && data.shippingFee <= 10000))
+        && (!changed.hasAny(['freeShippingThreshold']) || (data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 && data.freeShippingThreshold <= 100000))
+        && (!changed.hasAny(['seeded']) || data.seeded is bool)
+        && (!changed.hasAny(['merchantCommissionPercent']) || (data.merchantCommissionPercent is number && data.merchantCommissionPercent >= 0 && data.merchantCommissionPercent <= 100))
+        && (!changed.hasAny(['bannerCarouselLimit']) || (data.bannerCarouselLimit is int && data.bannerCarouselLimit >= 1 && data.bannerCarouselLimit <= 20))
+        && (!changed.hasAny(['bannerAutoSlideSeconds']) || (data.bannerAutoSlideSeconds is int && data.bannerAutoSlideSeconds >= 2 && data.bannerAutoSlideSeconds <= 30))
+        && (!changed.hasAny(['paymentMethods']) || (data.paymentMethods is list && data.paymentMethods.size() <= 20))
+        && (!changed.hasAny(['authSettings']) || (data.authSettings is map && data.authSettings.size() <= 12))
+        && (
+          (isBootstrappedAdmin() && (!changed.hasAny(['homeSections']) || (data.homeSections is list && data.homeSections.size() <= 20 && homeSectionsHaveNoSplash(data.homeSections))) && (!changed.hasAny(['splashSettings']) || isValidSplashSettings(data.splashSettings))) ||
+          (exists(adminPath) && canGrantUpdateStoreConfig(get(adminPath).data, changed, data, old))
+        );
     }
 
     function isValidReview(data) {
@@ -858,11 +1090,116 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function reviewOrderIsDeliveredByUser(orderId) {
+    function orderItemsContainProduct(items, productId) {
+      return (items.size() > 0 && items[0].productId == productId)
+        || (items.size() > 1 && items[1].productId == productId)
+        || (items.size() > 2 && items[2].productId == productId)
+        || (items.size() > 3 && items[3].productId == productId)
+        || (items.size() > 4 && items[4].productId == productId)
+        || (items.size() > 5 && items[5].productId == productId)
+        || (items.size() > 6 && items[6].productId == productId)
+        || (items.size() > 7 && items[7].productId == productId)
+        || (items.size() > 8 && items[8].productId == productId)
+        || (items.size() > 9 && items[9].productId == productId)
+        || (items.size() > 10 && items[10].productId == productId)
+        || (items.size() > 11 && items[11].productId == productId)
+        || (items.size() > 12 && items[12].productId == productId)
+        || (items.size() > 13 && items[13].productId == productId)
+        || (items.size() > 14 && items[14].productId == productId)
+        || (items.size() > 15 && items[15].productId == productId)
+        || (items.size() > 16 && items[16].productId == productId)
+        || (items.size() > 17 && items[17].productId == productId)
+        || (items.size() > 18 && items[18].productId == productId)
+        || (items.size() > 19 && items[19].productId == productId)
+        || (items.size() > 20 && items[20].productId == productId)
+        || (items.size() > 21 && items[21].productId == productId)
+        || (items.size() > 22 && items[22].productId == productId)
+        || (items.size() > 23 && items[23].productId == productId)
+        || (items.size() > 24 && items[24].productId == productId)
+        || (items.size() > 25 && items[25].productId == productId)
+        || (items.size() > 26 && items[26].productId == productId)
+        || (items.size() > 27 && items[27].productId == productId)
+        || (items.size() > 28 && items[28].productId == productId)
+        || (items.size() > 29 && items[29].productId == productId);
+    }
+
+    function reviewOrderIsDeliveredWithProduct(orderId, productId) {
       let ordPath = /databases/$(database)/documents/orders/$(orderId);
-      return exists(ordPath)
+      return orderId != 'general'
+        && exists(ordPath)
         && get(ordPath).data.userId == request.auth.uid
-        && get(ordPath).data.status == 'Delivered';
+        && get(ordPath).data.status == 'Delivered'
+        && orderItemsContainProduct(get(ordPath).data.items, productId);
+    }
+
+    function isValidUserQuota(data) {
+      return data.keys().hasAll(['userId', 'ticketCountToday', 'receiptCountToday', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId', 'ticketCountToday', 'lastTicketAt',
+          'receiptCountToday', 'lastReceiptAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.ticketCountToday is int && data.ticketCountToday >= 0 && data.ticketCountToday <= 5
+        && data.receiptCountToday is int && data.receiptCountToday >= 0 && data.receiptCountToday <= 10
+        && (!('lastTicketAt' in data) || data.lastTicketAt is timestamp)
+        && (!('lastReceiptAt' in data) || data.lastReceiptAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function quotaCreateValid(userId, data) {
+      let ticketOk = (
+        (!('lastTicketAt' in data) && data.ticketCountToday == 0) ||
+        ('lastTicketAt' in data && data.lastTicketAt == request.time && data.ticketCountToday == 1)
+      );
+      let receiptOk = (
+        (!('lastReceiptAt' in data) && data.receiptCountToday == 0) ||
+        ('lastReceiptAt' in data && data.receiptCountToday == 1 && data.lastReceiptAt == request.time)
+      );
+      return data.userId == userId
+        && data.updatedAt == request.time
+        && ticketOk
+        && receiptOk
+        && (data.ticketCountToday == 1 || data.receiptCountToday == 1);
+    }
+
+    function quotaUpdateValid(data, old) {
+      let ticketChanged = data.ticketCountToday != old.ticketCountToday || data.get('lastTicketAt', null) != old.get('lastTicketAt', null);
+      let receiptChanged = data.receiptCountToday != old.receiptCountToday || data.get('lastReceiptAt', null) != old.get('lastReceiptAt', null);
+      let ticketOk = !ticketChanged || (
+        'lastTicketAt' in data
+        && data.lastTicketAt == request.time
+        && (
+          !('lastTicketAt' in old) ||
+          (
+            request.time >= old.lastTicketAt + duration.value(60, 's') &&
+            data.ticketCountToday == (old.lastTicketAt.date() == request.time.date() ? old.ticketCountToday + 1 : 1)
+          )
+        )
+        && (
+          ('lastTicketAt' in old) ||
+          data.ticketCountToday == 1
+        )
+      );
+      let receiptOk = !receiptChanged || (
+        'lastReceiptAt' in data
+        && data.lastReceiptAt == request.time
+        && (
+          !('lastReceiptAt' in old) ||
+          (
+            request.time >= old.lastReceiptAt + duration.value(30, 's') &&
+            data.receiptCountToday == (old.lastReceiptAt.date() == request.time.date() ? old.receiptCountToday + 1 : 1)
+          )
+        )
+        && (
+          ('lastReceiptAt' in old) ||
+          data.receiptCountToday == 1
+        )
+      );
+      return data.userId == old.userId
+        && data.updatedAt == request.time
+        && (ticketChanged || receiptChanged)
+        && ticketOk
+        && receiptOk;
     }
 
     function isValidStoreAsset(data) {
@@ -871,16 +1208,18 @@ service cloud.firestore {
           'chunkIndex', 'chunkCount', 'data', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'id', 'folder', 'ownerId', 'fileName', 'mimeType',
+          'id', 'folder', 'ownerId', 'baseAssetId', 'fileName', 'mimeType',
           'chunkIndex', 'chunkCount', 'data', 'createdAt'
         ])
         && isValidId(data.id)
         && data.folder in ['branding', 'fonts', 'products', 'categories', 'offers', 'banners', 'receipts', 'splash']
         && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() <= 128))
+        && (!('baseAssetId' in data) || (data.baseAssetId is string && data.baseAssetId.size() <= 128))
         && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 120
         && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80
         && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 20
         && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 20
+        && data.chunkIndex < data.chunkCount
         && data.data is string && data.data.size() >= 1 && data.data.size() <= 700000
         && data.createdAt is timestamp;
     }
@@ -925,6 +1264,7 @@ service cloud.firestore {
       allow get: if isValidId(userId) && (isOwner(userId) || hasAnyPermission(['manageCustomers', 'manageMerchants']));
       allow list: if hasAnyPermission(['manageCustomers', 'manageMerchants']);
       allow create: if isVerifiedUser()
+        && !isBlockedUser()
         && isValidId(userId)
         && isOwner(userId)
         && isValidUserProfile(incoming())
@@ -963,6 +1303,7 @@ service cloud.firestore {
           ) ||
           (
             isOwner(userId) &&
+            !existing().get('blocked', false) &&
             incoming().role == existing().role &&
             !incoming().diff(existing()).affectedKeys().hasAny(['role', 'permissions', 'isMerchant', 'merchantStatus', 'blocked', 'blockedReason']) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -972,7 +1313,7 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow delete: if isValidId(userId) && (isSuperAdmin() || (isOwner(userId) && !isBlockedUser()));
 
       match /cartItems/{itemId} {
         allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
@@ -1201,40 +1542,33 @@ service cloud.firestore {
         resource.data.userId == request.auth.uid ||
         hasAnyPermission(['manageOrders', 'manageMerchants', 'viewAnalytics'])
       );
-      allow create: if isVerifiedUser()
-        && !isBlockedUser()
-        && isValidId(orderId)
-        && isValidOrder(incoming())
-        && incoming().id == orderId
-        && incoming().userId == request.auth.uid
-        && incoming().status in ['Pending', 'AwaitingConfirmation']
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/products/$(incoming().items[0].productId));
+      allow create: if canCreateOrder(orderId);
       allow update: if isVerifiedUser()
         && isValidId(orderId)
-        && isValidOrder(incoming())
         && incoming().id == existing().id
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          hasPermission('manageOrders') ||
           (
             existing().userId == request.auth.uid &&
             existing().status in ['Pending', 'AwaitingConfirmation'] &&
             incoming().status == 'Cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          ) ||
-          (
-            existing().userId == request.auth.uid &&
-            incoming().status == existing().status &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'customerName', 'customerEmail', 'customerPhone', 'shippingAddress', 'updatedAt'
-            ]) &&
-            incoming().customerName == 'Deleted User' &&
-            incoming().get('customerEmail', '') == '' &&
-            incoming().get('customerPhone', '') == ''
+          ) || (
+            isValidOrder(incoming()) && (
+              hasPermission('manageOrders') ||
+              (
+                existing().userId == request.auth.uid &&
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'customerName', 'customerEmail', 'customerPhone', 'shippingAddress', 'updatedAt'
+                ]) &&
+                incoming().customerName == 'Deleted User' &&
+                incoming().get('customerEmail', '') == '' &&
+                incoming().get('customerPhone', '') == ''
+              )
+            )
           )
         );
       allow delete: if hasPermission('manageOrders') && isValidId(orderId);
@@ -1252,14 +1586,19 @@ service cloud.firestore {
         hasAnyPermission(['manageOrders', 'manageMerchants', 'viewAnalytics'])
       );
       allow create: if isVerifiedUser()
+        && !isBlockedUser()
         && isValidId(merchantOrderId)
         && isValidMerchantOrder(incoming())
         && incoming().id == merchantOrderId
+        && incoming().merchantId != 'store'
+        && incoming().id == incoming().orderId + '-' + incoming().merchantId
         && incoming().customerId == request.auth.uid
         && incoming().status in ['Pending', 'AwaitingConfirmation']
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data.userId == request.auth.uid;
+        && !exists(/databases/$(database)/documents/orders/$(incoming().orderId))
+        && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId))
+        && merchantOrderMatchesOrder(incoming(), getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data);
       allow update: if isVerifiedUser()
         && isValidId(merchantOrderId)
         && isValidMerchantOrder(incoming())
@@ -1295,13 +1634,17 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidId(ticketId) && (existing().userId == request.auth.uid || hasPermission('manageCustomers'));
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || hasPermission('manageCustomers'));
       allow create: if isVerifiedUser()
+        && !isBlockedUser()
         && isValidId(ticketId)
         && isValidSupportTicket(incoming())
         && incoming().id == ticketId
         && incoming().userId == request.auth.uid
         && incoming().status == 'Open'
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/userQuotas/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/userQuotas/$(request.auth.uid)).data.lastTicketAt == request.time
+        && getAfter(/databases/$(database)/documents/userQuotas/$(request.auth.uid)).data.ticketCountToday <= 5;
       allow update: if hasPermission('manageCustomers')
         && isValidId(ticketId)
         && isValidSupportTicket(incoming())
@@ -1312,13 +1655,34 @@ service cloud.firestore {
       allow delete: if (hasPermission('manageCustomers') || (isSignedIn() && existing().userId == request.auth.uid)) && isValidId(ticketId);
     }
 
+    match /userQuotas/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isVerifiedUser()
+        && !isBlockedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserQuota(incoming())
+        && quotaCreateValid(userId, incoming());
+      allow update: if isVerifiedUser()
+        && !isBlockedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserQuota(incoming())
+        && quotaUpdateValid(incoming(), existing());
+      allow delete: if isSuperAdmin() && isValidId(userId);
+    }
+
     match /storeConfig/{configId} {
       allow get: if isValidId(configId);
       allow list: if true;
-      allow create, update: if hasAnyPermission(['manageWebsiteSettings', 'manageProducts', 'managePayments', 'manageMerchants'])
-        && isValidId(configId)
+      allow create: if isValidId(configId)
         && isValidStoreConfig(incoming())
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && canCreateStoreConfig(incoming());
+      allow update: if isValidId(configId)
+        && incoming().updatedAt == request.time
+        && canUpdateStoreConfig(incoming(), existing());
       allow delete: if isSuperAdmin() && isValidId(configId);
     }
 
@@ -1336,6 +1700,7 @@ service cloud.firestore {
         && isValidId(reviewId)
         && isValidReview(incoming())
         && incoming().id == reviewId
+        && incoming().id == incoming().productId + '__' + request.auth.uid
         && incoming().userId == request.auth.uid
         && incoming().status == 'pending'
         && !('adminReply' in incoming())
@@ -1344,10 +1709,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/products/$(incoming().productId))
-        && (
-          incoming().orderId == 'general' ||
-          reviewOrderIsDeliveredByUser(incoming().orderId)
-        );
+        && reviewOrderIsDeliveredWithProduct(incoming().orderId, incoming().productId);
       allow update: if hasAnyPermission(['manageProducts', 'manageCustomers', 'manageMerchants'])
         && isValidId(reviewId)
         && isValidReview(incoming())
@@ -1396,18 +1758,21 @@ service cloud.firestore {
     match /storeAssets/{assetId} {
       allow get: if isValidId(assetId) && (
         existing().folder != 'receipts' ||
-        isAdmin() ||
+        isSuperAdmin() ||
         hasPermission('manageOrders') ||
         (isSignedIn() && existing().get('ownerId', '') == request.auth.uid)
       );
-      allow list: if isAdmin() || (isSignedIn() && resource.data.get('ownerId', '') == request.auth.uid);
+      allow list: if isSuperAdmin()
+        || hasAnyPermission(['manageOrders', 'manageProducts', 'manageCategories', 'manageOffers', 'manageWebsiteSettings'])
+        || (isSignedIn() && resource.data.get('ownerId', '') == request.auth.uid);
       allow create: if isVerifiedUser()
+        && !isBlockedUser()
         && isValidId(assetId)
         && isValidStoreAsset(incoming())
         && incoming().id == assetId
         && incoming().createdAt == request.time
         && (
-          isAdmin() ||
+          hasAnyPermission(['manageProducts', 'manageCategories', 'manageOffers', 'manageWebsiteSettings']) ||
           (
             isActiveMerchant() &&
             incoming().folder == 'products' &&
@@ -1416,12 +1781,33 @@ service cloud.firestore {
           (
             incoming().folder == 'receipts' &&
             incoming().get('ownerId', '') == request.auth.uid &&
-            incoming().chunkCount <= 5
+            incoming().mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+            incoming().chunkCount <= 5 &&
+            (
+              (
+                incoming().chunkIndex == 0 &&
+                (!('baseAssetId' in incoming()) || incoming().baseAssetId == assetId) &&
+                existsAfter(/databases/$(database)/documents/userQuotas/$(request.auth.uid)) &&
+                getAfter(/databases/$(database)/documents/userQuotas/$(request.auth.uid)).data.lastReceiptAt == request.time &&
+                getAfter(/databases/$(database)/documents/userQuotas/$(request.auth.uid)).data.receiptCountToday <= 10
+              ) || (
+                incoming().chunkIndex > 0 &&
+                ('baseAssetId' in incoming()) &&
+                isValidId(incoming().baseAssetId) &&
+                incoming().baseAssetId != assetId &&
+                !exists(/databases/$(database)/documents/storeAssets/$(incoming().baseAssetId)) &&
+                existsAfter(/databases/$(database)/documents/storeAssets/$(incoming().baseAssetId)) &&
+                getAfter(/databases/$(database)/documents/storeAssets/$(incoming().baseAssetId)).data.folder == 'receipts' &&
+                getAfter(/databases/$(database)/documents/storeAssets/$(incoming().baseAssetId)).data.ownerId == request.auth.uid &&
+                getAfter(/databases/$(database)/documents/storeAssets/$(incoming().baseAssetId)).data.chunkIndex == 0 &&
+                getAfter(/databases/$(database)/documents/storeAssets/$(incoming().baseAssetId)).data.chunkCount == incoming().chunkCount
+              )
+            )
           )
         );
       allow update: if false;
       allow delete: if isValidId(assetId) && (
-        isAdmin() ||
+        hasAnyPermission(['manageProducts', 'manageCategories', 'manageOffers', 'manageWebsiteSettings']) ||
         (isSignedIn() && existing().get('ownerId', '') == request.auth.uid)
       );
     }

@@ -26,7 +26,7 @@ import { DEFAULT_PAYMENT_METHODS } from '../data/storeDefaults';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { uploadReceiptImage } from '../services/firestoreService';
-import { Address, CountrySetting, Order, PaymentMethodConfig } from '../types/store';
+import { Address, CountrySetting, MAX_ORDER_ITEMS, Order, PaymentMethodConfig } from '../types/store';
 import { formatCartItemVariantParts } from '../utils/categoryFields';
 import {
   getAllVillageZonesForGovernorate,
@@ -509,6 +509,10 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
 
   const countryOrdersDisabled = !selectedCountry.active || !selectedCountry.allowOrders;
   const belowMinimum = effectiveMinOrderAmount > 0 && cartSubtotal < effectiveMinOrderAmount;
+  const exceedsMaxItems = cart.length > MAX_ORDER_ITEMS;
+  const maxItemsMsg = isRtl
+    ? `الحد الأقصى ${MAX_ORDER_ITEMS} منتجات مختلفة لكل طلب. يرجى العودة للسلة وإزالة ${cart.length - MAX_ORDER_ITEMS} منتج.`
+    : `Maximum ${MAX_ORDER_ITEMS} distinct items per order. Please return to your cart and remove ${cart.length - MAX_ORDER_ITEMS} item(s).`;
 
   const handleApplyPromo = () => {
     const code = promoInput.trim().toUpperCase();
@@ -618,6 +622,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
   const validateCheckoutForm = ({ requireReceipt }: { requireReceipt: boolean }): boolean => {
     setErrorMsg(null);
 
+    if (exceedsMaxItems) {
+      setErrorMsg(maxItemsMsg);
+      showToast(maxItemsMsg, 'error');
+      return false;
+    }
     if (countryOrdersDisabled) {
       setErrorMsg(t.checkout.countryDisabled);
       showToast(t.checkout.countryDisabled, 'error');
@@ -929,12 +938,14 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             {t.checkout.title}
           </h1>
 
-          {(errorMsg || countryOrdersDisabled || belowMinimum || !effectiveWithinZone) && (
+          {(errorMsg || exceedsMaxItems || countryOrdersDisabled || belowMinimum || !effectiveWithinZone) && (
             <div className="bg-red-50 border border-red-200 text-red-700 dark:bg-red-500/15 dark:border-red-500/25 dark:text-red-300 text-xs sm:text-sm font-medium rounded-2xl px-4 py-3 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 {errorMsg ||
-                  (countryOrdersDisabled
+                  (exceedsMaxItems
+                    ? maxItemsMsg
+                    : countryOrdersDisabled
                     ? t.checkout.countryDisabled
                     : belowMinimum
                     ? `${t.checkout.minOrderWarning} ${formatPrice(effectiveMinOrderAmount)}`
@@ -1646,6 +1657,7 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
           <motion.button
             type="button"
             disabled={
+              exceedsMaxItems ||
               countryOrdersDisabled ||
               belowMinimum ||
               submitting ||
@@ -1653,10 +1665,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
               receiptUploadPct !== null
             }
             whileTap={
-              countryOrdersDisabled || belowMinimum || submitting ? undefined : { scale: 0.97 }
+              exceedsMaxItems || countryOrdersDisabled || belowMinimum || submitting ? undefined : { scale: 0.97 }
             }
             onClick={() => void executeOrderConfirmation()}
             className={`w-full py-4 px-6 rounded-full font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer ${
+              exceedsMaxItems ||
               countryOrdersDisabled ||
               belowMinimum ||
               enabledPaymentMethods.length === 0

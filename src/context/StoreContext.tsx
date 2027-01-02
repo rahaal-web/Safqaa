@@ -104,6 +104,7 @@ import {
   CartItem,
   Category,
   CountrySetting,
+  MAX_ORDER_ITEMS,
   MerchantAccount,
   MerchantApplication,
   Offer,
@@ -2979,6 +2980,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const itemId = `${product.id}_${cleanSizeId}_${cleanColorId}`;
 
       const existing = cart.find((c) => c.id === itemId);
+      if (!existing && cart.length >= MAX_ORDER_ITEMS) {
+        showToast(
+          isRtl
+            ? `الحد الأقصى ${MAX_ORDER_ITEMS} منتجات مختلفة لكل طلب.`
+            : `Maximum ${MAX_ORDER_ITEMS} distinct items per order.`,
+          'error'
+        );
+        return;
+      }
       const nextQty = Math.min(20, Math.min(product.stock, (existing?.quantity || 0) + quantity));
 
       const nextItem: CartItem = {
@@ -3177,6 +3187,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (cart.length === 0) {
         throw new Error(isRtl ? 'سلة التسوق فارغة.' : 'Your shopping cart is empty.');
       }
+      if (cart.length > MAX_ORDER_ITEMS) {
+        throw new Error(
+          isRtl
+            ? `الحد الأقصى ${MAX_ORDER_ITEMS} منتجات مختلفة لكل طلب. يرجى تقليل عدد المنتجات في السلة.`
+            : `Maximum ${MAX_ORDER_ITEMS} distinct items per order. Please remove extra items from your cart.`
+        );
+      }
 
       if (selectedCountry && (!selectedCountry.active || !selectedCountry.allowOrders)) {
         throw new Error(
@@ -3196,6 +3213,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
 
       let discount = 0;
+      let promoOfferId = '';
       const cleanPromo = (params.promoCode || '').trim().toUpperCase();
       if (cleanPromo) {
         const matchingOffer = offers.find(
@@ -3203,6 +3221,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         );
         if (matchingOffer && matchingOffer.discountPercent > 0) {
           discount = Math.round((subtotal * matchingOffer.discountPercent) / 100);
+          promoOfferId = matchingOffer.id;
         }
       }
 
@@ -3218,6 +3237,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         customerPhone:
           params.shippingAddress.phone || userProfile?.phone || user.phoneNumber || '',
         countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
+        countryDocId: selectedCountry?.id || '',
+        promoOfferId,
         currencySymbol: isRtl ? DEFAULT_CURRENCY_SYMBOL : 'EGP',
         shippingAddress: params.shippingAddress,
         paymentMethod: params.paymentMethod,

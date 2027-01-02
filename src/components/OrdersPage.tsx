@@ -314,7 +314,7 @@ export const OrdersPage: React.FC = () => {
                       .join(' · ');
                     const isDelivered = order.status === 'Delivered';
                     const existingReview = myReviews.find(
-                      (r) => r.orderId === order.id && r.productId === item.productId
+                      (r) => r.productId === item.productId
                     );
                     return (
                       <div key={`${item.productId}-${idx}`} className="py-3 space-y-2.5">

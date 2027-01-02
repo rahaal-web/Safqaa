@@ -145,6 +145,12 @@ export const DeleteAccountSection: React.FC<DeleteAccountSectionProps> = ({
             ? 'يرجى تسجيل الخروج ثم تسجيل الدخول مجدداً قبل حذف الحساب.'
             : 'Please sign out and sign back in before deleting your account.'
         );
+      } else if (code === 'permission-denied' || code === 'firestore/permission-denied') {
+        setErrorMsg(
+          isRtl
+            ? 'لا يمكن حذف هذا الحساب حالياً بسبب تقييده. يرجى التواصل مع الدعم الفني.'
+            : 'This account cannot be deleted right now because it is restricted. Please contact support.'
+        );
       } else {
         setErrorMsg(
           isRtl

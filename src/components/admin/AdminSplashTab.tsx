@@ -79,7 +79,7 @@ const ToggleSwitch: React.FC<{
 );
 
 export const AdminSplashTab: React.FC = () => {
-  const { storeConfig, catalogSeeded, refreshCatalog, showToast, lang, theme } = useStore();
+  const { storeConfig, catalogSeeded, isSuperAdmin, refreshCatalog, showToast, lang, theme } = useStore();
   const isAr = lang === 'ar';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -195,7 +195,11 @@ export const AdminSplashTab: React.FC = () => {
     setSaving(true);
     setSaveDiagnostic(null);
     setCopiedDetails(false);
-    const clean = normalizeSplashSettings(draft);
+    const rawClean = normalizeSplashSettings(draft);
+    const existingCustomHtml = normalizeSplashSettings(storeConfig.splashSettings).customHtml;
+    const clean: SplashSettingsConfig = isSuperAdmin
+      ? rawClean
+      : { ...rawClean, customHtml: existingCustomHtml };
     try {
       if (clean.mode === 'image' && draft.mediaUrl.trim() && !clean.mediaUrl) {
         showToast(
@@ -851,20 +855,30 @@ export const AdminSplashTab: React.FC = () => {
                 <button
                   key={preset.id}
                   type="button"
-                  onClick={() =>
+                  disabled={!isSuperAdmin}
+                  onClick={() => {
+                    if (!isSuperAdmin) return;
                     setDraft((prev) => ({
                       ...prev,
                       customHtml: preset.html,
                       customBgColor: preset.bgColor,
-                    }))
-                  }
-                  className="px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer"
+                    }));
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isAr ? preset.labelAr : preset.labelEn}
                 </button>
               ))}
             </div>
           </div>
+
+          {!isSuperAdmin && (
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-4 py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+              {isAr
+                ? 'تعديل كود HTML المخصص متاح فقط للمدير الأعلى (Super Admin). يمكنك تعديل باقي إعدادات شاشة الدخول.'
+                : 'Editing custom HTML is restricted to Super Admin. You can still update other splash settings.'}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Code Editor */}
@@ -881,11 +895,15 @@ export const AdminSplashTab: React.FC = () => {
               <textarea
                 dir="ltr"
                 spellCheck={false}
+                readOnly={!isSuperAdmin}
                 maxLength={SPLASH_CUSTOM_HTML_MAX_LEN}
                 value={draft.customHtml}
-                onChange={(e) => updateDraft('customHtml', e.target.value)}
+                onChange={(e) => {
+                  if (!isSuperAdmin) return;
+                  updateDraft('customHtml', e.target.value);
+                }}
                 rows={16}
-                className="w-full p-4 rounded-2xl bg-[#121218] text-[#E4E4EC] border border-[var(--border-strong)] font-mono text-xs leading-relaxed outline-none focus:border-[var(--brand-primary)] resize-y"
+                className="w-full p-4 rounded-2xl bg-[#121218] text-[#E4E4EC] border border-[var(--border-strong)] font-mono text-xs leading-relaxed outline-none focus:border-[var(--brand-primary)] resize-y read-only:opacity-65"
                 placeholder="<div>...</div><style>...</style>"
               />
 

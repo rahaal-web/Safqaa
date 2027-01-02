@@ -355,14 +355,15 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
     );
   }, [orders, product]);
 
+  const hasAlreadyReviewedProduct = useMemo(() => {
+    if (!product) return false;
+    return myReviews.some((r) => r.productId === product.id);
+  }, [myReviews, product]);
+
   const eligibleOrderForReview = useMemo(() => {
-    if (!product) return null;
-    return (
-      deliveredOrdersForProduct.find(
-        (o) => !myReviews.some((r) => r.orderId === o.id && r.productId === product.id)
-      ) || null
-    );
-  }, [deliveredOrdersForProduct, myReviews, product]);
+    if (!product || hasAlreadyReviewedProduct) return null;
+    return deliveredOrdersForProduct[0] || null;
+  }, [deliveredOrdersForProduct, hasAlreadyReviewedProduct, product]);
 
   const reviewStats = useMemo(() => {
     const counts: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
@@ -681,11 +682,20 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
       );
       return;
     }
+    if (!eligibleOrderForReview) {
+      showToast(
+        isRtl
+          ? 'يمكنك تقييم المنتج مرة واحدة فقط بعد استلام طلب يحتوي عليه.'
+          : 'You can submit one review only after a delivered order containing this product.',
+        'error'
+      );
+      return;
+    }
     setSubmittingReview(true);
     try {
       const created = await submitProductReview({
-        orderId: eligibleOrderForReview?.id || 'general',
-        orderNumber: eligibleOrderForReview?.orderNumber || '',
+        orderId: eligibleOrderForReview.id,
+        orderNumber: eligibleOrderForReview.orderNumber,
         productId: product.id,
         productName: product.name,
         productImage: product.images[0] || '',
@@ -1334,23 +1344,22 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                 </div>
               ))}
 
-            {/* Add Review Form or Sign-In Prompt */}
+            {/* Add Review Form or Eligibility / Sign-In Prompt */}
             {user ? (
-              <form
-                onSubmit={handleSubmitProductReview}
-                className="rounded-[18px] bg-[#f4f7f6] dark:bg-[#252531] p-4 sm:p-5 space-y-3 border border-black/[0.06] dark:border-white/[0.08]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-bold text-sm text-[#111111] dark:text-[#EDEDED]">
-                    {isRtl ? 'أضف تقييمك للمنتج' : 'Add Your Review'}
-                  </p>
-                  {eligibleOrderForReview && (
+              eligibleOrderForReview ? (
+                <form
+                  onSubmit={handleSubmitProductReview}
+                  className="rounded-[18px] bg-[#f4f7f6] dark:bg-[#252531] p-4 sm:p-5 space-y-3 border border-black/[0.06] dark:border-white/[0.08]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-bold text-sm text-[#111111] dark:text-[#EDEDED]">
+                      {isRtl ? 'أضف تقييمك للمنتج' : 'Add Your Review'}
+                    </p>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#09655b] dark:text-[#5eead4] bg-[#e6f4f2] dark:bg-[#0b7f73]/25 px-2.5 py-0.5 rounded-full">
                       <CheckCircle2 className="w-3 h-3" />
                       {isRtl ? 'شراء مؤكد:' : 'Verified order:'} {eligibleOrderForReview.orderNumber}
                     </span>
-                  )}
-                </div>
+                  </div>
 
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((star) => (
@@ -1390,22 +1399,35 @@ export const ProductDetailsPage: React.FC<ProductDetailsPageProps> = ({
                   className="w-full px-4 py-3 rounded-[14px] bg-white dark:bg-[#1D1D26] border border-black/10 dark:border-white/15 text-sm text-[#111111] dark:text-[#EDEDED] placeholder:text-[#71717A] focus:outline-none focus:ring-2 focus:ring-[#0b7f73]"
                 />
 
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={submittingReview}
-                    className="min-h-[44px] px-6 py-2.5 rounded-[14px] bg-[#ffb400] hover:bg-[#e5a200] text-[#111111] text-sm font-bold transition-colors duration-150 cursor-pointer disabled:opacity-60"
-                  >
-                    {submittingReview
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={submittingReview}
+                      className="min-h-[44px] px-6 py-2.5 rounded-[14px] bg-[#ffb400] hover:bg-[#e5a200] text-[#111111] text-sm font-bold transition-colors duration-150 cursor-pointer disabled:opacity-60"
+                    >
+                      {submittingReview
+                        ? isRtl
+                          ? 'جاري الإرسال...'
+                          : 'Submitting...'
+                        : isRtl
+                        ? 'إرسال التقييم'
+                        : 'Submit Review'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="rounded-[18px] bg-[#f4f7f6] dark:bg-[#252531] p-4 sm:p-5 border border-black/[0.06] dark:border-white/[0.08]">
+                  <p className="text-xs sm:text-sm font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                    {hasAlreadyReviewedProduct
                       ? isRtl
-                        ? 'جاري الإرسال...'
-                        : 'Submitting...'
+                        ? 'لقد قمت بتقييم هذا المنتج مسبقاً (تقييم واحد لكل منتج).'
+                        : 'You have already reviewed this product (one review per user per product).'
                       : isRtl
-                      ? 'إرسال التقييم'
-                      : 'Submit Review'}
-                  </button>
+                      ? 'يتاح التقييم فقط بعد استلام طلب يحتوي على هذا المنتج (تقييم واحد لكل عميل).'
+                      : 'Reviews are available only after a delivered order containing this product (one review per customer).'}
+                  </p>
                 </div>
-              </form>
+              )
             ) : (
               <div className="rounded-[18px] bg-[#f4f7f6] dark:bg-[#252531] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border border-black/[0.06] dark:border-white/[0.08]">
                 <div className="space-y-0.5">

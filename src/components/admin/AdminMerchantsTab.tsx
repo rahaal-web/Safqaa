@@ -14,22 +14,17 @@ import {
   UserPlus,
   XCircle,
 } from 'lucide-react';
-import {
-  DEFAULT_HOME_SECTIONS,
-  DEFAULT_PAYMENT_METHODS,
-  DEFAULT_PRODUCT_TYPES,
-} from '../../data/storeDefaults';
 import { useHistoryOverlay, useStore } from '../../context/StoreContext';
 import {
   approveMerchantApplicationAdmin,
   approveMerchantProductAdmin,
   fetchAllMerchantApplicationsAdmin,
   fetchAllMerchantsAdmin,
+  patchStoreConfigFieldsAdmin,
   promoteUserToMerchantAdmin,
   rejectMerchantApplicationAdmin,
   rejectMerchantProductAdmin,
   updateMerchantAccountAdmin,
-  updateStoreConfigAdmin,
 } from '../../services/firestoreService';
 import {
   MerchantAccount,
@@ -62,7 +57,6 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
     allProducts,
     categories,
     storeConfig,
-    catalogSeeded,
     refreshCatalog,
     getCategoryLabel,
     formatPrice,
@@ -374,23 +368,7 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
       : 10;
     setSavingCommission(true);
     try {
-      await updateStoreConfigAdmin({
-        ...storeConfig,
-        shippingFee: storeConfig.shippingFee,
-        freeShippingThreshold: storeConfig.freeShippingThreshold,
-        seeded: catalogSeeded,
-        homeSections:
-          storeConfig.homeSections && storeConfig.homeSections.length > 0
-            ? storeConfig.homeSections
-            : DEFAULT_HOME_SECTIONS,
-        productTypes:
-          storeConfig.productTypes && storeConfig.productTypes.length > 0
-            ? storeConfig.productTypes
-            : DEFAULT_PRODUCT_TYPES,
-        paymentMethods:
-          storeConfig.paymentMethods && storeConfig.paymentMethods.length > 0
-            ? storeConfig.paymentMethods
-            : DEFAULT_PAYMENT_METHODS,
+      await patchStoreConfigFieldsAdmin({
         merchantCommissionPercent: cleanPercent,
       });
       await refreshCatalog();

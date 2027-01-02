@@ -153,9 +153,12 @@ export interface Product {
   rejectionReason?: string;
   hasPendingEdit?: boolean;
   pendingEdit?: ProductPendingEdit;
+  lastOrderId?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export const MAX_ORDER_ITEMS = 3;
 
 export type CategoryDesignVariant = 'layout_1' | 'layout_2' | 'layout_3';
 export type CategoryBackgroundMode = 'preset' | 'image' | 'color';
@@ -455,6 +458,7 @@ export interface Order {
   customerEmail?: string;
   customerPhone?: string;
   countryCode?: string;
+  countryDocId?: string;
   currencySymbol?: string;
   shippingAddress: Omit<Address, 'id' | 'label' | 'isDefault'>;
   paymentMethod: PaymentMethod;
@@ -469,6 +473,7 @@ export interface Order {
   shippingFee: number;
   total: number;
   promoCode?: string;
+  promoOfferId?: string;
   status: OrderStatus;
   createdAt?: unknown;
   updatedAt?: unknown;

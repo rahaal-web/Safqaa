@@ -31,10 +31,10 @@ import {
   deleteBannerAdmin,
   deleteDemoBannersAdmin,
   formatFirestoreRealError,
+  patchStoreConfigFieldsAdmin,
   reorderBannersAdmin,
   saveBannerAdmin,
   seedDemoBannersAdmin,
-  updateStoreConfigAdmin,
   uploadBannerImage,
   uploadBannerPosterImage,
   uploadFullBannerImage,
@@ -423,8 +423,7 @@ export const AdminBannersTab: React.FC = () => {
     const safeSpeed = Math.min(30, Math.max(2, Math.floor(Number(autoSlideSeconds) || 5)));
     setSavingSettings(true);
     try {
-      await updateStoreConfigAdmin({
-        ...storeConfig,
+      await patchStoreConfigFieldsAdmin({
         bannerCarouselLimit: safeLimit,
         bannerAutoSlideSeconds: safeSpeed,
       });

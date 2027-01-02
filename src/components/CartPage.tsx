@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { MAX_ORDER_ITEMS } from '../types/store';
 import { formatCartItemVariantParts } from '../utils/categoryFields';
 import { buildWhatsAppUrl, formatCartWhatsAppMessage } from '../utils/whatsapp';
 import { SneakerImage } from './SneakerImage';
@@ -47,6 +48,7 @@ export const CartPage: React.FC = () => {
       ? 0
       : effectiveShippingFee;
   const total = cartSubtotal + shippingFee;
+  const exceedsMaxItems = cart.length > MAX_ORDER_ITEMS;
 
   const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqah';
   const defaultAddr =
@@ -105,6 +107,14 @@ export const CartPage: React.FC = () => {
           </button>
         )}
       </div>
+
+      {exceedsMaxItems && (
+        <div className="rounded-2xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/30 px-4 py-3 text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300">
+          {isRtl
+            ? `الحد الأقصى ${MAX_ORDER_ITEMS} منتجات مختلفة لكل طلب. يرجى إزالة ${cart.length - MAX_ORDER_ITEMS} منتج للمتابعة.`
+            : `Maximum ${MAX_ORDER_ITEMS} distinct items per order. Please remove ${cart.length - MAX_ORDER_ITEMS} item(s) to proceed.`}
+        </div>
+      )}
 
       {cart.length === 0 ? (
         <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-3xl p-12 text-center space-y-4">
@@ -302,15 +312,21 @@ export const CartPage: React.FC = () => {
 
             <motion.button
               type="button"
-              whileTap={{ scale: 0.97 }}
+              disabled={exceedsMaxItems}
+              whileTap={exceedsMaxItems ? undefined : { scale: 0.97 }}
               onClick={() => {
+                if (exceedsMaxItems) return;
                 if (!user) {
                   navigate('auth');
                 } else {
                   navigate('checkout');
                 }
               }}
-              className="w-full py-3.5 px-6 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-md cursor-pointer"
+              className={`w-full py-3.5 px-6 rounded-full font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-md ${
+                exceedsMaxItems
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-not-allowed shadow-none'
+                  : 'bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] cursor-pointer'
+              }`}
             >
               <span>{user ? t.cart.checkout : t.cart.signInCheckout}</span>
               <ArrowIcon className="w-4 h-4" />
@@ -341,15 +357,21 @@ export const CartPage: React.FC = () => {
             </div>
             <motion.button
               type="button"
-              whileTap={{ scale: 0.96 }}
+              disabled={exceedsMaxItems}
+              whileTap={exceedsMaxItems ? undefined : { scale: 0.96 }}
               onClick={() => {
+                if (exceedsMaxItems) return;
                 if (!user) {
                   navigate('auth');
                 } else {
                   navigate('checkout');
                 }
               }}
-              className="px-6 py-3 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] font-bold text-sm flex items-center gap-2 shadow-md cursor-pointer shrink-0"
+              className={`px-6 py-3 rounded-full font-bold text-sm flex items-center gap-2 shadow-md shrink-0 ${
+                exceedsMaxItems
+                  ? 'bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-not-allowed shadow-none'
+                  : 'bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] cursor-pointer'
+              }`}
             >
               <span>{user ? t.cart.checkout : t.cart.signInCheckout}</span>
               <ArrowIcon className="w-4 h-4" />

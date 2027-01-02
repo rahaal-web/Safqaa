@@ -13,13 +13,9 @@ import {
   Trash2,
   Wallet,
 } from 'lucide-react';
-import {
-  DEFAULT_HOME_SECTIONS,
-  DEFAULT_PAYMENT_METHODS,
-  DEFAULT_PRODUCT_TYPES,
-} from '../../data/storeDefaults';
+import { DEFAULT_PAYMENT_METHODS } from '../../data/storeDefaults';
 import { useHistoryOverlay, useStore } from '../../context/StoreContext';
-import { updateStoreConfigAdmin } from '../../services/firestoreService';
+import { patchStoreConfigFieldsAdmin } from '../../services/firestoreService';
 import { PaymentMethodConfig, PaymentMethodType } from '../../types/store';
 
 const PAYMENT_ICON_OPTIONS = [
@@ -31,7 +27,7 @@ const PAYMENT_ICON_OPTIONS = [
 ] as const;
 
 export const AdminPaymentsTab: React.FC = () => {
-  const { storeConfig, catalogSeeded, refreshCatalog, showToast, lang } = useStore();
+  const { storeConfig, refreshCatalog, showToast, lang } = useStore();
   const isAr = lang === 'ar';
   const BackIcon = isAr ? ArrowRight : ArrowLeft;
 
@@ -70,19 +66,7 @@ export const AdminPaymentsTab: React.FC = () => {
     const normalized = nextMethods.map((m, idx) => ({ ...m, sortOrder: idx + 1 }));
     setMethods(normalized);
     try {
-      await updateStoreConfigAdmin({
-        ...storeConfig,
-        shippingFee: storeConfig.shippingFee,
-        freeShippingThreshold: storeConfig.freeShippingThreshold,
-        seeded: catalogSeeded,
-        homeSections:
-          storeConfig.homeSections && storeConfig.homeSections.length > 0
-            ? storeConfig.homeSections
-            : DEFAULT_HOME_SECTIONS,
-        productTypes:
-          storeConfig.productTypes && storeConfig.productTypes.length > 0
-            ? storeConfig.productTypes
-            : DEFAULT_PRODUCT_TYPES,
+      await patchStoreConfigFieldsAdmin({
         paymentMethods: normalized,
       });
       await refreshCatalog();

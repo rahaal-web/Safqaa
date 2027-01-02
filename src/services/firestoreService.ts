@@ -7,6 +7,7 @@ import {
   getDocFromServer,
   getDocs,
   getDocsFromServer,
+  increment,
   limit,
   orderBy,
   query,
@@ -1488,9 +1489,9 @@ export async function getAdminAccess(
     const isSuper = grant.role === 'super_admin';
     const permissions = isSuper
       ? ALL_ADMIN_PERMISSIONS
-      : Array.isArray(grant.permissions) && grant.permissions.length > 0
+      : Array.isArray(grant.permissions)
       ? grant.permissions
-      : ALL_ADMIN_PERMISSIONS;
+      : [];
     return {
       isAdmin: true,
       isSuperAdmin: isSuper,
@@ -1615,7 +1616,7 @@ export async function createOrderWithStockUpdate(
     cleanAddress.lng = orderInput.shippingAddress.lng;
   }
 
-  const cleanItems: OrderItem[] = (orderInput.items || []).slice(0, 30).map((it) => {
+  const cleanItems: OrderItem[] = (orderInput.items || []).slice(0, 5).map((it) => {
     const prod = currentProducts.find((p) => p.id === it.productId);
     const mId = prod?.merchantId || it.merchantId || 'store';
     const mName = prod?.merchantName || it.merchantName || 'Safqa Store';
@@ -1632,6 +1633,10 @@ export async function createOrderWithStockUpdate(
     };
   });
 
+  if ((orderInput.items || []).length > 5) {
+    throw new Error('Maximum 5 distinct items per order.');
+  }
+
   const merchantItemsMap = new Map<string, OrderItem[]>();
   for (const item of cleanItems) {
     if (item.merchantId && item.merchantId !== 'store') {
@@ -1640,7 +1645,21 @@ export async function createOrderWithStockUpdate(
       merchantItemsMap.set(item.merchantId, existingList);
     }
   }
-  const merchantIds = Array.from(merchantItemsMap.keys()).slice(0, 30);
+  const merchantIds = Array.from(merchantItemsMap.keys()).slice(0, 5);
+
+  const qtyByProduct = new Map<string, number>();
+  for (const item of cleanItems) {
+    qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) || 0) + item.quantity);
+  }
+  for (const [productId, qty] of qtyByProduct.entries()) {
+    if (qty > 20) {
+      throw new Error('Maximum 20 units per product per order.');
+    }
+    const prod = currentProducts.find((p) => p.id === productId);
+    if (!prod || prod.stock < qty) {
+      throw new Error(`Insufficient stock for product ${prod?.name || productId}.`);
+    }
+  }
 
   const initialStatus: OrderStatus =
     orderInput.initialStatus === 'AwaitingConfirmation' ? 'AwaitingConfirmation' : 'Pending';
@@ -1653,6 +1672,7 @@ export async function createOrderWithStockUpdate(
     customerEmail: clampString(orderInput.customerEmail || '', 200),
     customerPhone: clampString(orderInput.customerPhone || cleanAddress.phone, 40),
     countryCode: clampString(orderInput.countryCode || cleanAddress.countryCode || '', 10),
+    ...(orderInput.countryDocId ? { countryDocId: clampString(orderInput.countryDocId, 128) } : {}),
     currencySymbol: clampString(orderInput.currencySymbol || 'EGP', 16),
     shippingAddress: cleanAddress,
     paymentMethod: clampString(orderInput.paymentMethod, 60) || 'cod',
@@ -1671,6 +1691,7 @@ export async function createOrderWithStockUpdate(
     shippingFee: Number(orderInput.shippingFee || 0),
     total: Number(orderInput.total),
     promoCode: clampString(orderInput.promoCode || '', 40),
+    ...(orderInput.promoOfferId ? { promoOfferId: clampString(orderInput.promoOfferId, 128) } : {}),
     status: initialStatus,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -1713,21 +1734,13 @@ export async function createOrderWithStockUpdate(
       batch.set(doc(db, 'merchantOrders', moId), merchantOrderDoc);
     });
 
-    const qtyByProduct = new Map<string, number>();
-    for (const item of orderInput.items) {
-      qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) || 0) + item.quantity);
-    }
-
     qtyByProduct.forEach((qty, productId) => {
-      const prod = currentProducts.find((p) => p.id === productId);
-      if (prod && prod.stock >= qty) {
-        const deduct = Math.min(20, qty);
-        batch.update(doc(db, 'products', productId), {
-          stock: Math.max(0, Math.floor(prod.stock - deduct)),
-          soldCount: Math.floor((prod.soldCount || 0) + deduct),
-          updatedAt: serverTimestamp(),
-        });
-      }
+      batch.update(doc(db, 'products', productId), {
+        stock: increment(-qty),
+        soldCount: increment(qty),
+        lastOrderId: orderId,
+        updatedAt: serverTimestamp(),
+      });
     });
 
     cartItemIds.forEach((itemId) => {
@@ -3245,34 +3258,40 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
       updatedAt: serverTimestamp(),
     };
 
-    try {
-      await setDoc(doc(db, 'storeConfig', 'general'), payload);
-    } catch (firstErr) {
-      const { code } = extractFirebaseErrorDetails(firstErr);
-      if (code === 'permission-denied' || code === 'firestore/permission-denied') {
-        const {
-          darkLogoUrl: _omit,
-          splashSettings: _omitSplash,
-          ...legacyPayload
-        } = payload;
-        const legacySections =
-          existingSplashSettings !== undefined
-            ? attachSplashSettingsToSections(
-                mergedSections,
-                normalizeSplashSettings(existingSplashSettings)
-              )
-            : stripSplashSettingsFromSections(mergedSections);
-        await setDoc(doc(db, 'storeConfig', 'general'), {
-          ...legacyPayload,
-          homeSections: legacySections,
-          socialLinks: {
-            ...cleanSocialLinks,
-            _darkLogoUrl: normalizedDarkLogoUrl,
-          },
-        });
-      } else {
-        throw firstErr;
+    const cfgRef = doc(db, 'storeConfig', 'general');
+    const existingSnap = await getDoc(cfgRef).catch(() => null);
+    if (existingSnap && existingSnap.exists()) {
+      const existingData = existingSnap.data() as Record<string, unknown>;
+      const diffPayload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      const stableStringify = (v: unknown): string => {
+        if (v === undefined) return '__undef__';
+        try {
+          return JSON.stringify(v, (_k, val) => {
+            if (val && typeof val === 'object' && !Array.isArray(val)) {
+              return Object.keys(val as Record<string, unknown>)
+                .sort()
+                .reduce<Record<string, unknown>>((acc, key) => {
+                  acc[key] = (val as Record<string, unknown>)[key];
+                  return acc;
+                }, {});
+            }
+            return val;
+          });
+        } catch {
+          return String(v);
+        }
+      };
+      for (const [k, v] of Object.entries(payload)) {
+        if (k === 'updatedAt') continue;
+        if (stableStringify(v) !== stableStringify(existingData[k])) {
+          diffPayload[k] = v;
+        }
       }
+      if (Object.keys(diffPayload).length > 1) {
+        await updateDoc(cfgRef, diffPayload);
+      }
+    } else {
+      await setDoc(cfgRef, payload);
     }
     writeCachedStoreConfig({
       ...(config as unknown as Record<string, unknown>),
@@ -3285,6 +3304,44 @@ export async function updateStoreConfigAdmin(config: Omit<StoreConfig, 'updatedA
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');
+  }
+}
+
+export async function patchStoreConfigFieldsAdmin(
+  fields: Partial<Omit<StoreConfig, 'updatedAt'>>
+): Promise<void> {
+  try {
+    const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (fields.paymentMethods !== undefined) {
+      cleanPatch.paymentMethods = sanitizePaymentMethods(fields.paymentMethods);
+    }
+    if (fields.authSettings !== undefined) {
+      cleanPatch.authSettings = normalizeAuthSettings(fields.authSettings);
+    }
+    if (fields.splashSettings !== undefined) {
+      cleanPatch.splashSettings = normalizeSplashSettings(fields.splashSettings);
+    }
+    if (fields.merchantCommissionPercent !== undefined) {
+      const raw = Number(fields.merchantCommissionPercent);
+      cleanPatch.merchantCommissionPercent = Number.isFinite(raw)
+        ? Math.min(100, Math.max(0, Math.round(raw * 100) / 100))
+        : 10;
+    }
+    if (fields.bannerCarouselLimit !== undefined) {
+      cleanPatch.bannerCarouselLimit = Math.min(20, Math.max(1, Math.floor(Number(fields.bannerCarouselLimit) || 5)));
+    }
+    if (fields.bannerAutoSlideSeconds !== undefined) {
+      cleanPatch.bannerAutoSlideSeconds = Math.min(30, Math.max(2, Math.floor(Number(fields.bannerAutoSlideSeconds) || 5)));
+    }
+    if (fields.productTypes !== undefined) {
+      cleanPatch.productTypes = fields.productTypes;
+    }
+    if (fields.demoSeeded !== undefined) {
+      cleanPatch.demoSeeded = Boolean(fields.demoSeeded);
+    }
+    await updateDoc(doc(db, 'storeConfig', 'general'), cleanPatch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'storeConfig/general');
   }
 }
 
@@ -3307,29 +3364,6 @@ function stripSplashSettingsFromSections(
     const { splashSettings: _removed, ...rest } = sec;
     return rest;
   });
-}
-
-function attachSplashSettingsToSections(
-  sections: HomeSectionConfig[],
-  splash: NonNullable<StoreConfig['splashSettings']>
-): HomeSectionConfig[] {
-  const base =
-    Array.isArray(sections) && sections.length > 0
-      ? sections.filter((sec) => (sec.id as string) !== 'hero_offers').slice(0, 20)
-      : DEFAULT_HOME_SECTIONS;
-  const cleanSections = stripSplashSettingsFromSections(
-    base.length > 0 ? base : DEFAULT_HOME_SECTIONS
-  );
-  const targetIdx = cleanSections.findIndex((sec) => sec.id === 'categories');
-  const idx = targetIdx >= 0 ? targetIdx : 0;
-  return cleanSections.map((sec, i) =>
-    i === idx
-      ? {
-          ...sec,
-          splashSettings: splash,
-        }
-      : sec
-  );
 }
 
 export async function updateSplashSettingsAdmin(
@@ -3359,74 +3393,13 @@ export async function updateSplashSettingsAdmin(
           }
     );
 
-  const runEmbeddedFallbackUpdate = async () => {
-    let baseSections = fallbackSections;
-    try {
-      const snap = await getDocFromServer(doc(db, 'storeConfig', 'general'));
-      if (snap.exists()) {
-        const remote = snap.data() as Partial<StoreConfig>;
-        if (Array.isArray(remote.homeSections) && remote.homeSections.length > 0) {
-          baseSections = remote.homeSections;
-        }
-      }
-    } catch {
-      // keep fallbackSections
-    }
-    const updatedSections = attachSplashSettingsToSections(baseSections, clean);
-    await updateDoc(doc(db, 'storeConfig', 'general'), {
-      homeSections: updatedSections,
-      updatedAt: serverTimestamp(),
-    });
-    return updatedSections;
-  };
-
   try {
-    try {
-      await runTopLevelUpdate();
-      writeCachedStoreConfig({
-        ...(fallbackConfig as unknown as Record<string, unknown>),
-        homeSections: stripSplashSettingsFromSections(fallbackSections),
-        splashSettings: clean,
-      });
-    } catch (firstErr) {
-      const { code: firstCode } = extractFirebaseErrorDetails(firstErr);
-      if (
-        (firstCode === 'permission-denied' || firstCode === 'firestore/permission-denied') &&
-        auth.currentUser
-      ) {
-        try {
-          await auth.currentUser.getIdTokenResult(true);
-        } catch {
-          // ignore refresh failure
-        }
-        try {
-          await runTopLevelUpdate();
-          writeCachedStoreConfig({
-            ...(fallbackConfig as unknown as Record<string, unknown>),
-            homeSections: stripSplashSettingsFromSections(fallbackSections),
-            splashSettings: clean,
-          });
-        } catch (secondErr) {
-          const { code: secondCode } = extractFirebaseErrorDetails(secondErr);
-          if (
-            secondCode === 'permission-denied' ||
-            secondCode === 'firestore/permission-denied'
-          ) {
-            // Live rules on this database allow homeSections updates while rejecting top-level splashSettings
-            const updatedSections = await runEmbeddedFallbackUpdate();
-            writeCachedStoreConfig({
-              ...(fallbackConfig as unknown as Record<string, unknown>),
-              homeSections: updatedSections,
-              splashSettings: clean,
-            });
-          } else {
-            throw secondErr;
-          }
-        }
-      } else {
-        throw firstErr;
-      }
-    }
+    await runTopLevelUpdate();
+    writeCachedStoreConfig({
+      ...(fallbackConfig as unknown as Record<string, unknown>),
+      homeSections: stripSplashSettingsFromSections(fallbackSections),
+      splashSettings: clean,
+    });
   } catch (err) {
     const { code } = extractFirebaseErrorDetails(err);
     if (code === 'not-found' || code === 'firestore/not-found') {
@@ -4170,11 +4143,16 @@ export async function saveMerchantProduct(params: {
       approvalStatus: 'pending',
       active: false,
       status: 'draft',
+      featured: false,
+      bestSeller: false,
+      soldCount: 0,
       hasPendingEdit: false,
       rejectionReason: '',
     });
     delete baseData.rejectionReason;
     delete baseData.pendingEdit;
+    delete baseData.rating;
+    delete baseData.lastOrderId;
 
     if (isNew) {
       sentPayload = {
@@ -4184,10 +4162,16 @@ export async function saveMerchantProduct(params: {
       };
       await setDoc(prodRef, {
         ...baseData,
+        soldCount: 0,
+        featured: false,
+        bestSeller: false,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
+      delete baseData.soldCount;
+      delete baseData.featured;
+      delete baseData.bestSeller;
       sentPayload = {
         ...baseData,
         rejectionReason: 'deleteField()',
@@ -4706,8 +4690,45 @@ async function saveAssetToFirestore(
   const cleanMime = clampString(mimeType, 80) || 'application/octet-stream';
   const ownerId = auth.currentUser?.uid || '';
 
+  const allowedReceiptMimes = ['image/jpeg', 'image/png', 'image/webp'];
+  if (folder === 'receipts' && !allowedReceiptMimes.includes(cleanMime)) {
+    throw new Error('Receipts must be JPEG, PNG, or WebP images.');
+  }
+
   onProgress?.(45);
   try {
+    let receiptQuotaUpdate:
+      | { exists: boolean; nextCount: number }
+      | null = null;
+    if (folder === 'receipts' && ownerId) {
+      const qSnap = await getDoc(doc(db, 'userQuotas', ownerId));
+      const now = new Date();
+      const todayKey = `${now.getUTCFullYear()}-${now.getUTCMonth()}-${now.getUTCDate()}`;
+      if (qSnap.exists()) {
+        const qData = qSnap.data() as {
+          receiptCountToday?: number;
+          lastReceiptAt?: { toDate?: () => Date; toMillis?: () => number };
+        };
+        const lastDate =
+          typeof qData.lastReceiptAt?.toDate === 'function'
+            ? qData.lastReceiptAt.toDate()
+            : null;
+        if (lastDate && now.getTime() - lastDate.getTime() < 30_000) {
+          throw new Error('Please wait 30 seconds before uploading another receipt.');
+        }
+        const lastKey = lastDate
+          ? `${lastDate.getUTCFullYear()}-${lastDate.getUTCMonth()}-${lastDate.getUTCDate()}`
+          : '';
+        const nextCount = lastKey === todayKey ? Number(qData.receiptCountToday || 0) + 1 : 1;
+        if (nextCount > 10) {
+          throw new Error('Daily receipt upload limit (10) reached. Please try again tomorrow.');
+        }
+        receiptQuotaUpdate = { exists: true, nextCount };
+      } else {
+        receiptQuotaUpdate = { exists: false, nextCount: 1 };
+      }
+    }
+
     for (let start = 0; start < chunks.length; start += 5) {
       const batch = writeBatch(db);
       const end = Math.min(chunks.length, start + 5);
@@ -4717,6 +4738,7 @@ async function saveAssetToFirestore(
           id: docId,
           folder,
           ...(ownerId ? { ownerId } : {}),
+          ...(folder === 'receipts' ? { baseAssetId: baseId } : {}),
           fileName: cleanFileName,
           mimeType: cleanMime,
           chunkIndex: i,
@@ -4724,6 +4746,24 @@ async function saveAssetToFirestore(
           data: chunks[i],
           createdAt: serverTimestamp(),
         });
+      }
+      if (start === 0 && receiptQuotaUpdate && ownerId) {
+        const quotaRef = doc(db, 'userQuotas', ownerId);
+        if (receiptQuotaUpdate.exists) {
+          batch.update(quotaRef, {
+            receiptCountToday: receiptQuotaUpdate.nextCount,
+            lastReceiptAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(quotaRef, {
+            userId: ownerId,
+            ticketCountToday: 0,
+            receiptCountToday: 1,
+            lastReceiptAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
       }
       await batch.commit();
       onProgress?.(45 + Math.round((end / chunks.length) * 50));
@@ -5086,7 +5126,34 @@ export async function createSupportTicket(params: {
   const id = `tkt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const path = `supportTickets/${id}`;
   try {
-    await setDoc(doc(db, 'supportTickets', id), {
+    const quotaRef = doc(db, 'userQuotas', params.userId);
+    const qSnap = await getDoc(quotaRef);
+    const now = new Date();
+    const todayKey = `${now.getUTCFullYear()}-${now.getUTCMonth()}-${now.getUTCDate()}`;
+    let exists = false;
+    let nextCount = 1;
+    if (qSnap.exists()) {
+      exists = true;
+      const qData = qSnap.data() as {
+        ticketCountToday?: number;
+        lastTicketAt?: { toDate?: () => Date };
+      };
+      const lastDate =
+        typeof qData.lastTicketAt?.toDate === 'function' ? qData.lastTicketAt.toDate() : null;
+      if (lastDate && now.getTime() - lastDate.getTime() < 60_000) {
+        throw new Error('Please wait 60 seconds before sending another support ticket.');
+      }
+      const lastKey = lastDate
+        ? `${lastDate.getUTCFullYear()}-${lastDate.getUTCMonth()}-${lastDate.getUTCDate()}`
+        : '';
+      nextCount = lastKey === todayKey ? Number(qData.ticketCountToday || 0) + 1 : 1;
+      if (nextCount > 5) {
+        throw new Error('Daily support ticket limit (5) reached. Please try again tomorrow.');
+      }
+    }
+
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'supportTickets', id), {
       id,
       userId: params.userId,
       email: clampString(params.email, 200),
@@ -5096,7 +5163,26 @@ export async function createSupportTicket(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    if (exists) {
+      batch.update(quotaRef, {
+        ticketCountToday: nextCount,
+        lastTicketAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(quotaRef, {
+        userId: params.userId,
+        ticketCountToday: 1,
+        lastTicketAt: serverTimestamp(),
+        receiptCountToday: 0,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
   } catch (error) {
+    if (error instanceof Error && error.message.includes('Please ')) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -5199,14 +5285,12 @@ export async function submitProductReview(params: {
   rating: number;
   comment: string;
 }): Promise<ProductReview> {
-  const effectiveOrderId =
-    params.orderId && params.orderId.trim() ? params.orderId.trim() : 'general';
-  const safeOrderId = clampString(effectiveOrderId.replace(/[^a-zA-Z0-9_-]/g, ''), 60) || 'general';
-  const safeProdId = clampString(params.productId.replace(/[^a-zA-Z0-9_-]/g, ''), 50) || 'product';
-  const reviewId =
-    safeOrderId !== 'general'
-      ? `${safeOrderId}-${safeProdId}`
-      : `rev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}-${safeProdId.slice(0, 24)}`;
+  const effectiveOrderId = params.orderId ? params.orderId.trim() : '';
+  if (!effectiveOrderId || effectiveOrderId === 'general') {
+    throw new Error('A delivered order containing this product is required to submit a review.');
+  }
+  const safeProdId = clampString(params.productId.replace(/[^a-zA-Z0-9_-]/g, ''), 90) || 'product';
+  const reviewId = `${safeProdId}__${params.userId}`;
   const path = `reviews/${reviewId}`;
   const cleanRating = Math.min(5, Math.max(1, Math.round(Number(params.rating) || 5)));
   const cleanComment = clampString(params.comment, 1000);
