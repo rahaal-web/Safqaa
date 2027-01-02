@@ -37,6 +37,7 @@ import {
   matchGpsToAllowedAreas,
   parseGovernoratePlaces,
 } from '../utils/locations';
+import { isVerifiedBootstrappedAdmin } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
 import type { PickedLocationData } from './LocationMapPicker';
 
@@ -303,6 +304,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ quotaExceeded = false }) => 
         setNavDirection(1);
         setStage(orderedLocationSteps[0] || enabledSteps[0]);
       }
+      return;
+    }
+    if (isVerifiedBootstrappedAdmin(user)) {
+      navigate('admin', { replace: true });
       return;
     }
     if (ACCOUNT_STAGES.includes(stage)) {

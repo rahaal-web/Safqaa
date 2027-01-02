@@ -26,7 +26,14 @@ import {
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
 } from '../data/storeDefaults';
-import { auth, googleProvider, googleSignIn, isBootstrappedAdminEmail, notifyOrder } from '../lib/firebase';
+import {
+  auth,
+  googleProvider,
+  googleSignIn,
+  isBootstrappedAdminEmail,
+  isVerifiedBootstrappedAdmin,
+  notifyOrder,
+} from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
   clearUserCart,
@@ -291,6 +298,7 @@ interface StoreContextValue {
   // Countries, Delivery Regions & Location
   countries: CountrySetting[];
   activeCountries: CountrySetting[];
+  countriesSeeded: boolean;
   selectedCountryCode: string;
   selectedCountry: CountrySetting;
   selectedZone: string;
@@ -714,6 +722,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [countries, setCountries] = useState<CountrySetting[]>([DEFAULT_COUNTRY_FALLBACK]);
+  const [countriesSeeded, setCountriesSeeded] = useState(true);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [banners, setBanners] = useState<Banner[]>([]);
   const [storeConfig, setStoreConfig] = useState<StoreConfig>(() => {
@@ -1450,6 +1459,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setCategories(
         remoteCategories.length > 0 ? remoteCategories : seed?.LAUNCH_CATEGORIES || []
       );
+      setCountriesSeeded(remoteCountries.length > 0);
       setCountries(
         !needsLegacyCountryFallback
           ? remoteCountries
@@ -1864,8 +1874,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [storeConfig.authSettings]
   );
 
+  const bootstrappedAdmin = isVerifiedBootstrappedAdmin(user);
+
   const needsRegionSelection = useMemo(() => {
     if (!authReady || !profileReady || !user) return false;
+    if (bootstrappedAdmin) return false;
     const enabledSteps = authSettings.registrationSteps.filter((s) => s.enabled);
     if (enabledSteps.length === 0) return false;
     if (!userProfile) return true;
@@ -1881,7 +1894,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
     return false;
-  }, [activeCountries, authReady, authSettings.registrationSteps, profileReady, user, userProfile]);
+  }, [
+    activeCountries,
+    authReady,
+    authSettings.registrationSteps,
+    bootstrappedAdmin,
+    profileReady,
+    user,
+    userProfile,
+  ]);
 
   const enterAsGuest = useCallback(() => {
     if (!authSettings.allowGuestBrowsing) {
@@ -1919,7 +1940,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!authReady) return;
     if (isPublicLegalPage(currentPage)) return;
     if (user && currentPage === 'splash') {
-      navigate('home', { replace: true });
+      navigate(bootstrappedAdmin ? 'admin' : 'home', { replace: true });
       return;
     }
     if (!profileReady) return;
@@ -1953,6 +1974,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [
     authReady,
     authSettings.allowGuestBrowsing,
+    bootstrappedAdmin,
     currentPage,
     exitGuestMode,
     guestMode,
@@ -2206,9 +2228,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const [access, profile] = await Promise.all([accessPromise, profilePromise]);
           if (authSyncSessionRef.current !== sessionId) return;
 
-          const verifiedForAdmin = verified && access.isAdmin;
+          const isBootstrappedVerified = isVerifiedBootstrappedAdmin(fbUser);
+          const allowsBootstrappedAdmin =
+            !isBootstrappedAdminEmail(fbUser.email) || isBootstrappedVerified;
+          const verifiedForAdmin = verified && access.isAdmin && allowsBootstrappedAdmin;
           setIsAdmin(verifiedForAdmin);
-          setIsSuperAdmin(verified && access.isSuperAdmin);
+          setIsSuperAdmin(verified && access.isSuperAdmin && allowsBootstrappedAdmin);
           setAdminPermissions(verifiedForAdmin ? access.permissions : []);
 
           if (profile) {
@@ -3328,9 +3353,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [isRtl, refreshCatalog, refreshOrders, showToast]
   );
 
-  const bootstrappedAdmin =
-    isBootstrappedAdminEmail(user?.email) && Boolean(user?.emailVerified);
-
   const value: StoreContextValue = {
     lang,
     setLang,
@@ -3411,6 +3433,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     saveProfileChanges,
     countries,
     activeCountries,
+    countriesSeeded,
     selectedCountryCode: selectedCountry.code,
     selectedCountry,
     selectedZone,

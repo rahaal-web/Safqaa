@@ -82,6 +82,13 @@ export function isBootstrappedAdminEmail(email?: string | null): boolean {
   return (BOOTSTRAPPED_ADMIN_EMAILS as readonly string[]).includes(email.trim().toLowerCase());
 }
 
+/** Matches firestore.rules isBootstrappedAdmin(): requires verified email in the bootstrapped allowlist. */
+export function isVerifiedBootstrappedAdmin(
+  user?: { email?: string | null; emailVerified?: boolean | null } | null
+): boolean {
+  return Boolean(user?.emailVerified) && isBootstrappedAdminEmail(user?.email);
+}
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',

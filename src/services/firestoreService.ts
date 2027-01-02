@@ -2508,6 +2508,30 @@ export async function migrateLegacyCountriesToGovernoratesAdmin(
   }
 }
 
+export async function seedDefaultGovernoratesAdmin(): Promise<{ addedCount: number }> {
+  const { LAUNCH_COUNTRIES } = await import('../data/catalogSeed');
+  try {
+    const existingSnap = await getDocs(query(collection(db, 'countries'), limit(100)));
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+    const missing = LAUNCH_COUNTRIES.filter((gov) => !existingIds.has(gov.id));
+    if (missing.length === 0) {
+      return { addedCount: 0 };
+    }
+    const batch = writeBatch(db);
+    for (const gov of missing) {
+      batch.set(doc(db, 'countries', gov.id), {
+        ...gov,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    return { addedCount: missing.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'countries');
+  }
+}
+
 export async function updateOrderStatusAdmin(orderId: string, status: OrderStatus): Promise<void> {
   if (status === 'Cancelled') {
     throw new Error(

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, LogIn, ShoppingBag, Sparkles, UserPlus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useStore } from '../context/StoreContext';
+import { isVerifiedBootstrappedAdmin } from '../lib/firebase';
 import { BrandLogo } from './BrandLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 import { ThemeToggle } from './ThemeToggle';
@@ -27,7 +28,12 @@ export const SplashScreen: React.FC = () => {
   // لا تعرض شاشة الترحيب أبداً للمستخدم المسجّل دخوله
   useEffect(() => {
     if (user) {
-      navigate(needsRegionSelection ? 'auth' : 'home', { replace: true });
+      const target = isVerifiedBootstrappedAdmin(user)
+        ? 'admin'
+        : needsRegionSelection
+        ? 'auth'
+        : 'home';
+      navigate(target, { replace: true });
     }
   }, [navigate, needsRegionSelection, user]);
 

@@ -82,6 +82,7 @@ import {
   saveOfferAdmin,
   saveProductAdmin,
   seedCategoriesAndCountriesAdmin,
+  seedDefaultGovernoratesAdmin,
   seedMissingDepartmentProductsAdmin,
   updateOrderStatusAdmin,
   updateStoreConfigAdmin,
@@ -274,6 +275,7 @@ export const AdminDashboard: React.FC = () => {
     allProducts,
     categories,
     countries,
+    countriesSeeded,
     offers,
     banners,
     storeConfig,
@@ -711,6 +713,7 @@ export const AdminDashboard: React.FC = () => {
   const [ctSortOrder, setCtSortOrder] = useState('1');
   const [savingCountry, setSavingCountry] = useState(false);
   const [migratingLegacyCountries, setMigratingLegacyCountries] = useState(false);
+  const [seedingDefaultCountries, setSeedingDefaultCountries] = useState(false);
 
   // -------------------------------------------------------------------------
   // Orders & RBAC User Permission Editor State
@@ -2185,6 +2188,47 @@ export const AdminDashboard: React.FC = () => {
       );
     } finally {
       setSavingCountry(false);
+    }
+  };
+
+  const handleSeedDefaultGovernorates = async () => {
+    setSeedingDefaultCountries(true);
+    try {
+      const { addedCount } = await seedDefaultGovernoratesAdmin();
+      await refreshCatalog();
+      if (addedCount > 0) {
+        showToast(
+          isAr
+            ? `تمت إضافة ${addedCount} محافظة افتراضية ببلادها ونطاقات التوصيل إلى قاعدة البيانات.`
+            : `Added ${addedCount} default governorates & delivery zones to Firestore.`,
+          'success'
+        );
+      } else {
+        showToast(
+          isAr
+            ? 'جميع المحافظات الافتراضية موجودة بالفعل في قاعدة البيانات.'
+            : 'All default governorates are already saved in Firestore.',
+          'info'
+        );
+      }
+    } catch (err) {
+      console.error('Seed default governorates error:', err);
+      const rawMsg = err instanceof Error ? err.message : '';
+      const isPerm =
+        rawMsg.includes('Missing or insufficient permissions') ||
+        rawMsg.includes('permission-denied');
+      showToast(
+        isPerm
+          ? isAr
+            ? 'تعذر الحفظ بسبب صلاحيات قاعدة البيانات (تأكد من صلاحية manageCountries ونشر firestore.rules).'
+            : 'Permission denied while saving default governorates.'
+          : isAr
+          ? 'تعذر إضافة المحافظات الافتراضية. حاول مرة أخرى.'
+          : 'Failed to seed default governorates.',
+        'error'
+      );
+    } finally {
+      setSeedingDefaultCountries(false);
     }
   };
 
@@ -5749,15 +5793,61 @@ export const AdminDashboard: React.FC = () => {
                   : 'Configure governorates and add towns/places with + for customer registration.'}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={openNewCountryForm}
-              className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{isAr ? 'إضافة محافظة جديدة' : 'Add Governorate'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={seedingDefaultCountries}
+                onClick={() => void handleSeedDefaultGovernorates()}
+                className="px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Database className="w-4 h-4" />
+                <span>
+                  {seedingDefaultCountries
+                    ? t.auth.pleaseWait
+                    : isAr
+                    ? 'إضافة المحافظات الافتراضية'
+                    : 'Seed Default Governorates'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={openNewCountryForm}
+                className="px-5 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isAr ? 'إضافة محافظة جديدة' : 'Add Governorate'}</span>
+              </button>
+            </div>
           </div>
+
+          {!countriesSeeded && (
+            <div className="rounded-3xl p-4 sm:p-5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="font-bold text-sm text-amber-900 dark:text-amber-200">
+                  {isAr
+                    ? 'قاعدة البيانات الجديدة لا تحتوي على محافظات أو بلاد محفوظة بعد'
+                    : 'No governorates or delivery zones saved in Firestore yet'}
+                </p>
+                <p className="text-xs text-amber-800 dark:text-amber-300">
+                  {isAr
+                    ? 'العناصر الظاهرة أدناه مجرد معاينة محلية وليست محفوظة في قاعدة البيانات. اضغط الزر لإضافة المحافظات والبلاد الافتراضية ونطاقات التوصيل مباشرة، أو أضفها يدوياً.'
+                    : 'The list below is a local preview only. Click to save the default governorates, towns, and delivery zones into your Firestore database.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={seedingDefaultCountries}
+                onClick={() => void handleSeedDefaultGovernorates()}
+                className="px-4 py-2.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                {seedingDefaultCountries
+                  ? t.auth.pleaseWait
+                  : isAr
+                  ? 'إضافة المحافظات والبلاد لقاعدة البيانات'
+                  : 'Save Default Governorates'}
+              </button>
+            </div>
+          )}
 
           {countries.some((c) => isLegacyCountrySeedDoc(c)) && (
             <div className="rounded-3xl p-4 sm:p-5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -5843,10 +5933,10 @@ export const AdminDashboard: React.FC = () => {
                 className="bg-[var(--bg-secondary)] rounded-3xl p-5 sm:p-6 space-y-5 border border-[var(--border-color)]"
               >
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
-                    {isAr ? 'اسم المحافظة *' : 'Governorate Name (AR) *'}
+                    {isAr ? 'اسم الدولة / المحافظة *' : 'Country / Governorate Name (AR) *'}
                   </label>
                   <input
                     type="text"
@@ -5860,7 +5950,7 @@ export const AdminDashboard: React.FC = () => {
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
-                    {isAr ? 'الاسم بالإنجليزية (اختياري)' : 'Governorate Name (EN)'}
+                    {isAr ? 'الاسم بالإنجليزية (اختياري)' : 'Name (EN)'}
                   </label>
                   <input
                     type="text"
@@ -5868,6 +5958,20 @@ export const AdminDashboard: React.FC = () => {
                     onChange={(e) => setCtNameEn(e.target.value)}
                     placeholder="Dakahlia (optional)"
                     className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                    {isAr ? 'الكود (اختياري، مثال: CA / EG)' : 'Code (optional, e.g. CA / EG)'}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    maxLength={5}
+                    value={ctCode}
+                    onChange={(e) => setCtCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5))}
+                    placeholder="CA"
+                    className="w-full px-4 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-sm font-mono uppercase"
                   />
                 </div>
               </div>
@@ -6028,31 +6132,48 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="number"
-                  step="any"
-                  value={ctLat}
-                  onChange={(e) => setCtLat(e.target.value)}
-                  placeholder="Center Lat"
-                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono"
-                />
-                <input
-                  type="number"
-                  step="any"
-                  value={ctLng}
-                  onChange={(e) => setCtLng(e.target.value)}
-                  placeholder="Center Lng"
-                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={ctRadiusKm}
-                  onChange={(e) => setCtRadiusKm(e.target.value)}
-                  placeholder={isAr ? 'نطاق التغطية (كم)' : 'Delivery Radius (km)'}
-                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
-                />
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                    {isAr ? 'خط العرض للمركز (Lat)' : 'Center Latitude (Lat)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    dir="ltr"
+                    value={ctLat}
+                    onChange={(e) => setCtLat(e.target.value)}
+                    placeholder="30.0444"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                    {isAr ? 'خط الطول للمركز (Lng)' : 'Center Longitude (Lng)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    dir="ltr"
+                    value={ctLng}
+                    onChange={(e) => setCtLng(e.target.value)}
+                    placeholder="31.2357"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
+                    {isAr ? 'نطاق التوصيل (كم)' : 'Delivery Radius (km)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={ctRadiusKm}
+                    onChange={(e) => setCtRadiusKm(e.target.value)}
+                    placeholder={isAr ? 'مثال: 120' : 'e.g. 120'}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs tabular-nums"
+                  />
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-5 text-xs font-semibold text-[var(--text-primary)]">
