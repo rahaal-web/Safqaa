@@ -133,13 +133,16 @@ export const AdminDemoDataTab: React.FC = () => {
     }
     setErrorDiagnostic(diagText);
 
-    const looksLikeCategoryIsDemo =
+    const looksLikeCategoryRulesOutdated =
       details.code === 'permission-denied' &&
-      typeof path === 'string' &&
-      path.includes('isDemo create');
-    setIsRulesIsDemoError(looksLikeCategoryIsDemo);
+      ((typeof path === 'string' && path.includes('isDemo create')) ||
+        (typeof diagText === 'string' && diagText.includes('probeUpdatedAt=denied')));
+    setIsRulesIsDemoError(looksLikeCategoryRulesOutdated);
     if (details.code === 'permission-denied') {
-      if (looksLikeCategoryIsDemo) {
+      if (typeof diagText === 'string' && diagText.includes('probeUpdatedAt=denied')) {
+        return 'قواعد Firestore المنشورة على قاعدة البيانات ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4 قديمة وترفض تعديل الأقسام (حتى لحقل updatedAt فقط رغم أنك مدير بصلاحيات كاملة). يجب نشر ملف firestore.rules الكامل المحدّث من المشروع.';
+      }
+      if (looksLikeCategoryRulesOutdated) {
         return 'تم رفض إنشاء الأقسام التجريبية الجديدة (isDemo: true) لأن قواعد Firestore المنشورة حالياً لم تتضمن الحقل isDemo داخل دالة isValidCategory بعد.';
       }
       if (diagCauseAr) {
