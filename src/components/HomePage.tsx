@@ -706,12 +706,6 @@ export const HomePage: React.FC = () => {
                           -{offer.discountPercent}%
                         </span>
                       )}
-                      {offer.code && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-input)] text-[var(--text-primary)] text-[10px] font-mono font-bold">
-                          <Tag className="w-2.5 h-2.5 text-[var(--text-primary)]" />
-                          {offer.code}
-                        </span>
-                      )}
                     </div>
                     <h3 className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                       {offer.title}

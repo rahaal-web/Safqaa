@@ -31,6 +31,7 @@ import {
   MessageCircle,
   Package,
   Palette,
+  Percent,
   Megaphone,
   Phone,
   Play,
@@ -167,6 +168,9 @@ import { AdminPushTab } from './admin/AdminPushTab';
 import { AdminReportsTab } from './admin/AdminReportsTab';
 import { AdminSplashTab } from './admin/AdminSplashTab';
 import { AdminDemoDataTab } from './admin/AdminDemoDataTab';
+import { AdminPromoCodesTab } from './admin/AdminPromoCodesTab';
+import { notifyOrder } from '../lib/firebase';
+import { cancelOrderViaWorker } from '../services/workerApi';
 
 type AdminTab =
   | 'analytics'
@@ -175,6 +179,7 @@ type AdminTab =
   | 'category_design'
   | 'banners'
   | 'offers'
+  | 'promo_codes'
   | 'orders'
   | 'payments'
   | 'merchants'
@@ -432,6 +437,14 @@ export const AdminDashboard: React.FC = () => {
           allowed: hasPermission('manageOffers'),
         },
         {
+          id: 'promo_codes' as const,
+          label: isAr ? 'أكواد الخصم' : 'Promo Codes',
+          icon: Percent,
+          badge: '',
+          alert: false,
+          allowed: hasPermission('manageOffers'),
+        },
+        {
           id: 'customers' as const,
           label: isAr ? 'المستخدمون والصلاحيات' : 'Users & RBAC',
           icon: Users,
@@ -653,7 +666,6 @@ export const AdminDashboard: React.FC = () => {
   const [oTitle, setOTitle] = useState('');
   const [oSubtitle, setOSubtitle] = useState('');
   const [oType, setOType] = useState<'product' | 'standalone'>('product');
-  const [oCode, setOCode] = useState('');
   const [oDiscount, setODiscount] = useState('15');
   const [oSpecialPrice, setOSpecialPrice] = useState('');
   const [oCategory, setOCategory] = useState<string>('All');
@@ -1916,7 +1928,6 @@ export const AdminDashboard: React.FC = () => {
     setOTitle('');
     setOSubtitle('');
     setOType('product');
-    setOCode('');
     setODiscount('15');
     setOSpecialPrice('');
     setOCategory('All');
@@ -1939,7 +1950,6 @@ export const AdminDashboard: React.FC = () => {
     setOTitle(offer.title);
     setOSubtitle(offer.subtitle);
     setOType(offer.offerType || (offer.productId ? 'product' : 'standalone'));
-    setOCode(offer.code || '');
     setODiscount(String(offer.discountPercent || 0));
     setOSpecialPrice(offer.specialPrice ? String(offer.specialPrice) : '');
     setOCategory(offer.category || 'All');
@@ -1970,7 +1980,6 @@ export const AdminDashboard: React.FC = () => {
           title: oTitle.trim(),
           subtitle: oSubtitle.trim(),
           offerType: oType,
-          code: oCode.trim().toUpperCase(),
           discountPercent: Math.min(95, Math.max(0, Number(oDiscount) || 0)),
           specialPrice: Number(oSpecialPrice) || 0,
           productId: oType === 'product' ? oProductIds[0] || '' : '',
@@ -2273,26 +2282,37 @@ export const AdminDashboard: React.FC = () => {
     async (ord: Order, nextStatus: OrderStatus) => {
       setUpdatingOrderId(ord.id);
       try {
-        await updateOrderStatusAdmin(ord.id, nextStatus);
+        if (nextStatus === 'Cancelled') {
+          await cancelOrderViaWorker(ord.id, 'cancelled_by_admin');
+          void notifyOrder(ord.id);
+          await refreshCatalog();
+        } else {
+          await updateOrderStatusAdmin(ord.id, nextStatus);
+        }
         setAdminOrders((prev) =>
           prev.map((item) => (item.id === ord.id ? { ...item, status: nextStatus } : item))
         );
         showToast(
           isAr
-            ? `تم تحديث حالة الطلب ${ord.orderNumber} إلى ${t.statuses[nextStatus]}.`
+            ? nextStatus === 'Cancelled'
+              ? `تم إلغاء الطلب ${ord.orderNumber} وإرجاع المخزون.`
+              : `تم تحديث حالة الطلب ${ord.orderNumber} إلى ${t.statuses[nextStatus]}.`
             : `Order ${ord.orderNumber} updated to ${t.statuses[nextStatus]}.`,
           'success'
         );
-      } catch {
-        showToast(
-          isAr ? 'تعذر تحديث حالة الطلب.' : 'Failed to update order status.',
-          'error'
-        );
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : isAr
+            ? 'تعذر تحديث حالة الطلب.'
+            : 'Failed to update order status.';
+        showToast(msg, 'error');
       } finally {
         setUpdatingOrderId(null);
       }
     },
-    [isAr, showToast, t.statuses]
+    [isAr, refreshCatalog, showToast, t.statuses]
   );
 
   const handleCopyOrderSummary = useCallback(
@@ -5020,14 +5040,7 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <input
-                  type="text"
-                  value={oCode}
-                  onChange={(e) => setOCode(e.target.value)}
-                  placeholder={isAr ? 'كود الخصم' : 'Promo Code'}
-                  className="px-3.5 py-2.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs uppercase"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
                   type="number"
                   min={0}
@@ -5209,7 +5222,6 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] truncate">{o.subtitle}</p>
                   <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                    {o.code ? `${o.code} · ` : ''}
                     {o.discountPercent > 0 ? `${o.discountPercent}%` : ''}
                     {o.endDate ? ` · → ${o.endDate}` : ''}
                   </p>
@@ -5245,6 +5257,9 @@ export const AdminDashboard: React.FC = () => {
 
       {/* TAB: BANNERS */}
       {tab === 'banners' && <AdminBannersTab />}
+
+      {/* TAB: PROMO CODES */}
+      {tab === 'promo_codes' && <AdminPromoCodesTab />}
 
       {/* TAB: CATEGORY DESIGN */}
       {tab === 'category_design' && <AdminCategoryDesignTab />}

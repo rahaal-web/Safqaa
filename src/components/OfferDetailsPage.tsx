@@ -70,16 +70,6 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({ offerId: pro
           productMatchesCategory(p, offer.category)))
   );
 
-  const handleCopyCode = async () => {
-    if (!offer.code) return;
-    try {
-      await navigator.clipboard.writeText(offer.code);
-      showToast(t.offer.codeCopied, 'success');
-    } catch {
-      showToast(`${offer.code}`, 'info');
-    }
-  };
-
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
       <div className="flex items-center justify-between">
@@ -133,18 +123,6 @@ export const OfferDetailsPage: React.FC<OfferDetailsPageProps> = ({ offerId: pro
           )}
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            {offer.code && (
-              <button
-                type="button"
-                onClick={handleCopyCode}
-                className="px-5 py-3 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] hover:border-[var(--brand-primary)] text-sm font-bold text-[var(--text-primary)] inline-flex items-center gap-2.5 cursor-pointer"
-              >
-                <Tag className="w-4 h-4 text-[var(--brand-primary)]" />
-                <span className="font-mono">{offer.code}</span>
-                <Copy className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => navigate('collections', { category: offer.category || 'All' })}

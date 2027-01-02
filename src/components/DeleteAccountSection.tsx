@@ -19,7 +19,7 @@ export const DeleteAccountSection: React.FC<DeleteAccountSectionProps> = ({
   onDeleted,
   compact = false,
 }) => {
-  const { user, isRtl, navigate, showToast, signOutUser } = useStore();
+  const { user, userProfile, merchantAccount, isRtl, navigate, showToast, signOutUser } = useStore();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [password, setPassword] = useState('');
@@ -28,6 +28,12 @@ export const DeleteAccountSection: React.FC<DeleteAccountSectionProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!user) return null;
+
+  const isMerchantRestricted =
+    merchantAccount?.status === 'suspended' ||
+    merchantAccount?.status === 'revoked' ||
+    userProfile?.merchantStatus === 'suspended' ||
+    userProfile?.merchantStatus === 'revoked';
 
   const isGoogleProvider = user.providerData.some((p) => p.providerId === 'google.com');
   const isPasswordProvider = user.providerData.some((p) => p.providerId === 'password');
@@ -151,6 +157,12 @@ export const DeleteAccountSection: React.FC<DeleteAccountSectionProps> = ({
             ? 'لا يمكن حذف هذا الحساب حالياً بسبب تقييده. يرجى التواصل مع الدعم الفني.'
             : 'This account cannot be deleted right now because it is restricted. Please contact support.'
         );
+      } else if (err instanceof Error && err.message.includes('موقوف أو ملغي')) {
+        setErrorMsg(
+          isRtl
+            ? err.message
+            : 'Merchant accounts or applications that are suspended or revoked cannot be deleted. Please contact support.'
+        );
       } else {
         setErrorMsg(
           isRtl
@@ -185,7 +197,16 @@ export const DeleteAccountSection: React.FC<DeleteAccountSectionProps> = ({
         </div>
       </div>
 
-      {!confirmOpen ? (
+      {isMerchantRestricted ? (
+        <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 text-xs font-semibold text-amber-800 dark:text-amber-200 flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            {isRtl
+              ? 'لا يمكن حذف حساب التاجر أو طلب الانضمام لأن الحساب موقوف أو ملغي حالياً. يرجى التواصل مع إدارة المتجر.'
+              : 'Suspended or revoked merchant accounts and applications cannot be deleted. Please contact store administration.'}
+          </span>
+        </div>
+      ) : !confirmOpen ? (
         <button
           type="button"
           onClick={() => {

@@ -118,16 +118,22 @@ service cloud.firestore {
         && merchantDocAllowsCategory(mData, catId);
     }
 
+    function isMerchantRestricted(uid) {
+      let mPath = /databases/$(database)/documents/merchants/$(uid);
+      let uPath = /databases/$(database)/documents/users/$(uid);
+      let aPath = /databases/$(database)/documents/merchantApplications/$(uid);
+      return (exists(mPath) && get(mPath).data.get('status', '') in ['suspended', 'revoked'])
+        || (exists(uPath) && get(uPath).data.get('merchantStatus', '') in ['suspended', 'revoked'])
+        || (exists(aPath) && get(aPath).data.get('status', '') in ['suspended', 'revoked']);
+    }
+
     function merchantDocCanUpdate(mData, data, old) {
       return mData.get('status', '') == 'active' && (
         (
           old.get('approvalStatus', 'approved') == 'approved' &&
-          data.diff(old).affectedKeys().hasOnly(['pendingEdit', 'hasPendingEdit', 'updatedAt']) &&
+          data.diff(old).affectedKeys().hasOnly(['hasPendingEdit', 'updatedAt']) &&
           data.get('hasPendingEdit', false) == true &&
-          ('pendingEdit' in data) &&
-          data.pendingEdit is map &&
-          !data.pendingEdit.keys().hasAny(['rating', 'soldCount', 'featured', 'bestSeller']) &&
-          (!('categoryId' in data.pendingEdit) || merchantDocAllowsCategory(mData, data.pendingEdit.categoryId))
+          !('pendingEdit' in data)
         ) || (
           old.get('approvalStatus', '') in ['pending', 'rejected'] &&
           data.get('approvalStatus', '') == 'pending' &&
@@ -197,36 +203,22 @@ service cloud.firestore {
     function canUpdateProduct(productId) {
       let data = request.resource.data;
       let old = resource.data;
-      return isSignedIn()
+      return isVerifiedUser()
+        && isValidId(productId)
         && data.updatedAt == request.time
         && (
           (
-            // Auth verification, blocked-user check, and orderId format are enforced by canCreateOrder in this batch.
-            data.diff(old).affectedKeys().hasOnly(['stock', 'soldCount', 'lastOrderId', 'updatedAt']) &&
-            ('lastOrderId' in data) &&
-            old.active == true &&
-            old.get('approvalStatus', 'approved') == 'approved' &&
-            old.get('merchantActive', true) == true &&
-            customerStockDeductionMatchesOrder(productId, data, old)
+            data.diff(old).affectedKeys().hasOnly(['rating', 'updatedAt']) &&
+            (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+            hasPermission('manageCustomers')
           ) ||
           (
-            isVerifiedUser() &&
-            isValidId(productId) &&
+            data.id == old.id &&
+            data.createdAt == old.createdAt &&
+            isValidProduct(data) &&
             (
-              (
-                data.diff(old).affectedKeys().hasOnly(['rating', 'updatedAt']) &&
-                (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
-                hasPermission('manageCustomers')
-              ) ||
-              (
-                data.id == old.id &&
-                data.createdAt == old.createdAt &&
-                isValidProduct(data) &&
-                (
-                  hasAnyPermission(['manageProducts', 'manageMerchants']) ||
-                  merchantCanUpdateProduct(data, old)
-                )
-              )
+              hasAnyPermission(['manageProducts', 'manageMerchants']) ||
+              merchantCanUpdateProduct(data, old)
             )
           )
         );
@@ -495,7 +487,7 @@ service cloud.firestore {
           'featured', 'bestSeller', 'active', 'rating', 'soldCount',
           'lastOrderId',
           'isDemo', 'merchantId', 'merchantName', 'merchantActive',
-          'approvalStatus', 'rejectionReason', 'hasPendingEdit', 'pendingEdit',
+          'approvalStatus', 'rejectionReason', 'hasPendingEdit',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -505,7 +497,6 @@ service cloud.firestore {
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
         && (!('categoryId' in data) || data.categoryId is string)
         && (!('merchantId' in data) || data.merchantId is string)
-        && (!('pendingEdit' in data) || data.pendingEdit is map)
         && (!('lastOrderId' in data) || (data.lastOrderId is string && data.lastOrderId.size() <= 128))
         && data.price is number && data.price > 0 && data.price <= 1000000
         && data.stock is int && data.stock >= 0 && data.stock <= 100000
@@ -528,7 +519,7 @@ service cloud.firestore {
     function isValidOffer(data) {
       return data.keys().hasAll(['id', 'title', 'subtitle', 'discountPercent', 'category', 'active', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly([
-          'id', 'title', 'subtitle', 'offerType', 'code', 'discountPercent',
+          'id', 'title', 'subtitle', 'offerType', 'discountPercent',
           'specialPrice', 'productId', 'productIds', 'bannerImage', 'category',
           'startDate', 'endDate', 'sortOrder', 'active', 'createdAt', 'updatedAt'
         ])
@@ -536,7 +527,6 @@ service cloud.firestore {
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 240
         && (!('offerType' in data) || data.offerType in ['product', 'standalone'])
-        && (!('code' in data) || (data.code is string && data.code.size() <= 40))
         && data.discountPercent is number && data.discountPercent >= 0 && data.discountPercent <= 95
         && (!('specialPrice' in data) || (data.specialPrice is number && data.specialPrice >= 0 && data.specialPrice <= 1000000))
         && (!('productId' in data) || (data.productId is string && data.productId.size() <= 128))
@@ -548,6 +538,52 @@ service cloud.firestore {
         && (!('sortOrder' in data) || (data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000))
         && data.active is bool
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromoCode(data) {
+      return data.keys().hasAll([
+          'id', 'code', 'titleAr', 'titleEn', 'discountType', 'discountValue',
+          'active', 'usedCount', 'totalDiscountGiven', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'code', 'titleAr', 'titleEn', 'descriptionAr', 'descriptionEn',
+          'discountType', 'discountValue', 'maxDiscount', 'minOrderAmount',
+          'startDate', 'endDate', 'totalUsageLimit', 'perUserUsageLimit',
+          'categoryIds', 'productIds', 'active', 'usedCount', 'totalDiscountGiven',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 40
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 120
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 120
+        && (!('descriptionAr' in data) || (data.descriptionAr is string && data.descriptionAr.size() <= 240))
+        && (!('descriptionEn' in data) || (data.descriptionEn is string && data.descriptionEn.size() <= 240))
+        && data.discountType in ['percent', 'fixed']
+        && data.discountValue is number && data.discountValue > 0 && data.discountValue <= 100000
+        && (data.discountType != 'percent' || data.discountValue <= 95)
+        && (!('maxDiscount' in data) || (data.maxDiscount is number && data.maxDiscount >= 0 && data.maxDiscount <= 1000000))
+        && (!('minOrderAmount' in data) || (data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 1000000))
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 40))
+        && (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 40))
+        && (!('totalUsageLimit' in data) || (data.totalUsageLimit is int && data.totalUsageLimit >= 0 && data.totalUsageLimit <= 10000000))
+        && (!('perUserUsageLimit' in data) || (data.perUserUsageLimit is int && data.perUserUsageLimit >= 0 && data.perUserUsageLimit <= 100000))
+        && (!('categoryIds' in data) || (data.categoryIds is list && data.categoryIds.size() <= 50))
+        && (!('productIds' in data) || (data.productIds is list && data.productIds.size() <= 100))
+        && data.active is bool
+        && data.usedCount is int && data.usedCount >= 0
+        && data.totalDiscountGiven is number && data.totalDiscountGiven >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductPendingEdit(data) {
+      return data.keys().hasAll(['productId', 'merchantId', 'pendingEdit', 'updatedAt'])
+        && data.keys().hasOnly(['productId', 'merchantId', 'pendingEdit', 'updatedAt'])
+        && isValidId(data.productId)
+        && isValidId(data.merchantId)
+        && data.pendingEdit is map
+        && !data.pendingEdit.keys().hasAny(['rating', 'soldCount', 'featured', 'bestSeller', 'approvalStatus', 'merchantId', 'merchantActive'])
         && data.updatedAt is timestamp;
     }
 
@@ -821,7 +857,8 @@ service cloud.firestore {
           'countryCode', 'countryDocId', 'currencySymbol',
           'shippingAddress', 'paymentMethod', 'paymentMethodId', 'paymentSummary',
           'paymentReceiptUrl', 'paymentReference', 'merchantIds', 'items',
-          'subtotal', 'discount', 'shippingFee', 'total', 'promoCode', 'promoOfferId',
+          'subtotal', 'discount', 'shippingFee', 'total', 'promoCode', 'promoCodeId', 'promoOfferId',
+          'stockRestored', 'promoUsageRestored', 'cancelledBy', 'cancelReason', 'cancelledAt', 'expiresAt',
           'status', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
@@ -1313,7 +1350,7 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if isValidId(userId) && (isSuperAdmin() || (isOwner(userId) && !isBlockedUser()));
+      allow delete: if isValidId(userId) && (isSuperAdmin() || (isOwner(userId) && !isBlockedUser() && !isMerchantRestricted(userId)));
 
       match /cartItems/{itemId} {
         allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
@@ -1421,7 +1458,7 @@ service cloud.firestore {
             !('reviewedBy' in incoming())
           )
         );
-      allow delete: if (hasPermission('manageMerchants') || isOwner(userId)) && isValidId(userId);
+      allow delete: if isValidId(userId) && (hasPermission('manageMerchants') || (isOwner(userId) && !isMerchantRestricted(userId)));
     }
 
     match /merchants/{userId} {
@@ -1439,7 +1476,7 @@ service cloud.firestore {
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if (hasPermission('manageMerchants') || isOwner(userId)) && isValidId(userId);
+      allow delete: if isValidId(userId) && (hasPermission('manageMerchants') || (isOwner(userId) && !isMerchantRestricted(userId)));
     }
 
     match /categories/{categoryId} {
@@ -1483,13 +1520,55 @@ service cloud.firestore {
     }
 
     match /products/{productId} {
-      allow get: if isValidId(productId);
-      allow list: if true;
+      allow get: if isValidId(productId) && (
+        (
+          existing().active == true &&
+          existing().approvalStatus == 'approved' &&
+          existing().merchantActive == true
+        ) ||
+        hasAnyPermission(['manageProducts', 'manageMerchants', 'manageOffers']) ||
+        (isSignedIn() && existing().get('merchantId', '') == request.auth.uid)
+      );
+      allow list: if (
+        resource.data.active == true &&
+        resource.data.approvalStatus == 'approved' &&
+        resource.data.merchantActive == true
+      ) ||
+      hasAnyPermission(['manageProducts', 'manageMerchants', 'manageOffers']) ||
+      (isSignedIn() && resource.data.merchantId == request.auth.uid);
       allow create: if canCreateProduct(productId);
       allow update: if canUpdateProduct(productId);
       allow delete: if isValidId(productId) && (
         hasPermission('manageProducts') ||
         (isActiveMerchant() && existing().get('merchantId', '') == request.auth.uid)
+      );
+    }
+
+    match /productPendingEdits/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && (
+        hasAnyPermission(['manageProducts', 'manageMerchants']) ||
+        existing().merchantId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        hasAnyPermission(['manageProducts', 'manageMerchants']) ||
+        resource.data.merchantId == request.auth.uid
+      );
+      allow create, update: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidProductPendingEdit(incoming())
+        && incoming().productId == productId
+        && incoming().updatedAt == request.time
+        && (
+          hasAnyPermission(['manageProducts', 'manageMerchants']) ||
+          (
+            isActiveMerchant() &&
+            incoming().merchantId == request.auth.uid &&
+            (!('categoryId' in incoming().pendingEdit) || merchantDocAllowsCategory(get(/databases/$(database)/documents/merchants/$(request.auth.uid)).data, incoming().pendingEdit.categoryId))
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(productId) && (
+        hasAnyPermission(['manageProducts', 'manageMerchants']) ||
+        (isActiveMerchant() && existing().merchantId == request.auth.uid)
       );
     }
 
@@ -1509,6 +1588,42 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if hasPermission('manageOffers') && isValidId(offerId);
+    }
+
+    match /promoCodes/{promoId} {
+      allow get, list: if hasPermission('manageOffers');
+      allow create: if hasPermission('manageOffers')
+        && isValidId(promoId)
+        && isValidPromoCode(incoming())
+        && incoming().id == promoId
+        && incoming().code == promoId
+        && incoming().usedCount == 0
+        && incoming().totalDiscountGiven == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if hasPermission('manageOffers')
+        && isValidId(promoId)
+        && isValidPromoCode(incoming())
+        && incoming().id == existing().id
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().usedCount == existing().usedCount
+        && incoming().totalDiscountGiven == existing().totalDiscountGiven
+        && incoming().updatedAt == request.time;
+      allow delete: if hasPermission('manageOffers') && isValidId(promoId);
+    }
+
+    match /promoCodeUsages/{usageId} {
+      allow get, list: if hasPermission('manageOffers');
+      allow write: if false;
+    }
+
+    match /serverRateLimits/{userId} {
+      allow read, write: if false;
+    }
+
+    match /serverOrderIdempotency/{idempKey} {
+      allow read, write: if false;
     }
 
     match /banners/{bannerId} {
@@ -1542,33 +1657,28 @@ service cloud.firestore {
         resource.data.userId == request.auth.uid ||
         hasAnyPermission(['manageOrders', 'manageMerchants', 'viewAnalytics'])
       );
-      allow create: if canCreateOrder(orderId);
+      allow create: if false;
       allow update: if isVerifiedUser()
         && isValidId(orderId)
         && incoming().id == existing().id
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
+        && isValidOrder(incoming())
         && (
           (
+            hasPermission('manageOrders') &&
+            (incoming().status != 'Cancelled' || existing().status == 'Cancelled')
+          ) ||
+          (
             existing().userId == request.auth.uid &&
-            existing().status in ['Pending', 'AwaitingConfirmation'] &&
-            incoming().status == 'Cancelled' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          ) || (
-            isValidOrder(incoming()) && (
-              hasPermission('manageOrders') ||
-              (
-                existing().userId == request.auth.uid &&
-                incoming().status == existing().status &&
-                incoming().diff(existing()).affectedKeys().hasOnly([
-                  'customerName', 'customerEmail', 'customerPhone', 'shippingAddress', 'updatedAt'
-                ]) &&
-                incoming().customerName == 'Deleted User' &&
-                incoming().get('customerEmail', '') == '' &&
-                incoming().get('customerPhone', '') == ''
-              )
-            )
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerName', 'customerEmail', 'customerPhone', 'shippingAddress', 'updatedAt'
+            ]) &&
+            incoming().customerName == 'Deleted User' &&
+            incoming().get('customerEmail', '') == '' &&
+            incoming().get('customerPhone', '') == ''
           )
         );
       allow delete: if hasPermission('manageOrders') && isValidId(orderId);
@@ -1585,20 +1695,7 @@ service cloud.firestore {
         resource.data.customerId == request.auth.uid ||
         hasAnyPermission(['manageOrders', 'manageMerchants', 'viewAnalytics'])
       );
-      allow create: if isVerifiedUser()
-        && !isBlockedUser()
-        && isValidId(merchantOrderId)
-        && isValidMerchantOrder(incoming())
-        && incoming().id == merchantOrderId
-        && incoming().merchantId != 'store'
-        && incoming().id == incoming().orderId + '-' + incoming().merchantId
-        && incoming().customerId == request.auth.uid
-        && incoming().status in ['Pending', 'AwaitingConfirmation']
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && !exists(/databases/$(database)/documents/orders/$(incoming().orderId))
-        && existsAfter(/databases/$(database)/documents/orders/$(incoming().orderId))
-        && merchantOrderMatchesOrder(incoming(), getAfter(/databases/$(database)/documents/orders/$(incoming().orderId)).data);
+      allow create: if false;
       allow update: if isVerifiedUser()
         && isValidId(merchantOrderId)
         && isValidMerchantOrder(incoming())
@@ -1609,12 +1706,9 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          hasPermission('manageOrders') ||
           (
-            existing().customerId == request.auth.uid &&
-            existing().status in ['Pending', 'AwaitingConfirmation'] &&
-            incoming().status == 'Cancelled' &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            hasPermission('manageOrders') &&
+            (incoming().status != 'Cancelled' || existing().status == 'Cancelled')
           ) ||
           (
             existing().customerId == request.auth.uid &&

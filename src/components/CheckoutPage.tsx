@@ -26,6 +26,7 @@ import { DEFAULT_PAYMENT_METHODS } from '../data/storeDefaults';
 import { useStore } from '../context/StoreContext';
 import { useResolvedAssetUrl } from '../hooks/useResolvedAssetUrl';
 import { uploadReceiptImage } from '../services/firestoreService';
+import { PromoValidationResult, validatePromoViaWorker } from '../services/workerApi';
 import { Address, CountrySetting, MAX_ORDER_ITEMS, Order, PaymentMethodConfig } from '../types/store';
 import { formatCartItemVariantParts } from '../utils/categoryFields';
 import {
@@ -327,9 +328,24 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
 
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState('');
+  const [validatedPromo, setValidatedPromo] = useState<PromoValidationResult | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+
+  const cartSignature = useMemo(
+    () => cart.map((c) => `${c.productId}:${c.quantity}`).sort().join('|'),
+    [cart]
+  );
+
+  useEffect(() => {
+    setValidatedPromo((prev) => {
+      if (!prev) return null;
+      return null;
+    });
+    setAppliedPromo('');
+  }, [cartSignature]);
 
   const brandName = isRtl ? storeConfig.brandNameAr || 'صفقة' : storeConfig.brandNameEn || 'Safqah';
 
@@ -495,12 +511,9 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     );
   }
 
-  const matchedOffer = offers.find(
-    (o) => o.active && o.code?.toUpperCase() === appliedPromo.toUpperCase()
-  );
   const discount =
-    matchedOffer && matchedOffer.discountPercent > 0
-      ? Math.round((cartSubtotal * matchedOffer.discountPercent) / 100)
+    validatedPromo?.valid && validatedPromo.code === appliedPromo
+      ? Math.max(0, Number(validatedPromo.discountAmount || 0))
       : 0;
   const afterDiscount = Math.max(0, cartSubtotal - discount);
   const shippingFee =
@@ -514,27 +527,52 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
     ? `الحد الأقصى ${MAX_ORDER_ITEMS} منتجات مختلفة لكل طلب. يرجى العودة للسلة وإزالة ${cart.length - MAX_ORDER_ITEMS} منتج.`
     : `Maximum ${MAX_ORDER_ITEMS} distinct items per order. Please return to your cart and remove ${cart.length - MAX_ORDER_ITEMS} item(s).`;
 
-  const handleApplyPromo = () => {
+  const handleApplyPromo = async () => {
     const code = promoInput.trim().toUpperCase();
     if (!code) {
       setAppliedPromo('');
+      setValidatedPromo(null);
       return;
     }
-    const found = offers.find((o) => o.active && o.code?.toUpperCase() === code);
-    if (!found) {
-      showToast(
-        isRtl ? 'كود الخصم غير صحيح أو منتهي.' : 'Invalid or expired promo code.',
-        'error'
+    if (promoLoading) return;
+    setPromoLoading(true);
+    try {
+      const result = await validatePromoViaWorker(
+        code,
+        cart.map((c) => ({ productId: c.productId, quantity: c.quantity }))
       );
-      return;
+      if (!result.valid) {
+        setAppliedPromo('');
+        setValidatedPromo(null);
+        showToast(
+          (isRtl ? result.messageAr : result.messageEn) ||
+            (isRtl ? 'كود الخصم غير صحيح أو منتهي.' : 'Invalid or expired promo code.'),
+          'error'
+        );
+        return;
+      }
+      setAppliedPromo(result.code);
+      setValidatedPromo(result);
+      showToast(
+        (isRtl ? result.messageAr : result.messageEn) ||
+          (isRtl
+            ? `تم تطبيق كود ${result.code} (خصم ${formatPrice(result.discountAmount)})`
+            : `Promo ${result.code} applied (-${formatPrice(result.discountAmount)})!`),
+        'success'
+      );
+    } catch (err) {
+      setAppliedPromo('');
+      setValidatedPromo(null);
+      const msg =
+        err instanceof Error
+          ? err.message
+          : isRtl
+          ? 'تعذّر التحقق من كود الخصم حالياً.'
+          : 'Could not validate promo code.';
+      showToast(msg, 'error');
+    } finally {
+      setPromoLoading(false);
     }
-    setAppliedPromo(code);
-    showToast(
-      isRtl
-        ? `تم تطبيق كود ${code} (خصم ${found.discountPercent}%)`
-        : `Promo ${code} applied (${found.discountPercent}% off)!`,
-      'success'
-    );
   };
 
   const clearFieldError = (key: CheckoutFieldKey) => {
@@ -1612,12 +1650,33 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({ quotaExceeded = fals
             </div>
             <button
               type="button"
-              onClick={handleApplyPromo}
-              className="px-4 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer"
+              onClick={() => void handleApplyPromo()}
+              disabled={promoLoading}
+              className="px-4 py-2.5 rounded-full bg-[var(--btn-ink-bg)] hover:bg-[var(--btn-ink-hover)] disabled:opacity-60 text-[var(--btn-ink-text)] text-xs font-semibold cursor-pointer"
             >
-              {t.checkout.apply}
+              {promoLoading ? (isRtl ? 'جارٍ...' : '...') : t.checkout.apply}
             </button>
           </div>
+          {appliedPromo && validatedPromo?.valid && (
+            <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <span>
+                {isRtl
+                  ? `تم تطبيق الكود ${appliedPromo} عبر السيرفر`
+                  : `Code ${appliedPromo} verified by server`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAppliedPromo('');
+                  setValidatedPromo(null);
+                  setPromoInput('');
+                }}
+                className="underline cursor-pointer"
+              >
+                {isRtl ? 'إزالة' : 'Remove'}
+              </button>
+            </div>
+          )}
 
           <div className="space-y-2.5 text-sm">
             <div className="flex items-center justify-between text-[var(--text-secondary)]">

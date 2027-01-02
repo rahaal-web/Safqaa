@@ -69,9 +69,12 @@ import {
   PaymentMethodConfig,
   Product,
   ProductPendingEdit,
+  ProductPendingEditRecord,
   ProductReview,
   ProductType,
   ProductTypeDefinition,
+  PromoCode,
+  PromoDiscountType,
   ReportReason,
   ReportStatus,
   ReportTargetType,
@@ -258,6 +261,24 @@ function buildCleanProductPayload(
 
 export async function fetchProducts(): Promise<Product[]> {
   try {
+    const q = query(
+      collection(db, 'products'),
+      where('active', '==', true),
+      where('approvalStatus', '==', 'approved'),
+      where('merchantActive', '==', true),
+      limit(500)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ ...(d.data() as Product), id: d.id }))
+      .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'products');
+  }
+}
+
+export async function fetchAllProductsAdmin(): Promise<Product[]> {
+  try {
     const q = query(collection(db, 'products'), limit(500));
     const snap = await getDocs(q);
     return snap.docs
@@ -270,7 +291,13 @@ export async function fetchProducts(): Promise<Product[]> {
 
 export async function fetchProductsFromServer(): Promise<Product[]> {
   try {
-    const q = query(collection(db, 'products'), limit(500));
+    const q = query(
+      collection(db, 'products'),
+      where('active', '==', true),
+      where('approvalStatus', '==', 'approved'),
+      where('merchantActive', '==', true),
+      limit(500)
+    );
     const snap = await getDocsFromServer(q);
     return snap.docs
       .map((d) => ({ ...(d.data() as Product), id: d.id }))
@@ -1587,172 +1614,15 @@ export async function toggleWishlistDoc(uid: string, productId: string, add: boo
 }
 
 export async function createOrderWithStockUpdate(
-  orderInput: Omit<Order, 'id' | 'orderNumber' | 'status' | 'createdAt' | 'updatedAt'> & {
+  _orderInput: Omit<Order, 'id' | 'orderNumber' | 'status' | 'createdAt' | 'updatedAt'> & {
     initialStatus?: OrderStatus;
   },
-  currentProducts: Product[],
-  cartItemIds: string[]
+  _currentProducts: Product[],
+  _cartItemIds: string[]
 ): Promise<Order> {
-  const orderId = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const orderNumber = `SAFQA-${Math.floor(1000 + Math.random() * 9000)}`;
-  const path = `orders/${orderId}`;
-
-  const cleanAddress: Omit<Address, 'id' | 'label' | 'isDefault'> = {
-    fullName: clampString(orderInput.shippingAddress.fullName, 120),
-    phone: clampString(orderInput.shippingAddress.phone, 40),
-    street: clampString(orderInput.shippingAddress.street, 240),
-    building: clampString(orderInput.shippingAddress.building || '', 40),
-    apartment: clampString(orderInput.shippingAddress.apartment || '', 40),
-    landmark: clampString(orderInput.shippingAddress.landmark || '', 120),
-    city: clampString(orderInput.shippingAddress.city, 80),
-    postalCode: clampString(orderInput.shippingAddress.postalCode || '', 30),
-    country: clampString(orderInput.shippingAddress.country, 80),
-    countryCode: clampString(orderInput.shippingAddress.countryCode || orderInput.countryCode || '', 10),
-  };
-  if (typeof orderInput.shippingAddress.lat === 'number') {
-    cleanAddress.lat = orderInput.shippingAddress.lat;
-  }
-  if (typeof orderInput.shippingAddress.lng === 'number') {
-    cleanAddress.lng = orderInput.shippingAddress.lng;
-  }
-
-  const cleanItems: OrderItem[] = (orderInput.items || []).slice(0, 5).map((it) => {
-    const prod = currentProducts.find((p) => p.id === it.productId);
-    const mId = prod?.merchantId || it.merchantId || 'store';
-    const mName = prod?.merchantName || it.merchantName || 'Safqa Store';
-    return {
-      productId: clampString(it.productId, 128),
-      name: clampString(it.name, 140),
-      image: clampString(it.image, 1000),
-      size: clampString(it.size || 'N/A', 40) || 'N/A',
-      colorName: clampString(it.colorName || 'Default', 40) || 'Default',
-      colorHex: clampString(it.colorHex || '#111114', 20) || '#111114',
-      price: Number(it.price),
-      quantity: Math.min(20, Math.max(1, Math.floor(Number(it.quantity) || 1))),
-      ...(mId && mId !== 'store' ? { merchantId: clampString(mId, 128), merchantName: clampString(mName, 120) } : {}),
-    };
-  });
-
-  if ((orderInput.items || []).length > 5) {
-    throw new Error('Maximum 5 distinct items per order.');
-  }
-
-  const merchantItemsMap = new Map<string, OrderItem[]>();
-  for (const item of cleanItems) {
-    if (item.merchantId && item.merchantId !== 'store') {
-      const existingList = merchantItemsMap.get(item.merchantId) || [];
-      existingList.push(item);
-      merchantItemsMap.set(item.merchantId, existingList);
-    }
-  }
-  const merchantIds = Array.from(merchantItemsMap.keys()).slice(0, 5);
-
-  const qtyByProduct = new Map<string, number>();
-  for (const item of cleanItems) {
-    qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) || 0) + item.quantity);
-  }
-  for (const [productId, qty] of qtyByProduct.entries()) {
-    if (qty > 20) {
-      throw new Error('Maximum 20 units per product per order.');
-    }
-    const prod = currentProducts.find((p) => p.id === productId);
-    if (!prod || prod.stock < qty) {
-      throw new Error(`Insufficient stock for product ${prod?.name || productId}.`);
-    }
-  }
-
-  const initialStatus: OrderStatus =
-    orderInput.initialStatus === 'AwaitingConfirmation' ? 'AwaitingConfirmation' : 'Pending';
-
-  const orderData: Record<string, unknown> = {
-    id: orderId,
-    orderNumber,
-    userId: orderInput.userId,
-    customerName: clampString(orderInput.customerName, 120),
-    customerEmail: clampString(orderInput.customerEmail || '', 200),
-    customerPhone: clampString(orderInput.customerPhone || cleanAddress.phone, 40),
-    countryCode: clampString(orderInput.countryCode || cleanAddress.countryCode || '', 10),
-    ...(orderInput.countryDocId ? { countryDocId: clampString(orderInput.countryDocId, 128) } : {}),
-    currencySymbol: clampString(orderInput.currencySymbol || 'EGP', 16),
-    shippingAddress: cleanAddress,
-    paymentMethod: clampString(orderInput.paymentMethod, 60) || 'cod',
-    paymentMethodId: clampString(orderInput.paymentMethodId || orderInput.paymentMethod, 60) || 'cod',
-    paymentSummary: clampString(orderInput.paymentSummary, 120),
-    ...(orderInput.paymentReceiptUrl
-      ? { paymentReceiptUrl: clampString(orderInput.paymentReceiptUrl, 1000) }
-      : {}),
-    ...(orderInput.paymentReference
-      ? { paymentReference: clampString(orderInput.paymentReference, 120) }
-      : {}),
-    ...(merchantIds.length > 0 ? { merchantIds } : {}),
-    items: cleanItems,
-    subtotal: Number(orderInput.subtotal),
-    discount: Number(orderInput.discount || 0),
-    shippingFee: Number(orderInput.shippingFee || 0),
-    total: Number(orderInput.total),
-    promoCode: clampString(orderInput.promoCode || '', 40),
-    ...(orderInput.promoOfferId ? { promoOfferId: clampString(orderInput.promoOfferId, 128) } : {}),
-    status: initialStatus,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
-
-  try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'orders', orderId), orderData);
-
-    merchantItemsMap.forEach((mItems, merchantId) => {
-      const moId = `${orderId}-${merchantId}`;
-      const mSubtotal = mItems.reduce((acc, it) => acc + it.price * it.quantity, 0);
-      const merchantOrderDoc: Record<string, unknown> = {
-        id: moId,
-        orderId,
-        orderNumber,
-        merchantId,
-        customerId: orderInput.userId,
-        customerName: clampString(orderInput.customerName, 120),
-        customerPhone: clampString(orderInput.customerPhone || cleanAddress.phone, 40),
-        street: clampString(cleanAddress.street, 240),
-        ...(cleanAddress.building ? { building: clampString(cleanAddress.building, 40) } : {}),
-        ...(cleanAddress.apartment ? { apartment: clampString(cleanAddress.apartment, 40) } : {}),
-        ...(cleanAddress.landmark ? { landmark: clampString(cleanAddress.landmark, 120) } : {}),
-        city: clampString(cleanAddress.city, 80),
-        country: clampString(cleanAddress.country, 80),
-        ...(typeof cleanAddress.lat === 'number' && Number.isFinite(cleanAddress.lat)
-          ? { lat: cleanAddress.lat }
-          : {}),
-        ...(typeof cleanAddress.lng === 'number' && Number.isFinite(cleanAddress.lng)
-          ? { lng: cleanAddress.lng }
-          : {}),
-        items: mItems,
-        subtotal: Number(mSubtotal.toFixed(2)),
-        currencySymbol: clampString(orderInput.currencySymbol || 'EGP', 16),
-        status: initialStatus,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      batch.set(doc(db, 'merchantOrders', moId), merchantOrderDoc);
-    });
-
-    qtyByProduct.forEach((qty, productId) => {
-      batch.update(doc(db, 'products', productId), {
-        stock: increment(-qty),
-        soldCount: increment(qty),
-        lastOrderId: orderId,
-        updatedAt: serverTimestamp(),
-      });
-    });
-
-    cartItemIds.forEach((itemId) => {
-      batch.delete(doc(db, 'users', orderInput.userId, 'cartItems', itemId));
-    });
-
-    await batch.commit();
-    void notifyOrder(orderId);
-    return orderData as unknown as Order;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+  throw new Error(
+    'إنشاء الطلبات يتم عبر السيرفر (Cloudflare Worker) فقط. استخدم createOrderViaWorker.'
+  );
 }
 
 export async function fetchUserOrders(uid: string): Promise<Order[]> {
@@ -1770,29 +1640,10 @@ export async function fetchUserOrders(uid: string): Promise<Order[]> {
   }
 }
 
-export async function cancelPendingOrder(orderId: string, merchantIds?: string[]): Promise<void> {
-  const path = `orders/${orderId}`;
-  try {
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'orders', orderId), {
-      status: 'Cancelled',
-      updatedAt: serverTimestamp(),
-    });
-    if (Array.isArray(merchantIds)) {
-      merchantIds.forEach((mId) => {
-        if (mId && mId !== 'store') {
-          batch.update(doc(db, 'merchantOrders', `${orderId}-${mId}`), {
-            status: 'Cancelled',
-            updatedAt: serverTimestamp(),
-          });
-        }
-      });
-    }
-    await batch.commit();
-    void notifyOrder(orderId);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+export async function cancelPendingOrder(_orderId: string, _merchantIds?: string[]): Promise<void> {
+  throw new Error(
+    'إلغاء الطلبات يتم عبر السيرفر (Cloudflare Worker) فقط لضمان إرجاع المخزون مرة واحدة.'
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -2658,6 +2509,11 @@ export async function migrateLegacyCountriesToGovernoratesAdmin(
 }
 
 export async function updateOrderStatusAdmin(orderId: string, status: OrderStatus): Promise<void> {
+  if (status === 'Cancelled') {
+    throw new Error(
+      'إلغاء الطلب يجب أن يتم عبر السيرفر (cancelOrderViaWorker) لضمان إرجاع المخزون واستخدام كود الخصم مرة واحدة.'
+    );
+  }
   const path = `orders/${orderId}`;
   try {
     const batch = writeBatch(db);
@@ -2753,12 +2609,11 @@ export async function saveOfferAdmin(
   try {
     const cleanProductIds = (offer.productIds || []).slice(0, 30).filter(Boolean);
     const primaryProd = offer.productId || cleanProductIds[0] || '';
-    const cleanData = {
+    const cleanData: Record<string, unknown> = {
       id: offer.id,
       title: clampString(offer.title, 120),
       subtitle: clampString(offer.subtitle, 240),
       offerType: offer.offerType || (primaryProd ? 'product' : 'standalone'),
-      code: clampString(offer.code || '', 40).toUpperCase(),
       discountPercent: Math.min(95, Math.max(0, Number(offer.discountPercent))),
       specialPrice: Number(offer.specialPrice || 0),
       productId: clampString(primaryProd, 128),
@@ -2780,7 +2635,10 @@ export async function saveOfferAdmin(
     } else {
       const existingSnap = await getDoc(offerRef);
       if (existingSnap.exists()) {
-        await updateDoc(offerRef, cleanData);
+        await updateDoc(offerRef, {
+          ...cleanData,
+          code: deleteField(),
+        });
       } else {
         await setDoc(offerRef, {
           ...cleanData,
@@ -2799,6 +2657,200 @@ export async function deleteOfferAdmin(offerId: string): Promise<void> {
     await deleteDoc(doc(db, 'offers', offerId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Promo Codes CRUD (Admin manageOffers only)
+// ---------------------------------------------------------------------------
+
+export function normalizePromoCodeValue(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 40);
+}
+
+export async function fetchPromoCodesAdmin(): Promise<PromoCode[]> {
+  try {
+    const q = query(collection(db, 'promoCodes'), limit(300));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data() as PromoCode;
+        return {
+          ...data,
+          id: d.id,
+          code: normalizePromoCodeValue(data.code || d.id),
+          usedCount: Math.max(0, Math.floor(Number(data.usedCount || 0))),
+          totalDiscountGiven: Math.max(0, Number(data.totalDiscountGiven || 0)),
+        };
+      })
+      .sort((a, b) => a.code.localeCompare(b.code));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'promoCodes');
+  }
+}
+
+export async function savePromoCodeAdmin(
+  promo: Omit<PromoCode, 'id' | 'usedCount' | 'totalDiscountGiven' | 'createdAt' | 'updatedAt'>,
+  isNew: boolean
+): Promise<PromoCode> {
+  const normalizedCode = normalizePromoCodeValue(promo.code);
+  if (!normalizedCode || normalizedCode.length < 2) {
+    throw new Error('كود الخصم يجب أن يتكون من حرفين على الأقل (أحرف إنجليزية وأرقام فقط).');
+  }
+  const path = `promoCodes/${normalizedCode}`;
+  const discountType: PromoDiscountType = promo.discountType === 'fixed' ? 'fixed' : 'percent';
+  const rawVal = Number(promo.discountValue || 0);
+  const discountValue =
+    discountType === 'percent'
+      ? Math.min(95, Math.max(1, Math.round(rawVal * 100) / 100))
+      : Math.max(0.5, Math.round(rawVal * 100) / 100);
+
+  const cleanBase: Record<string, unknown> = {
+    id: normalizedCode,
+    code: normalizedCode,
+    titleAr: clampString(promo.titleAr || normalizedCode, 120),
+    titleEn: clampString(promo.titleEn || normalizedCode, 120),
+    descriptionAr: clampString(promo.descriptionAr || '', 240),
+    descriptionEn: clampString(promo.descriptionEn || '', 240),
+    discountType,
+    discountValue,
+    maxDiscount: Math.max(0, Math.round(Number(promo.maxDiscount || 0) * 100) / 100),
+    minOrderAmount: Math.max(0, Math.round(Number(promo.minOrderAmount || 0) * 100) / 100),
+    startDate: clampString(promo.startDate || '', 40),
+    endDate: clampString(promo.endDate || '', 40),
+    totalUsageLimit: Math.max(0, Math.floor(Number(promo.totalUsageLimit || 0))),
+    perUserUsageLimit: Math.max(0, Math.floor(Number(promo.perUserUsageLimit || 0))),
+    categoryIds: Array.from(new Set((promo.categoryIds || []).filter(Boolean))).slice(0, 50),
+    productIds: Array.from(new Set((promo.productIds || []).filter(Boolean))).slice(0, 100),
+    active: Boolean(promo.active),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const ref = doc(db, 'promoCodes', normalizedCode);
+    if (isNew) {
+      await setDoc(ref, {
+        ...cleanBase,
+        usedCount: 0,
+        totalDiscountGiven: 0,
+        createdAt: serverTimestamp(),
+      });
+      return {
+        ...(cleanBase as unknown as PromoCode),
+        usedCount: 0,
+        totalDiscountGiven: 0,
+      };
+    } else {
+      await updateDoc(ref, cleanBase);
+      const snap = await getDoc(ref);
+      const data = snap.data() as PromoCode | undefined;
+      return {
+        ...(cleanBase as unknown as PromoCode),
+        usedCount: Math.max(0, Math.floor(Number(data?.usedCount || 0))),
+        totalDiscountGiven: Math.max(0, Number(data?.totalDiscountGiven || 0)),
+      };
+    }
+  } catch (error) {
+    handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, path);
+  }
+}
+
+export async function togglePromoCodeActiveAdmin(promoId: string, active: boolean): Promise<void> {
+  const path = `promoCodes/${promoId}`;
+  try {
+    await updateDoc(doc(db, 'promoCodes', promoId), {
+      active: Boolean(active),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deletePromoCodeAdmin(promoId: string): Promise<void> {
+  const path = `promoCodes/${promoId}`;
+  try {
+    await deleteDoc(doc(db, 'promoCodes', promoId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function migrateLegacyOfferCodesDirect(): Promise<{
+  migrated: number;
+  cleanedOffers: number;
+  skippedExisting: number;
+}> {
+  try {
+    const snap = await getDocs(query(collection(db, 'offers'), limit(200)));
+    let migrated = 0;
+    let cleanedOffers = 0;
+    let skippedExisting = 0;
+
+    for (const d of snap.docs) {
+      const data = d.data() as Offer & { code?: string };
+      const hasCodeField = Object.prototype.hasOwnProperty.call(data, 'code');
+      const code = normalizePromoCodeValue(data.code || '');
+
+      if (code) {
+        const promoRef = doc(db, 'promoCodes', code);
+        const existingPromo = await getDoc(promoRef);
+        if (!existingPromo.exists()) {
+          const discountPct = Math.min(95, Math.max(0, Number(data.discountPercent || 0)));
+          if (discountPct > 0) {
+            const catIds = data.category && data.category !== 'All' ? [data.category] : [];
+            const prodIds = Array.from(
+              new Set([
+                ...(Array.isArray(data.productIds) ? data.productIds : []),
+                ...(data.productId ? [data.productId] : []),
+              ])
+            ).filter(Boolean);
+            await setDoc(promoRef, {
+              id: code,
+              code,
+              titleAr: clampString(data.title || code, 120),
+              titleEn: clampString(data.title || code, 120),
+              descriptionAr: clampString(`تم نقله من العرض: ${data.title || ''}`, 240),
+              descriptionEn: clampString(`Migrated from offer: ${data.title || ''}`, 240),
+              discountType: 'percent',
+              discountValue: discountPct,
+              maxDiscount: 0,
+              minOrderAmount: 0,
+              startDate: clampString(data.startDate || '', 40),
+              endDate: clampString(data.endDate || '', 40),
+              totalUsageLimit: 0,
+              perUserUsageLimit: 0,
+              categoryIds: catIds,
+              productIds: prodIds,
+              active: Boolean(data.active),
+              usedCount: 0,
+              totalDiscountGiven: 0,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            migrated += 1;
+          }
+        } else {
+          skippedExisting += 1;
+        }
+      }
+
+      if (hasCodeField) {
+        await updateDoc(doc(db, 'offers', d.id), {
+          code: deleteField(),
+          updatedAt: serverTimestamp(),
+        });
+        cleanedOffers += 1;
+      }
+    }
+
+    return { migrated, cleanedOffers, skippedExisting };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'promoCodes');
   }
 }
 
@@ -4123,15 +4175,23 @@ export async function saveMerchantProduct(params: {
         submittedAt: new Date().toISOString(),
       };
       sentPayload = {
+        privatePendingEditPath: `productPendingEdits/${product.id}`,
         pendingEdit,
         hasPendingEdit: true,
         updatedAt: 'serverTimestamp()',
       };
-      await updateDoc(prodRef, {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'productPendingEdits', product.id), {
+        productId: product.id,
+        merchantId: uid,
         pendingEdit,
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(prodRef, {
         hasPendingEdit: true,
         updatedAt: serverTimestamp(),
       });
+      await batch.commit();
       return;
     }
 
@@ -4428,21 +4488,116 @@ export async function diagnoseMerchantProductWriteFailure(params: {
   };
 }
 
-export async function approveMerchantProductAdmin(product: Product): Promise<void> {
+export async function fetchMerchantPendingEdits(
+  merchantId: string
+): Promise<Record<string, ProductPendingEdit>> {
+  try {
+    const q = query(
+      collection(db, 'productPendingEdits'),
+      where('merchantId', '==', merchantId),
+      limit(150)
+    );
+    const snap = await getDocs(q);
+    const map: Record<string, ProductPendingEdit> = {};
+    snap.docs.forEach((d) => {
+      const data = d.data() as ProductPendingEditRecord;
+      if (data?.pendingEdit) {
+        map[data.productId || d.id] = data.pendingEdit;
+      }
+    });
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export async function fetchAllPendingEditsAdmin(): Promise<Record<string, ProductPendingEdit>> {
+  try {
+    const snap = await getDocs(query(collection(db, 'productPendingEdits'), limit(300)));
+    const map: Record<string, ProductPendingEdit> = {};
+    snap.docs.forEach((d) => {
+      const data = d.data() as ProductPendingEditRecord;
+      if (data?.pendingEdit) {
+        map[data.productId || d.id] = data.pendingEdit;
+      }
+    });
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export async function migrateLegacyPendingEditsDirect(): Promise<{
+  migrated: number;
+  cleanedProducts: number;
+}> {
+  try {
+    const snap = await getDocs(query(collection(db, 'products'), limit(500)));
+    let migrated = 0;
+    let cleanedProducts = 0;
+
+    for (const d of snap.docs) {
+      const data = d.data() as Product;
+      if (!Object.prototype.hasOwnProperty.call(data, 'pendingEdit')) continue;
+      const pe = data.pendingEdit;
+      const merchantId = clampString(data.merchantId || '', 128);
+      const batch = writeBatch(db);
+      if (pe && typeof pe === 'object' && merchantId) {
+        batch.set(doc(db, 'productPendingEdits', d.id), {
+          productId: d.id,
+          merchantId,
+          pendingEdit: pe,
+          updatedAt: serverTimestamp(),
+        });
+        migrated += 1;
+      }
+      batch.update(doc(db, 'products', d.id), {
+        hasPendingEdit: Boolean(pe && typeof pe === 'object' && merchantId),
+        pendingEdit: deleteField(),
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      cleanedProducts += 1;
+    }
+
+    return { migrated, cleanedProducts };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'productPendingEdits');
+  }
+}
+
+export async function approveMerchantProductAdmin(
+  product: Product,
+  externalPendingEdit?: ProductPendingEdit
+): Promise<void> {
   const path = `products/${product.id}`;
   try {
-    const isEdit = Boolean(product.hasPendingEdit && product.pendingEdit);
+    let pe: ProductPendingEdit | undefined = externalPendingEdit || product.pendingEdit;
+    let hasPrivateDoc = false;
+    if (!pe && product.hasPendingEdit) {
+      const peSnap = await getDoc(doc(db, 'productPendingEdits', product.id)).catch(() => null);
+      if (peSnap?.exists()) {
+        hasPrivateDoc = true;
+        const data = peSnap.data() as ProductPendingEditRecord;
+        pe = data.pendingEdit;
+      }
+    } else if (externalPendingEdit) {
+      hasPrivateDoc = true;
+    }
+
+    const isEdit = Boolean(product.hasPendingEdit && pe);
     const updates: Record<string, unknown> = {
       approvalStatus: 'approved',
       rejectionReason: deleteField(),
       hasPendingEdit: false,
-      pendingEdit: deleteField(),
       active: true,
       status: 'published',
       updatedAt: serverTimestamp(),
     };
-    if (isEdit && product.pendingEdit) {
-      const pe = product.pendingEdit;
+    if (product.pendingEdit !== undefined) {
+      updates.pendingEdit = deleteField();
+    }
+    if (isEdit && pe) {
       if (pe.name !== undefined) updates.name = clampString(pe.name, 140);
       if (pe.subtitle !== undefined) updates.subtitle = clampString(pe.subtitle, 160);
       if (pe.description !== undefined) updates.description = clampString(pe.description, 3000);
@@ -4473,7 +4628,12 @@ export async function approveMerchantProductAdmin(product: Product): Promise<voi
       }
     }
 
-    await updateDoc(doc(db, 'products', product.id), updates);
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'products', product.id), updates);
+    if (hasPrivateDoc || product.hasPendingEdit) {
+      batch.delete(doc(db, 'productPendingEdits', product.id));
+    }
+    await batch.commit();
 
     if (product.merchantId && product.merchantId !== 'store') {
       await createUserNotificationAdmin({
@@ -4482,10 +4642,10 @@ export async function approveMerchantProductAdmin(product: Product): Promise<voi
         titleAr: isEdit ? 'تمت الموافقة على تعديل منتجك' : 'تمت الموافقة على منتجك الجديد',
         titleEn: isEdit ? 'Product edit approved' : 'New product approved',
         messageAr: isEdit
-          ? `تم نشر التعديلات الجديدة لمنتج "${product.pendingEdit?.name || product.name}".`
+          ? `تم نشر التعديلات الجديدة لمنتج "${pe?.name || product.name}".`
           : `تمت الموافقة على منتج "${product.name}" وهو متاح الآن للعملاء.`,
         messageEn: isEdit
-          ? `Updates to "${product.pendingEdit?.name || product.name}" are now live.`
+          ? `Updates to "${pe?.name || product.name}" are now live.`
           : `"${product.name}" is now live in the store.`,
         relatedId: product.id,
       });
@@ -4505,12 +4665,15 @@ export async function rejectMerchantProductAdmin(params: {
   const path = `products/${product.id}`;
   try {
     if (isPendingEditRejection) {
-      await updateDoc(doc(db, 'products', product.id), {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'products', product.id), {
         hasPendingEdit: false,
-        pendingEdit: deleteField(),
+        ...(product.pendingEdit !== undefined ? { pendingEdit: deleteField() } : {}),
         rejectionReason: cleanReason,
         updatedAt: serverTimestamp(),
       });
+      batch.delete(doc(db, 'productPendingEdits', product.id));
+      await batch.commit();
     } else {
       await updateDoc(doc(db, 'products', product.id), {
         approvalStatus: 'rejected',
@@ -5527,6 +5690,28 @@ async function deleteStoragePrefixBestEffort(prefixPath: string): Promise<void> 
 }
 
 export async function deleteAccountData(uid: string): Promise<void> {
+  // 0. Block suspended or revoked merchants from deleting their account/merchant records
+  try {
+    const [mSnap, uSnap, appSnap] = await Promise.all([
+      getDoc(doc(db, 'merchants', uid)).catch(() => null),
+      getDoc(doc(db, 'users', uid)).catch(() => null),
+      getDoc(doc(db, 'merchantApplications', uid)).catch(() => null),
+    ]);
+    const mStatus = mSnap?.exists() ? String((mSnap.data() as Record<string, unknown>).status || '') : '';
+    const uMStatus = uSnap?.exists() ? String((uSnap.data() as Record<string, unknown>).merchantStatus || '') : '';
+    const aStatus = appSnap?.exists() ? String((appSnap.data() as Record<string, unknown>).status || '') : '';
+    const blocked = new Set(['suspended', 'revoked']);
+    if (blocked.has(mStatus) || blocked.has(uMStatus) || blocked.has(aStatus)) {
+      throw new Error(
+        'لا يمكن حذف حساب التاجر أو طلب الانضمام لأن الحساب موقوف أو ملغي. يرجى التواصل مع إدارة المتجر.'
+      );
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('موقوف أو ملغي')) {
+      throw err;
+    }
+  }
+
   // 1. Delete user subcollections: cartItems, wishlist, notifications
   const subcollections = ['cartItems', 'wishlist', 'notifications'] as const;
   for (const sub of subcollections) {

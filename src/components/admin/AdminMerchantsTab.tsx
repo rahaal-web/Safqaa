@@ -20,6 +20,8 @@ import {
   approveMerchantProductAdmin,
   fetchAllMerchantApplicationsAdmin,
   fetchAllMerchantsAdmin,
+  fetchAllPendingEditsAdmin,
+  migrateLegacyPendingEditsDirect,
   patchStoreConfigFieldsAdmin,
   promoteUserToMerchantAdmin,
   rejectMerchantApplicationAdmin,
@@ -27,10 +29,15 @@ import {
   updateMerchantAccountAdmin,
 } from '../../services/firestoreService';
 import {
+  isOrdersWorkerConfigured,
+  migratePendingEditsViaWorker,
+} from '../../services/workerApi';
+import {
   MerchantAccount,
   MerchantApplication,
   Order,
   Product,
+  ProductPendingEdit,
   ProductReview,
   UserProfile,
 } from '../../types/store';
@@ -70,6 +77,8 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
 
   const [applications, setApplications] = useState<MerchantApplication[]>([]);
   const [merchants, setMerchants] = useState<MerchantAccount[]>([]);
+  const [pendingEditsMap, setPendingEditsMap] = useState<Record<string, ProductPendingEdit>>({});
+  const [migratingEdits, setMigratingEdits] = useState(false);
   const [loading, setLoading] = useState(false);
   const [subTab, setSubTab] = useState<'apps' | 'merchants' | 'reviews'>('merchants');
   const [selectedMerchantId, setSelectedMerchantId] = useState<string | null>(null);
@@ -90,12 +99,14 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
   const loadMerchantsData = useCallback(async () => {
     setLoading(true);
     try {
-      const [apps, merchList] = await Promise.all([
+      const [apps, merchList, editsMap] = await Promise.all([
         fetchAllMerchantApplicationsAdmin(),
         fetchAllMerchantsAdmin(),
+        fetchAllPendingEditsAdmin(),
       ]);
       setApplications(apps);
       setMerchants(merchList);
+      setPendingEditsMap(editsMap);
     } catch {
       showToast(
         isAr ? 'تعذر تحميل بيانات التجار.' : 'Failed to load merchants data.',
@@ -110,16 +121,21 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
     void loadMerchantsData();
   }, [loadMerchantsData]);
 
-  // Review queue (new merchant products + pending edits)
+  // Review queue (new merchant products + pending edits merged from private collection)
   const reviewQueue = useMemo(
     () =>
-      allProducts.filter(
-        (p) =>
-          p.merchantId &&
-          p.merchantId !== 'store' &&
-          (p.approvalStatus === 'pending' || p.hasPendingEdit)
-      ),
-    [allProducts]
+      allProducts
+        .filter(
+          (p) =>
+            p.merchantId &&
+            p.merchantId !== 'store' &&
+            (p.approvalStatus === 'pending' || p.hasPendingEdit || Boolean(pendingEditsMap[p.id]))
+        )
+        .map((p) => {
+          const pe = pendingEditsMap[p.id] || p.pendingEdit;
+          return pe ? { ...p, hasPendingEdit: true, pendingEdit: pe } : p;
+        }),
+    [allProducts, pendingEditsMap]
   );
 
   const pendingAppsCount = useMemo(
@@ -322,8 +338,8 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
   const handleApproveProduct = async (prod: Product) => {
     setProcessingProdReviewId(prod.id);
     try {
-      await approveMerchantProductAdmin(prod);
-      await refreshCatalog();
+      await approveMerchantProductAdmin(prod, pendingEditsMap[prod.id] || prod.pendingEdit);
+      await Promise.all([refreshCatalog(), loadMerchantsData()]);
       showToast(
         prod.hasPendingEdit
           ? isAr
@@ -338,6 +354,29 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
       showToast(isAr ? 'تعذر قبول المنتج.' : 'Failed to approve product.', 'error');
     } finally {
       setProcessingProdReviewId(null);
+    }
+  };
+
+  const handleMigratePendingEdits = async () => {
+    setMigratingEdits(true);
+    try {
+      const res = isOrdersWorkerConfigured()
+        ? await migratePendingEditsViaWorker()
+        : await migrateLegacyPendingEditsDirect();
+      showToast(
+        isAr
+          ? `تم نقل ${res.migrated} تعديل معلق وتنظيف ${res.cleanedProducts} منتج.`
+          : `Migrated ${res.migrated} pending edit(s), cleaned ${res.cleanedProducts} product(s).`,
+        'success'
+      );
+      await Promise.all([refreshCatalog(), loadMerchantsData()]);
+    } catch {
+      showToast(
+        isAr ? 'تعذر نقل التعديلات المعلقة.' : 'Failed to migrate legacy pending edits.',
+        'error'
+      );
+    } finally {
+      setMigratingEdits(false);
     }
   };
 
@@ -881,6 +920,21 @@ export const AdminMerchantsTab: React.FC<AdminMerchantsTabProps> = ({
       {/* SUB-TAB 3: PRODUCT & EDIT REVIEWS */}
       {subTab === 'reviews' && (
         <div className="space-y-4">
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              disabled={migratingEdits}
+              onClick={() => void handleMigratePendingEdits()}
+              className="px-3.5 py-2 rounded-xl bg-[var(--bg-elevated)] hover:bg-[var(--bg-input)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${migratingEdits ? 'animate-spin' : ''}`} />
+              <span>
+                {isAr
+                  ? 'نقل التعديلات المعلقة القديمة للمخزن الخاص'
+                  : 'Migrate legacy pending edits'}
+              </span>
+            </button>
+          </div>
           {reviewQueue.length === 0 ? (
             <div className="bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-3xl p-10 text-center text-sm text-[var(--text-secondary)]">
               {isAr

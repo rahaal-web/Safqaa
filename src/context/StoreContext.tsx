@@ -26,13 +26,12 @@ import {
   DEFAULT_PAYMENT_METHODS,
   DEFAULT_PRODUCT_TYPES,
 } from '../data/storeDefaults';
-import { auth, googleProvider, googleSignIn, isBootstrappedAdminEmail } from '../lib/firebase';
+import { auth, googleProvider, googleSignIn, isBootstrappedAdminEmail, notifyOrder } from '../lib/firebase';
 import {
   ALL_ADMIN_PERMISSIONS,
-  cancelPendingOrder,
   clearUserCart,
-  createOrderWithStockUpdate,
   fetchActiveBanners,
+  fetchAllProductsAdmin,
   fetchCategories,
   fetchCountries,
   fetchMyMerchantAccount,
@@ -55,6 +54,10 @@ import {
   updateUserProfile,
   upsertUserProfile,
 } from '../services/firestoreService';
+import {
+  cancelOrderViaWorker,
+  createOrderViaWorker,
+} from '../services/workerApi';
 import { isPublicLegalPage } from '../utils/legalInfo';
 import { getTranslations, TranslationBundle } from '../i18n/translations';
 import {
@@ -1404,9 +1407,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setCatalogLoading(true);
     setCatalogError(null);
     try {
+      const canSeeAllProducts =
+        (isBootstrappedAdminEmail(auth?.currentUser?.email) &&
+          Boolean(auth?.currentUser?.emailVerified)) ||
+        isSuperAdmin ||
+        (isAdmin &&
+          (adminPermissions.includes('manageProducts') ||
+            adminPermissions.includes('manageMerchants') ||
+            adminPermissions.includes('manageOffers')));
       const [remoteProducts, remoteOffers, remoteConfig, remoteCategories, remoteCountries] =
         await Promise.all([
-          fetchProducts(),
+          canSeeAllProducts
+            ? fetchAllProductsAdmin().catch(() => fetchProducts())
+            : fetchProducts(),
           fetchOffers(),
           fetchStoreConfig(),
           fetchCategories(),
@@ -1636,6 +1649,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     void refreshCatalog();
   }, [refreshCatalog]);
+
+  // Once admin privileges resolve, upgrade product list to include pending/inactive/rejected items
+  useEffect(() => {
+    const canSeeAllProducts =
+      (isBootstrappedAdminEmail(user?.email) && Boolean(user?.emailVerified)) ||
+      isSuperAdmin ||
+      (isAdmin &&
+        (adminPermissions.includes('manageProducts') ||
+          adminPermissions.includes('manageMerchants') ||
+          adminPermissions.includes('manageOffers')));
+    if (!canSeeAllProducts || !catalogSeeded) return;
+    let cancelled = false;
+    void fetchAllProductsAdmin()
+      .then((adminProds) => {
+        if (!cancelled && adminProds.length > 0) {
+          setAllProducts(adminProds);
+        }
+      })
+      .catch(() => {
+        // Keep public catalog on failure
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [adminPermissions, catalogSeeded, isAdmin, isSuperAdmin, user?.email, user?.emailVerified]);
 
   useEffect(() => {
     void refreshBanners();
@@ -3212,91 +3250,40 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         );
       }
 
-      let discount = 0;
-      let promoOfferId = '';
       const cleanPromo = (params.promoCode || '').trim().toUpperCase();
-      if (cleanPromo) {
-        const matchingOffer = offers.find(
-          (o) => o.active && o.code?.toUpperCase() === cleanPromo
-        );
-        if (matchingOffer && matchingOffer.discountPercent > 0) {
-          discount = Math.round((subtotal * matchingOffer.discountPercent) / 100);
-          promoOfferId = matchingOffer.id;
-        }
-      }
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `ord-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-      const afterDiscount = Math.max(0, subtotal - discount);
-      const shippingFee =
-        afterDiscount >= effectiveFreeShippingThreshold ? 0 : effectiveShippingFee;
-      const total = Math.max(1, afterDiscount + shippingFee);
-
-      const orderPayload = {
-        userId: user.uid,
+      const { order: created } = await createOrderViaWorker({
+        idempotencyKey,
+        items: cart.map((c) => ({
+          productId: c.productId,
+          quantity: c.quantity,
+          size: c.size,
+          colorName: c.colorName,
+          colorHex: c.colorHex,
+        })),
+        cartItemIds: cart.map((c) => c.id),
+        shippingAddress: {
+          ...params.shippingAddress,
+          countryCode: params.shippingAddress.countryCode || selectedCountry?.code || '',
+        },
+        countryDocId: selectedCountry?.id || '',
+        countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
         customerName: params.shippingAddress.fullName || userProfile?.displayName || 'Customer',
-        customerEmail: isSyntheticPhoneEmail(user.email) ? '' : user.email || '',
         customerPhone:
           params.shippingAddress.phone || userProfile?.phone || user.phoneNumber || '',
-        countryCode: selectedCountry?.code || params.shippingAddress.countryCode || '',
-        countryDocId: selectedCountry?.id || '',
-        promoOfferId,
-        currencySymbol: isRtl ? DEFAULT_CURRENCY_SYMBOL : 'EGP',
-        shippingAddress: params.shippingAddress,
-        paymentMethod: params.paymentMethod,
         paymentMethodId: params.paymentMethodId || params.paymentMethod,
-        paymentSummary: params.paymentSummary,
-        paymentReceiptUrl: params.paymentReceiptUrl,
         paymentReference: params.paymentReference,
-        initialStatus: params.initialStatus,
-        items: cart.map((c) => {
-          const prod = allProducts.find((p) => p.id === c.productId);
-          return {
-            productId: c.productId,
-            name: c.name,
-            image: c.image,
-            size: c.size,
-            colorName: c.colorName,
-            colorHex: c.colorHex,
-            price: c.price,
-            quantity: c.quantity,
-            ...(prod?.merchantId && prod.merchantId !== 'store'
-              ? { merchantId: prod.merchantId, merchantName: prod.merchantName }
-              : {}),
-          };
-        }),
-        subtotal,
-        discount,
-        shippingFee,
-        total,
-        promoCode: cleanPromo,
-      };
+        paymentReceiptUrl: params.paymentReceiptUrl,
+        promoCode: cleanPromo || undefined,
+        currencySymbol: isRtl ? DEFAULT_CURRENCY_SYMBOL : 'EGP',
+      });
 
-      let created: Order;
-      if (catalogSeeded) {
-        created = await createOrderWithStockUpdate(
-          orderPayload,
-          allProducts,
-          cart.map((c) => c.id)
-        );
-        await Promise.all([refreshOrders(), refreshCatalog()]);
-      } else {
-        created = {
-          ...orderPayload,
-          id: `order-${Date.now()}`,
-          orderNumber: `SAF-${Math.floor(100000 + Math.random() * 900000)}`,
-          status: params.initialStatus || 'Pending',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        setOrders((prev) => [created, ...prev]);
-        try {
-          const prevLocalRaw = localStorage.getItem('safqa_local_orders_v1');
-          const prevLocal: Order[] = prevLocalRaw ? JSON.parse(prevLocalRaw) : [];
-          localStorage.setItem('safqa_local_orders_v1', JSON.stringify([created, ...prevLocal]));
-          localStorage.removeItem(GUEST_CART_KEY);
-        } catch {
-          // ignore
-        }
-      }
+      void notifyOrder(created.id);
+      await Promise.all([refreshOrders(), refreshCatalog()]);
 
       setCart([]);
       try {
@@ -3313,16 +3300,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return created;
     },
     [
-      allProducts,
       cart,
       cartSubtotal,
-      catalogSeeded,
-      effectiveFreeShippingThreshold,
       effectiveMinOrderAmount,
-      effectiveShippingFee,
       formatPrice,
       isRtl,
-      offers,
       refreshCatalog,
       refreshOrders,
       selectedCountry,
@@ -3335,12 +3317,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const cancelOrder = useCallback(
     async (orderId: string) => {
-      const target = orders.find((o) => o.id === orderId);
-      await cancelPendingOrder(orderId, target?.merchantIds);
-      await refreshOrders();
-      showToast(isRtl ? 'تم إلغاء الطلب.' : 'Order cancelled.', 'info');
+      await cancelOrderViaWorker(orderId, 'cancelled_by_customer');
+      void notifyOrder(orderId);
+      await Promise.all([refreshOrders(), refreshCatalog()]);
+      showToast(
+        isRtl ? 'تم إلغاء الطلب وإرجاع المخزون بنجاح.' : 'Order cancelled and stock restored.',
+        'info'
+      );
     },
-    [isRtl, orders, refreshOrders, showToast]
+    [isRtl, refreshCatalog, refreshOrders, showToast]
   );
 
   const bootstrappedAdmin =

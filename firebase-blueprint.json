@@ -1124,12 +1124,67 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "reporterId", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Server-validated promo codes readable/writable only by admins with manageOffers; usage counters are Worker-managed.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "titleAr": { "type": "string", "maxLength": 120 },
+        "titleEn": { "type": "string", "maxLength": 120 },
+        "descriptionAr": { "type": "string", "maxLength": 240 },
+        "descriptionEn": { "type": "string", "maxLength": 240 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "discountValue": { "type": "number" },
+        "maxDiscount": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "totalUsageLimit": { "type": "integer" },
+        "perUserUsageLimit": { "type": "integer" },
+        "categoryIds": { "type": "array", "items": { "type": "string" } },
+        "productIds": { "type": "array", "items": { "type": "string" } },
+        "active": { "type": "boolean" },
+        "usedCount": { "type": "integer" },
+        "totalDiscountGiven": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "titleAr", "titleEn", "discountType", "discountValue", "active", "usedCount", "totalDiscountGiven", "createdAt", "updatedAt"]
+    },
+    "PromoCodeUsage": {
+      "title": "PromoCodeUsage",
+      "description": "Server-only per-user promo code redemption counts.",
+      "type": "object",
+      "properties": {
+        "promoCodeId": { "type": "string" },
+        "code": { "type": "string" },
+        "userId": { "type": "string" },
+        "count": { "type": "integer" },
+        "lastOrderId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["promoCodeId", "userId", "count"]
+    },
+    "ProductPendingEditRecord": {
+      "title": "ProductPendingEditRecord",
+      "description": "Private merchant product edit proposals isolated from public product docs.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "merchantId": { "type": "string" },
+        "pendingEdit": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "merchantId", "pendingEdit", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private customer/admin profile, role, granular permissions, and saved delivery addresses."
+      "description": "Private customer/admin profile, role, granular permissions, and saved delivery addresses. Suspended/revoked merchants cannot self-delete."
     },
     "/users/{userId}/cartItems/{itemId}": {
       "schema": { "$ref": "#/entities/CartItem" },
@@ -1149,15 +1204,15 @@
     },
     "/merchantApplications/{userId}": {
       "schema": { "$ref": "#/entities/MerchantApplication" },
-      "description": "Merchant onboarding applications writable only as pending by owner and reviewed by admins."
+      "description": "Merchant onboarding applications writable only as pending by owner and reviewed by admins. Suspended/revoked owners cannot delete."
     },
     "/merchants/{userId}": {
       "schema": { "$ref": "#/entities/MerchantAccount" },
-      "description": "Authoritative merchant permissions and allowed categories managed by admins."
+      "description": "Authoritative merchant permissions and allowed categories managed by admins. Suspended/revoked owners cannot delete."
     },
     "/merchantOrders/{merchantOrderId}": {
       "schema": { "$ref": "#/entities/MerchantOrder" },
-      "description": "Merchant-isolated order items readable only by that merchant, buyer, or admins."
+      "description": "Merchant-isolated order items created/cancelled server-side via Cloudflare Worker only."
     },
     "/categories/{categoryId}": {
       "schema": { "$ref": "#/entities/Category" },
@@ -1169,15 +1224,35 @@
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "Publicly readable multi-category product catalog; admin & verified merchant managed with approval rules."
+      "description": "Public reads limited strictly to active, approved products from active merchants. Stock deduction is server-side only."
+    },
+    "/productPendingEdits/{productId}": {
+      "schema": { "$ref": "#/entities/ProductPendingEditRecord" },
+      "description": "Private merchant pending edit proposals readable/writable only by the owning merchant or admins."
     },
     "/offers/{offerId}": {
       "schema": { "$ref": "#/entities/Offer" },
-      "description": "Publicly readable promotional banners, standalone offers, and discount codes; admin-managed."
+      "description": "Publicly readable promotional offers without promo codes (codes moved to promoCodes)."
+    },
+    "/promoCodes/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Private promo codes readable/writable only by admins with manageOffers; validated and counted strictly on the Worker."
+    },
+    "/promoCodeUsages/{usageId}": {
+      "schema": { "$ref": "#/entities/PromoCodeUsage" },
+      "description": "Per-user promo usage tracking readable by manageOffers admins and writable only by the Worker."
+    },
+    "/serverRateLimits/{userId}": {
+      "schema": { "type": "object" },
+      "description": "Server-only hourly rate limit counters (client access completely denied)."
+    },
+    "/serverOrderIdempotency/{idempKey}": {
+      "schema": { "type": "object" },
+      "description": "Server-only order idempotency records (client access completely denied)."
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Customer orders isolated per userId and readable/updatable by permitted admins."
+      "description": "Customer orders created and cancelled server-side via Cloudflare Worker only; non-cancelled status updates by manageOrders admins."
     },
     "/supportTickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },

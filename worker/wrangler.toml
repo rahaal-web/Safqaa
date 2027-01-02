@@ -1,0 +1,24 @@
+name = "safqah-orders-worker"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "long-mariner-w5v9p"
+FIREBASE_DATABASE_ID = "ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4"
+# Add your exact GitHub Pages origin and custom domain(s), comma-separated (no trailing slash).
+ALLOWED_ORIGINS = "https://rahaal-web.github.io,http://localhost:3000,http://127.0.0.1:3000"
+MAX_OPEN_ORDERS = "3"
+MAX_ORDER_ITEMS = "5"
+MAX_ORDERS_PER_HOUR = "10"
+MAX_PROMO_CHECKS_PER_HOUR = "30"
+AWAITING_RECEIPT_TIMEOUT_HOURS = "24"
+# Comma-separated verified bootstrapped admin emails (matches firestore.rules)
+BOOTSTRAPPED_ADMIN_EMAILS = "mfeshmeny2@gmail.com,voar44@gmail.com,cicadac03@gmail.com"
+
+# Store FIREBASE_SERVICE_ACCOUNT_JSON ONLY as a Cloudflare Secret:
+#   npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON
+# NEVER paste the service account JSON into this file or commit it to Git!
+
+[triggers]
+# Runs every hour to auto-cancel AwaitingConfirmation orders older than 24h without a payment receipt.
+crons = ["0 * * * *"]

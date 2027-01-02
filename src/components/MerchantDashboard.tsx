@@ -28,6 +28,7 @@ import {
   deleteProductAdmin,
   diagnoseMerchantProductWriteFailure,
   fetchMerchantOrders,
+  fetchMerchantPendingEdits,
   fetchMerchantProducts,
   saveMerchantProduct,
   uploadMerchantProductImage,
@@ -102,11 +103,17 @@ export const MerchantDashboard: React.FC = () => {
     if (!user || !isActiveMerchant) return;
     setLoading(true);
     try {
-      const [prods, orders] = await Promise.all([
+      const [prods, orders, pendingMap] = await Promise.all([
         fetchMerchantProducts(user.uid),
         fetchMerchantOrders(user.uid),
+        fetchMerchantPendingEdits(user.uid),
       ]);
-      setMyProducts(prods);
+      setMyProducts(
+        prods.map((p) => {
+          const pe = pendingMap[p.id];
+          return pe ? { ...p, pendingEdit: pe } : p;
+        })
+      );
       setMyOrders(orders);
     } catch {
       showToast(

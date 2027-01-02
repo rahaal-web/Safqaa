@@ -114,6 +114,13 @@ export interface ProductPendingEdit {
   submittedAt?: string;
 }
 
+export interface ProductPendingEditRecord {
+  productId: string;
+  merchantId: string;
+  pendingEdit: ProductPendingEdit;
+  updatedAt?: unknown;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -158,7 +165,7 @@ export interface Product {
   updatedAt?: unknown;
 }
 
-export const MAX_ORDER_ITEMS = 3;
+export const MAX_ORDER_ITEMS = 5;
 
 export type CategoryDesignVariant = 'layout_1' | 'layout_2' | 'layout_3';
 export type CategoryBackgroundMode = 'preset' | 'image' | 'color';
@@ -258,6 +265,32 @@ export interface Offer {
   endDate?: string;
   sortOrder?: number;
   active: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type PromoDiscountType = 'percent' | 'fixed';
+
+export interface PromoCode {
+  id: string;
+  code: string;
+  titleAr: string;
+  titleEn: string;
+  descriptionAr?: string;
+  descriptionEn?: string;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  maxDiscount?: number;
+  minOrderAmount?: number;
+  startDate?: string;
+  endDate?: string;
+  totalUsageLimit?: number;
+  perUserUsageLimit?: number;
+  categoryIds?: string[];
+  productIds?: string[];
+  active: boolean;
+  usedCount: number;
+  totalDiscountGiven: number;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -473,7 +506,14 @@ export interface Order {
   shippingFee: number;
   total: number;
   promoCode?: string;
+  promoCodeId?: string;
   promoOfferId?: string;
+  promoUsageRestored?: boolean;
+  stockRestored?: boolean;
+  cancelledBy?: string;
+  cancelReason?: string;
+  cancelledAt?: unknown;
+  expiresAt?: unknown;
   status: OrderStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
