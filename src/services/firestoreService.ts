@@ -934,55 +934,65 @@ export async function importDummyJsonDemoDataAdmin(params: {
       total: totalCatOps,
     });
 
-    const catOps: Array<
-      | { kind: 'create'; data: Omit<Category, 'createdAt' | 'updatedAt'> }
-      | { kind: 'update'; cat: Category; nextSubs: string[] }
-    > = [
-      ...Array.from(categoriesToCreate.values()).map((data) => ({
-        kind: 'create' as const,
-        data,
-      })),
-      ...categoriesToUpdate.map(({ cat, nextSubs }) => ({
-        kind: 'update' as const,
-        cat,
-        nextSubs,
-      })),
-    ];
+    const existingUpdateOps = categoriesToUpdate.map(({ cat, nextSubs }) => ({
+      cat,
+      nextSubs,
+    }));
+    const newCreateOps = Array.from(categoriesToCreate.values());
 
-    for (let i = 0; i < catOps.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
-      const chunk = catOps.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
+    // 1) Update existing categories (never adding isDemo to real categories)
+    for (let i = 0; i < existingUpdateOps.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
+      const chunk = existingUpdateOps.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
       const batch = writeBatch(db);
       for (const op of chunk) {
-        if (op.kind === 'create') {
-          const { safeId, cleanData } = buildCleanCategoryPayload({
-            ...op.data,
-            isDemo: true,
-          });
-          batch.set(doc(db, 'categories', safeId), {
-            ...cleanData,
-            isDemo: true,
-            createdAt: serverTimestamp(),
-          });
-        } else {
-          // Do NOT mark existing real categories as isDemo; only merge new Arabic subcategories
-          const { safeId, cleanData } = buildCleanCategoryPayload({
-            ...op.cat,
-            subcategories: op.nextSubs,
-          });
-          batch.set(
-            doc(db, 'categories', safeId),
-            {
-              subcategories: cleanData.subcategories,
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          );
-        }
+        const { safeId, cleanData } = buildCleanCategoryPayload({
+          ...op.cat,
+          subcategories: op.nextSubs,
+        });
+        batch.set(
+          doc(db, 'categories', safeId),
+          {
+            subcategories: cleanData.subcategories,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
       }
       try {
         await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, 'categories');
+        const ids = chunk.map((c) => c.cat.id).join(', ');
+        handleFirestoreError(error, OperationType.WRITE, `categories (update: ${ids})`);
+      }
+      completedCatOps += chunk.length;
+      onProgress?.({
+        phase: 'writing_categories',
+        messageAr: `جاري تحديث وإضافة الأقسام (${completedCatOps} / ${totalCatOps})...`,
+        current: completedCatOps,
+        total: totalCatOps,
+      });
+    }
+
+    // 2) Create only new demo categories with isDemo: true
+    for (let i = 0; i < newCreateOps.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
+      const chunk = newCreateOps.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
+      const batch = writeBatch(db);
+      for (const catDef of chunk) {
+        const { safeId, cleanData } = buildCleanCategoryPayload({
+          ...catDef,
+          isDemo: true,
+        });
+        batch.set(doc(db, 'categories', safeId), {
+          ...cleanData,
+          isDemo: true,
+          createdAt: serverTimestamp(),
+        });
+      }
+      try {
+        await batch.commit();
+      } catch (error) {
+        const ids = chunk.map((c) => c.id).join(', ');
+        handleFirestoreError(error, OperationType.CREATE, `categories (isDemo create: ${ids})`);
       }
       completedCatOps += chunk.length;
       onProgress?.({
@@ -2188,7 +2198,7 @@ export async function diagnoseCategoryWriteFailure(
     'heroTitleAr', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleEn',
     'heroCtaAr', 'heroCtaEn', 'heroBgColor', 'heroShowFeatures', 'heroFeatures',
     'subcategories', 'subcategoryIcons', 'sortOrder',
-    'active', 'showOnHome', 'createdAt', 'updatedAt',
+    'active', 'showOnHome', 'isDemo', 'createdAt', 'updatedAt',
   ]);
 
   const catKeys = catData ? Object.keys(catData) : [];

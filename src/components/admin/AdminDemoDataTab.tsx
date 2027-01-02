@@ -1,9 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Database,
   Download,
+  ExternalLink,
   FolderPlus,
   Loader2,
   Package,
@@ -39,6 +42,9 @@ export const AdminDemoDataTab: React.FC = () => {
   const [lastDeleteResult, setLastDeleteResult] = useState<DemoDeleteResult | null>(null);
   const [lastLegacyDeleted, setLastLegacyDeleted] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorDetailPath, setErrorDetailPath] = useState<string | null>(null);
+  const [isRulesIsDemoError, setIsRulesIsDemoError] = useState(false);
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [showMappingPreview, setShowMappingPreview] = useState(false);
 
   const demoProducts = useMemo(
@@ -105,16 +111,44 @@ export const AdminDemoDataTab: React.FC = () => {
 
   const formatErrorForUi = (err: unknown): string => {
     const details = extractFirebaseErrorDetails(err);
+    const path = details.parsedInfo?.path || null;
+    setErrorDetailPath(path);
+    const looksLikeCategoryIsDemo =
+      details.code === 'permission-denied' &&
+      typeof path === 'string' &&
+      path.includes('isDemo create');
+    setIsRulesIsDemoError(looksLikeCategoryIsDemo);
     if (details.code === 'permission-denied') {
-      return 'تم رفض الصلاحية من Firestore. تأكد من صلاحيات المدير ومن نشر قواعد firestore.rules المحدثة (حقل isDemo للأقسام).';
+      if (looksLikeCategoryIsDemo) {
+        return 'تم رفض إنشاء الأقسام التجريبية الجديدة (isDemo: true) لأن قواعد Firestore المنشورة حالياً لم تتضمن الحقل isDemo داخل دالة isValidCategory بعد.';
+      }
+      return 'تم رفض الصلاحية من Firestore. تأكد من صلاحيات المدير (manageCategories / manageProducts) ومن نشر قواعد firestore.rules المحدثة.';
     }
     return details.message || 'حدث خطأ غير متوقع أثناء تنفيذ العملية.';
+  };
+
+  const RULES_SNIPPET = `// داخل function isValidCategory(data) في firestore.rules:
+// 1) أضف 'isDemo' إلى allowedKeys:
+'subcategories', 'subcategoryIcons', 'sortOrder', 'active', 'showOnHome', 'isDemo', 'createdAt', 'updatedAt'
+// 2) أضف التحقق التالي قبل createdAt:
+&& (!('isDemo' in data) || data.isDemo is bool)`;
+
+  const handleCopyRulesSnippet = async () => {
+    try {
+      await navigator.clipboard.writeText(RULES_SNIPPET);
+      setCopiedSnippet(true);
+      window.setTimeout(() => setCopiedSnippet(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   const runImport = async () => {
     setConfirmAction(null);
     setBusy(true);
     setErrorMessage(null);
+    setErrorDetailPath(null);
+    setIsRulesIsDemoError(false);
     setLastImportResult(null);
     setLastDeleteResult(null);
     setLastLegacyDeleted(null);
@@ -149,6 +183,8 @@ export const AdminDemoDataTab: React.FC = () => {
     setConfirmAction(null);
     setBusy(true);
     setErrorMessage(null);
+    setErrorDetailPath(null);
+    setIsRulesIsDemoError(false);
     setLastImportResult(null);
     setLastDeleteResult(null);
     setLastLegacyDeleted(null);
@@ -183,6 +219,8 @@ export const AdminDemoDataTab: React.FC = () => {
 
     setBusy(true);
     setErrorMessage(null);
+    setErrorDetailPath(null);
+    setIsRulesIsDemoError(false);
     setLastImportResult(null);
     setLastDeleteResult(null);
     setLastLegacyDeleted(null);
@@ -209,7 +247,7 @@ export const AdminDemoDataTab: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24 sm:pb-6">
       {/* Header & Summary */}
       <div className="bg-[var(--bg-card)] rounded-3xl p-6 border border-[var(--border-color)] shadow-xs dark:shadow-none space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -324,17 +362,25 @@ export const AdminDemoDataTab: React.FC = () => {
             <div className="flex items-center justify-between gap-3 text-xs sm:text-sm font-bold text-[var(--text-primary)]">
               <span className="inline-flex items-center gap-2">
                 {busy ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-[var(--brand-primary)]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--brand-primary)] shrink-0" />
+                ) : errorMessage ? (
+                  <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 )}
-                <span>{progress.messageAr}</span>
+                <span>
+                  {errorMessage && !busy ? 'توقفت العملية بسبب خطأ' : progress.messageAr}
+                </span>
               </span>
-              <span className="tabular-nums text-[var(--text-secondary)]">{progressPercent}%</span>
+              <span className="tabular-nums text-[var(--text-secondary)] shrink-0">
+                {progressPercent}%
+              </span>
             </div>
             <div className="w-full h-2.5 rounded-full bg-[var(--bg-hover)] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-200"
+                className={`h-full rounded-full transition-all duration-200 ${
+                  errorMessage && !busy ? 'bg-red-500' : 'bg-[var(--brand-primary)]'
+                }`}
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -343,9 +389,54 @@ export const AdminDemoDataTab: React.FC = () => {
 
         {/* Error Box */}
         {errorMessage && (
-          <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs sm:text-sm text-red-700 dark:text-red-300 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
+          <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs sm:text-sm text-red-800 dark:text-red-200 space-y-3">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
+              <div className="space-y-1 min-w-0">
+                <p className="font-bold">{errorMessage}</p>
+                {errorDetailPath && (
+                  <p className="text-[11px] font-mono opacity-80 break-all" dir="ltr">
+                    Path: {errorDetailPath}
+                  </p>
+                )}
+              </div>
+            </div>
+            {isRulesIsDemoError && (
+              <div className="space-y-2 pt-2 border-t border-red-200/70 dark:border-red-500/20">
+                <p className="text-xs leading-relaxed">
+                  افتح قواعد Firestore في لوحة Firebase، أضف السطرين التاليين داخل{' '}
+                  <span dir="ltr" className="font-mono font-bold">
+                    isValidCategory
+                  </span>{' '}
+                  ثم اضغط <strong>Publish</strong>، وبعدها أعد الضغط على «استيراد البيانات التجريبية»:
+                </p>
+                <pre
+                  dir="ltr"
+                  className="p-3 rounded-xl bg-white/80 dark:bg-black/30 border border-red-200/60 dark:border-red-500/20 text-[11px] font-mono overflow-x-auto text-neutral-800 dark:text-neutral-200 select-text"
+                >
+                  {RULES_SNIPPET}
+                </pre>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyRulesSnippet()}
+                    className="px-3 py-1.5 rounded-full bg-white dark:bg-white/10 border border-red-200 dark:border-red-500/30 text-[11px] font-bold text-red-800 dark:text-red-200 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedSnippet ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedSnippet ? 'تم النسخ' : 'نسخ التعديل'}</span>
+                  </button>
+                  <a
+                    href="https://console.firebase.google.com/project/long-mariner-w5v9p/firestore/databases/ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4/rules"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>فتح قواعد Firebase</span>
+                  </a>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
