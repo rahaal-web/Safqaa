@@ -4461,8 +4461,14 @@ export async function diagnoseMerchantProductWriteFailure(params: {
     likelyCauseEn =
       'Auth token lacks email/email_verified claim, causing old isBootstrappedAdmin rule to throw in CEL. Publish the updated firestore.rules.';
   } else {
-    likelyCauseAr = `كل بيانات التاجر والقسم (${product.categoryId}) والحقول سليمة 100% على الخادم! هذا يعني أن القواعد المنشورة في قاعدة البيانات المسمّاة "${firestoreDatabaseId}" ليست أحدث نسخة (تأكد أنك نشرت firestore.rules داخل "${firestoreDatabaseId}" وليس "(default)").`;
-    likelyCauseEn = `All merchant, category (${product.categoryId}), and payload checks passed on the server. Ensure firestore.rules is published to named database "${firestoreDatabaseId}" (not "(default)").`;
+    likelyCauseAr =
+      firestoreDatabaseId === '(default)'
+        ? `كل بيانات التاجر والقسم (${product.categoryId}) والحقول سليمة 100% على الخادم! هذا يعني أن القواعد المنشورة في قاعدة البيانات "${firestoreDatabaseId}" ليست أحدث نسخة (تأكد من نشر ملف firestore.rules المحدّث في المشروع "${projectId}").`
+        : `كل بيانات التاجر والقسم (${product.categoryId}) والحقول سليمة 100% على الخادم! هذا يعني أن القواعد المنشورة في قاعدة البيانات المسمّاة "${firestoreDatabaseId}" ليست أحدث نسخة (تأكد أنك نشرت firestore.rules داخل "${firestoreDatabaseId}" وليس "(default)").`;
+    likelyCauseEn =
+      firestoreDatabaseId === '(default)'
+        ? `All merchant, category (${product.categoryId}), and payload checks passed on the server. Ensure the latest firestore.rules is published to database "${firestoreDatabaseId}" in project "${projectId}".`
+        : `All merchant, category (${product.categoryId}), and payload checks passed on the server. Ensure firestore.rules is published to named database "${firestoreDatabaseId}" (not "(default)").`;
   }
 
   return {

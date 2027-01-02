@@ -9,14 +9,14 @@
 ## البيانات الأساسية للمشروع
 - **GitHub Repository:** `rahaal-web/Safqaa`
 - **رابط الموقع (GitHub Pages):** `https://rahaal-web.github.io`
-- **Firebase Project ID:** `long-mariner-w5v9p`
-- **Firestore Database ID:** `ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4` *(انتبه: ليست `(default)`)*
+- **Firebase Project ID:** `safqah-store`
+- **Firestore Database ID:** `(default)`
 - **اسم Cloudflare Worker:** `safqah-orders-worker`
 
 ---
 
 ## الخطوة 1: إنشاء مفتاح Firebase Service Account (بدون وضعه في GitHub أبداً)
-1. افتح متصفح الموبايل وادخل إلى: **Firebase Console** → اختر مشروع `long-mariner-w5v9p`.
+1. افتح متصفح الموبايل وادخل إلى: **Firebase Console** → اختر مشروع `safqah-store`.
 2. اضغط على أيقونة الترس (Settings) → **Project settings** → **Service accounts**.
 3. اضغط **Generate new private key** ثم **Generate key**.
 4. سينزل ملف JSON على الموبايل.
@@ -37,9 +37,9 @@
    - اترك Build command فارغاً (لا يحتاج خطوة بناء مسبقة).
 5. بعد إنشاء الـ Worker، ادخل على صفحة `safqah-orders-worker` → **Settings** → **Variables and Secrets**:
    - **أضف متغيرات بيئة (Plain text Variables):**
-     - `FIREBASE_PROJECT_ID` = `long-mariner-w5v9p`
-     - `FIREBASE_DATABASE_ID` = `ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4`
-     - `ALLOWED_ORIGINS` = `https://rahaal-web.github.io,http://localhost:3000,http://127.0.0.1:3000`
+     - `FIREBASE_PROJECT_ID` = `safqah-store`
+     - `FIREBASE_DATABASE_ID` = `(default)`
+     - `ALLOWED_ORIGINS` = `https://rahaal-web.github.io,https://safqah.rahaal712.workers.dev,https://ais-dev-wjkaw6enpfjmkjqhgkkq3g-870729654273.europe-west2.run.app,https://ais-pre-wjkaw6enpfjmkjqhgkkq3g-870729654273.europe-west2.run.app,http://localhost:3000,http://127.0.0.1:3000`
      - `MAX_ORDER_ITEMS` = `5`
      - `MAX_OPEN_ORDERS` = `3`
      - `MAX_ORDERS_PER_HOUR` = `10`
@@ -51,7 +51,7 @@
      - القيمة: الصق محتوى ملف الـ JSON الذي نسخته في الخطوة 1 بالكامل، ثم اضغط **Encrypt / Deploy**.
 6. تأكد من تفعيل **Cron Trigger** التلقائي (موجود بالفعل في `worker/wrangler.toml`):
    - من **Settings** → **Triggers** → تأكد من وجود جدول زمني `0 * * * *` (يعمل كل ساعة لإلغاء الطلبات التي مر عليها أكثر من 24 ساعة بدون إيصال دفع وإرجاع المخزون تلقائياً).
-7. انسخ رابط الـ Worker الذي أعطتك إياه Cloudflare (مثال: `https://safqah-orders-worker.<your-subdomain>.workers.dev`).
+7. انسخ رابط الـ Worker الذي أعطتك إياه Cloudflare (سيكون غالباً: `https://safqah-orders-worker.rahaal712.workers.dev`).
 8. **امسح ملف الـ JSON الخاص بـ Service Account من مجلد التنزيلات في موبايلك الآن.**
 
 ---
@@ -102,11 +102,10 @@ https://<URL>/health
 ## الخطوة 6: نشر قواعد `firestore.rules` الجديدة (الخطوة الأخيرة فقط!)
 **لا تنفذ هذه الخطوة إلا بعد نجاح الخطوات 1–5 بالكامل:**
 
-1. افتح `firebase.google.com` → **Firebase Console** → مشروع `long-mariner-w5v9p`.
+1. افتح `firebase.google.com` → **Firebase Console** → مشروع `safqah-store`.
 2. من القائمة افتح **Firestore Database**.
-3. **خطوة حرجة:** من أعلى الصفحة اختر قاعدة البيانات المسمّاة:
-   `ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4`
-   *(لا تنشر القواعد على `(default)`!)*
+3. تأكد أن قاعدة البيانات المختارة من أعلى الصفحة هي:
+   `(default)`
 4. افتح تبويب **Rules**.
 5. افتح ملف `firestore.rules` من ريبو GitHub → اضغط **Copy raw file**.
 6. امسح القواعد القديمة في Firebase Console والصق القواعد الجديدة، ثم اضغط **Publish**.
@@ -137,4 +136,4 @@ https://<URL>/health
 - [ ] تم التأكد أن `VITE_ORDERS_WORKER_URL` مفعّل في GitHub Pages قبل نشر القواعد الجديدة.
 - [ ] تم نقل أكواد الخصم القديمة من `offers` وحذف حقل `code` منها.
 - [ ] تم نقل التعديلات المعلقة `pendingEdit` من `products` إلى `productPendingEdits`.
-- [ ] تم مراجعة `firestore.rules` ونشرها على قاعدة البيانات المسمّاة `ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4`.
+- [ ] تم مراجعة `firestore.rules` ونشرها على قاعدة البيانات `(default)` في مشروع `safqah-store`.

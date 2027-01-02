@@ -111,8 +111,8 @@ async function workerFetch<T>(
     throw new WorkerApiError(
       503,
       'worker_not_configured',
-      'Orders server URL (VITE_ORDERS_WORKER_URL) is not configured yet.',
-      'خدمة معالجة الطلبات على السيرفر غير مهيأة بعد (VITE_ORDERS_WORKER_URL).'
+      'Orders server is not connected yet. Please deploy the Cloudflare Worker and connect its URL first.',
+      'سيرفر الطلبات غير مربوط بعد. يرجى نشر Cloudflare Worker وربط رابطه أولاً ثم إعادة المحاولة.'
     );
   }
 

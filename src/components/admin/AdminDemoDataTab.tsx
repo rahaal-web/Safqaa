@@ -29,6 +29,11 @@ import {
   isLegacyDemoProduct,
 } from '../../services/firestoreService';
 import { extractFirebaseErrorDetails } from '../../lib/firebase';
+import firebaseConfig from '../../../firebase-applet-config.json';
+
+const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+const FIRESTORE_DB_ID = firebaseConfig.firestoreDatabaseId || '(default)';
+const FIRESTORE_RULES_URL = `https://console.firebase.google.com/project/${FIREBASE_PROJECT_ID}/firestore/databases/${FIRESTORE_DB_ID}/rules`;
 
 type ConfirmAction = 'import' | 'delete_demo' | 'delete_legacy' | null;
 
@@ -140,7 +145,7 @@ export const AdminDemoDataTab: React.FC = () => {
     setIsRulesIsDemoError(looksLikeCategoryRulesOutdated);
     if (details.code === 'permission-denied') {
       if (typeof diagText === 'string' && diagText.includes('probeUpdatedAt=denied')) {
-        return 'قواعد Firestore المنشورة على قاعدة البيانات ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4 قديمة وترفض تعديل الأقسام (حتى لحقل updatedAt فقط رغم أنك مدير بصلاحيات كاملة). يجب نشر ملف firestore.rules الكامل المحدّث من المشروع.';
+        return `قواعد Firestore المنشورة على قاعدة البيانات ${FIRESTORE_DB_ID} قديمة وترفض تعديل الأقسام (حتى لحقل updatedAt فقط رغم أنك مدير بصلاحيات كاملة). يجب نشر ملف firestore.rules الكامل المحدّث من المشروع.`;
       }
       if (looksLikeCategoryRulesOutdated) {
         return 'تم رفض إنشاء الأقسام التجريبية الجديدة (isDemo: true) لأن قواعد Firestore المنشورة حالياً لم تتضمن الحقل isDemo داخل دالة isValidCategory بعد.';
@@ -466,7 +471,7 @@ export const AdminDemoDataTab: React.FC = () => {
                 </button>
                 {errorDiagnostic.includes('probeUpdatedAt=denied') && (
                   <a
-                    href="https://console.firebase.google.com/project/long-mariner-w5v9p/firestore/databases/ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4/rules"
+                    href={FIRESTORE_RULES_URL}
                     target="_blank"
                     rel="noreferrer"
                     className="ms-2 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5"
@@ -502,7 +507,7 @@ export const AdminDemoDataTab: React.FC = () => {
                     <span>{copiedSnippet ? 'تم النسخ' : 'نسخ التعديل'}</span>
                   </button>
                   <a
-                    href="https://console.firebase.google.com/project/long-mariner-w5v9p/firestore/databases/ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4/rules"
+                    href={FIRESTORE_RULES_URL}
                     target="_blank"
                     rel="noreferrer"
                     className="px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5"
@@ -550,13 +555,13 @@ export const AdminDemoDataTab: React.FC = () => {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <a
-                    href="https://console.firebase.google.com/project/long-mariner-w5v9p/firestore/databases/ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4/rules"
+                    href={FIRESTORE_RULES_URL}
                     target="_blank"
                     rel="noreferrer"
                     className="px-3.5 py-2 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>فتح قواعد Firebase (ai-studio-b6175fb1...)</span>
+                    <span>فتح قواعد Firebase ({FIRESTORE_DB_ID})</span>
                   </a>
                 </div>
               </div>
