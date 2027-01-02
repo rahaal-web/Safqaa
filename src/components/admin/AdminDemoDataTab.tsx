@@ -135,8 +135,8 @@ export const AdminDemoDataTab: React.FC = () => {
 
     const looksLikeCategoryRulesOutdated =
       details.code === 'permission-denied' &&
-      ((typeof path === 'string' && path.includes('isDemo create')) ||
-        (typeof diagText === 'string' && diagText.includes('probeUpdatedAt=denied')));
+      typeof path === 'string' &&
+      path.includes('isDemo create');
     setIsRulesIsDemoError(looksLikeCategoryRulesOutdated);
     if (details.code === 'permission-denied') {
       if (typeof diagText === 'string' && diagText.includes('probeUpdatedAt=denied')) {
@@ -204,10 +204,17 @@ export const AdminDemoDataTab: React.FC = () => {
       });
       await refreshCatalog();
       setLastImportResult(result);
-      showToast(
-        `تم استيراد ${result.importedProductsCount} منتج تجريبي بنجاح (تم تخطي ${result.skippedImagesCount} صورة غير صالحة).`,
-        'success'
-      );
+      if (result.categoryWarningAr) {
+        showToast(
+          `تم استيراد ${result.importedProductsCount} منتج تجريبي. راجع تنبيه قواعد الأقسام أدناه لإكمال الباقي.`,
+          'info'
+        );
+      } else {
+        showToast(
+          `تم استيراد ${result.importedProductsCount} منتج تجريبي بنجاح (تم تخطي ${result.skippedImagesCount} صورة غير صالحة).`,
+          'success'
+        );
+      }
     } catch (err) {
       const msg = formatErrorForUi(err);
       setErrorMessage(msg);
@@ -457,6 +464,17 @@ export const AdminDemoDataTab: React.FC = () => {
                   {copiedDiag ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedDiag ? 'تم نسخ التشخيص' : 'نسخ تفاصيل التشخيص'}</span>
                 </button>
+                {errorDiagnostic.includes('probeUpdatedAt=denied') && (
+                  <a
+                    href="https://console.firebase.google.com/project/long-mariner-w5v9p/firestore/databases/ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4/rules"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ms-2 px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>فتح قواعد Firebase</span>
+                  </a>
+                )}
               </div>
             )}
             {isRulesIsDemoError && (
@@ -500,23 +518,49 @@ export const AdminDemoDataTab: React.FC = () => {
 
         {/* Import Result Summary */}
         {lastImportResult && (
-          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 space-y-1.5 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
-            <p className="font-bold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4" />
-              <span>ملخص الاستيراد</span>
-            </p>
-            <p>
-              تم جلب {lastImportResult.fetchedCount} منتج، واستيراد{' '}
-              <strong>{lastImportResult.importedProductsCount}</strong> منتج بنجاح (تم تخطي{' '}
-              {lastImportResult.skippedProductsCount} منتج لعدم توفر صور صالحة، وتخطي{' '}
-              {lastImportResult.skippedImagesCount} رابط صورة فشل تحميله).
-            </p>
-            <p>
-              الأقسام الجديدة المضافة (isDemo: true):{' '}
-              <strong>{lastImportResult.createdCategoriesCount}</strong> · الأقسام الحالية التي
-              أضيفت تحتها أقسام فرعية عربية:{' '}
-              <strong>{lastImportResult.updatedCategoriesCount}</strong>
-            </p>
+          <div className="space-y-3">
+            <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 space-y-1.5 text-xs sm:text-sm text-emerald-900 dark:text-emerald-200">
+              <p className="font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>ملخص الاستيراد</span>
+              </p>
+              <p>
+                تم جلب {lastImportResult.fetchedCount} منتج، واستيراد{' '}
+                <strong>{lastImportResult.importedProductsCount}</strong> منتج بنجاح (تم تخطي{' '}
+                {lastImportResult.skippedProductsCount} منتج لعدم توفر صور صالحة، وتخطي{' '}
+                {lastImportResult.skippedImagesCount} رابط صورة فشل تحميله
+                {lastImportResult.skippedForCategoryRulesCount
+                  ? `، وتخطي ${lastImportResult.skippedForCategoryRulesCount} منتج بانتظار تحديث قواعد الأقسام`
+                  : ''}
+                ).
+              </p>
+              <p>
+                الأقسام الجديدة المضافة (isDemo: true):{' '}
+                <strong>{lastImportResult.createdCategoriesCount}</strong> · الأقسام الحالية التي
+                أضيفت تحتها أقسام فرعية عربية:{' '}
+                <strong>{lastImportResult.updatedCategoriesCount}</strong>
+              </p>
+            </div>
+
+            {lastImportResult.categoryWarningAr && (
+              <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 space-y-2.5 text-xs sm:text-sm text-amber-900 dark:text-amber-200">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                  <p className="leading-relaxed">{lastImportResult.categoryWarningAr}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href="https://console.firebase.google.com/project/long-mariner-w5v9p/firestore/databases/ai-studio-b6175fb1-75e8-49c6-bb95-8121d57794a4/rules"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3.5 py-2 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>فتح قواعد Firebase (ai-studio-b6175fb1...)</span>
+                  </a>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

@@ -682,6 +682,8 @@ export interface DemoImportResult {
   skippedImagesCount: number;
   createdCategoriesCount: number;
   updatedCategoriesCount: number;
+  skippedForCategoryRulesCount?: number;
+  categoryWarningAr?: string;
 }
 
 export interface DemoDeleteResult {
@@ -925,6 +927,11 @@ export async function importDummyJsonDemoDataAdmin(params: {
 
   const totalCatOps = categoriesToCreate.size + categoriesToUpdate.length;
   let completedCatOps = 0;
+  let createdCategoriesCount = 0;
+  let updatedCategoriesCount = 0;
+  const blockedNewCategoryIds = new Set<string>();
+  const failedUpdateCategoryIds: string[] = [];
+  let categoryRulesBlocked = false;
 
   if (totalCatOps > 0) {
     onProgress?.({
@@ -940,7 +947,8 @@ export async function importDummyJsonDemoDataAdmin(params: {
     }));
     const newCreateOps = Array.from(categoriesToCreate.values());
 
-    // 1) Update existing categories (never adding isDemo to real categories)
+    // 1) Update existing categories (never adding isDemo to real categories).
+    //    If live Firestore rules block category writes, continue importing products into those existing categories!
     for (let i = 0; i < existingUpdateOps.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
       const chunk = existingUpdateOps.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
       const batch = writeBatch(db);
@@ -960,6 +968,7 @@ export async function importDummyJsonDemoDataAdmin(params: {
       }
       try {
         await batch.commit();
+        updatedCategoriesCount += chunk.length;
         completedCatOps += chunk.length;
         onProgress?.({
           phase: 'writing_categories',
@@ -969,55 +978,25 @@ export async function importDummyJsonDemoDataAdmin(params: {
         });
       } catch (batchError) {
         const batchDetails = extractFirebaseErrorDetails(batchError);
-        if (batchDetails.code !== 'permission-denied') {
+        if (batchDetails.code === 'permission-denied') {
+          categoryRulesBlocked = true;
+          chunk.forEach((c) => failedUpdateCategoryIds.push(c.cat.id));
+          completedCatOps += chunk.length;
+          onProgress?.({
+            phase: 'writing_categories',
+            messageAr: 'تعذر تحديث قائمة الأقسام الفرعية بسبب قواعد Firestore — جاري المتابعة لاستيراد المنتجات...',
+            current: completedCatOps,
+            total: totalCatOps,
+          });
+        } else {
           const ids = chunk.map((c) => c.cat.id).join(', ');
           handleFirestoreError(batchError, OperationType.WRITE, `categories (update: ${ids})`);
-        }
-        // Fallback: repair & update each existing category individually via saveCategoryAdmin
-        for (const op of chunk) {
-          const { createdAt: _c, updatedAt: _u, ...catWithoutTs } = op.cat;
-          const payload: Omit<Category, 'createdAt' | 'updatedAt'> = {
-            ...catWithoutTs,
-            subcategories: op.nextSubs,
-          };
-          delete payload.isDemo;
-          try {
-            await saveCategoryAdmin(payload, false);
-            completedCatOps += 1;
-            onProgress?.({
-              phase: 'writing_categories',
-              messageAr: `جاري تحديث وإضافة الأقسام (${completedCatOps} / ${totalCatOps})...`,
-              current: completedCatOps,
-              total: totalCatOps,
-            });
-          } catch (singleError) {
-            let diagSummary = '';
-            try {
-              const diag = await diagnoseCategoryWriteFailure(op.cat.id, payload);
-              diagSummary = JSON.stringify({
-                causeAr: diag.causeAr,
-                causeEn: diag.causeEn,
-                details: diag.details,
-              });
-            } catch {
-              // ignore diag failure
-            }
-            const enriched = new Error(
-              JSON.stringify({
-                error: extractFirebaseErrorDetails(singleError).message,
-                errorCode: extractFirebaseErrorDetails(singleError).code,
-                operationType: OperationType.UPDATE,
-                path: `categories/${op.cat.id}`,
-                ...(diagSummary ? { diagnostic: diagSummary } : {}),
-              })
-            );
-            throw enriched;
-          }
         }
       }
     }
 
-    // 2) Create only new demo categories with isDemo: true
+    // 2) Create only new demo categories with isDemo: true.
+    //    If live rules reject isDemo on categories, skip creating them and skip only products pointing to them (no orphans).
     for (let i = 0; i < newCreateOps.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
       const chunk = newCreateOps.slice(i, i + FIRESTORE_SAFE_BATCH_SIZE);
       const batch = writeBatch(db);
@@ -1034,49 +1013,38 @@ export async function importDummyJsonDemoDataAdmin(params: {
       }
       try {
         await batch.commit();
+        createdCategoriesCount += chunk.length;
+        completedCatOps += chunk.length;
+        onProgress?.({
+          phase: 'writing_categories',
+          messageAr: `جاري تحديث وإضافة الأقسام (${completedCatOps} / ${totalCatOps})...`,
+          current: completedCatOps,
+          total: totalCatOps,
+        });
       } catch (error) {
-        const ids = chunk.map((c) => c.id).join(', ');
-        const first = chunk[0];
-        let diagSummary = '';
-        if (first) {
-          try {
-            const diag = await diagnoseCategoryWriteFailure(first.id, {
-              ...first,
-              isDemo: true,
-            });
-            diagSummary = JSON.stringify({
-              causeAr: diag.causeAr,
-              causeEn: diag.causeEn,
-              details: diag.details,
-            });
-          } catch {
-            // ignore diag failure
-          }
-        }
         const details = extractFirebaseErrorDetails(error);
-        throw new Error(
-          JSON.stringify({
-            error: details.message,
-            errorCode: details.code,
-            operationType: OperationType.CREATE,
-            path: `categories (isDemo create: ${ids})`,
-            ...(diagSummary ? { diagnostic: diagSummary } : {}),
-          })
-        );
+        if (details.code === 'permission-denied') {
+          categoryRulesBlocked = true;
+          chunk.forEach((c) => blockedNewCategoryIds.add(c.id));
+          completedCatOps += chunk.length;
+          onProgress?.({
+            phase: 'writing_categories',
+            messageAr: 'تعذر إنشاء الأقسام التجريبية الجديدة (isDemo) بسبب قواعد Firestore — جاري استيراد منتجات الأقسام الحالية...',
+            current: completedCatOps,
+            total: totalCatOps,
+          });
+        } else {
+          const ids = chunk.map((c) => c.id).join(', ');
+          handleFirestoreError(error, OperationType.CREATE, `categories (isDemo create: ${ids})`);
+        }
       }
-      completedCatOps += chunk.length;
-      onProgress?.({
-        phase: 'writing_categories',
-        messageAr: `جاري تحديث وإضافة الأقسام (${completedCatOps} / ${totalCatOps})...`,
-        current: completedCatOps,
-        total: totalCatOps,
-      });
     }
   }
 
   // Build product documents with isDemo: true, NO rating, NO reviews, soldCount: 0
   const productPayloads: Array<{ id: string; data: Record<string, unknown> }> = [];
   let skippedProductsCount = 0;
+  let skippedForCategoryRulesCount = 0;
 
   for (const item of rawProducts) {
     const validImgs = validatedImagesByProductId.get(item.id) || [];
@@ -1087,6 +1055,10 @@ export async function importDummyJsonDemoDataAdmin(params: {
     const catInfo = resolvedProductCategory.get(item.category);
     if (!catInfo) {
       skippedProductsCount += 1;
+      continue;
+    }
+    if (blockedNewCategoryIds.has(catInfo.categoryId)) {
+      skippedForCategoryRulesCount += 1;
       continue;
     }
     const copy = getArabicProductCopy(item);
@@ -1150,7 +1122,7 @@ export async function importDummyJsonDemoDataAdmin(params: {
     phase: 'writing_products',
     messageAr: `جاري حفظ المنتجات التجريبية (0 / ${productPayloads.length})...`,
     current: 0,
-    total: productPayloads.length,
+    total: Math.max(1, productPayloads.length),
   });
 
   for (let i = 0; i < productPayloads.length; i += FIRESTORE_SAFE_BATCH_SIZE) {
@@ -1169,7 +1141,7 @@ export async function importDummyJsonDemoDataAdmin(params: {
       phase: 'writing_products',
       messageAr: `جاري حفظ المنتجات التجريبية (${writtenProducts} / ${productPayloads.length})...`,
       current: writtenProducts,
-      total: productPayloads.length,
+      total: Math.max(1, productPayloads.length),
     });
   }
 
@@ -1179,11 +1151,29 @@ export async function importDummyJsonDemoDataAdmin(params: {
     handleFirestoreError(error, OperationType.WRITE, 'storeConfig/general');
   }
 
+  let categoryWarningAr: string | undefined;
+  if (categoryRulesBlocked) {
+    const parts: string[] = [];
+    if (failedUpdateCategoryIds.length > 0) {
+      parts.push(
+        `لم يتم تحديث قائمة الأقسام الفرعية داخل ${failedUpdateCategoryIds.length} أقسام حالية`
+      );
+    }
+    if (blockedNewCategoryIds.size > 0) {
+      parts.push(
+        `وتم تخطي إنشاء ${blockedNewCategoryIds.size} قسم تجريبي جديد (${skippedForCategoryRulesCount} منتج للرياضة والسيارات والدراجات)`
+      );
+    }
+    categoryWarningAr = `${parts.join(' ')} لأن قواعد Firestore المنشورة على قاعدة البيانات ترفض الكتابة في مجموعة categories. انشر ملف firestore.rules المحدّث ثم أعد الاستيراد لإكمالها.`;
+  }
+
   onProgress?.({
     phase: 'done',
-    messageAr: 'اكتمل الاستيراد بنجاح.',
+    messageAr: categoryRulesBlocked
+      ? `تم استيراد ${writtenProducts} منتج بنجاح مع تنبيه بخصوص قواعد الأقسام.`
+      : 'اكتمل الاستيراد بنجاح.',
     current: writtenProducts,
-    total: writtenProducts,
+    total: Math.max(1, writtenProducts),
   });
 
   return {
@@ -1191,8 +1181,10 @@ export async function importDummyJsonDemoDataAdmin(params: {
     importedProductsCount: writtenProducts,
     skippedProductsCount,
     skippedImagesCount,
-    createdCategoriesCount: categoriesToCreate.size,
-    updatedCategoriesCount: categoriesToUpdate.length,
+    createdCategoriesCount,
+    updatedCategoriesCount,
+    skippedForCategoryRulesCount,
+    categoryWarningAr,
   };
 }
 
