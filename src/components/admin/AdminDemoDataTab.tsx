@@ -43,8 +43,10 @@ export const AdminDemoDataTab: React.FC = () => {
   const [lastLegacyDeleted, setLastLegacyDeleted] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorDetailPath, setErrorDetailPath] = useState<string | null>(null);
+  const [errorDiagnostic, setErrorDiagnostic] = useState<string | null>(null);
   const [isRulesIsDemoError, setIsRulesIsDemoError] = useState(false);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [copiedDiag, setCopiedDiag] = useState(false);
   const [showMappingPreview, setShowMappingPreview] = useState(false);
 
   const demoProducts = useMemo(
@@ -113,6 +115,24 @@ export const AdminDemoDataTab: React.FC = () => {
     const details = extractFirebaseErrorDetails(err);
     const path = details.parsedInfo?.path || null;
     setErrorDetailPath(path);
+
+    let diagCauseAr: string | null = null;
+    let diagText: string | null = null;
+    const rawDiag = (details.parsedInfo as { diagnostic?: unknown } | undefined)?.diagnostic;
+    if (typeof rawDiag === 'string' && rawDiag.trim()) {
+      try {
+        const parsedDiag = JSON.parse(rawDiag) as {
+          causeAr?: string;
+          details?: string;
+        };
+        if (parsedDiag.causeAr) diagCauseAr = parsedDiag.causeAr;
+        if (parsedDiag.details) diagText = parsedDiag.details;
+      } catch {
+        diagText = rawDiag;
+      }
+    }
+    setErrorDiagnostic(diagText);
+
     const looksLikeCategoryIsDemo =
       details.code === 'permission-denied' &&
       typeof path === 'string' &&
@@ -122,9 +142,23 @@ export const AdminDemoDataTab: React.FC = () => {
       if (looksLikeCategoryIsDemo) {
         return 'تم رفض إنشاء الأقسام التجريبية الجديدة (isDemo: true) لأن قواعد Firestore المنشورة حالياً لم تتضمن الحقل isDemo داخل دالة isValidCategory بعد.';
       }
+      if (diagCauseAr) {
+        return diagCauseAr;
+      }
       return 'تم رفض الصلاحية من Firestore. تأكد من صلاحيات المدير (manageCategories / manageProducts) ومن نشر قواعد firestore.rules المحدثة.';
     }
-    return details.message || 'حدث خطأ غير متوقع أثناء تنفيذ العملية.';
+    return diagCauseAr || details.message || 'حدث خطأ غير متوقع أثناء تنفيذ العملية.';
+  };
+
+  const handleCopyDiagnostic = async () => {
+    if (!errorDiagnostic) return;
+    try {
+      await navigator.clipboard.writeText(errorDiagnostic);
+      setCopiedDiag(true);
+      window.setTimeout(() => setCopiedDiag(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   const RULES_SNIPPET = `// داخل function isValidCategory(data) في firestore.rules:
@@ -148,6 +182,7 @@ export const AdminDemoDataTab: React.FC = () => {
     setBusy(true);
     setErrorMessage(null);
     setErrorDetailPath(null);
+    setErrorDiagnostic(null);
     setIsRulesIsDemoError(false);
     setLastImportResult(null);
     setLastDeleteResult(null);
@@ -184,6 +219,7 @@ export const AdminDemoDataTab: React.FC = () => {
     setBusy(true);
     setErrorMessage(null);
     setErrorDetailPath(null);
+    setErrorDiagnostic(null);
     setIsRulesIsDemoError(false);
     setLastImportResult(null);
     setLastDeleteResult(null);
@@ -220,6 +256,7 @@ export const AdminDemoDataTab: React.FC = () => {
     setBusy(true);
     setErrorMessage(null);
     setErrorDetailPath(null);
+    setErrorDiagnostic(null);
     setIsRulesIsDemoError(false);
     setLastImportResult(null);
     setLastDeleteResult(null);
@@ -401,6 +438,24 @@ export const AdminDemoDataTab: React.FC = () => {
                 )}
               </div>
             </div>
+            {errorDiagnostic && (
+              <div className="space-y-2 pt-2 border-t border-red-200/70 dark:border-red-500/20">
+                <pre
+                  dir="ltr"
+                  className="p-3 rounded-xl bg-white/80 dark:bg-black/30 border border-red-200/60 dark:border-red-500/20 text-[11px] font-mono overflow-x-auto text-neutral-800 dark:text-neutral-200 select-text whitespace-pre-wrap break-all"
+                >
+                  {errorDiagnostic}
+                </pre>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyDiagnostic()}
+                  className="px-3 py-1.5 rounded-full bg-white dark:bg-white/10 border border-red-200 dark:border-red-500/30 text-[11px] font-bold text-red-800 dark:text-red-200 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {copiedDiag ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedDiag ? 'تم نسخ التشخيص' : 'نسخ تفاصيل التشخيص'}</span>
+                </button>
+              </div>
+            )}
             {isRulesIsDemoError && (
               <div className="space-y-2 pt-2 border-t border-red-200/70 dark:border-red-500/20">
                 <p className="text-xs leading-relaxed">

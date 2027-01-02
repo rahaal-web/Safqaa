@@ -960,17 +960,61 @@ export async function importDummyJsonDemoDataAdmin(params: {
       }
       try {
         await batch.commit();
-      } catch (error) {
-        const ids = chunk.map((c) => c.cat.id).join(', ');
-        handleFirestoreError(error, OperationType.WRITE, `categories (update: ${ids})`);
+        completedCatOps += chunk.length;
+        onProgress?.({
+          phase: 'writing_categories',
+          messageAr: `جاري تحديث وإضافة الأقسام (${completedCatOps} / ${totalCatOps})...`,
+          current: completedCatOps,
+          total: totalCatOps,
+        });
+      } catch (batchError) {
+        const batchDetails = extractFirebaseErrorDetails(batchError);
+        if (batchDetails.code !== 'permission-denied') {
+          const ids = chunk.map((c) => c.cat.id).join(', ');
+          handleFirestoreError(batchError, OperationType.WRITE, `categories (update: ${ids})`);
+        }
+        // Fallback: repair & update each existing category individually via saveCategoryAdmin
+        for (const op of chunk) {
+          const { createdAt: _c, updatedAt: _u, ...catWithoutTs } = op.cat;
+          const payload: Omit<Category, 'createdAt' | 'updatedAt'> = {
+            ...catWithoutTs,
+            subcategories: op.nextSubs,
+          };
+          delete payload.isDemo;
+          try {
+            await saveCategoryAdmin(payload, false);
+            completedCatOps += 1;
+            onProgress?.({
+              phase: 'writing_categories',
+              messageAr: `جاري تحديث وإضافة الأقسام (${completedCatOps} / ${totalCatOps})...`,
+              current: completedCatOps,
+              total: totalCatOps,
+            });
+          } catch (singleError) {
+            let diagSummary = '';
+            try {
+              const diag = await diagnoseCategoryWriteFailure(op.cat.id, payload);
+              diagSummary = JSON.stringify({
+                causeAr: diag.causeAr,
+                causeEn: diag.causeEn,
+                details: diag.details,
+              });
+            } catch {
+              // ignore diag failure
+            }
+            const enriched = new Error(
+              JSON.stringify({
+                error: extractFirebaseErrorDetails(singleError).message,
+                errorCode: extractFirebaseErrorDetails(singleError).code,
+                operationType: OperationType.UPDATE,
+                path: `categories/${op.cat.id}`,
+                ...(diagSummary ? { diagnostic: diagSummary } : {}),
+              })
+            );
+            throw enriched;
+          }
+        }
       }
-      completedCatOps += chunk.length;
-      onProgress?.({
-        phase: 'writing_categories',
-        messageAr: `جاري تحديث وإضافة الأقسام (${completedCatOps} / ${totalCatOps})...`,
-        current: completedCatOps,
-        total: totalCatOps,
-      });
     }
 
     // 2) Create only new demo categories with isDemo: true
@@ -992,7 +1036,33 @@ export async function importDummyJsonDemoDataAdmin(params: {
         await batch.commit();
       } catch (error) {
         const ids = chunk.map((c) => c.id).join(', ');
-        handleFirestoreError(error, OperationType.CREATE, `categories (isDemo create: ${ids})`);
+        const first = chunk[0];
+        let diagSummary = '';
+        if (first) {
+          try {
+            const diag = await diagnoseCategoryWriteFailure(first.id, {
+              ...first,
+              isDemo: true,
+            });
+            diagSummary = JSON.stringify({
+              causeAr: diag.causeAr,
+              causeEn: diag.causeEn,
+              details: diag.details,
+            });
+          } catch {
+            // ignore diag failure
+          }
+        }
+        const details = extractFirebaseErrorDetails(error);
+        throw new Error(
+          JSON.stringify({
+            error: details.message,
+            errorCode: details.code,
+            operationType: OperationType.CREATE,
+            path: `categories (isDemo create: ${ids})`,
+            ...(diagSummary ? { diagnostic: diagSummary } : {}),
+          })
+        );
       }
       completedCatOps += chunk.length;
       onProgress?.({
